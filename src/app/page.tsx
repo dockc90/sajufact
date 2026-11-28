@@ -220,6 +220,9 @@ export default function HomePage() {
 
   const [report, setReport] = useState<SajuReport | null>(null);
   const [paidPlan, setPaidPlan] = useState<PaymentPlan | null>(null);
+  const [resultInitialTab, setResultInitialTab] = useState<
+    "deep" | "today" | "core" | "card" | undefined
+  >(undefined);
   const [keeperPhone, setKeeperPhone] = useState<string>("");
   const [tarotOpen, setTarotOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -701,6 +704,7 @@ export default function HomePage() {
 
     setReport(computedReport);
     setPaidPlan(restoredPlan);
+    setResultInitialTab(undefined);
     setCompatSheetOpen(false);
     setPhase("result");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -831,24 +835,24 @@ export default function HomePage() {
         element={phase === "result" && report ? report.dominantElement : "default"}
       />
 
-      {/* 상단 고정 GNB — 모바일에서도 달토사주 로고·이름·지갑 잘림 방지 */}
+      {/* 상단 고정 GNB — 모바일/데스크톱 모두 달토사주·보관함·지갑·프로필 한눈에 표시 */}
       <header className="fixed top-0 inset-x-0 z-40 w-full backdrop-blur-xl bg-white/88 border-b border-violet-100/90 shadow-[0_2px_12px_rgba(42,29,79,0.05)]">
-        <div className="max-w-6xl mx-auto px-2.5 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-1.5 sm:gap-2">
+        <div className="max-w-6xl mx-auto px-2 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-1 sm:gap-2">
           <button
             type="button"
             onClick={handleGoHome}
             aria-label="달토사주 홈으로 이동"
             title="홈으로 이동"
-            className="group flex items-center gap-1.5 sm:gap-2 text-left shrink-0"
+            className="group flex items-center gap-1 sm:gap-2 text-left shrink-0"
           >
-            <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#2b1e4c] via-[#4a327a] to-[#7951a3] border border-violet-300/60 shadow-sm flex items-center justify-center p-0.5 group-hover:scale-105 active:scale-95 transition">
+            <span className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#2b1e4c] via-[#4a327a] to-[#7951a3] border border-violet-300/60 shadow-sm flex items-center justify-center p-0.5 group-hover:scale-105 active:scale-95 transition">
               <img
                 src="/logo/dalto-logo.png"
                 alt="달토사주 로고"
-                className="w-6 h-6 sm:w-8 sm:h-8 object-contain scale-110 brightness-110 contrast-125 saturate-150 drop-shadow-[0_0_5px_rgba(255,225,248,0.7)]"
+                className="w-5 h-5 sm:w-8 sm:h-8 object-contain scale-110 brightness-110 contrast-125 saturate-150 drop-shadow-[0_0_5px_rgba(255,225,248,0.7)]"
               />
             </span>
-            <span className="font-serif text-[14px] sm:text-lg font-black tracking-tight text-[#1c1b22] whitespace-nowrap">
+            <span className="font-serif text-[13px] sm:text-lg font-black tracking-tight text-[#1c1b22] whitespace-nowrap">
               달토사주
             </span>
           </button>
@@ -857,18 +861,30 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setArchiveOpen(true)}
-              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white/90 hover:bg-violet-50 border border-violet-100 text-[11px] font-bold text-slate-700 transition whitespace-nowrap"
+              aria-label="유료 보관함 열기"
+              title="유료로 본 사주·카드 보관함"
+              className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-amber-50 border border-amber-200/80 text-[10px] sm:text-[11px] font-extrabold text-slate-800 transition whitespace-nowrap shadow-2xs"
             >
-              <FolderOpen className="w-3.5 h-3.5 text-amber-600" />
-              보관함
+              <FolderOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-600 shrink-0" />
+              <span>보관함</span>
+              {(() => {
+                const paidCount = wallet.unlockedReportIds.filter(
+                  (id) => !id.startsWith("compat-")
+                ).length;
+                return paidCount > 0 ? (
+                  <span className="rounded-full bg-amber-100 text-amber-800 px-1.5 text-[9.5px] font-black leading-tight">
+                    {paidCount}
+                  </span>
+                ) : null;
+              })()}
             </button>
-            <div className="inline-flex items-center rounded-full bg-gradient-to-r from-[#fff5eb] via-white to-[#fdf0f6] border border-orange-200/80 shadow-xs p-0.5 text-[10.5px] sm:text-[11px] font-extrabold">
+            <div className="inline-flex items-center rounded-full bg-gradient-to-r from-[#fff5eb] via-white to-[#fdf0f6] border border-orange-200/80 shadow-xs p-0.5 text-[10px] sm:text-[11px] font-extrabold">
               <button
                 type="button"
                 onClick={() => setChargeOpen(true)}
                 aria-label="당근 충전하기"
                 title="클릭해서 당근 충전하기"
-                className="inline-flex items-center gap-1 pl-2 pr-1 sm:pl-2.5 sm:pr-1.5 py-1 rounded-full hover:bg-orange-100/80 text-orange-800 transition whitespace-nowrap"
+                className="inline-flex items-center gap-0.5 sm:gap-1 pl-1.5 pr-1 sm:pl-2.5 sm:pr-1.5 py-1 rounded-full hover:bg-orange-100/80 text-orange-800 transition whitespace-nowrap"
               >
                 <span>
                   🥕 <span className="hidden sm:inline">당근 </span>
@@ -883,9 +899,9 @@ export default function HomePage() {
                 type="button"
                 onClick={() => handleOpenChat()}
                 title="달빛 톡권으로 1:1 상담 열기"
-                className="inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-full hover:bg-rose-100/70 text-rose-700 transition whitespace-nowrap"
+                className="inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-1 rounded-full hover:bg-rose-100/70 text-rose-700 transition whitespace-nowrap"
               >
-                <Ticket className="w-3 h-3 text-rose-500" />
+                <Ticket className="w-3 h-3 text-rose-500 shrink-0" />
                 <span>
                   <span className="hidden sm:inline">톡권 </span>
                   {wallet.freeChatTickets}
@@ -905,8 +921,8 @@ export default function HomePage() {
               }}
               className={
                 accountSession?.loggedIn || activeProfile
-                  ? "inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-[10.5px] sm:text-[11px] font-extrabold transition whitespace-nowrap shadow-2xs"
-                  : "inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#ffe46b] hover:bg-[#ffd93d] text-slate-900 text-[10.5px] sm:text-[11px] font-black transition whitespace-nowrap shadow-2xs"
+                  ? "inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-[10px] sm:text-[11px] font-extrabold transition whitespace-nowrap shadow-2xs"
+                  : "inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-full bg-[#ffe46b] hover:bg-[#ffd93d] text-slate-900 text-[10px] sm:text-[11px] font-black transition whitespace-nowrap shadow-2xs"
               }
             >
               {accountSession?.loggedIn || activeProfile ? (
@@ -951,14 +967,29 @@ export default function HomePage() {
 
       {phase === "result" && report && (
         <ResultView
-          key={`${report.id}-${paidPlan ?? "free"}`}
+          key={report.id}
           initialReport={report}
           initialPaidPlan={paidPlan}
+          initialTodayCardUnlocked={Boolean(
+            paidPlan || wallet.unlockedReportIds.includes(`today_card_${report.id}`)
+          )}
+          initialTab={resultInitialTab}
           initialPhone={keeperPhone}
           isInvitedFriendMode={Boolean(inviterBanner)}
           walletCoins={wallet.coins}
           freeChatTickets={wallet.freeChatTickets}
           onUnlockWithCoins={handleUnlockReportWithCoins}
+          onTodayCardUnlocked={(rid) => {
+            const k = `today_card_${rid}`;
+            if (!wallet.unlockedReportIds.includes(k)) {
+              syncWallet({
+                ...wallet,
+                unlockedReportIds: Array.from(
+                  new Set([...wallet.unlockedReportIds, k])
+                ),
+              });
+            }
+          }}
           onOpenChargeModal={() => setChargeOpen(true)}
           onOpenChat={handleOpenChat}
           onPaidPlanChange={(plan, phone) => {
@@ -1043,8 +1074,7 @@ export default function HomePage() {
                           생년월일 한 번 입력하면 바로 완성!
                         </p>
                         <p className="text-[11px] text-violet-100/85 leading-snug break-keep">
-                          오늘의 행운카드(무료)와 나만의 달토 사주 카드를 즉시 만들어
-                          보세요.
+                          오늘의 일진(무료)과 오늘의 행운카드·나만의 달토 사주 카드(🥕 1)를 바로 확인해 보세요.
                         </p>
                       </div>
                     </div>
@@ -1153,7 +1183,7 @@ export default function HomePage() {
                         onClick={() => void runAnalysis("today", activeProfile)}
                         className="py-2.5 px-3 rounded-xl bg-white text-[#2a1d4f] hover:bg-amber-50 text-xs font-black transition"
                       >
-                        ☀️ 오늘의 행운카드 보기
+                        ☀️ 오늘 일진 보기
                       </button>
                       <button
                         type="button"
@@ -1374,13 +1404,47 @@ export default function HomePage() {
                             금(金) 38% 강세
                           </span>
                         </div>
-                        <div className="rounded-xl bg-white/92 border border-white px-2 py-1.5 text-center">
-                          <p className="font-serif text-[10px] font-black leading-snug break-keep">
+                        <div className="rounded-xl bg-white/92 border border-white px-2 py-1 text-center">
+                          <p className="font-serif text-[9.5px] font-black leading-snug break-keep">
                             “섬세하게 빛나는 영롱한 보석 팔자”
                           </p>
-                          <p className="text-[7.5px] text-slate-700 font-medium leading-[1.32] break-keep mt-0.5">
-                            남다른 안목과 디테일 감각으로 전문성을 세울수록 몸값이 크게 올라가요. 다만 단단한 보석과 강철(금 38%)이 차갑게 굳기 쉬우니 따뜻한 불(화 6%) 기운의 코랄·골드 소품(숫자 2·7)을 가까이 두면 귀인과 재물운이 활짝 열려요.
+                          <p className="text-[7px] text-slate-700 font-medium leading-[1.25] break-keep mt-0.5">
+                            금(金 38%) 강세를 돈·건강·인연으로 풀려면 따뜻한 화(火 6%) 온기가 핵심이에요.
                           </p>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1 text-left">
+                          <div className="rounded-lg bg-[#fff9eb] border border-amber-200/75 px-1.5 py-1">
+                            <span className="block text-[6.5px] font-extrabold text-amber-700">
+                              💰 재물·돈
+                            </span>
+                            <span className="block text-[7px] font-bold text-slate-900 leading-tight break-keep">
+                              8월 피크 · 고단가 전문 수주
+                            </span>
+                          </div>
+                          <div className="rounded-lg bg-[#eefbf5] border border-emerald-200/75 px-1.5 py-1">
+                            <span className="block text-[6.5px] font-extrabold text-emerald-700">
+                              🩺 건강·체질
+                            </span>
+                            <span className="block text-[7px] font-bold text-slate-900 leading-tight break-keep">
+                              심혈관·수면 관리 · 화(火) 충전
+                            </span>
+                          </div>
+                          <div className="rounded-lg bg-[#fff3f7] border border-pink-200/75 px-1.5 py-1">
+                            <span className="block text-[6.5px] font-extrabold text-rose-700">
+                              💘 연애·귀인
+                            </span>
+                            <span className="block text-[7px] font-bold text-slate-900 leading-tight break-keep">
+                              5·10월 도화 · 화(화) 보완 귀인
+                            </span>
+                          </div>
+                          <div className="rounded-lg bg-[#f5f3ff] border border-violet-200/75 px-1.5 py-1">
+                            <span className="block text-[6.5px] font-extrabold text-violet-700">
+                              🍀 개운 처방
+                            </span>
+                            <span className="block text-[7px] font-bold text-slate-900 leading-tight break-keep">
+                              코랄·골드 · #2·7 · 주얼리
+                            </span>
+                          </div>
                         </div>
                         <div className="grid grid-cols-5 gap-0.5 text-center">
                           {[
@@ -1423,8 +1487,8 @@ export default function HomePage() {
                             </div>
                           ))}
                         </div>
-                        <div className="flex items-center justify-between text-[8px] font-bold text-[#55447a]">
-                          <span>#달토사주카드 #개운사물</span>
+                        <div className="flex items-center justify-between text-[7.5px] font-bold text-[#55447a]">
+                          <span>#재물·건강·연애 #영롱한보석</span>
                           <span className="font-serif font-black tracking-wider">
                             🐇 daltosaju.com
                           </span>
@@ -1437,7 +1501,7 @@ export default function HomePage() {
             </div>
           </section>
 
-          {/* ② 매일 무료 데일리 허브 (오늘의 행운카드 · 오늘의 타로 · 달토 1:1 상담실) */}
+          {/* ② 매일 데일리 허브 (오늘의 일진 · 오늘의 타로 · 달토 1:1 상담실) */}
           <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <button
               type="button"
@@ -1448,14 +1512,14 @@ export default function HomePage() {
                 <div className="flex items-center gap-1.5">
                   <span className="text-base">☀️</span>
                   <span className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-black">
-                    무료
+                    일진 무료 · 카드 🥕 1
                   </span>
                 </div>
                 <p className="text-sm font-black text-slate-900">
-                  오늘의 행운카드 &amp; 일진
+                  오늘의 일진 &amp; 행운카드
                 </p>
                 <p className="text-[11px] text-slate-500 leading-snug break-keep">
-                  점수별 달토 카드 · 오늘 체크/주의
+                  오늘 일진 무료 확인 · 행운카드 소장 🥕 1
                 </p>
               </div>
               <ArrowRight className="w-4 h-4 text-amber-600 shrink-0" />
@@ -1927,7 +1991,7 @@ export default function HomePage() {
               className="flex flex-col items-center justify-center gap-0.5 text-slate-500 hover:text-amber-600"
             >
               <Clover className="w-4 h-4" />
-              <span className="text-[10px] font-bold">행운카드</span>
+              <span className="text-[10px] font-bold">오늘일진</span>
             </button>
             <button
               type="button"
@@ -2137,14 +2201,19 @@ export default function HomePage() {
       <ArchiveModal
         open={archiveOpen}
         currentReportId={report?.id}
+        unlockedReportIds={wallet.unlockedReportIds}
         onClose={() => setArchiveOpen(false)}
         onSelectReport={(selectedReport, _selectedPlan, selectedPhone) => {
-          const isUnlocked =
+          const isFullUnlocked =
             selectedReport.input.menu === "today"
               ? wallet.unlockedReportIds.includes(`unlock_today_${selectedReport.id}`)
               : wallet.unlockedReportIds.includes(selectedReport.id);
+          const isTodayCardOnly =
+            !isFullUnlocked &&
+            wallet.unlockedReportIds.includes(`today_card_${selectedReport.id}`);
           setReport(selectedReport);
-          setPaidPlan(isUnlocked ? "allinone" : null);
+          setPaidPlan(isFullUnlocked ? "allinone" : null);
+          setResultInitialTab(isTodayCardOnly ? "card" : undefined);
           setKeeperPhone(selectedPhone ?? "");
           setPhase("result");
           window.scrollTo({ top: 0, behavior: "smooth" });

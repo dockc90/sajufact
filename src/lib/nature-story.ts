@@ -57,6 +57,11 @@ export interface NatureStoryProfile {
   balanceStory: string;
   cardStorySub: string;
   cardDeepStory: string;
+  cardDesireSummary: string;
+  desireWealth: string;
+  desireHealth: string;
+  desireLove: string;
+  desireCarry: string;
   elementRoleNotes: Record<ElementKey, string>;
   carryAdviceOneLine: string;
   carryAdviceLong: string;
@@ -395,6 +400,31 @@ export function buildNatureStory(report: SajuReport): NatureStoryProfile {
   const cardStorySub = `${domEl.nameKo}(${domPct}%)이 강한 '${stem.shortName}' 사주예요. ${balanceStory}`;
   const cardDeepStory = `${stem.strengthNote} ${balanceStory} 평소 ${weakEl.luckyColorShort} 계열의 ${weakEl.carryItemsShort}(숫자 ${weakEl.luckyNumbers})을 가까이 두면 흐름이 한결 부드럽고 단단하게 풀려요.`;
 
+  // 사주 카드 4대 욕구(재물·건강·연애/귀인·개운처방) 요약 추출
+  const bestMonthShort =
+    report.windfallTiming.bestMonth.match(/\d{4}년\s*\d+월|\d+월/)?.[0] ?? "상승 구간";
+  const moneyRouteShort =
+    report.windfallTiming.moneyRoute.split("·")[0].trim() || "핵심 강점 수익화";
+  const desireWealth = `${bestMonthShort} 피크 · ${moneyRouteShort}`;
+
+  const rawOrgans = report.healthReport.vulnerableOrgans
+    .replace(/\(보완 필요:[^)]*\)/g, "")
+    .trim();
+  const organsPair = rawOrgans
+    .split("·")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("·");
+  const desireHealth = `${organsPair || "순환·컨디션"} 관리 · ${weakEl.nameKo} 충전`;
+
+  const loveTimingShort =
+    report.loveReport?.goldenTiming.match(/\d+월(?:\s*[과와,]\s*\d+월)?/)?.[0] ??
+    "올해 인연운";
+  const desireLove = `${loveTimingShort} 도화 · ${weakEl.shortKo} 보완 귀인`;
+  const desireCarry = `${weakEl.luckyColorShort} · #${weakEl.luckyNumbers} · ${weakEl.carryItemsShort}`;
+  const cardDesireSummary = `${domEl.nameKo}(${domPct}%) 강세를 돈·건강·인연으로 풀어내려면 비어 있는 ${weakEl.nameKo}(${weakPct}%)을 채우는 게 핵심이에요.`;
+
   const elementRoleNotes = {} as Record<ElementKey, string>;
   for (const el of report.elements) {
     const domain = ELEMENT_LIFE_DOMAIN[el.key];
@@ -441,6 +471,11 @@ export function buildNatureStory(report: SajuReport): NatureStoryProfile {
     balanceStory,
     cardStorySub,
     cardDeepStory,
+    cardDesireSummary,
+    desireWealth,
+    desireHealth,
+    desireLove,
+    desireCarry,
     elementRoleNotes,
     carryAdviceOneLine,
     carryAdviceLong,

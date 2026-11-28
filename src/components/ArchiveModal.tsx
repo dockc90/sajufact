@@ -86,6 +86,7 @@ interface ArchiveModalProps {
   onClose: () => void;
   onSelectReport: (report: SajuReport, paidPlan: PaymentPlan | null, keeperPhone?: string) => void;
   currentReportId?: string;
+  unlockedReportIds?: string[];
 }
 
 export function ArchiveModal({
@@ -93,6 +94,7 @@ export function ArchiveModal({
   onClose,
   onSelectReport,
   currentReportId,
+  unlockedReportIds = [],
 }: ArchiveModalProps) {
   const [localItems, setLocalItems] = useState<SavedReportRecord[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -101,6 +103,7 @@ export function ArchiveModal({
   const [hasSearched, setHasSearched] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [selectedUserFilter, setSelectedUserFilter] = useState<string>("all");
+  const [archiveScope, setArchiveScope] = useState<"paid" | "all">("paid");
 
   useEffect(() => {
     if (!open) return;
@@ -109,14 +112,29 @@ export function ArchiveModal({
     });
   }, [open]);
 
+  const isFullPaid = (item: SavedReportRecord): boolean => {
+    if (unlockedReportIds.includes(item.report.id)) return true;
+    if (unlockedReportIds.includes(`unlock_today_${item.report.id}`)) return true;
+    return false;
+  };
+
+  const isTodayCardPaid = (item: SavedReportRecord): boolean =>
+    unlockedReportIds.includes(`today_card_${item.report.id}`);
+
+  const isAnyPaid = (item: SavedReportRecord): boolean =>
+    isFullPaid(item) || isTodayCardPaid(item);
+
+  const paidItems = localItems.filter(isAnyPaid);
+  const scopedItems = archiveScope === "paid" ? paidItems : localItems;
+
   const userNames = Array.from(
-    new Set(localItems.map((item) => item.report.input.name || "익명"))
+    new Set(scopedItems.map((item) => item.report.input.name || "익명"))
   );
 
   const filteredLocalItems =
     selectedUserFilter === "all"
-      ? localItems
-      : localItems.filter(
+      ? scopedItems
+      : scopedItems.filter(
           (item) => (item.report.input.name || "익명") === selectedUserFilter
         );
 
@@ -168,24 +186,24 @@ export function ArchiveModal({
     setLocalItems(loadLocalArchive());
   };
 
-  const getPlanBadge = (plan: PaymentPlan | null) => {
-    if (plan === "allinone") {
+  const getItemBadge = (item: SavedReportRecord, isCloud = false) => {
+    if (isFullPaid(item) || (isCloud && item.paidPlan)) {
       return (
-        <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-          올인원 해제
+        <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap">
+          🥕 정밀 리포트 소장
         </span>
       );
     }
-    if (plan === "single") {
+    if (isTodayCardPaid(item)) {
       return (
-        <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
-          단건 리포트 해제
+        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 whitespace-nowrap">
+          ☀️ 행운카드 소장
         </span>
       );
     }
     return (
-      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-        무료 미리보기
+      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 whitespace-nowrap">
+        무료 일진·미리보기
       </span>
     );
   };
@@ -216,10 +234,10 @@ export function ArchiveModal({
                 </div>
                 <div>
                   <h3 className="text-lg font-extrabold text-slate-900">
-                    내 사주 평생 보관함
+                    내 사주 유료 보관함
                   </h3>
                   <p className="text-xs text-slate-500">
-                    결과 URL 복사 또는 이름·번호로 언제든 다시 열기
+                    당근으로 열람한 정밀 리포트와 카드를 보관하고 언제든 다시 불러오세요
                   </p>
                 </div>
               </div>
@@ -314,7 +332,7 @@ export function ArchiveModal({
                                   {item.report.input.birthDate}
                                 </span>
                               </div>
-                              {getPlanBadge(item.paidPlan)}
+                                {getItemBadge(item, true)}
                             </div>
                             <p className="line-clamp-2 break-keep leading-snug text-xs font-semibold text-slate-700">
                               [{getMenuLabel(item.report.input.menu)}]{" "}
@@ -328,12 +346,37 @@ export function ArchiveModal({
                 </div>
               )}
 
-              {/* 사용자별 필터 칩 */}
+              {/* 유료 / 전체 보관함 전환 탭 + 사용자별 필터 칩 */}
               <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-700">
-                    📱 이 기기에 자동 보관된 리포트 ({localItems.length})
-                  </span>
+                <div className="mb-2.5 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setArchiveScope("paid");
+                      setSelectedUserFilter("all");
+                    }}
+                    className={`rounded-lg py-1.5 text-xs font-extrabold transition ${
+                      archiveScope === "paid"
+                        ? "bg-slate-900 text-amber-200 shadow-xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    🥕 유료 보관함 ({paidItems.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setArchiveScope("all");
+                      setSelectedUserFilter("all");
+                    }}
+                    className={`rounded-lg py-1.5 text-xs font-extrabold transition ${
+                      archiveScope === "all"
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    📱 전체 기록 ({localItems.length})
+                  </button>
                 </div>
 
                 {userNames.length > 1 && (
@@ -347,7 +390,7 @@ export function ArchiveModal({
                           : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                       }`}
                     >
-                      전체 ({localItems.length})
+                      전체 ({scopedItems.length})
                     </button>
                     {userNames.map((uname) => (
                       <button
@@ -367,14 +410,27 @@ export function ArchiveModal({
                 )}
 
                 {filteredLocalItems.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center">
-                    <Sparkles className="mx-auto mb-2 h-5 w-5 text-slate-400" />
+                  <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center space-y-2">
+                    <Sparkles className="mx-auto h-5 w-5 text-slate-400" />
                     <p className="text-xs font-semibold text-slate-600">
-                      아직 이 기기에 저장된 사주 결과가 없습니다.
+                      {archiveScope === "paid"
+                        ? "아직 당근으로 잠금 해제한 유료 리포트·카드가 없습니다."
+                        : "아직 이 기기에 저장된 사주 결과가 없습니다."}
                     </p>
-                    <p className="mt-1 text-[11px] text-slate-400">
-                      사주를 1회만 분석해도 이곳과 전용 URL에 자동 보관됩니다.
+                    <p className="text-[11px] text-slate-400 break-keep">
+                      {archiveScope === "paid"
+                        ? "당근을 사용해 정밀 사주, 오늘의 행운카드, 사주 카드를 열면 이곳에 자동 소장돼 언제든 다시 불러올 수 있어요."
+                        : "사주를 1회만 분석해도 이곳과 전용 URL에 자동 보관됩니다."}
                     </p>
+                    {archiveScope === "paid" && localItems.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setArchiveScope("all")}
+                        className="mt-1 inline-flex items-center rounded-full bg-white border border-slate-200 px-3 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                      >
+                        전체 기록 {localItems.length}건 보기 →
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-2.5">
@@ -416,7 +472,7 @@ export function ArchiveModal({
                                 </span>
                               )}
                             </div>
-                            {getPlanBadge(item.paidPlan)}
+                            {getItemBadge(item)}
                           </div>
 
                           <p className="mb-2 line-clamp-2 break-keep leading-snug text-xs font-semibold text-slate-700">

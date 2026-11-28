@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Activity,
@@ -59,11 +59,14 @@ import {
 interface ResultViewProps {
   initialReport: SajuReport;
   initialPaidPlan?: PaymentPlan | null;
+  initialTodayCardUnlocked?: boolean;
+  initialTab?: MainTab;
   initialPhone?: string;
   isInvitedFriendMode?: boolean;
   walletCoins?: number;
   freeChatTickets?: number;
   onUnlockWithCoins?: (reportId: string, coinCost: number) => boolean;
+  onTodayCardUnlocked?: (reportId: string) => void;
   onOpenChargeModal?: () => void;
   onOpenChat?: (contextText?: string) => void;
   onPaidPlanChange?: (plan: PaymentPlan, phone?: string) => void;
@@ -87,11 +90,14 @@ type DeepSubTab =
 export function ResultView({
   initialReport,
   initialPaidPlan = null,
+  initialTodayCardUnlocked = false,
+  initialTab,
   initialPhone = "",
   isInvitedFriendMode = false,
   walletCoins = 1,
   freeChatTickets = 1,
   onUnlockWithCoins,
+  onTodayCardUnlocked,
   onOpenChargeModal,
   onOpenChat,
   onPaidPlanChange,
@@ -100,9 +106,25 @@ export function ResultView({
 }: ResultViewProps) {
   const [report, setReport] = useState<SajuReport>(initialReport);
   const [paidPlan, setPaidPlan] = useState<PaymentPlan | null>(initialPaidPlan);
+  const [todayCardUnlocked, setTodayCardUnlocked] = useState<boolean>(
+    Boolean(initialPaidPlan || initialTodayCardUnlocked)
+  );
   const [keeperPhone, setKeeperPhone] = useState<string>(initialPhone);
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [modalInitialPlan, setModalInitialPlan] = useState<PaymentPlan>("allinone");
+
+  useEffect(() => {
+    setPaidPlan(initialPaidPlan);
+    if (initialPaidPlan) {
+      setTodayCardUnlocked(true);
+    }
+  }, [initialPaidPlan]);
+
+  useEffect(() => {
+    if (initialTodayCardUnlocked) {
+      setTodayCardUnlocked(true);
+    }
+  }, [initialTodayCardUnlocked]);
 
   const getInitialSubTab = (): DeepSubTab => {
     switch (initialReport.input.menu) {
@@ -126,7 +148,7 @@ export function ResultView({
   };
 
   const [activeTab, setActiveTab] = useState<MainTab>(
-    initialReport.input.menu === "today" ? "today" : "deep"
+    initialTab ?? (initialReport.input.menu === "today" ? "today" : "deep")
   );
   const [deepSubTab, setDeepSubTab] = useState<DeepSubTab>(getInitialSubTab);
   const [selectedMonth, setSelectedMonth] = useState<number>(4);
@@ -162,6 +184,22 @@ export function ResultView({
     setPayModalOpen(true);
   };
 
+  const handleUnlockTodayCard = () => {
+    if (!onUnlockWithCoins) {
+      openPayModal("single");
+      return;
+    }
+    const unlocked = onUnlockWithCoins(`today_card_${report.id}`, 1);
+    if (!unlocked) {
+      onOpenChargeModal?.();
+      return;
+    }
+    setTodayCardUnlocked(true);
+    onTodayCardUnlocked?.(report.id);
+    upsertLocalArchive(report, paidPlan, keeperPhone || undefined);
+    showToast("🥕 당근 1개로 오늘의 행운카드가 열렸습니다! (보관함 자동 저장)");
+  };
+
   const handleUnlockByCoins = () => {
     if (!onUnlockWithCoins) {
       openPayModal("allinone");
@@ -176,6 +214,7 @@ export function ResultView({
       return;
     }
     setPaidPlan("allinone");
+    setTodayCardUnlocked(true);
     onPaidPlanChange?.("allinone", keeperPhone || undefined);
     upsertLocalArchive(report, "allinone", keeperPhone || undefined);
     void fetch("/api/reports", {
@@ -500,7 +539,14 @@ export function ResultView({
                 { id: "deep", label: paidPlan ? "🎯 핵심 풀이" : "🔒 핵심 풀이" },
                 { id: "today", label: "☀️ 오늘 일진" },
                 { id: "core", label: paidPlan ? "🧭 사주·오행" : "🔒 사주·오행" },
-                { id: "card", label: paidPlan ? "✨ 사주 카드" : "☀️ 행운카드" },
+                {
+                  id: "card",
+                  label: paidPlan
+                    ? "✨ 사주 카드"
+                    : todayCardUnlocked
+                    ? "☀️ 행운카드"
+                    : "🔒 카드",
+                },
               ] as const
             ).map((tab) => {
               const active = activeTab === tab.id;
@@ -1903,9 +1949,11 @@ export function ResultView({
               <ShareCardStudio
                 report={report}
                 liveToday={liveToday}
+                isTodayCardLocked={!paidPlan && !todayCardUnlocked}
                 isSajuCardLocked={!paidPlan}
                 walletCoins={walletCoins}
                 coinCost={coinCost}
+                onUnlockTodayCard={handleUnlockTodayCard}
                 onUnlockSajuCard={handleUnlockByCoins}
               />
             </div>
@@ -1918,9 +1966,11 @@ export function ResultView({
             <ShareCardStudio
               report={report}
               liveToday={liveToday}
+              isTodayCardLocked={!paidPlan && !todayCardUnlocked}
               isSajuCardLocked={!paidPlan}
               walletCoins={walletCoins}
               coinCost={coinCost}
+              onUnlockTodayCard={handleUnlockTodayCard}
               onUnlockSajuCard={handleUnlockByCoins}
             />
           </div>

@@ -10,9 +10,11 @@ import type { ElementKey, SajuReport, TodayFortuneReport } from "@/lib/saju-type
 interface ShareCardStudioProps {
   report: SajuReport;
   liveToday?: TodayFortuneReport;
+  isTodayCardLocked?: boolean;
   isSajuCardLocked?: boolean;
   walletCoins?: number;
   coinCost?: number;
+  onUnlockTodayCard?: () => void;
   onUnlockSajuCard?: () => void;
 }
 
@@ -106,9 +108,11 @@ const ELEMENT_CHIP_STYLES: Record<ElementKey, string> = {
 export function ShareCardStudio({
   report,
   liveToday,
+  isTodayCardLocked = false,
   isSajuCardLocked = false,
   walletCoins = 0,
   coinCost = 1,
+  onUnlockTodayCard,
   onUnlockSajuCard,
 }: ShareCardStudioProps) {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -213,13 +217,14 @@ export function ShareCardStudio({
         <button
           type="button"
           onClick={() => setCardKind("today")}
-          className={`py-2 rounded-xl text-xs font-extrabold transition ${
+          className={`py-2 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 ${
             cardKind === "today"
               ? "bg-gradient-to-r from-[#5b469c] to-[#d96b8a] text-white shadow-sm"
               : "text-slate-600 hover:text-slate-900"
           }`}
         >
-          ☀️ 오늘의 행운카드
+          <span>☀️ 오늘의 행운카드</span>
+          {isTodayCardLocked && <Lock className="w-3 h-3 opacity-80" />}
         </button>
         <button
           type="button"
@@ -263,6 +268,40 @@ export function ShareCardStudio({
 
       {/* 카드 프리뷰 / PNG 저장 캡처 영역 */}
       {cardKind === "today" ? (
+        isTodayCardLocked ? (
+          <div className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fef3c7] via-[#fff5eb] to-[#f3e8ff] text-[#2b2242] shadow-lg">
+            <div className="relative h-56 overflow-hidden">
+              <img
+                src={todayTierTheme.image}
+                alt={`오늘의 행운카드 ${todayStory.scoreTier} 티어`}
+                className="w-full h-full object-cover blur-[2.5px] scale-105 opacity-90"
+              />
+              <div className="absolute inset-0 bg-gradient-to-b from-amber-950/25 via-violet-950/35 to-[#fff8fc]/90 flex flex-col items-center justify-center p-4 text-center">
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-[10.5px] font-extrabold text-amber-800 mb-1.5 shadow">
+                  <Lock className="w-3 h-3" />
+                  오늘의 행운카드 잠금됨 · 🥕 당근 1개
+                </span>
+                <p className="font-serif text-sm font-black text-white drop-shadow">
+                  🍀 {todayStory.todayDateShort} · 행운지수 {todayStory.score}점 ({todayStory.scoreTier})
+                </p>
+              </div>
+            </div>
+            <div className="p-3.5 bg-white/92 backdrop-blur-sm border-t border-white text-center space-y-2.5">
+              <p className="text-xs text-slate-600 font-semibold break-keep">
+                ☀️ 오늘 오행 스토리 · ✅ 체크/⚠️ 주의 · ⏰ 행운 시간·방위가 담긴 {ratio} 달토 카드 PNG 소장
+              </p>
+              <button
+                type="button"
+                onClick={onUnlockTodayCard}
+                className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white text-xs font-extrabold hover:brightness-105 transition shadow"
+              >
+                {walletCoins >= 1
+                  ? `🥕 당근 1개로 오늘의 행운카드 열기 (보유 ${walletCoins}개)`
+                  : "🥕 당근 충전하고 오늘의 행운카드 열기"}
+              </button>
+            </div>
+          </div>
+        ) : (
         <>
           <div className="flex justify-center">
             <div
@@ -397,6 +436,7 @@ export function ShareCardStudio({
             </button>
           </div>
         </>
+        )
       ) : isSajuCardLocked ? (
         <div className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fce7f3] via-[#fff2ea] to-[#f4ecff] text-[#2b2242] shadow-lg">
           <div className="relative h-56 overflow-hidden">
@@ -417,7 +457,7 @@ export function ShareCardStudio({
           </div>
           <div className="p-3.5 bg-white/90 backdrop-blur-sm border-t border-white text-center space-y-2.5">
             <p className="text-xs text-slate-600 font-semibold break-keep">
-              👑 SSR · 💎 SR · 🎀 S · 🌙 A 티어별 사주 카드 (오행 지수 포함 · {ratio} PNG 저장)
+              💰 재물·돈 · 🩺 건강·체질 · 💘 연애·귀인 · 🍀 개운 &amp; 오행 지수 포함 ({ratio} PNG 저장)
             </p>
             <button
               type="button"
@@ -463,7 +503,7 @@ export function ShareCardStudio({
                 />
               </div>
 
-              {/* 2) 하단 사주 물상 심층 문구 & 오행 지수 패널 */}
+              {/* 2) 하단 4대 인간 욕구(재물·건강·연애·개운) & 오행 지수 패널 */}
               <div
                 className={`shrink-0 ${
                   ratio === "9:16" ? "px-3.5 py-2 space-y-1.5" : "px-3 py-1.5 space-y-1"
@@ -471,70 +511,102 @@ export function ShareCardStudio({
               >
                 {/* 이름 + 일주 + 주된 기운 */}
                 <div className="flex items-center justify-between gap-2">
-                  <span className={`text-[10.5px] font-extrabold ${tierTheme.accentText}`}>
+                  <span className={`text-[10px] font-extrabold ${tierTheme.accentText}`}>
                     {report.input.name} · {dayPillar.hangul}({dayPillar.hanja})일주
                   </span>
-                  <span className="text-[9.5px] font-bold text-slate-600 whitespace-nowrap">
+                  <span className="text-[9px] font-bold text-slate-600 whitespace-nowrap">
                     {nature.dominantSummary}
                   </span>
                 </div>
 
-                {/* 자연 물상 핵심 문구 + 깊은 본질·균형·개운 설명 */}
+                {/* 본질 타이틀 + 핵심 욕구 요약 */}
                 <div
                   className={`rounded-2xl bg-white/92 border border-white text-center shadow-2xs ${
-                    ratio === "9:16" ? "px-3 py-2" : "px-2.5 py-1.5"
+                    ratio === "9:16" ? "px-3 py-1.5" : "px-2.5 py-1"
                   }`}
                 >
                   <h4
                     className={`font-serif font-black leading-snug break-keep text-balance text-[#2b2242] ${
-                      ratio === "9:16" ? "text-[12px]" : "text-[10.5px]"
+                      ratio === "9:16" ? "text-[11.5px]" : "text-[10px]"
                     }`}
                   >
                     “{nature.cardHeadline}”
                   </h4>
                   <p
-                    className={`text-slate-700 font-medium break-keep mt-1 ${
+                    className={`text-slate-700 font-medium break-keep mt-0.5 ${
                       ratio === "9:16"
-                        ? "text-[9px] leading-[1.38]"
-                        : "text-[7.75px] leading-[1.3]"
+                        ? "text-[8.5px] leading-[1.34]"
+                        : "text-[7.25px] leading-[1.24]"
                     }`}
                   >
-                    {nature.cardDeepStory}
+                    {nature.cardDesireSummary}
                   </p>
                 </div>
 
-                {/* 부족한 기운 보완 컬러·숫자 & 추천 사물 2칸 */}
-                <div className="grid grid-cols-2 gap-1.5 text-left">
+                {/* 4대 인간 욕구 그리드: 💰 재물·돈 / 🩺 건강·체질 / 💘 연애·귀인 / 🍀 개운 처방 */}
+                <div className="grid grid-cols-2 gap-1 text-left">
                   <div
-                    className={`rounded-xl px-2.5 bg-[#fff7ef] border border-orange-200/60 ${
+                    className={`rounded-xl px-2 bg-[#fff9eb] border border-amber-200/75 ${
                       ratio === "9:16" ? "py-1.5" : "py-1"
                     }`}
                   >
-                    <span className="text-[8px] font-bold text-orange-600 block">
-                      {nature.missingEmoji} 부족한 {nature.missingShortKo} 보완
+                    <span className="text-[7.5px] font-extrabold text-amber-700 block">
+                      💰 재물·돈
                     </span>
                     <span
-                      className={`font-extrabold text-slate-900 leading-snug break-keep block ${
-                        ratio === "9:16" ? "text-[9.5px]" : "text-[8.5px]"
+                      className={`font-bold text-slate-900 leading-tight break-keep block ${
+                        ratio === "9:16" ? "text-[8.5px]" : "text-[7.5px]"
                       }`}
                     >
-                      {nature.missingColorShort} · 숫자 {nature.missingNumbers}
+                      {nature.desireWealth}
                     </span>
                   </div>
                   <div
-                    className={`rounded-xl px-2.5 bg-[#f5f3ff] border border-violet-200/60 ${
+                    className={`rounded-xl px-2 bg-[#eefbf5] border border-emerald-200/75 ${
                       ratio === "9:16" ? "py-1.5" : "py-1"
                     }`}
                   >
-                    <span className="text-[8px] font-bold text-violet-700 block">
-                      🎒 지닐 행운 사물
+                    <span className="text-[7.5px] font-extrabold text-emerald-700 block">
+                      🩺 건강·체질
                     </span>
                     <span
-                      className={`font-extrabold text-slate-900 leading-snug break-keep block ${
-                        ratio === "9:16" ? "text-[9.5px]" : "text-[8.5px]"
+                      className={`font-bold text-slate-900 leading-tight break-keep block ${
+                        ratio === "9:16" ? "text-[8.5px]" : "text-[7.5px]"
                       }`}
                     >
-                      {nature.missingCarryShort}
+                      {nature.desireHealth}
+                    </span>
+                  </div>
+                  <div
+                    className={`rounded-xl px-2 bg-[#fff3f7] border border-pink-200/75 ${
+                      ratio === "9:16" ? "py-1.5" : "py-1"
+                    }`}
+                  >
+                    <span className="text-[7.5px] font-extrabold text-rose-700 block">
+                      💘 연애·귀인
+                    </span>
+                    <span
+                      className={`font-bold text-slate-900 leading-tight break-keep block ${
+                        ratio === "9:16" ? "text-[8.5px]" : "text-[7.5px]"
+                      }`}
+                    >
+                      {nature.desireLove}
+                    </span>
+                  </div>
+                  <div
+                    className={`rounded-xl px-2 bg-[#f5f3ff] border border-violet-200/75 ${
+                      ratio === "9:16" ? "py-1.5" : "py-1"
+                    }`}
+                  >
+                    <span className="text-[7.5px] font-extrabold text-violet-700 block">
+                      🍀 개운 처방
+                    </span>
+                    <span
+                      className={`font-bold text-slate-900 leading-tight break-keep block ${
+                        ratio === "9:16" ? "text-[8.5px]" : "text-[7.5px]"
+                      }`}
+                    >
+                      {nature.desireCarry}
                     </span>
                   </div>
                 </div>
@@ -548,10 +620,10 @@ export function ShareCardStudio({
                         ratio === "9:16" ? "py-1" : "py-0.5"
                       } ${ELEMENT_CHIP_STYLES[el.key]}`}
                     >
-                      <span className="block text-[8px] font-bold leading-tight">
+                      <span className="block text-[7.5px] font-bold leading-tight">
                         {el.nameKo}({el.hanja})
                       </span>
-                      <span className="block text-[9.5px] font-black leading-tight">
+                      <span className="block text-[9px] font-black leading-tight">
                         {el.percentage}%
                       </span>
                     </div>
@@ -559,12 +631,12 @@ export function ShareCardStudio({
                 </div>
 
                 {/* 하단 워터마크 */}
-                <div className="flex items-center justify-between gap-2 pt-0.5 text-[9.5px] text-[#55447a]">
+                <div className="flex items-center justify-between gap-2 pt-0.5 text-[9px] text-[#55447a]">
                   <span className="flex items-center gap-1 font-bold break-keep leading-tight">
                     <Sparkles className="w-2.5 h-2.5 text-orange-500 shrink-0" />
-                    {report.hashtags.slice(0, 2).join(" ")}
+                    #재물·건강·연애 #{nature.stemShortName}
                   </span>
-                  <span className="font-serif text-[11px] font-black tracking-[0.12em] shrink-0">
+                  <span className="font-serif text-[10.5px] font-black tracking-[0.12em] shrink-0">
                     🐇 daltosaju.com
                   </span>
                 </div>
