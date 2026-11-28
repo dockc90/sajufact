@@ -25,6 +25,14 @@ import type {
   WalletProfile,
 } from "@/lib/saju-types";
 
+export interface ChatConsumptionReceipt {
+  kind: "followup" | "ticket" | "coin";
+  label: string;
+  prevCoins: number;
+  prevTickets: number;
+  prevFollowUps: number;
+}
+
 interface SajuChatDrawerProps {
   open: boolean;
   walletId: string;
@@ -34,7 +42,8 @@ interface SajuChatDrawerProps {
   followUpCredits?: number;
   initialContext?: string;
   onClose: () => void;
-  onConsumeForChat: () => boolean;
+  onConsumeForChat: () => ChatConsumptionReceipt | null;
+  onRefundForChat?: (receipt: ChatConsumptionReceipt) => void;
   onOpenChargeModal: () => void;
 }
 
@@ -111,6 +120,7 @@ export function SajuChatDrawer({
   initialContext,
   onClose,
   onConsumeForChat,
+  onRefundForChat,
   onOpenChargeModal,
 }: SajuChatDrawerProps) {
   const [step, setStep] = useState<ChatStep>("select-model");
@@ -119,7 +129,11 @@ export function SajuChatDrawer({
   const [selectedCategoryId, setSelectedCategoryId] =
     useState<string>("overall");
   const [selectedSubTopics, setSelectedSubTopics] = useState<string[]>([]);
+  const [intakeAnswers, setIntakeAnswers] = useState<Record<string, string>>(
+    {}
+  );
   const [customDetail, setCustomDetail] = useState("");
+  const [refundNotice, setRefundNotice] = useState<string | null>(null);
   const [personaHistoryMap, setPersonaHistoryMap] = useState<
     Partial<Record<ChatPersonaId, boolean>>
   >({});
@@ -160,6 +174,8 @@ export function SajuChatDrawer({
       setCountdownLabel(getNext23KstCountdown());
       setStep("select-model");
       setSelectedSubTopics([]);
+      setIntakeAnswers({});
+      setRefundNotice(null);
       setCustomDetail(initialContext ? initialContext : "");
       setInput("");
       setPendingExchange(null);
@@ -220,7 +236,7 @@ export function SajuChatDrawer({
       if (prev.includes(sub)) {
         return prev.filter((item) => item !== sub);
       }
-      if (prev.length >= 2) {
+      if (prev.length >= 3) {
         return [...prev.slice(1), sub];
       }
       return [...prev, sub];
@@ -254,8 +270,8 @@ export function SajuChatDrawer({
       return;
     }
 
-    const ok = onConsumeForChat();
-    if (!ok) {
+    const receipt = onConsumeForChat();
+    if (!receipt) {
       onOpenChargeModal();
       return;
     }
@@ -269,6 +285,7 @@ export function SajuChatDrawer({
     setMessages(nextHistory);
     persistMessages(targetPersonaId, nextHistory);
     if (!textToSend) setInput("");
+    setRefundNotice(null);
     setIsSending(true);
 
     try {
@@ -288,25 +305,31 @@ export function SajuChatDrawer({
           topicDetail: overrides?.topicDetail ?? selectedSubTopics.join(", "),
         }),
       });
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => ({}))) as {
         reply?: string;
         suggestions?: string[];
         error?: string;
       };
+      if (!res.ok || !data.reply) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
       const assistantMsg = createChatMessage(
         "assistant",
-        data.reply ||
-          data.error ||
-          "잠시 기운을 읽는 데 시간이 걸렸어요. 다시 한 번 질문해 주세요!",
+        data.reply,
         data.suggestions ?? targetPersona.defaultSuggestions
       );
       const updated = [...nextHistory, assistantMsg];
       setMessages(updated);
       persistMessages(targetPersonaId, updated);
     } catch {
+      onRefundForChat?.(receipt);
+      setRefundNotice(
+        `🔄 오류로 차감된 ${receipt.label}을(를) 즉시 돌려드렸어요!`
+      );
+      setTimeout(() => setRefundNotice(null), 5000);
       const errMsg = createChatMessage(
         "assistant",
-        "네트워크 연결이 잠깐 흔들렸어요. 다시 질문 버튼을 눌러주세요!"
+        `네트워크 연결이 잠깐 흔들렸어요. 차감된 **${receipt.label}**은(는) 다시 돌려드렸으니 걱정 마시고 잠시 후 다시 질문 버튼을 눌러주세요! 🐇`
       );
       const updated = [...nextHistory, errMsg];
       setMessages(updated);
@@ -321,13 +344,24 @@ export function SajuChatDrawer({
       selectedSubTopics.length > 0
         ? `세부 고민은 [${selectedSubTopics.join(", ")}]이에요.`
         : "";
+    const intakeLines = activeCategory.intakeQuestions
+      .map((q) => {
+        const ans = intakeAnswers[q.id];
+        return ans ? `${q.question} → ${ans}` : "";
+      })
+      .filter(Boolean);
+    const intakePart =
+      intakeLines.length > 0
+        ? `사전 체크 답변: ${intakeLines.join(" / ")}.`
+        : "";
     const detailPart = customDetail.trim();
     const promptLines = [
       `[${activeCategory.emoji} ${activeCategory.label}]`,
       subPart,
+      intakePart,
       detailPart
-        ? `내 상황: ${detailPart}`
-        : `${activeCategory.label} 전반에 대해 내 사주 원국과 2027년 흐름 기준으로 자세히 풀어주세요.`,
+        ? `추가 상황: ${detailPart}`
+        : `${activeCategory.label}에 대해 위 내 상황과 2027년 흐름 기준으로 구체적으로 풀어주세요.`,
     ]
       .filter(Boolean)
       .join(" ");
@@ -354,7 +388,11 @@ export function SajuChatDrawer({
     void handleSend(promptLines, {
       personaId: selectedPersonaId,
       topicCategory: activeCategory.label,
-      topicDetail: [selectedSubTopics.join(", "), detailPart]
+      topicDetail: [
+        selectedSubTopics.join(", "),
+        intakeLines.join(" | "),
+        detailPart,
+      ]
         .filter(Boolean)
         .join(" / "),
       baseMessages: startingHistory,
@@ -474,6 +512,12 @@ export function SajuChatDrawer({
             꼬리질문 3개
           </span>
         </div>
+
+        {refundNotice && (
+          <div className="bg-emerald-50 border-b border-emerald-200 px-4 py-2 text-[11.5px] font-extrabold text-emerald-800 text-center break-keep shrink-0">
+            {refundNotice}
+          </div>
+        )}
 
         {/* STEP 1: 수다 상담사 모델 선택 */}
         {step === "select-model" && (
@@ -612,6 +656,7 @@ export function SajuChatDrawer({
                       onClick={() => {
                         setSelectedCategoryId(cat.id);
                         setSelectedSubTopics([]);
+                        setIntakeAnswers({});
                       }}
                       className={`rounded-2xl p-2.5 border text-left transition space-y-0.5 ${
                         active
@@ -641,7 +686,7 @@ export function SajuChatDrawer({
             <div className="space-y-2">
               <span className="text-xs font-black text-slate-900 block">
                 2. 세부 고민을 골라보세요{" "}
-                <span className="font-bold text-slate-400">(최대 2개 · 선택)</span>
+                <span className="font-bold text-slate-400">(최대 3개 · 선택)</span>
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {activeCategory.subTopics.map((sub) => {
@@ -664,13 +709,61 @@ export function SajuChatDrawer({
               </div>
             </div>
 
-            {/* C. 세부 상황 직접 입력 */}
+            {/* C. 상황 구체화 사전 질문 (4문항) */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-slate-900">
+                  3. 달토가 정확히 짚어드리도록 아래 질문에 답해주세요
+                </span>
+                <span className="text-[10px] font-bold text-rose-600 shrink-0">
+                  {Object.keys(intakeAnswers).length}/{activeCategory.intakeQuestions.length} 체크
+                </span>
+              </div>
+              <div className="space-y-2">
+                {activeCategory.intakeQuestions.map((q, qIdx) => (
+                  <div
+                    key={q.id}
+                    className="rounded-2xl bg-white/95 border border-violet-100/90 p-3 space-y-2 shadow-2xs"
+                  >
+                    <p className="text-[11.5px] font-extrabold text-slate-900 break-keep">
+                      Q{qIdx + 1}. {q.question}
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {q.options.map((opt) => {
+                        const selected = intakeAnswers[q.id] === opt;
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() =>
+                              setIntakeAnswers((prev) => ({
+                                ...prev,
+                                [q.id]: prev[q.id] === opt ? "" : opt,
+                              }))
+                            }
+                            className={`rounded-xl px-2.5 py-1.5 text-[10.5px] font-bold border text-left transition break-keep ${
+                              selected
+                                ? "bg-violet-600 text-white border-transparent shadow-xs"
+                                : "bg-[#fdf9ff] text-slate-700 border-violet-100 hover:border-violet-300"
+                            }`}
+                          >
+                            {selected ? `✓ ${opt}` : opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* D. 세부 상황 직접 입력 */}
             <div className="space-y-1.5">
               <label
                 htmlFor="saju-chat-custom-detail"
                 className="text-xs font-black text-slate-900 block"
               >
-                3. 내 상황을 직접 적어주시면 더 정확해요{" "}
+                4. 추가로 전하고 싶은 상황이나 상대방 이야기를 적어주세요{" "}
                 <span className="font-bold text-slate-400">(선택)</span>
               </label>
               <textarea

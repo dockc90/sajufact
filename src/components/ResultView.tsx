@@ -77,6 +77,7 @@ type DeepSubTab =
   | "temperament"
   | "health"
   | "flow"
+  | "talisman"
   | "compat"
   | "daeun"
   | "yeonun"
@@ -379,15 +380,33 @@ export function ResultView({
               </div>
             </div>
 
-            <div className="rounded-2xl bg-white/85 border border-violet-100/90 px-3.5 py-2.5 text-left flex items-center justify-between gap-2 flex-wrap">
-              <div className="text-[11px] text-slate-700 font-semibold leading-snug break-keep">
-                <span className="font-extrabold text-[#4c3787]">
-                  {nature.missingEmoji} 부족한 {nature.missingShortKo} 보완:
-                </span>{" "}
-                {nature.missingColorShort} · 숫자 {nature.missingNumbers} ·{" "}
-                <strong className="text-slate-900">{nature.missingCarryShort}</strong>
+            {paidPlan ? (
+              <div className="rounded-2xl bg-white/85 border border-violet-100/90 px-3.5 py-2.5 text-left flex items-center justify-between gap-2 flex-wrap">
+                <div className="text-[11px] text-slate-700 font-semibold leading-snug break-keep">
+                  <span className="font-extrabold text-[#4c3787]">
+                    {nature.missingEmoji} 부족한 {nature.missingShortKo} 보완:
+                  </span>{" "}
+                  {nature.missingColorShort} · 숫자 {nature.missingNumbers} ·{" "}
+                  <strong className="text-slate-900">{nature.missingCarryShort}</strong>
+                </div>
               </div>
-            </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handleUnlockByCoins}
+                className="w-full rounded-2xl bg-violet-50/90 hover:bg-violet-100/80 border border-violet-200/80 px-3.5 py-2.5 text-left flex items-center justify-between gap-2 transition"
+              >
+                <span className="text-[11px] font-bold text-[#4c3787] flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                  <span>
+                    내 오행 물상 &amp; 부족한 기운 보완 처방 (당근 {coinCost}개로 해제)
+                  </span>
+                </span>
+                <span className="text-[10.5px] font-black text-orange-600 shrink-0">
+                  열기 →
+                </span>
+              </button>
+            )}
 
             {(isInvitedFriendMode || report.input.menu === "compatibility") &&
               report.compatibility && (
@@ -439,7 +458,7 @@ export function ResultView({
           </section>
 
           {/* ② 메인 4탭 바 */}
-          <div className="sticky top-[58px] sm:top-[66px] z-20 rounded-2xl bg-white/85 backdrop-blur-xl border border-violet-100 p-1.5 shadow-sm grid grid-cols-4 gap-1">
+          <div className="sticky top-[58px] z-20 rounded-2xl bg-white/85 backdrop-blur-xl border border-violet-100 p-1.5 shadow-sm grid grid-cols-4 gap-1">
             {(
               [
                 { id: "deep", label: "🎯 핵심 풀이" },
@@ -565,7 +584,8 @@ export function ResultView({
                       ...(report.compatibility
                         ? [{ id: "compat" as const, label: "💕 궁합 상세" }]
                         : []),
-                      { id: "flow" as const, label: "📈 12개월·부적" },
+                      { id: "flow" as const, label: "📈 12개월 운세" },
+                      { id: "talisman" as const, label: "🧿 맞춤 개운·부적" },
                     ].map((sub) => (
                       <button
                         key={sub.id}
@@ -813,95 +833,364 @@ export function ResultView({
                   {deepSubTab === "flow" && (
                     <>
                       {paidPlan === "allinone" ? (
-                        <div className="space-y-4">
-                          <section className="glass-card rounded-3xl p-5 space-y-3">
-                            <div className="flex items-center justify-between">
-                              <h3 className="font-serif text-base font-black text-slate-900 flex items-center gap-1.5">
-                                <TrendingUp className="w-4 h-4 text-indigo-600" />
-                                2027년 12개월 운세 흐름
-                              </h3>
-                              <span className="text-[11px] text-slate-500">월 클릭</span>
-                            </div>
+                        (() => {
+                          const bestMonthObj = [...report.monthlyFlow].sort(
+                            (a, b) => b.score - a.score
+                          )[0];
+                          const worstMonthObj = [...report.monthlyFlow].sort(
+                            (a, b) => a.score - b.score
+                          )[0];
+                          const firstHalfAvg = Math.round(
+                            report.monthlyFlow
+                              .slice(0, 6)
+                              .reduce((sum, m) => sum + m.score, 0) / 6
+                          );
+                          const secondHalfAvg = Math.round(
+                            report.monthlyFlow
+                              .slice(6)
+                              .reduce((sum, m) => sum + m.score, 0) / 6
+                          );
+                          const quarters = [
+                            {
+                              q: "1분기 (1~3월)",
+                              months: report.monthlyFlow.slice(0, 3),
+                              focus: "기반 점검 · 불필요한 지출·관계 정리기",
+                            },
+                            {
+                              q: "2분기 (4~6월)",
+                              months: report.monthlyFlow.slice(3, 6),
+                              focus: "변동성 방어 후 반등 기회 포착기",
+                            },
+                            {
+                              q: "3분기 (7~9월)",
+                              months: report.monthlyFlow.slice(6, 9),
+                              focus: "핵심 수익·인연 횡재수 집중 구간",
+                            },
+                            {
+                              q: "4분기 (10~12월)",
+                              months: report.monthlyFlow.slice(9, 12),
+                              focus: "성과 결실 수확 및 자산 굳히기",
+                            },
+                          ];
+                          const selectedActionRule =
+                            activeMonthObj.score >= 82
+                              ? "적극 확장 구간: 미뤄둔 협상·이직 지원·단가 인상과 새로운 제안을 과감히 실행하기 좋습니다."
+                              : activeMonthObj.score <= 60
+                              ? "리스크 방어 구간: 큰 금액 계약·동업·감정적 충돌을 피하고 현금 보유 및 체력 관리에 집중하세요."
+                              : "내실 다지기 구간: 무리한 베팅보다 기존 업무 완성도를 높이고 다음 상승 월을 준비하기 좋습니다.";
 
-                            <div className="grid grid-cols-12 gap-1.5 items-end h-28 pt-3 pb-1 px-1 bg-white/60 rounded-2xl border border-white">
-                              {report.monthlyFlow.map((m) => {
-                                const isSelected = m.month === selectedMonth;
-                                const barColor =
-                                  m.score >= 85
-                                    ? "bg-emerald-500"
-                                    : m.score <= 55
-                                    ? "bg-rose-500"
-                                    : "bg-slate-800";
-                                return (
-                                  <button
-                                    key={m.month}
-                                    type="button"
-                                    onClick={() => setSelectedMonth(m.month)}
-                                    className="flex flex-col items-center justify-end h-full"
-                                  >
-                                    <span className="text-[9px] font-bold text-slate-600 mb-0.5">
-                                      {m.score}
-                                    </span>
-                                    <div
-                                      style={{ height: `${Math.max(18, m.score * 0.72)}%` }}
-                                      className={`w-full rounded-t-md transition-all ${barColor} ${
-                                        isSelected ? "ring-2 ring-amber-400" : "opacity-80"
-                                      }`}
-                                    />
-                                    <span className="text-[10px] mt-1 font-bold text-slate-700">
-                                      {m.month}
-                                    </span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-
-                            <div className="rounded-2xl bg-slate-900 text-white p-3.5 text-left space-y-1">
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="font-extrabold text-amber-300">
-                                  2027년 {activeMonthObj.label} · {activeMonthObj.tag}
-                                </span>
-                                <span className="font-bold">{activeMonthObj.score}점</span>
+                          return (
+                            <div className="space-y-4">
+                              {/* 연간 요약 3카드 */}
+                              <div className="grid grid-cols-3 gap-2 text-left">
+                                <div className="rounded-2xl bg-emerald-50/90 border border-emerald-200/80 p-3 space-y-0.5">
+                                  <span className="text-[10px] font-extrabold text-emerald-700 block">
+                                    🚀 최고 상승 월
+                                  </span>
+                                  <strong className="text-sm font-black text-slate-900 block">
+                                    {bestMonthObj.label} ({bestMonthObj.score}점)
+                                  </strong>
+                                  <span className="text-[10px] text-emerald-800 font-semibold block truncate">
+                                    {bestMonthObj.tag}
+                                  </span>
+                                </div>
+                                <div className="rounded-2xl bg-rose-50/90 border border-rose-200/80 p-3 space-y-0.5">
+                                  <span className="text-[10px] font-extrabold text-rose-700 block">
+                                    ⚠️ 최대 주의 월
+                                  </span>
+                                  <strong className="text-sm font-black text-slate-900 block">
+                                    {worstMonthObj.label} ({worstMonthObj.score}점)
+                                  </strong>
+                                  <span className="text-[10px] text-rose-800 font-semibold block truncate">
+                                    {worstMonthObj.tag}
+                                  </span>
+                                </div>
+                                <div className="rounded-2xl bg-violet-50/90 border border-violet-200/80 p-3 space-y-0.5">
+                                  <span className="text-[10px] font-extrabold text-violet-700 block">
+                                    📊 상·하반기 흐름
+                                  </span>
+                                  <strong className="text-sm font-black text-slate-900 block">
+                                    {firstHalfAvg} → {secondHalfAvg}점
+                                  </strong>
+                                  <span className="text-[10px] text-violet-800 font-semibold block">
+                                    {secondHalfAvg >= firstHalfAvg
+                                      ? "하반기 상승세"
+                                      : "상반기 강세"}
+                                  </span>
+                                </div>
                               </div>
-                              <p className="text-xs text-slate-200 leading-relaxed">
-                                {activeMonthObj.note}
-                              </p>
-                            </div>
-                          </section>
 
-                          <section className="rounded-3xl p-5 bg-gradient-to-br from-slate-900 via-[#1f1c38] to-slate-900 text-white shadow-xl border border-amber-300/30 space-y-3 text-left">
+                              {/* 12개월 막대 차트 + 선택 월 심층 브리핑 */}
+                              <section className="glass-card rounded-3xl p-5 space-y-3 text-left">
+                                <div className="flex items-center justify-between">
+                                  <h3 className="font-serif text-base font-black text-slate-900 flex items-center gap-1.5">
+                                    <TrendingUp className="w-4 h-4 text-indigo-600" />
+                                    2027년 12개월 운세 흐름
+                                  </h3>
+                                  <span className="text-[11px] text-slate-500">
+                                    월을 클릭해 상세 보기
+                                  </span>
+                                </div>
+
+                                <div className="grid grid-cols-12 gap-1.5 items-end h-28 pt-3 pb-1 px-1 bg-white/60 rounded-2xl border border-white">
+                                  {report.monthlyFlow.map((m) => {
+                                    const isSelected = m.month === selectedMonth;
+                                    const barColor =
+                                      m.score >= 85
+                                        ? "bg-emerald-500"
+                                        : m.score <= 55
+                                        ? "bg-rose-500"
+                                        : "bg-slate-800";
+                                    return (
+                                      <button
+                                        key={m.month}
+                                        type="button"
+                                        onClick={() => setSelectedMonth(m.month)}
+                                        className="flex flex-col items-center justify-end h-full"
+                                      >
+                                        <span className="text-[9px] font-bold text-slate-600 mb-0.5">
+                                          {m.score}
+                                        </span>
+                                        <div
+                                          style={{ height: `${Math.max(18, m.score * 0.72)}%` }}
+                                          className={`w-full rounded-t-md transition-all ${barColor} ${
+                                            isSelected ? "ring-2 ring-amber-400" : "opacity-80"
+                                          }`}
+                                        />
+                                        <span className="text-[10px] mt-1 font-bold text-slate-700">
+                                          {m.month}
+                                        </span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+
+                                <div className="rounded-2xl bg-slate-900 text-white p-4 text-left space-y-2">
+                                  <div className="flex items-center justify-between text-xs">
+                                    <span className="font-extrabold text-amber-300">
+                                      2027년 {activeMonthObj.label} · {activeMonthObj.tag}
+                                    </span>
+                                    <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-extrabold text-amber-200">
+                                      {activeMonthObj.score}점
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-slate-100 leading-relaxed">
+                                    {activeMonthObj.note}
+                                  </p>
+                                  <p className="text-[11px] text-amber-200/95 bg-white/10 rounded-xl px-3 py-2 leading-relaxed">
+                                    💡 <strong>실행 가이드:</strong> {selectedActionRule}
+                                  </p>
+                                </div>
+                              </section>
+
+                              {/* 분기별 운세 요약 */}
+                              <section className="glass-card rounded-3xl p-5 space-y-3 text-left">
+                                <h3 className="font-serif text-sm sm:text-base font-black text-slate-900">
+                                  📆 2027년 분기별 핵심 흐름 요약
+                                </h3>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                  {quarters.map((qt) => {
+                                    const avg = Math.round(
+                                      qt.months.reduce((s, m) => s + m.score, 0) /
+                                        qt.months.length
+                                    );
+                                    return (
+                                      <div
+                                        key={qt.q}
+                                        className="rounded-2xl bg-white/85 border border-violet-100/80 p-3 space-y-1"
+                                      >
+                                        <div className="flex items-center justify-between text-xs">
+                                          <strong className="text-[#4c3787]">
+                                            {qt.q}
+                                          </strong>
+                                          <span className="rounded-full bg-violet-100 text-violet-800 px-2 py-0.5 text-[10px] font-black">
+                                            평균 {avg}점
+                                          </span>
+                                        </div>
+                                        <p className="text-[11.5px] text-slate-600 leading-snug break-keep">
+                                          {qt.focus}
+                                        </p>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </section>
+
+                              {/* 12개월 한눈에 보는 전체 타임라인 */}
+                              <section className="glass-card rounded-3xl p-5 space-y-2.5 text-left">
+                                <h3 className="font-serif text-sm sm:text-base font-black text-slate-900">
+                                  🗓️ 월별 상세 타임라인
+                                </h3>
+                                <div className="space-y-2">
+                                  {report.monthlyFlow.map((m) => (
+                                    <button
+                                      key={m.month}
+                                      type="button"
+                                      onClick={() => setSelectedMonth(m.month)}
+                                      className={`w-full text-left rounded-2xl p-3 border transition flex items-start justify-between gap-2.5 ${
+                                        m.month === selectedMonth
+                                          ? "bg-violet-50/90 border-violet-300"
+                                          : "bg-white/80 border-slate-200/70 hover:bg-white"
+                                      }`}
+                                    >
+                                      <div className="space-y-0.5 min-w-0">
+                                        <div className="flex items-center gap-1.5">
+                                          <span className="text-xs font-black text-slate-900">
+                                            {m.label}
+                                          </span>
+                                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                                            {m.tag}
+                                          </span>
+                                        </div>
+                                        <p className="text-[11.5px] text-slate-600 leading-snug break-keep">
+                                          {m.note}
+                                        </p>
+                                      </div>
+                                      <span
+                                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-black ${
+                                          m.score >= 85
+                                            ? "bg-emerald-100 text-emerald-800"
+                                            : m.score <= 55
+                                            ? "bg-rose-100 text-rose-800"
+                                            : "bg-slate-100 text-slate-700"
+                                        }`}
+                                      >
+                                        {m.score}점
+                                      </span>
+                                    </button>
+                                  ))}
+                                </div>
+                              </section>
+                            </div>
+                          );
+                        })()
+                      ) : (
+                        <div className="rounded-3xl p-5 bg-amber-50/90 border border-amber-200 flex items-center justify-between gap-3 text-left">
+                          <div>
+                            <span className="inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800 mb-1">
+                              990원 기결제 적용 · 차액 결제
+                            </span>
+                            <p className="text-xs font-extrabold text-amber-950">
+                              2027년 12개월 운세 그래프 &amp; 분기별 상세 풀이 열기
+                            </p>
+                            <p className="text-[11px] text-amber-800 mt-0.5">
+                              차액{" "}
+                              <strong className="text-rose-700">1,910원만</strong>{" "}
+                              결제하면 즉시 업그레이드됩니다.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => openPayModal("allinone")}
+                            className="px-3.5 py-2.5 rounded-xl bg-slate-900 text-amber-200 text-xs font-extrabold shrink-0"
+                          >
+                            1,910원 업그레이드
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {deepSubTab === "talisman" && (
+                    <>
+                      {paidPlan === "allinone" ? (
+                        <div className="space-y-4">
+                          {/* 맞춤 부적 비주얼 카드 */}
+                          <section className="rounded-3xl p-5 bg-gradient-to-br from-slate-900 via-[#1f1c38] to-slate-900 text-white shadow-xl border border-amber-300/30 space-y-3.5 text-left">
                             <div className="flex items-center justify-between">
                               <div>
                                 <span className="text-[10px] font-bold tracking-widest text-amber-300 uppercase">
-                                  CUSTOM TALISMAN
+                                  CUSTOM TALISMAN · {nature.missingNameKo} 보완
                                 </span>
-                                <h3 className="font-serif text-base font-extrabold text-amber-100 mt-0.5">
+                                <h3 className="font-serif text-lg font-extrabold text-amber-100 mt-0.5">
                                   {report.talisman.talismanTitle}
                                 </h3>
                               </div>
                               <TalismanSealSvg
                                 hanja={ELEMENT_THEMES[report.talisman.missingElement].hanja}
-                                className="w-12 h-12 shrink-0"
+                                className="w-14 h-14 shrink-0"
                               />
                             </div>
-                            <p className="text-xs text-slate-300 leading-relaxed">
+                            <p className="text-xs text-slate-200 leading-relaxed bg-white/10 rounded-2xl p-3">
                               부족한{" "}
                               <strong className="text-amber-300">
-                                {report.talisman.missingElementKo}
+                                {report.talisman.missingElementKo} ({nature.missingPct}%)
                               </strong>{" "}
                               기운을 채워 {report.talisman.talismanMantra}
                             </p>
                             <div className="grid grid-cols-2 gap-2 text-[11px]">
                               <div className="rounded-xl bg-white/10 p-2.5">
-                                <span className="text-amber-200/80 block">행운 컬러</span>
+                                <span className="text-amber-200/80 block">🎨 행운 컬러</span>
                                 <strong>{report.talisman.luckyColor}</strong>
                               </div>
                               <div className="rounded-xl bg-white/10 p-2.5">
-                                <span className="text-amber-200/80 block">방위 · 숫자</span>
+                                <span className="text-amber-200/80 block">🧭 길방위 · 행운 숫자</span>
                                 <strong>
-                                  {report.talisman.luckyDirection} ·{" "}
-                                  {report.talisman.luckyNumber}
+                                  {report.talisman.luckyDirection} · {nature.missingNumbers}
                                 </strong>
+                              </div>
+                            </div>
+                          </section>
+
+                          {/* 오행 불균형 심층 진단 & 개운 사물 처방 */}
+                          <section className="glass-card rounded-3xl p-5 space-y-3 border-l-4 border-l-amber-500 text-left">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <h3 className="font-serif text-sm sm:text-base font-black text-slate-900">
+                                🔮 왜 이 부적과 사물이 필요한가요?
+                              </h3>
+                              <span className="rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-[10px] font-extrabold">
+                                {nature.dominantNameKo} {nature.dominantPct}% ↔{" "}
+                                {nature.missingNameKo} {nature.missingPct}%
+                              </span>
+                            </div>
+                            <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed break-keep">
+                              {nature.balanceStory}
+                            </p>
+                            <div className="rounded-2xl bg-[#fff8f0] border border-orange-200/80 p-3.5 space-y-1">
+                              <p className="text-[11px] font-extrabold text-orange-800">
+                                🎒 지니고 다닐 개운 사물 &amp; 활용법
+                              </p>
+                              <p className="text-xs font-bold text-slate-900">
+                                {report.talisman.luckyItem}
+                              </p>
+                              <p className="text-xs text-slate-600 leading-relaxed break-keep">
+                                {nature.carryAdviceLong}
+                              </p>
+                            </div>
+                          </section>
+
+                          {/* 상황별 부적·개운 활용 루틴 3가지 */}
+                          <section className="glass-card rounded-3xl p-5 space-y-3 text-left">
+                            <h3 className="font-serif text-sm sm:text-base font-black text-slate-900">
+                              ✨ 상황별 부적·개운 기운 활용 루틴
+                            </h3>
+                            <div className="space-y-2 text-xs">
+                              <div className="rounded-2xl bg-white/85 border border-violet-100 p-3 space-y-0.5">
+                                <p className="font-extrabold text-[#4c3787]">
+                                  1. 중요한 면접·계약·소개팅 당일
+                                </p>
+                                <p className="text-slate-600 leading-relaxed break-keep">
+                                  {nature.missingColorShort} 컬러 포인트 소품이나{" "}
+                                  {nature.missingCarryShort}을(를) 몸에 지니고, 행운 방위(
+                                  {report.talisman.luckyDirection}) 쪽 좌석이나 창가 자리를 선택해 기운의 중심을 잡으세요.
+                                </p>
+                              </div>
+                              <div className="rounded-2xl bg-white/85 border border-violet-100 p-3 space-y-0.5">
+                                <p className="font-extrabold text-[#4c3787]">
+                                  2. 생각이 복잡하고 멘탈이 흔들릴 때
+                                </p>
+                                <p className="text-slate-600 leading-relaxed break-keep">
+                                  원국에서 {nature.dominantNameKo} 기운이 과열될수록 판단이 흐려집니다. {report.talisman.talismanTitle} 이미지를 휴대폰 배경이나 보관함에 두고{" "}
+                                  {report.healthReport.dailyPrescription}
+                                </p>
+                              </div>
+                              <div className="rounded-2xl bg-white/85 border border-violet-100 p-3 space-y-0.5">
+                                <p className="font-extrabold text-[#4c3787]">
+                                  3. 매월 초 운세 리셋 루틴
+                                </p>
+                                <p className="text-slate-600 leading-relaxed break-keep">
+                                  행운 숫자({nature.missingNumbers})와 맞물리는 날짜에 지갑·책상 위 물건을 정돈하면 2027년 횡재 피크 흐름을 안정적으로 끌어당길 수 있습니다.
+                                </p>
                               </div>
                             </div>
                           </section>
@@ -943,7 +1232,7 @@ export function ResultView({
                               990원 기결제 적용 · 차액 결제
                             </span>
                             <p className="text-xs font-extrabold text-amber-950">
-                              12개월 그래프 · 궁합 스캔 · 액땜 부적 열기
+                              맞춤 개운 부적 &amp; 부족 오행 보완 사물 상세 가이드 열기
                             </p>
                             <p className="text-[11px] text-amber-800 mt-0.5">
                               차액{" "}
@@ -1046,16 +1335,35 @@ export function ResultView({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
-                <div className="rounded-xl bg-slate-900 text-white px-3 py-2 flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span>{liveToday.luckyTime}</span>
+                <div className="rounded-xl bg-slate-900 text-white px-3 py-2.5 flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-amber-300 shrink-0" />
+                  <div className="min-w-0">
+                    <span className="text-[9.5px] font-bold text-amber-300 block">
+                      오늘의 행운 시간
+                    </span>
+                    <span className="text-xs font-extrabold text-white">
+                      {liveToday.luckyTime}
+                    </span>
+                  </div>
                 </div>
-                <div className="rounded-xl bg-slate-900 text-white px-3 py-2 flex items-center gap-1.5">
-                  <Compass className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                  <span>{liveToday.luckyDirection}</span>
+                <div className="rounded-xl bg-slate-900 text-white px-3 py-2.5 flex items-center gap-2">
+                  <Compass className="w-4 h-4 text-emerald-300 shrink-0" />
+                  <div className="min-w-0">
+                    <span className="text-[9.5px] font-bold text-emerald-300 block">
+                      오늘의 행운 방위
+                    </span>
+                    <span className="text-xs font-extrabold text-white">
+                      {liveToday.luckyDirection}
+                    </span>
+                  </div>
                 </div>
-                <div className="rounded-xl bg-rose-100 text-rose-900 px-3 py-2 font-bold">
-                  🚫 {liveToday.avoidAction}
+                <div className="rounded-xl bg-rose-100 text-rose-900 px-3 py-2.5 space-y-0.5">
+                  <span className="text-[9.5px] font-extrabold text-rose-600 block">
+                    오늘 피해야 할 행동
+                  </span>
+                  <span className="text-xs font-bold block">
+                    🚫 {liveToday.avoidAction}
+                  </span>
                 </div>
               </div>
             </section>
@@ -1063,199 +1371,281 @@ export function ResultView({
 
           {activeTab === "core" && (
             <div className="space-y-4">
-              {/* A. 나의 사주 자연 물상 풀이 */}
-              <section className="glass-card rounded-3xl p-5 space-y-3 border-l-4 border-l-violet-500 text-left">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10.5px] font-extrabold">
-                    {nature.stemEmoji} 나의 사주 물상 풀이
-                  </span>
-                  <span className="text-[11px] font-bold text-slate-500">
-                    {nature.dominantNameKo} {nature.dominantPct}% 강세
-                  </span>
-                </div>
-                <h2 className="font-serif text-base sm:text-lg font-black text-slate-900 leading-snug break-keep">
-                  {report.input.name}님은{" "}
-                  <span className="text-[#5c489b]">‘{nature.stemObjectName}’</span> 사주예요
-                </h2>
-                <p className="text-[13px] text-slate-700 leading-relaxed break-keep">
-                  {nature.metaphorDesc}
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                  <div className="rounded-2xl bg-emerald-50/80 border border-emerald-200/80 p-3 space-y-1">
-                    <p className="text-[11px] font-extrabold text-emerald-800">
-                      ✨ 타고난 강점
-                    </p>
-                    <p className="text-xs text-slate-700 leading-relaxed break-keep">
-                      {nature.strengthNote}
-                    </p>
-                  </div>
-                  <div className="rounded-2xl bg-amber-50/80 border border-amber-200/80 p-3 space-y-1">
-                    <p className="text-[11px] font-extrabold text-amber-800">
-                      ⚠️ 넘칠 때 주의할 점
-                    </p>
-                    <p className="text-xs text-slate-700 leading-relaxed break-keep">
-                      {nature.cautionNote}
-                    </p>
-                  </div>
-                </div>
-              </section>
-
-              {/* B. 만세력 4기둥 & 오행 비율 + 기둥별 상세 사주 풀이 */}
-              <section className="glass-card rounded-3xl p-5 space-y-4 text-left">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <h2 className="font-serif text-base font-black text-slate-900">
-                    만세력 사주 원국 &amp; 오행 비율
-                  </h2>
-                  <div className="flex flex-wrap gap-1">
-                    {report.hashtags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700"
-                      >
-                        {tag}
+              {!paidPlan ? (
+                <section className="glass-card rounded-3xl p-5 space-y-4 border border-orange-200/80 text-left">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-extrabold">
+                        <Lock className="w-3 h-3" />
+                        정밀 사주·오행 풀이 잠금됨
                       </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-4 gap-2 text-center">
-                  {report.pillars.map((p) => (
-                    <div
-                      key={p.label}
-                      className="rounded-2xl bg-white/85 border border-white py-2.5 px-1 shadow-xs"
-                    >
-                      <span className="block text-[10px] font-semibold text-slate-400">
-                        {p.label}
-                      </span>
-                      <span className="block font-serif text-lg font-extrabold text-slate-900 mt-0.5">
-                        {p.hanja}
-                      </span>
-                      <span className="block text-[11px] font-bold text-slate-500">
-                        {p.hangul}
+                      <span className="text-[11px] font-bold text-orange-700">
+                        보유 🥕 당근 {walletCoins}개
                       </span>
                     </div>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center bg-white/60 rounded-2xl p-3.5 border border-white">
-                  <div className="sm:col-span-5 flex justify-center">
-                    <FiveElementRadarSvg
-                      elements={report.elements}
-                      strokeColor={theme.goldPrimary}
-                      fillColor={`${theme.goldPrimary}40`}
-                      className="w-36 h-36"
-                    />
+                    <h2 className="font-serif text-base sm:text-lg font-black text-slate-900">
+                      🧭 {report.input.name}님의 만세력 4기둥 &amp; 오행 정밀 풀이
+                    </h2>
+                    <p className="text-xs text-slate-600 leading-relaxed break-keep">
+                      생년월일시 기준 사주 원국 4기둥, 목·화·토·금·수 오행 비율, 내 사주 자연 물상 비유 및 부족한 기운을 채우는 행운 컬러·숫자·사물 처방은 유료 정밀 리포트 전용입니다.
+                    </p>
                   </div>
-                  <div className="sm:col-span-7 space-y-2">
-                    {report.elements.map((el) => {
-                      const elTheme = ELEMENT_THEMES[el.key];
-                      return (
-                        <div key={el.key} className="flex items-center gap-2">
-                          <span className="w-12 text-[11px] font-bold text-slate-700 shrink-0">
-                            {el.nameKo}
+
+                  {/* 원국 4기둥 미리보기 블러 */}
+                  <div className="relative rounded-2xl bg-white/75 border border-violet-100 p-3 overflow-hidden">
+                    <div className="grid grid-cols-4 gap-2 text-center blur-[3px] select-none opacity-75">
+                      {report.pillars.map((p) => (
+                        <div
+                          key={p.label}
+                          className="rounded-xl bg-white py-2 px-1 border border-slate-100"
+                        >
+                          <span className="block text-[10px] text-slate-400">
+                            {p.label}
                           </span>
-                          <div className="flex-1 h-2 rounded-full bg-slate-200 overflow-hidden">
-                            <div
-                              style={{ width: `${Math.max(6, el.percentage)}%` }}
-                              className={`h-full rounded-full bg-gradient-to-r ${elTheme.barColor}`}
-                            />
-                          </div>
-                          <span className="w-8 text-right text-[11px] font-extrabold text-slate-800">
-                            {el.percentage}%
+                          <span className="block font-serif text-base font-extrabold text-slate-900">
+                            {p.hanja}
                           </span>
                         </div>
-                      );
-                    })}
+                      ))}
+                    </div>
+                    <div className="absolute inset-0 bg-gradient-to-t from-white/85 via-white/30 to-transparent flex items-center justify-center">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-900/90 text-amber-200 px-3 py-1 text-[11px] font-extrabold shadow">
+                        <Lock className="w-3 h-3" />
+                        원국 · 오행 비율 · 물상 처방 잠금 해제 필요
+                      </span>
+                    </div>
                   </div>
-                </div>
 
-                {/* 기둥별 쉬운 사주풀이 */}
-                <div className="space-y-2 pt-1">
-                  <p className="text-xs font-black text-slate-900">
-                    📜 내 사주 4기둥 한눈에 풀어보기
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {nature.pillarReadings.map((pr) => (
-                      <div
-                        key={pr.label}
-                        className="rounded-2xl bg-white/85 border border-violet-100/80 p-3 space-y-1"
-                      >
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className="text-[11px] font-extrabold text-[#4c3787]">
-                            {pr.roleTitle}
-                          </span>
-                          <span className="rounded-md bg-violet-50 border border-violet-100 px-1.5 py-0.5 text-[10px] font-serif font-black text-slate-800 shrink-0">
-                            {pr.hanja}({pr.hangul})
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-600 leading-relaxed break-keep">
-                          {pr.summary}
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={handleUnlockByCoins}
+                      className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-orange-500 via-rose-500 to-violet-500 hover:brightness-105 text-white shadow-lg flex items-center justify-between transition"
+                    >
+                      <div className="text-left">
+                        <span className="inline-block text-[10px] font-bold bg-white/25 text-white px-2 py-0.5 rounded-full mb-0.5">
+                          {walletCoins >= coinCost
+                            ? "즉시 1클릭 잠금 해제"
+                            : "당근 충전 필요"}
+                        </span>
+                        <p className="text-sm font-extrabold">
+                          🥕 당근 {coinCost}개로 사주·오행 &amp; 전체 리포트 열기
                         </p>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              </section>
+                      <span className="text-xs font-extrabold text-amber-100 shrink-0">
+                        {walletCoins >= coinCost
+                          ? `보유 ${walletCoins}개 →`
+                          : "충전하기 →"}
+                      </span>
+                    </button>
 
-              {/* C. 부족한 기운 보완 & 개운 사물 처방전 */}
-              <section className="glass-card rounded-3xl p-5 space-y-3 border-l-4 border-l-orange-400 text-left">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 text-orange-800 px-2.5 py-0.5 text-[10.5px] font-extrabold">
-                    {nature.missingEmoji} 부족한 {nature.missingShortKo} 보완 처방
-                  </span>
-                  <span className="text-[11px] font-bold text-rose-600">
-                    현재 {nature.missingNameKo} {nature.missingPct}%
-                  </span>
-                </div>
-                <h3 className="font-serif text-base font-black text-slate-900 leading-snug break-keep">
-                  {nature.balanceStory}
-                </h3>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <div className="rounded-2xl bg-[#fff8f0] border border-orange-200/70 p-3 space-y-0.5">
-                    <span className="text-[10.5px] font-bold text-orange-700 block">
-                      🎨 보완 컬러
-                    </span>
-                    <strong className="text-xs font-black text-slate-900 break-keep">
-                      {nature.missingColorShort}
-                    </strong>
+                    <button
+                      type="button"
+                      onClick={() => openPayModal("single")}
+                      className="w-full py-2.5 px-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-between text-xs font-bold transition"
+                    >
+                      <span>단건 카드 결제로 바로 열기</span>
+                      <span className="text-slate-900 font-extrabold">990원 →</span>
+                    </button>
                   </div>
-                  <div className="rounded-2xl bg-[#fff5f8] border border-rose-200/70 p-3 space-y-0.5">
-                    <span className="text-[10.5px] font-bold text-rose-700 block">
-                      🔢 행운 숫자
-                    </span>
-                    <strong className="text-xs font-black text-slate-900">
-                      {nature.missingNumbers}
-                    </strong>
-                  </div>
-                  <div className="rounded-2xl bg-[#f5f3ff] border border-violet-200/70 p-3 space-y-0.5">
-                    <span className="text-[10.5px] font-bold text-violet-700 block">
-                      🎒 지닐 사물
-                    </span>
-                    <strong className="text-xs font-black text-slate-900 break-keep">
-                      {nature.missingCarryShort}
-                    </strong>
-                  </div>
-                </div>
+                </section>
+              ) : (
+                <>
+                  {/* A. 나의 사주 자연 물상 풀이 */}
+                  <section className="glass-card rounded-3xl p-5 space-y-3 border-l-4 border-l-violet-500 text-left">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10.5px] font-extrabold">
+                        {nature.stemEmoji} 나의 사주 물상 풀이
+                      </span>
+                      <span className="text-[11px] font-bold text-slate-500">
+                        {nature.dominantNameKo} {nature.dominantPct}% 강세
+                      </span>
+                    </div>
+                    <h2 className="font-serif text-base sm:text-lg font-black text-slate-900 leading-snug break-keep">
+                      {report.input.name}님은{" "}
+                      <span className="text-[#5c489b]">‘{nature.stemObjectName}’</span> 사주예요
+                    </h2>
+                    <p className="text-[13px] text-slate-700 leading-relaxed break-keep">
+                      {nature.metaphorDesc}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                      <div className="rounded-2xl bg-emerald-50/80 border border-emerald-200/80 p-3 space-y-1">
+                        <p className="text-[11px] font-extrabold text-emerald-800">
+                          ✨ 타고난 강점
+                        </p>
+                        <p className="text-xs text-slate-700 leading-relaxed break-keep">
+                          {nature.strengthNote}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl bg-amber-50/80 border border-amber-200/80 p-3 space-y-1">
+                        <p className="text-[11px] font-extrabold text-amber-800">
+                          ⚠️ 넘칠 때 주의할 점
+                        </p>
+                        <p className="text-xs text-slate-700 leading-relaxed break-keep">
+                          {nature.cautionNote}
+                        </p>
+                      </div>
+                    </div>
+                  </section>
 
-                <div className="rounded-2xl bg-white/90 border border-orange-100 p-3.5 text-xs text-slate-700 leading-relaxed break-keep">
-                  <strong className="text-slate-900">💡 달토의 일상 개운 팁:</strong>{" "}
-                  {nature.carryAdviceLong}
-                </div>
-              </section>
+                  {/* B. 만세력 4기둥 & 오행 비율 + 기둥별 상세 사주 풀이 */}
+                  <section className="glass-card rounded-3xl p-5 space-y-4 text-left">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <h2 className="font-serif text-base font-black text-slate-900">
+                        만세력 사주 원국 &amp; 오행 비율
+                      </h2>
+                      <div className="flex flex-wrap gap-1">
+                        {report.hashtags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
 
-              {/* D. 타고난 본성 & 2027년 핵심 해석 */}
-              <section className="glass-card rounded-3xl p-5 space-y-2.5 text-left">
-                <h3 className="font-serif text-sm sm:text-base font-black text-slate-900">
-                  🧭 {report.input.name}님의 타고난 기질 종합 풀이
-                </h3>
-                <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed break-keep">
-                  {report.coreFactReport.temperament}
-                </p>
-                <p className="rounded-xl bg-white/85 border border-violet-100 px-3 py-2 text-xs font-semibold text-slate-700 leading-relaxed break-keep">
-                  {report.elementDiagnosis}
-                </p>
-              </section>
+                    <div className="grid grid-cols-4 gap-2 text-center">
+                      {report.pillars.map((p) => (
+                        <div
+                          key={p.label}
+                          className="rounded-2xl bg-white/85 border border-white py-2.5 px-1 shadow-xs"
+                        >
+                          <span className="block text-[10px] font-semibold text-slate-400">
+                            {p.label}
+                          </span>
+                          <span className="block font-serif text-lg font-extrabold text-slate-900 mt-0.5">
+                            {p.hanja}
+                          </span>
+                          <span className="block text-[11px] font-bold text-slate-500">
+                            {p.hangul}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center bg-white/60 rounded-2xl p-3.5 border border-white">
+                      <div className="sm:col-span-5 flex justify-center">
+                        <FiveElementRadarSvg
+                          elements={report.elements}
+                          strokeColor={theme.goldPrimary}
+                          fillColor={`${theme.goldPrimary}40`}
+                          className="w-36 h-36"
+                        />
+                      </div>
+                      <div className="sm:col-span-7 space-y-2">
+                        {report.elements.map((el) => {
+                          const elTheme = ELEMENT_THEMES[el.key];
+                          return (
+                            <div key={el.key} className="flex items-center gap-2">
+                              <span className="w-12 text-[11px] font-bold text-slate-700 shrink-0">
+                                {el.nameKo}
+                              </span>
+                              <div className="flex-1 h-2 rounded-full bg-slate-200 overflow-hidden">
+                                <div
+                                  style={{ width: `${Math.max(6, el.percentage)}%` }}
+                                  className={`h-full rounded-full bg-gradient-to-r ${elTheme.barColor}`}
+                                />
+                              </div>
+                              <span className="w-8 text-right text-[11px] font-extrabold text-slate-800">
+                                {el.percentage}%
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* 기둥별 쉬운 사주풀이 */}
+                    <div className="space-y-2 pt-1">
+                      <p className="text-xs font-black text-slate-900">
+                        📜 내 사주 4기둥 한눈에 풀어보기
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {nature.pillarReadings.map((pr) => (
+                          <div
+                            key={pr.label}
+                            className="rounded-2xl bg-white/85 border border-violet-100/80 p-3 space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-[11px] font-extrabold text-[#4c3787]">
+                                {pr.roleTitle}
+                              </span>
+                              <span className="rounded-md bg-violet-50 border border-violet-100 px-1.5 py-0.5 text-[10px] font-serif font-black text-slate-800 shrink-0">
+                                {pr.hanja}({pr.hangul})
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-600 leading-relaxed break-keep">
+                              {pr.summary}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* C. 부족한 기운 보완 & 개운 사물 처방전 */}
+                  <section className="glass-card rounded-3xl p-5 space-y-3 border-l-4 border-l-orange-400 text-left">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 text-orange-800 px-2.5 py-0.5 text-[10.5px] font-extrabold">
+                        {nature.missingEmoji} 부족한 {nature.missingShortKo} 보완 처방
+                      </span>
+                      <span className="text-[11px] font-bold text-rose-600">
+                        현재 {nature.missingNameKo} {nature.missingPct}%
+                      </span>
+                    </div>
+                    <h3 className="font-serif text-base font-black text-slate-900 leading-snug break-keep">
+                      {nature.balanceStory}
+                    </h3>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div className="rounded-2xl bg-[#fff8f0] border border-orange-200/70 p-3 space-y-0.5">
+                        <span className="text-[10.5px] font-bold text-orange-700 block">
+                          🎨 보완 컬러
+                        </span>
+                        <strong className="text-xs font-black text-slate-900 break-keep">
+                          {nature.missingColorShort}
+                        </strong>
+                      </div>
+                      <div className="rounded-2xl bg-[#fff5f8] border border-rose-200/70 p-3 space-y-0.5">
+                        <span className="text-[10.5px] font-bold text-rose-700 block">
+                          🔢 행운 숫자
+                        </span>
+                        <strong className="text-xs font-black text-slate-900">
+                          {nature.missingNumbers}
+                        </strong>
+                      </div>
+                      <div className="rounded-2xl bg-[#f5f3ff] border border-violet-200/70 p-3 space-y-0.5">
+                        <span className="text-[10.5px] font-bold text-violet-700 block">
+                          🎒 지닐 사물
+                        </span>
+                        <strong className="text-xs font-black text-slate-900 break-keep">
+                          {nature.missingCarryShort}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl bg-white/90 border border-orange-100 p-3.5 text-xs text-slate-700 leading-relaxed break-keep">
+                      <strong className="text-slate-900">💡 달토의 일상 개운 팁:</strong>{" "}
+                      {nature.carryAdviceLong}
+                    </div>
+                  </section>
+
+                  {/* D. 타고난 본성 & 2027년 핵심 해석 */}
+                  <section className="glass-card rounded-3xl p-5 space-y-2.5 text-left">
+                    <h3 className="font-serif text-sm sm:text-base font-black text-slate-900">
+                      🧭 {report.input.name}님의 타고난 기질 종합 풀이
+                    </h3>
+                    <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed break-keep">
+                      {report.coreFactReport.temperament}
+                    </p>
+                    <p className="rounded-xl bg-white/85 border border-violet-100 px-3 py-2 text-xs font-semibold text-slate-700 leading-relaxed break-keep">
+                      {report.elementDiagnosis}
+                    </p>
+                  </section>
+                </>
+              )}
             </div>
           )}
 

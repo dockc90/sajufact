@@ -389,7 +389,7 @@ export async function POST(req: NextRequest) {
 
     const persona = getChatPersona(body.personaId);
     const topicCategory = (body.topicCategory || "").trim().slice(0, 60);
-    const topicDetail = (body.topicDetail || "").trim().slice(0, 240);
+    const topicDetail = (body.topicDetail || "").trim().slice(0, 650);
     const combinedTopic = [topicCategory, topicDetail].filter(Boolean).join(" · ");
 
     const profile = {
@@ -556,7 +556,7 @@ ${persona.systemPromptStyle}
     console.error("[SajuChat] Unhandled error:", err);
     return NextResponse.json(
       { error: "달토가 달에서 절구 찧으며 잠시 생각 중이에요. 다시 한 번 질문해 주세요! 🐇" },
-      { status: 400 }
+      { status: 500 }
     );
   }
 }

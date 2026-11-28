@@ -49,7 +49,10 @@ import {
   createProfileId,
 } from "@/components/ProfileManagerModal";
 import { ResultView } from "@/components/ResultView";
-import { SajuChatDrawer } from "@/components/SajuChatDrawer";
+import {
+  SajuChatDrawer,
+  type ChatConsumptionReceipt,
+} from "@/components/SajuChatDrawer";
 import { SocialLoginModal } from "@/components/SocialLoginModal";
 import { TarotModal } from "@/components/TarotModal";
 import { WalletChargeModal } from "@/components/WalletChargeModal";
@@ -230,14 +233,22 @@ export default function HomePage() {
   const [dailyDraw, setDailyDraw] = useState<DailyCatcherDraw | null>(null);
 
   // 파스텔 오라 인스타 카드 쇼케이스 프리뷰 상태 (티어별 SSR/SR/S/A)
+  const [showcaseKind, setShowcaseKind] = useState<"today" | "saju">("today");
   const [showcaseTier, setShowcaseTier] = useState<CardTierKey>("SSR");
   const [showcaseRatio, setShowcaseRatio] = useState<"9:16" | "4:5">("9:16");
+  const [pendingPaidMenu, setPendingPaidMenu] = useState<{
+    menu: MenuCategory;
+    title: string;
+    coinCost: number;
+    profile: SavedSajuProfile;
+  } | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [policyModal, setPolicyModal] = useState<"terms" | "privacy" | null>(null);
 
   const uiDepth =
     (phase !== "home" ? 1 : 0) +
     (policyModal !== null ? 1 : 0) +
+    (pendingPaidMenu !== null ? 1 : 0) +
     (chargeOpen ? 1 : 0) +
     (archiveOpen ? 1 : 0) +
     (tarotOpen ? 1 : 0) +
@@ -253,6 +264,7 @@ export default function HomePage() {
   const navStateRef = useRef({
     phase,
     policyModal,
+    pendingPaidMenu,
     chargeOpen,
     archiveOpen,
     tarotOpen,
@@ -267,6 +279,7 @@ export default function HomePage() {
     navStateRef.current = {
       phase,
       policyModal,
+      pendingPaidMenu,
       chargeOpen,
       archiveOpen,
       tarotOpen,
@@ -291,6 +304,8 @@ export default function HomePage() {
       const cur = navStateRef.current;
       if (cur.policyModal !== null) {
         setPolicyModal(null);
+      } else if (cur.pendingPaidMenu !== null) {
+        setPendingPaidMenu(null);
       } else if (cur.chargeOpen) {
         setChargeOpen(false);
       } else if (cur.archiveOpen) {
@@ -535,7 +550,8 @@ export default function HomePage() {
 
   const runAnalysis = async (
     menu: MenuCategory,
-    overrideProfile?: SavedSajuProfile
+    overrideProfile?: SavedSajuProfile,
+    options?: { autoUnlockWithCoins?: boolean; previewOnly?: boolean }
   ) => {
     if (menu === "tarot") {
       setTarotOpen(true);
@@ -591,6 +607,51 @@ export default function HomePage() {
           : undefined,
     };
 
+    const isPaidMenu = menu !== "today";
+    const catalogMeta = SAJU_CATALOG_ITEMS.find((m) => m.id === menu);
+    const coinCost = catalogMeta?.coinCost ?? 1;
+    const previewReport = generateSajuReport(payload);
+    const existingLocalPreview = loadLocalArchive().find(
+      (x) => x.report.id === previewReport.id
+    );
+    const alreadyUnlocked = Boolean(
+      existingLocalPreview?.paidPlan ||
+        wallet.unlockedReportIds.includes(previewReport.id)
+    );
+
+    if (
+      isPaidMenu &&
+      !alreadyUnlocked &&
+      !options?.autoUnlockWithCoins &&
+      !options?.previewOnly
+    ) {
+      setPendingPaidMenu({
+        menu,
+        title: catalogMeta?.title ?? "정밀 사주 리포트",
+        coinCost,
+        profile: targetProf,
+      });
+      return;
+    }
+
+    let forcedPaidUnlock = false;
+    if (isPaidMenu && !alreadyUnlocked && options?.autoUnlockWithCoins) {
+      if (wallet.coins < coinCost) {
+        setPendingPaidMenu(null);
+        setChargeOpen(true);
+        return;
+      }
+      syncWallet({
+        ...wallet,
+        coins: wallet.coins - coinCost,
+        unlockedReportIds: Array.from(
+          new Set([...wallet.unlockedReportIds, previewReport.id])
+        ),
+      });
+      forcedPaidUnlock = true;
+    }
+
+    setPendingPaidMenu(null);
     setPhase("analyzing");
 
     const minDelayPromise = new Promise((resolve) => setTimeout(resolve, 2600));
@@ -604,16 +665,18 @@ export default function HomePage() {
         const data = (await res.json()) as { report: SajuReport };
         return data.report;
       })
-      .catch(() => generateSajuReport(payload));
+      .catch(() => previewReport);
 
     const [, computedReport] = await Promise.all([minDelayPromise, apiPromise]);
 
     const existingLocal = loadLocalArchive().find(
       (x) => x.report.id === computedReport.id
     );
-    const isUnlockedInWallet = wallet.unlockedReportIds.includes(computedReport.id);
-    const restoredPlan: PaymentPlan | null =
-      existingLocal?.paidPlan ?? (isUnlockedInWallet ? "allinone" : null);
+    const isUnlockedInWallet =
+      forcedPaidUnlock || wallet.unlockedReportIds.includes(computedReport.id);
+    const restoredPlan: PaymentPlan | null = isPaidMenu
+      ? existingLocal?.paidPlan ?? (isUnlockedInWallet ? "allinone" : null)
+      : existingLocal?.paidPlan ?? null;
 
     upsertLocalArchive(
       computedReport,
@@ -658,32 +721,62 @@ export default function HomePage() {
     }
   };
 
-  const handleConsumeForChat = (): boolean => {
+  const handleConsumeForChat = (): ChatConsumptionReceipt | null => {
     const followUps = wallet.chatFollowUpCredits ?? 0;
     if (followUps > 0) {
+      const receipt: ChatConsumptionReceipt = {
+        kind: "followup",
+        label: "꼬리질문 1회",
+        prevCoins: wallet.coins,
+        prevTickets: wallet.freeChatTickets,
+        prevFollowUps: followUps,
+      };
       syncWallet({
         ...wallet,
         chatFollowUpCredits: followUps - 1,
       });
-      return true;
+      return receipt;
     }
     if (wallet.freeChatTickets > 0) {
+      const receipt: ChatConsumptionReceipt = {
+        kind: "ticket",
+        label: "달빛 톡권 1장",
+        prevCoins: wallet.coins,
+        prevTickets: wallet.freeChatTickets,
+        prevFollowUps: followUps,
+      };
       syncWallet({
         ...wallet,
         freeChatTickets: wallet.freeChatTickets - 1,
         chatFollowUpCredits: 2,
       });
-      return true;
+      return receipt;
     }
     if (wallet.coins > 0) {
+      const receipt: ChatConsumptionReceipt = {
+        kind: "coin",
+        label: "당근 1개",
+        prevCoins: wallet.coins,
+        prevTickets: wallet.freeChatTickets,
+        prevFollowUps: followUps,
+      };
       syncWallet({
         ...wallet,
         coins: wallet.coins - 1,
         chatFollowUpCredits: 2,
       });
-      return true;
+      return receipt;
     }
-    return false;
+    return null;
+  };
+
+  const handleRefundForChat = (receipt: ChatConsumptionReceipt) => {
+    syncWallet({
+      ...wallet,
+      coins: receipt.prevCoins,
+      freeChatTickets: receipt.prevTickets,
+      chatFollowUpCredits: receipt.prevFollowUps,
+    });
   };
 
   const handleUnlockReportWithCoins = (
@@ -711,6 +804,7 @@ export default function HomePage() {
     setChargeOpen(false);
     setChatOpen(false);
     setCompatSheetOpen(false);
+    setPendingPaidMenu(null);
     setPolicyModal(null);
     setPendingAction(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -722,29 +816,29 @@ export default function HomePage() {
         element={phase === "result" && report ? report.dominantElement : "default"}
       />
 
-      {/* 상단 고정 GNB — [ 🥕 당근 0 | 🎟️ 무료수다권 1 ] · 보관함 */}
-      <header className="sticky top-0 z-30 w-full backdrop-blur-xl bg-white/75 border-b border-white/90">
-        <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-2">
+      {/* 상단 고정 GNB — 모바일에서도 달토사주 로고·이름·지갑 잘림 방지 */}
+      <header className="fixed top-0 inset-x-0 z-40 w-full backdrop-blur-xl bg-white/88 border-b border-violet-100/90 shadow-[0_2px_12px_rgba(42,29,79,0.05)]">
+        <div className="max-w-6xl mx-auto px-2.5 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={handleGoHome}
             aria-label="달토사주 홈으로 이동"
             title="홈으로 이동"
-            className="group flex items-center gap-2 text-left shrink-0"
+            className="group flex items-center gap-1.5 sm:gap-2 text-left shrink-0"
           >
-            <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#2b1e4c] via-[#4a327a] to-[#7951a3] border border-violet-300/60 shadow-sm flex items-center justify-center p-0.5 group-hover:scale-105 active:scale-95 transition">
+            <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#2b1e4c] via-[#4a327a] to-[#7951a3] border border-violet-300/60 shadow-sm flex items-center justify-center p-0.5 group-hover:scale-105 active:scale-95 transition">
               <img
                 src="/logo/dalto-logo.png"
                 alt="달토사주 로고"
-                className="w-8 h-8 object-contain scale-110 brightness-110 contrast-125 saturate-150 drop-shadow-[0_0_5px_rgba(255,225,248,0.7)]"
+                className="w-6 h-6 sm:w-8 sm:h-8 object-contain scale-110 brightness-110 contrast-125 saturate-150 drop-shadow-[0_0_5px_rgba(255,225,248,0.7)]"
               />
             </span>
-            <span className="font-serif text-base sm:text-lg font-black tracking-tight text-[#1c1b22]">
+            <span className="font-serif text-[14px] sm:text-lg font-black tracking-tight text-[#1c1b22] whitespace-nowrap">
               달토사주
             </span>
           </button>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setArchiveOpen(true)}
@@ -753,16 +847,19 @@ export default function HomePage() {
               <FolderOpen className="w-3.5 h-3.5 text-amber-600" />
               보관함
             </button>
-            <div className="inline-flex items-center rounded-full bg-gradient-to-r from-[#fff5eb] via-white to-[#fdf0f6] border border-orange-200/80 shadow-xs p-0.5 text-[11px] font-extrabold">
+            <div className="inline-flex items-center rounded-full bg-gradient-to-r from-[#fff5eb] via-white to-[#fdf0f6] border border-orange-200/80 shadow-xs p-0.5 text-[10.5px] sm:text-[11px] font-extrabold">
               <button
                 type="button"
                 onClick={() => setChargeOpen(true)}
                 aria-label="당근 충전하기"
                 title="클릭해서 당근 충전하기"
-                className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full hover:bg-orange-100/80 text-orange-800 transition whitespace-nowrap"
+                className="inline-flex items-center gap-1 pl-2 pr-1 sm:pl-2.5 sm:pr-1.5 py-1 rounded-full hover:bg-orange-100/80 text-orange-800 transition whitespace-nowrap"
               >
-                <span>🥕 당근 {wallet.coins}</span>
-                <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-orange-500 text-white shadow-2xs">
+                <span>
+                  🥕 <span className="hidden sm:inline">당근 </span>
+                  {wallet.coins}
+                </span>
+                <span className="inline-flex items-center justify-center w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-orange-500 text-white shadow-2xs">
                   <Plus className="w-2.5 h-2.5 stroke-[3]" />
                 </span>
               </button>
@@ -771,10 +868,13 @@ export default function HomePage() {
                 type="button"
                 onClick={() => handleOpenChat()}
                 title="달빛 톡권으로 1:1 상담 열기"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full hover:bg-rose-100/70 text-rose-700 transition whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-full hover:bg-rose-100/70 text-rose-700 transition whitespace-nowrap"
               >
                 <Ticket className="w-3 h-3 text-rose-500" />
-                <span>톡권 {wallet.freeChatTickets}</span>
+                <span>
+                  <span className="hidden sm:inline">톡권 </span>
+                  {wallet.freeChatTickets}
+                </span>
               </button>
             </div>
             <button
@@ -790,17 +890,24 @@ export default function HomePage() {
               }}
               className={
                 accountSession?.loggedIn || activeProfile
-                  ? "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-[11px] font-extrabold transition whitespace-nowrap shadow-2xs"
-                  : "inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#ffe46b] hover:bg-[#ffd93d] text-slate-900 text-[11px] font-black transition whitespace-nowrap shadow-2xs"
+                  ? "inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-[10.5px] sm:text-[11px] font-extrabold transition whitespace-nowrap shadow-2xs"
+                  : "inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#ffe46b] hover:bg-[#ffd93d] text-slate-900 text-[10.5px] sm:text-[11px] font-black transition whitespace-nowrap shadow-2xs"
               }
             >
               {accountSession?.loggedIn || activeProfile ? (
                 <>
-                  <UserRound className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-                  <span className="max-w-[116px] sm:max-w-[160px] truncate">
-                    {activeProfile
-                      ? `${activeProfile.name}(${activeProfile.relation})`
-                      : accountSession?.label}
+                  <UserRound className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-violet-500 shrink-0" />
+                  <span className="whitespace-nowrap">
+                    {activeProfile ? (
+                      <>
+                        {activeProfile.name}
+                        <span className="hidden sm:inline">
+                          ({activeProfile.relation})
+                        </span>
+                      </>
+                    ) : (
+                      accountSession?.label
+                    )}
                   </span>
                 </>
               ) : (
@@ -810,6 +917,7 @@ export default function HomePage() {
           </div>
         </div>
       </header>
+      <div className="h-14 shrink-0" aria-hidden="true" />
 
       {isRestoringUrl && phase === "home" && (
         <div className="max-w-md mx-auto mt-16 px-4">
@@ -1034,8 +1142,35 @@ export default function HomePage() {
                 )}
               </div>
 
-              {/* 오른쪽: 실시간 인터랙티브 달토 사주 카드 쇼케이스 */}
+              {/* 오른쪽: 실시간 인터랙티브 예시 카드 쇼케이스 (오늘의 행운카드 / 내 사주 카드 전환) */}
               <div className="md:col-span-5 flex flex-col items-center gap-2.5">
+                {/* 1차 전환: 오늘의 행운카드 / 내 사주 카드 */}
+                <div className="grid grid-cols-2 gap-1 w-full max-w-[276px] bg-white/12 p-1 rounded-xl border border-white/15">
+                  <button
+                    type="button"
+                    onClick={() => setShowcaseKind("today")}
+                    className={`py-1.5 rounded-lg text-[10.5px] font-extrabold transition whitespace-nowrap ${
+                      showcaseKind === "today"
+                        ? "bg-gradient-to-r from-[#ff7a90] to-[#f97316] text-white shadow-xs"
+                        : "text-violet-100/85 hover:text-white"
+                    }`}
+                  >
+                    ☀️ 오늘의 행운카드
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowcaseKind("saju")}
+                    className={`py-1.5 rounded-lg text-[10.5px] font-extrabold transition whitespace-nowrap ${
+                      showcaseKind === "saju"
+                        ? "bg-white text-[#2a1d4f] shadow-xs"
+                        : "text-violet-100/85 hover:text-white"
+                    }`}
+                  >
+                    ✨ 내 사주 카드
+                  </button>
+                </div>
+
+                {/* 2차 전환: 등급(SSR/SR/S/A) + 비율(9:16/4:5) */}
                 <div className="flex items-center justify-between gap-1.5 w-full max-w-[276px]">
                   <div className="flex items-center gap-1 bg-white/10 p-1 rounded-xl border border-white/15">
                     {(["SSR", "SR", "S", "A"] as CardTierKey[]).map((tKey) => (
@@ -1073,6 +1208,98 @@ export default function HomePage() {
 
                 {(() => {
                   const previewTheme = TIER_CARD_THEMES[showcaseTier];
+                  const sampleScoreByTier: Record<CardTierKey, number> = {
+                    SSR: 92,
+                    SR: 85,
+                    S: 74,
+                    A: 62,
+                  };
+                  const sampleScore = sampleScoreByTier[showcaseTier];
+
+                  if (showcaseKind === "today") {
+                    return (
+                      <div
+                        className={`${
+                          showcaseRatio === "9:16"
+                            ? "w-[248px] h-[424px]"
+                            : "w-[268px] h-[335px]"
+                        } rounded-[24px] relative overflow-hidden border-2 border-white/95 shadow-[0_20px_50px_rgba(12,8,30,0.45)] flex flex-col text-[#2b2242] transition-all duration-300 bg-gradient-to-br ${previewTheme.bg}`}
+                      >
+                        <div className="relative flex-1 min-h-0 overflow-hidden">
+                          <img
+                            src={
+                              showcaseRatio === "9:16"
+                                ? previewTheme.image916
+                                : previewTheme.image
+                            }
+                            alt={`${showcaseTier} 오늘의 행운카드 예시`}
+                            className="w-full h-full object-cover object-center"
+                          />
+                          <div className="inset-x-0 top-0 px-2.5 pt-2.5 flex items-center justify-between gap-1 pointer-events-none absolute">
+                            <span className="inline-flex items-center gap-1 bg-white/92 rounded-full px-2 py-0.5 text-[8.5px] font-extrabold text-[#4b3880] shadow-2xs">
+                              🌊 11월 28일 · 수(水)의 날
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[8.5px] font-black shadow-2xs ${previewTheme.accentPill}`}
+                            >
+                              🍀 {sampleScore}점 · {showcaseTier}
+                            </span>
+                          </div>
+                          <div
+                            className={`absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t ${previewTheme.fadeColor} to-transparent pointer-events-none`}
+                          />
+                        </div>
+
+                        <div
+                          className={`shrink-0 px-2.5 py-2 space-y-1 border-t border-white ${previewTheme.panelBg}`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span
+                              className={`text-[9px] font-extrabold ${previewTheme.accentText}`}
+                            >
+                              예시) 김민지 · 🌳 큰 소나무
+                            </span>
+                            <span className="text-[8px] font-bold text-slate-600">
+                              행운 {sampleScore}점
+                            </span>
+                          </div>
+                          <div className="rounded-xl bg-white/92 border border-white px-2 py-1 text-center">
+                            <p className="font-serif text-[10px] font-black leading-snug break-keep">
+                              “큰 소나무 · 맑은 물을 만나 쑥쑥 자라는 날”
+                            </p>
+                            <p className="text-[8px] text-slate-600 font-medium leading-snug break-keep mt-0.5">
+                              나는 큰 소나무인데 오늘은 수(水)의 날이에요. 뿌리까지 단비가 스며들어 쑥쑥 자랄 수 있는 날이에요!
+                            </p>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1 text-left">
+                            <div className="rounded-lg bg-[#eefbf5] border border-emerald-200/70 px-1.5 py-1">
+                              <span className="block text-[7px] font-extrabold text-emerald-700">
+                                ✅ 오늘 체크
+                              </span>
+                              <span className="block text-[7.5px] font-bold text-slate-800 leading-tight">
+                                오전 기획·제안 먼저 던지기
+                              </span>
+                            </div>
+                            <div className="rounded-lg bg-[#fff3f5] border border-rose-200/70 px-1.5 py-1">
+                              <span className="block text-[7px] font-extrabold text-rose-700">
+                                ⚠️ 오늘 주의
+                              </span>
+                              <span className="block text-[7.5px] font-bold text-slate-800 leading-tight">
+                                무리한 일정·휴식 거르지 않기
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between text-[8px] font-bold text-[#55447a]">
+                            <span>#행운{sampleScore}점 #수의날</span>
+                            <span className="font-serif font-black tracking-wider">
+                              🐇 daltosaju.com
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
                   return (
                     <div
                       className={`${
@@ -1091,10 +1318,7 @@ export default function HomePage() {
                           alt={`${showcaseTier} 티어 달토 카드 예시`}
                           className="w-full h-full object-cover object-center"
                         />
-                        <div className="inset-x-0 top-0 px-2.5 pt-2.5 flex items-center justify-between gap-1 pointer-events-none absolute">
-                          <span className="inline-flex items-center gap-1 bg-white/92 rounded-full px-2 py-0.5 text-[8.5px] font-extrabold text-[#4b3880] shadow-2xs">
-                            💎 영롱한 보석 · 예시
-                          </span>
+                        <div className="inset-x-0 top-0 px-2.5 pt-2.5 flex items-center justify-end gap-1 pointer-events-none absolute">
                           <span
                             className={`rounded-full px-2 py-0.5 text-[8px] font-extrabold shadow-2xs ${previewTheme.accentPill}`}
                           >
@@ -1922,11 +2146,104 @@ export default function HomePage() {
         initialContext={chatContext}
         onClose={() => setChatOpen(false)}
         onConsumeForChat={handleConsumeForChat}
+        onRefundForChat={handleRefundForChat}
         onOpenChargeModal={() => {
           setChatOpen(false);
           setChargeOpen(true);
         }}
       />
+
+      {pendingPaidMenu && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-violet-950/45 backdrop-blur-sm p-4"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="w-full max-w-[360px] rounded-3xl bg-white p-5 sm:p-6 shadow-2xl border border-orange-100 space-y-4 text-center"
+          >
+            <div className="mx-auto w-12 h-12 rounded-2xl bg-orange-50 border border-orange-200 flex items-center justify-center text-2xl">
+              🥕
+            </div>
+            <div className="space-y-1.5">
+              <span className="inline-block rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10px] font-extrabold">
+                {pendingPaidMenu.profile.name}님 · {pendingPaidMenu.title}
+              </span>
+              <h3 className="font-serif text-base sm:text-lg font-black text-slate-900 break-keep">
+                {wallet.coins >= pendingPaidMenu.coinCost
+                  ? `당근 ${pendingPaidMenu.coinCost}개로 정밀 풀이를 열까요?`
+                  : "보유 당근이 부족해요"}
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed break-keep">
+                {wallet.coins >= pendingPaidMenu.coinCost
+                  ? `만세력 오행·사주 풀이, 12개월 운세·맞춤 부적, 9:16·4:5 달토 사주 카드까지 모두 즉시 열립니다.`
+                  : `이 리포트는 당근 ${pendingPaidMenu.coinCost}개(${(
+                      pendingPaidMenu.coinCost * 990
+                    ).toLocaleString()}원)가 필요합니다. 충전 후 바로 열어보세요!`}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#fff8f1] border border-orange-200/70 px-3 py-2 text-[11px] font-extrabold text-orange-900">
+              {wallet.coins >= pendingPaidMenu.coinCost
+                ? `보유 당근 ${wallet.coins}개 → 사용 후 ${
+                    wallet.coins - pendingPaidMenu.coinCost
+                  }개`
+                : `필요 당근 ${pendingPaidMenu.coinCost}개 · 현재 보유 ${wallet.coins}개`}
+            </div>
+            <div className="space-y-2">
+              {wallet.coins >= pendingPaidMenu.coinCost ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = pendingPaidMenu;
+                    setPendingPaidMenu(null);
+                    void runAnalysis(target.menu, target.profile, {
+                      autoUnlockWithCoins: true,
+                    });
+                  }}
+                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-orange-500 via-rose-500 to-violet-500 hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
+                >
+                  🥕 당근 {pendingPaidMenu.coinCost}개 차감하고 바로 열기
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingPaidMenu(null);
+                    setChargeOpen(true);
+                  }}
+                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-orange-500 to-rose-500 hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
+                >
+                  🥕 당근 충전하기
+                </button>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = pendingPaidMenu;
+                    setPendingPaidMenu(null);
+                    void runAnalysis(target.menu, target.profile, {
+                      previewOnly: true,
+                    });
+                  }}
+                  className="py-2 rounded-xl bg-violet-50 hover:bg-violet-100 text-[11px] font-extrabold text-violet-700 transition"
+                >
+                  20% 무료 미리보기
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingPaidMenu(null)}
+                  className="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-600 transition"
+                >
+                  취소
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      )}
 
       {policyModal && (
         <div

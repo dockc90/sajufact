@@ -15,6 +15,12 @@ export interface ChatPersonaConfig {
   defaultSuggestions: string[];
 }
 
+export interface ChatIntakeQuestion {
+  id: string;
+  question: string;
+  options: string[];
+}
+
 export interface ChatTopicCategory {
   id: string;
   label: string;
@@ -22,6 +28,7 @@ export interface ChatTopicCategory {
   emoji: string;
   description: string;
   subTopics: string[];
+  intakeQuestions: ChatIntakeQuestion[];
 }
 
 export const CHAT_PERSONAS: ChatPersonaConfig[] = [
@@ -121,6 +128,28 @@ export const CHAT_TOPIC_CATEGORIES: ChatTopicCategory[] = [
       "결혼운·배우자 복",
       "연인과 잦은 갈등 해결",
     ],
+    intakeQuestions: [
+      {
+        id: "status",
+        question: "현재 연애 상태는 어떤가요?",
+        options: ["솔로 · 새 인연 기다림", "썸 · 애매한 관계", "연애 중 · 권태/갈등", "재회 고민 · 이별 직후"],
+      },
+      {
+        id: "worry",
+        question: "가장 답답한 핵심 포인트는?",
+        options: ["상대방의 진짜 속마음", "먼저 연락/고백 타이밍", "잘 맞는 인연인지 궁합", "결혼·장기 미래 가능성"],
+      },
+      {
+        id: "horizon",
+        question: "가장 궁금한 시기는 언제인가요?",
+        options: ["이번 주 ~ 이번 달", "2027년 상반기", "2027년 하반기", "1년 이상 장기 흐름"],
+      },
+      {
+        id: "style",
+        question: "원하는 상담 방향은?",
+        options: ["팩트 위주 직언", "지금 당장 할 행동 1가지", "상대 심리 깊이 읽기", "따뜻한 위로 + 조언"],
+      },
+    ],
   },
   {
     id: "wealth",
@@ -134,6 +163,28 @@ export const CHAT_TOPIC_CATEGORIES: ChatTopicCategory[] = [
       "부업·N잡·횡재수",
       "부동산·계약운",
       "금전 거래·손실 주의보",
+    ],
+    intakeQuestions: [
+      {
+        id: "income",
+        question: "주된 수입 형태가 어떻게 되나요?",
+        options: ["직장인 월급", "사업 · 자영업", "프리랜서 · N잡", "취준 · 소득 준비 중"],
+      },
+      {
+        id: "goal",
+        question: "지금 가장 신경 쓰이는 돈 문제는?",
+        options: ["지출·카드값 방어", "주식·코인·부동산 투자", "목돈 마련·연봉 상승", "부업·추가 파이프라인"],
+      },
+      {
+        id: "risk",
+        question: "앞으로 3개월 내 큰 돈 쓸 일이 있나요?",
+        options: ["계약·이사·대출 예정", "투자 금액 증액 고민", "큰 지출 없이 모으기", "빌려준 돈·정산 문제"],
+      },
+      {
+        id: "focus",
+        question: "어떤 재물 전략이 필요하신가요?",
+        options: ["가장 돈 터지는 달 짚기", "조심해야 할 손실 달 알기", "나에게 맞는 수익 루트", "개운 사물·저축 루틴"],
+      },
     ],
   },
   {
@@ -149,6 +200,28 @@ export const CHAT_TOPIC_CATEGORIES: ChatTopicCategory[] = [
       "창업·독립 타이밍",
       "시험·자격증 합격운",
     ],
+    intakeQuestions: [
+      {
+        id: "stage",
+        question: "현재 커리어·일 상황은 어떤가요?",
+        options: ["재직 중 · 이직 고민", "현 직장 승진/버티기", "취업·시험 준비 중", "창업·프리랜서 독립 고민"],
+      },
+      {
+        id: "blocker",
+        question: "가장 큰 걸림돌이나 고민은?",
+        options: ["연봉·보상 불만족", "업무 번아웃·방향 혼란", "상사·동료 조직 갈등", "합격·서류 탈락 불안"],
+      },
+      {
+        id: "timing",
+        question: "움직이려는 목표 시점이 있나요?",
+        options: ["1~2개월 내 빠른 이동", "올해 상반기 안", "올해 하반기 이후", "아직 미정 · 최적기 추천"],
+      },
+      {
+        id: "answerType",
+        question: "가장 알고 싶은 결론은?",
+        options: ["옮길지 남을지 명확한 답", "가장 유리한 이직 달/날짜", "내 사주 맞춤 직무·천직", "연봉 협상·승부 전략"],
+      },
+    ],
   },
   {
     id: "relationship",
@@ -162,6 +235,28 @@ export const CHAT_TOPIC_CATEGORIES: ChatTopicCategory[] = [
       "귀인 만나는 법",
       "가족·부모님 갈등",
       "구설수·오해 피하기",
+    ],
+    intakeQuestions: [
+      {
+        id: "target",
+        question: "가장 신경 쓰이는 관계 대상은?",
+        options: ["직장 상사·팀 동료", "친구·지인·모임", "가족·부모·친척", "전반적인 대인운·귀인"],
+      },
+      {
+        id: "pain",
+        question: "관계에서 주로 반복되는 패턴은?",
+        options: ["나만 손해 보고 참는 편", "말투·오해로 구설수 발생", "선 넘는 사람 거절이 어려움", "혼자 지쳐 거리 두게 됨"],
+      },
+      {
+        id: "need",
+        question: "지금 가장 원하는 관계 변화는?",
+        options: ["상극 인연 깔끔한 선긋기", "오해 풀고 분위기 회복", "나를 돕는 귀인 만나기", "멘탈 안 흔들리는 거리감"],
+      },
+      {
+        id: "timing",
+        question: "대면·중요 대화가 예정되어 있나요?",
+        options: ["이번 주 내 대화 예정", "이번 달 중 중요한 자리", "당분간 조용히 관망", "장기적 처세법 궁금"],
+      },
     ],
   },
   {
@@ -177,6 +272,28 @@ export const CHAT_TOPIC_CATEGORIES: ChatTopicCategory[] = [
       "올해 조심해야 할 시기",
       "나만의 에너지 충전법",
     ],
+    intakeQuestions: [
+      {
+        id: "symptom",
+        question: "요즘 가장 크게 느끼는 컨디션 신호는?",
+        options: ["만성 피로·번아웃", "불면증·생각 과다", "소화·위장·부종 불편", "감정 기복·무기력감"],
+      },
+      {
+        id: "lifestyle",
+        question: "평소 생활 리듬은 어떤 편인가요?",
+        options: ["야행성 · 수면 부족", "과로 · 카페인 의존", "운동 부족 · 실내 위주", "스트레스성 폭식/절식"],
+      },
+      {
+        id: "period",
+        question: "유독 체력이 떨어지기 시작한 시점은?",
+        options: ["최근 1~2주 급격히", "몇 달째 누적된 느낌", "계절 바뀔 때마다 반복", "큰 일 앞두고 긴장 상태"],
+      },
+      {
+        id: "remedy",
+        question: "어떤 처방을 받고 싶으신가요?",
+        options: ["오행 기반 취약 부위 점검", "오늘 바로 할 수면/회복 루틴", "올해 피해야 할 과로 시기", "기운 보완 컬러·사물 추천"],
+      },
+    ],
   },
   {
     id: "overall",
@@ -190,6 +307,28 @@ export const CHAT_TOPIC_CATEGORIES: ChatTopicCategory[] = [
       "인생 황금기(대운) 언제?",
       "내 사주 숨은 강점 찾기",
       "나만의 개운 루틴",
+    ],
+    intakeQuestions: [
+      {
+        id: "priority",
+        question: "2027년에 가장 먼저 풀고 싶은 분야는?",
+        options: ["재물 · 돈의 흐름", "커리어 · 승진/이직", "연애 · 인연", "건강 · 마음의 안정"],
+      },
+      {
+        id: "mood",
+        question: "요즘 전반적인 운의 흐름 체감은?",
+        options: ["막혀서 답답한 전환기", "기회가 오는데 망설이는 중", "바쁘지만 실속이 부족함", "무난해서 한 방이 필요함"],
+      },
+      {
+        id: "curiosity",
+        question: "가장 궁금한 핵심 질문은?",
+        options: ["올해 대박 달 vs 조심할 달", "내 인생 10년 대운 전성기", "타고난 물상과 숨은 무기", "부족한 오행 채우는 습관"],
+      },
+      {
+        id: "horizon",
+        question: "어떤 기간 중심으로 풀어드릴까요?",
+        options: ["이번 달 ~ 다음 달 집중", "2027년 1년 전체 월별", "2026~2028 3년 흐름", "평생 대운 큰 그림"],
+      },
     ],
   },
 ];
