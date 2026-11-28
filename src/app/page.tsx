@@ -159,20 +159,36 @@ const SAJU_CATALOG_ITEMS: Array<{
 
 const HOME_FAQ_ITEMS = [
   {
-    q: "달토사주는 다른 사주 사이트와 무엇이 다른가요?",
-    a: "딱딱한 한자 풀이 대신 내 사주가 큰 소나무·태양·보석 중 어떤 자연 물상인지, 부족한 오행을 채울 행운 숫자·컬러·사물이 무엇인지 스토리텔링해 드리고 9:16·4:5 달토 사주 카드와 오늘의 행운카드로 소장할 수 있습니다.",
+    q: "달토사주는 어떤 서비스인가요?",
+    a: "달토사주는 생년월일시를 바탕으로 타고난 오행과 자연 물상(큰 소나무·태양·보석 등)을 쉽고 다정하게 풀어드리는 AI 명리 서비스예요. 딱딱한 한자 풀이 대신 현실 맞춤 조언과 부족한 오행을 채워주는 행운 컬러·숫자·사물을 알려드리고, 9:16·4:5 달토 사주 카드와 오늘의 행운카드로 소장할 수 있습니다.",
   },
   {
-    q: "태어난 시간을 몰라도 이용할 수 있나요?",
-    a: "네, 가능합니다. '시간 모름 (삼주 분석)' 상태에서도 년주·월주·일주 6글자를 기준으로 오행 분포, 2027 정미년 세운, 달토 사주 카드 및 오늘의 행운카드를 정밀하게 생성해 드립니다.",
+    q: "990원 사주, 정말 990원인가요?",
+    a: "네, 정말 990원이에요! 당근 1개(990원)만 사용하면 990원 사주(내 사주 원국 풀이) 전체 리포트와 전용 사주 카드(9:16·4:5)까지 추가 결제 없이 한 번에 열리고, 한 번 열어본 리포트는 내 보관함에 무료로 평생 보관됩니다.",
+  },
+  {
+    q: "사주 해설은 무엇을 근거로 만들어지나요?",
+    a: "입력하신 생년월일시(양력·음력·절기 기준)를 전통 만세력 알고리즘으로 계산해 년주·월주·일주·시주 4기둥 8글자와 목·화·토·금·수 오행 비율, 대운·세운 흐름을 산출해요. 이를 방대한 명리 해석 데이터와 AI 분석에 결합해 누구나 이해하기 쉬운 스토리텔링과 현실 조언으로 구성합니다.",
+  },
+  {
+    q: "태어난 시간을 몰라도 사주를 볼 수 있나요?",
+    a: "네, 가능합니다. '시간 모름(삼주 분석)'을 선택해도 년주·월주·일주 6글자를 기준으로 오행 분포, 자연 물상, 2027 정미년 세운, 달토 사주 카드 및 오늘의 행운카드를 정밀하게 생성해 드려요. 태어난 시간을 알고 계시다면 입력 시 시주까지 반영되어 더욱 세밀한 풀이를 볼 수 있습니다.",
+  },
+  {
+    q: "무료로 볼 수 있는 건 무엇인가요?",
+    a: "오늘의 일진(오늘 운세 총평·오행 흐름)과 오늘의 직감 타로는 완전 무료로 이용할 수 있어요. 모든 정밀 사주 리포트와 내 사주 카드도 앞부분 20%를 무료로 미리 확인해 보실 수 있으며, 달토 1:1 상담실에서는 매일 밤 11시마다 무료 수다권 1장(수다 3회)이 자동 충전됩니다.",
   },
   {
     q: "달토 1:1 상담실 수다권과 당근 차감은 어떻게 되나요?",
-    a: "매일 밤 11시마다 무료 수다권 1장(수다 3회)이 자동 충전돼요. 무료 수다권을 다 쓰면 당근 1개(990원)로 수다 9번을 이용할 수 있고, 네트워크 오류로 답변 생성에 실패하면 차감된 수다권/당근은 즉시 자동 반환됩니다.",
+    a: "매일 밤 11시마다 무료 수다권 1장(수다 3회)이 자동 충전돼요. 무료 수다권을 다 쓰면 수다 채팅에서 당근 1개(990원)를 수다 9회로 교환해 이용할 수 있고, 네트워크 오류로 답변 생성에 실패하면 차감된 수다권·당근은 즉시 자동 반환됩니다.",
   },
   {
     q: "환불 규정은 어떻게 되나요?",
-    a: "사용하지 않은 미사용 당근 패키지는 결제일로부터 7일 이내 고객센터(dawn-corp@naver.com / 070-4519-8604)로 요청 시 전액 환불 가능합니다. 이미 당근을 사용해 열람한 디지털 사주 리포트는 콘텐츠 특성상 환불이 제한됩니다.",
+    a: "사용하지 않은 미사용 당근 패키지는 결제일로부터 7일 이내 고객센터(dawn-corp@naver.com / 070-4519-8604) 또는 우측 상단 문의하기(?)로 요청 시 전액 환불 가능합니다. 이미 당근을 사용해 열람한 디지털 사주 리포트는 콘텐츠 특성상 환불이 제한됩니다.",
+  },
+  {
+    q: "사주를 보면 미래를 알 수 있나요?",
+    a: "사주는 정해진 미래를 100% 예언하는 도구가 아니라, 전통 명리 이론과 방대한 사주·운세 빅데이터 패턴을 기반으로 타고난 성향과 시기별 흐름을 참고할 수 있도록 정리해 드리는 콘텐츠예요. 달토사주의 모든 해설은 자기 이해와 가벼운 재미로 즐겨 주시고, 투자·의료·법률 등 중요한 결정은 반드시 본인의 판단과 전문가의 조언을 우선해 주세요.",
   },
 ];
 
@@ -258,7 +274,7 @@ export default function HomePage() {
   const [showcaseKind, setShowcaseKind] = useState<"today" | "saju">("today");
   const [showcaseTier, setShowcaseTier] = useState<CardTierKey>("SSR");
   const [showcaseRatio, setShowcaseRatio] = useState<"9:16" | "4:5">("9:16");
-  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(null);
   const [policyModal, setPolicyModal] = useState<"terms" | "privacy" | null>(null);
   const [supportOpen, setSupportOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -2115,7 +2131,13 @@ export default function HomePage() {
                       aria-expanded={isOpen}
                       className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left text-xs sm:text-sm font-extrabold text-slate-900 hover:bg-violet-50/40 transition"
                     >
-                      <span>Q. {item.q}</span>
+                      <span className="flex items-center gap-2.5 min-w-0 break-keep">
+                        <span
+                          className="w-1.5 h-1.5 rounded-full bg-violet-400 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{item.q}</span>
+                      </span>
                       <ChevronDown
                         className={`w-4 h-4 text-violet-500 shrink-0 transition-transform duration-200 ${
                           isOpen ? "rotate-180" : ""
@@ -2123,7 +2145,7 @@ export default function HomePage() {
                       />
                     </button>
                     {isOpen && (
-                      <div className="px-4 pb-3.5 pt-0.5 text-xs text-slate-600 leading-relaxed border-t border-violet-100/60">
+                      <div className="px-4 pb-3.5 pt-2.5 text-xs text-slate-600 leading-relaxed border-t border-violet-100/60 break-keep">
                         {item.a}
                       </div>
                     )}
