@@ -50,6 +50,12 @@ import {
   ProfileManagerModal,
   createProfileId,
 } from "@/components/ProfileManagerModal";
+import {
+  MyPageDrawer,
+  PAYMENT_HISTORY_STORAGE_KEY,
+  REDEEMED_COUPONS_STORAGE_KEY,
+  appendPaymentHistory,
+} from "@/components/MyPageDrawer";
 import { ResultView } from "@/components/ResultView";
 import {
   SajuChatDrawer,
@@ -829,6 +835,170 @@ export default function HomePage() {
       coins: receipt.prevCoins,
       chatFollowUpCredits: receipt.prevFollowUps,
     }));
+  };
+
+  const handleExchangeCarrotForChats = (carrotQty: number): boolean => {
+    const qty = Math.max(1, Math.floor(carrotQty));
+    if (walletRef.current.coins < qty) return false;
+    updateWallet((prev) => ({
+      ...prev,
+      coins: Math.max(0, prev.coins - qty),
+      chatFollowUpCredits: (prev.chatFollowUpCredits ?? 0) + qty * 9,
+    }));
+    appendPaymentHistory({
+      id: `pay-${Date.now()}`,
+      kind: "exchange",
+      title: `당근 ${qty}개 → 수다 ${qty * 9}회 교환`,
+      amountText: `+수다 ${qty * 9}회`,
+      detail: `당근 ${qty}개 차감`,
+      createdAt: new Date().toLocaleString("ko-KR"),
+    });
+    return true;
+  };
+
+  const handleGiftCarrots = (
+    carrotQty: number,
+    recipientName: string,
+    message: string
+  ): string | null => {
+    const qty = Math.max(1, Math.floor(carrotQty));
+    if (walletRef.current.coins < qty) return null;
+    updateWallet((prev) => ({
+      ...prev,
+      coins: Math.max(0, prev.coins - qty),
+    }));
+    const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+    const code = `GIFT-${qty}-${rand}`;
+    appendPaymentHistory({
+      id: `pay-${Date.now()}`,
+      kind: "gift",
+      title: `${recipientName}님께 당근 ${qty}개 선물`,
+      amountText: `-🥕 ${qty}개`,
+      detail: message ? `코드 ${code} · "${message}"` : `코드 ${code}`,
+      createdAt: new Date().toLocaleString("ko-KR"),
+    });
+    return code;
+  };
+
+  const handleRedeemCoupon = (
+    rawCode: string
+  ): { ok: boolean; message: string } => {
+    const code = rawCode.trim().toUpperCase();
+    if (!code) {
+      return { ok: false, message: "쿠폰 코드를 입력해 주세요." };
+    }
+
+    let redeemedList: string[] = [];
+    try {
+      const raw = localStorage.getItem(REDEEMED_COUPONS_STORAGE_KEY);
+      if (raw) redeemedList = JSON.parse(raw) as string[];
+    } catch {}
+
+    if (redeemedList.includes(code)) {
+      return { ok: false, message: "이미 등록된 쿠폰 코드입니다." };
+    }
+
+    let addCoins = 0;
+    let addChats = 0;
+    let title = "";
+
+    const giftMatch = /^GIFT-(\d+)-[A-Z0-9]{4,}$/.exec(code);
+    if (code === "DALTO2027" || code === "MOONRABBIT") {
+      addCoins = 1;
+      title = `${code} 오픈 기념 당근 쿠폰`;
+    } else if (code === "WELCOME9") {
+      addChats = 3;
+      title = "WELCOME9 수다 3회 쿠폰";
+    } else if (giftMatch) {
+      const parsedQty = Math.min(50, Math.max(1, Number(giftMatch[1])));
+      addCoins = parsedQty;
+      title = `선물받은 당근 ${parsedQty}개 코드`;
+    } else {
+      return {
+        ok: false,
+        message: "유효하지 않은 쿠폰입니다. (DALTO2027 · WELCOME9 확인)",
+      };
+    }
+
+    updateWallet((prev) => ({
+      ...prev,
+      coins: prev.coins + addCoins,
+      chatFollowUpCredits: (prev.chatFollowUpCredits ?? 0) + addChats,
+    }));
+
+    try {
+      localStorage.setItem(
+        REDEEMED_COUPONS_STORAGE_KEY,
+        JSON.stringify([...redeemedList, code])
+      );
+    } catch {}
+
+    appendPaymentHistory({
+      id: `pay-${Date.now()}`,
+      kind: "coupon",
+      title,
+      amountText: addCoins > 0 ? `+🥕 ${addCoins}개` : `+수다 ${addChats}회`,
+      detail: `코드 ${code}`,
+      createdAt: new Date().toLocaleString("ko-KR"),
+    });
+
+    return {
+      ok: true,
+      message:
+        addCoins > 0
+          ? `쿠폰 등록 완료! 🥕 당근 ${addCoins}개가 지급되었어요.`
+          : `쿠폰 등록 완료! 💬 수다 ${addChats}회가 지급되었어요.`,
+    };
+  };
+
+  const handleLogout = () => {
+    setAccountSession(null);
+    try {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+    } catch {}
+    setMenuOpen(false);
+  };
+
+  const handleWithdraw = () => {
+    const cycleKey = getKst23ResetCycleKey();
+    const freshWallet: WalletState = {
+      walletId: "w_guest_1996-05-14_unknown",
+      profile: {
+        name: "",
+        gender: "female",
+        birthDate: "1996-05-14",
+        calendarType: "solar",
+        birthHour: "unknown",
+      },
+      coins: 0,
+      freeChatTickets: 1,
+      chatFollowUpCredits: 0,
+      lastFreeResetKey: cycleKey,
+      unlockedReportIds: [],
+    };
+    try {
+      [
+        WALLET_STORAGE_KEY,
+        PROFILES_STORAGE_KEY,
+        ACTIVE_PROFILE_STORAGE_KEY,
+        SESSION_STORAGE_KEY,
+        DAILY_DRAW_STORAGE_KEY,
+        "sajufact_reports_v1",
+        "sajufact_support_inquiries_v1",
+        PAYMENT_HISTORY_STORAGE_KEY,
+        REDEEMED_COUPONS_STORAGE_KEY,
+      ].forEach((k) => localStorage.removeItem(k));
+    } catch {}
+    walletRef.current = freshWallet;
+    setWallet(freshWallet);
+    setSavedProfiles([]);
+    setActiveProfileId(null);
+    setAccountSession(null);
+    setDailyDraw(null);
+    setReport(null);
+    setPaidPlan(null);
+    setPhase("home");
+    setMenuOpen(false);
   };
 
   const handleUnlockReportWithCoins = (
@@ -2252,11 +2422,29 @@ export default function HomePage() {
         open={chargeOpen}
         currentCoins={wallet.coins}
         onClose={() => setChargeOpen(false)}
-        onChargeComplete={(addedCoins) => {
+        onChargeComplete={(addedCoins, packId) => {
           updateWallet((prev) => ({
             ...prev,
             coins: prev.coins + addedCoins,
           }));
+          const packLabelMap: Record<string, { name: string; price: string }> = {
+            pack_1: { name: "맛보기 달토 (1당근)", price: "990원" },
+            pack_3: { name: "초보 달토 (3당근)", price: "2,970원" },
+            pack_5: { name: "단골 달토 (5+1당근)", price: "4,950원" },
+            pack_10: { name: "애착 달토 (10+2당근)", price: "9,900원" },
+          };
+          const meta = packLabelMap[packId] ?? {
+            name: `당근 ${addedCoins}개 충전`,
+            price: `${(addedCoins * 990).toLocaleString()}원`,
+          };
+          appendPaymentHistory({
+            id: `pay-${Date.now()}`,
+            kind: "charge",
+            title: meta.name,
+            amountText: `+🥕 ${addedCoins}개`,
+            detail: meta.price,
+            createdAt: new Date().toLocaleString("ko-KR"),
+          });
           setChargeOpen(false);
         }}
       />
@@ -2351,108 +2539,35 @@ export default function HomePage() {
         onClose={() => setSupportOpen(false)}
       />
 
-      {menuOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setMenuOpen(false)}
-          className="fixed inset-0 z-50 flex justify-end bg-violet-950/35 backdrop-blur-sm"
-        >
-          <motion.div
-            initial={{ x: 280, opacity: 0.9 }}
-            animate={{ x: 0, opacity: 1 }}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[300px] h-full bg-gradient-to-b from-[#fdf8ff] via-white to-[#fff9f4] p-5 shadow-2xl border-l border-violet-100 flex flex-col justify-between text-left"
-          >
-            <div className="space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-violet-100">
-                <div className="flex items-center gap-2">
-                  <img
-                    src="/mascot/dalto-rabbit.jpg"
-                    alt="달토사주"
-                    className="w-8 h-8 rounded-xl object-cover border border-violet-200"
-                  />
-                  <span className="font-serif text-base font-black text-slate-900">
-                    달토사주 메뉴
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setMenuOpen(false)}
-                  aria-label="닫기"
-                  className="p-1.5 rounded-full hover:bg-violet-50 text-slate-500"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setArchiveOpen(true);
-                  }}
-                  className="w-full px-3.5 py-3 rounded-2xl bg-white hover:bg-amber-50/60 border border-violet-100 text-xs font-extrabold text-slate-800 flex items-center justify-between transition"
-                >
-                  <span>📂 내 리포트 보관함</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setChargeOpen(true);
-                  }}
-                  className="w-full px-3.5 py-3 rounded-2xl bg-white hover:bg-orange-50/60 border border-violet-100 text-xs font-extrabold text-slate-800 flex items-center justify-between transition"
-                >
-                  <span>🥕 당근 충전소 (가격표)</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setSupportOpen(true);
-                  }}
-                  className="w-full px-3.5 py-3 rounded-2xl bg-white hover:bg-violet-50/60 border border-violet-100 text-xs font-extrabold text-slate-800 flex items-center justify-between transition"
-                >
-                  <span>❓ 문의하기 · 오류·리뷰·환불</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-                </button>
-              </div>
-
-              <div className="rounded-2xl bg-violet-50/70 border border-violet-100 p-3 text-[11px] text-violet-800 font-semibold leading-relaxed">
-                추가 메뉴를 준비 중이에요 🐇
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-violet-100 flex items-center justify-center gap-3 text-[11px] font-bold text-slate-500">
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  setPolicyModal("terms");
-                }}
-                className="hover:text-slate-800"
-              >
-                이용약관
-              </button>
-              <span>·</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  setPolicyModal("privacy");
-                }}
-                className="hover:text-slate-800"
-              >
-                개인정보처리방침
-              </button>
-            </div>
-          </motion.div>
-        </div>
-      )}
+      <MyPageDrawer
+        open={menuOpen}
+        session={accountSession}
+        activeProfile={activeProfile}
+        wallet={wallet}
+        onClose={() => setMenuOpen(false)}
+        onOpenLogin={() => {
+          setPendingAction(null);
+          setSocialLoginOpen(true);
+        }}
+        onOpenProfileManager={() => {
+          setPendingAction(null);
+          if (!accountSession?.loggedIn && !activeProfile) {
+            setSocialLoginOpen(true);
+          } else {
+            setProfileInitialForm(false);
+            setProfileModalOpen(true);
+          }
+        }}
+        onOpenChargeModal={() => setChargeOpen(true)}
+        onOpenSupport={() => setSupportOpen(true)}
+        onOpenArchive={() => setArchiveOpen(true)}
+        onExchangeCarrotForChats={handleExchangeCarrotForChats}
+        onGiftCarrots={handleGiftCarrots}
+        onRedeemCoupon={handleRedeemCoupon}
+        onLogout={handleLogout}
+        onWithdraw={handleWithdraw}
+        onOpenPolicy={(type) => setPolicyModal(type)}
+      />
     </>
   );
 }
