@@ -37,7 +37,7 @@ export const MENU_ITEMS: Array<{
     id: "lifetime",
     badge: "기본 사주 · 1개",
     badgeStyle: "bg-slate-900 text-amber-200",
-    title: "기본 사주 원국",
+    title: "990원 사주",
     subtitle: "타고난 기질, 돈 새는 습관, 피해야 할 인연",
     emoji: "⚡",
     coinCost: 1,

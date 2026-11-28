@@ -81,7 +81,7 @@ const SAJU_CATALOG_ITEMS: Array<{
   {
     id: "lifetime",
     category: "basic",
-    title: "내 사주 원국 풀이",
+    title: "990원 사주",
     subtitle: "타고난 자연 물상 · 기질 · 재물 · 개운 사물 총정리",
     coinCost: 1,
     badge: "BEST",
