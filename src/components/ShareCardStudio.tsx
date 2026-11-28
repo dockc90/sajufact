@@ -286,7 +286,7 @@ export function ShareCardStudio({
               <div className="absolute inset-0 bg-gradient-to-b from-amber-950/25 via-violet-950/35 to-[#fff8fc]/90 flex flex-col items-center justify-center p-4 text-center">
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-[10.5px] font-extrabold text-amber-800 mb-1.5 shadow">
                   <Lock className="w-3 h-3" />
-                  오늘 일진 전체 + 행운카드 잠금됨 · 🥕 당근 1개
+                  오늘의 행운카드 · 🥕 당근 1개
                 </span>
                 <p className="font-serif text-sm font-black text-white drop-shadow">
                   🍀 {todayStory.todayDateShort} · 행운지수 {todayStory.score}점 ({todayStory.scoreTier})
@@ -295,16 +295,16 @@ export function ShareCardStudio({
             </div>
             <div className="p-3.5 bg-white/92 backdrop-blur-sm border-t border-white text-center space-y-2.5">
               <p className="text-xs text-slate-600 font-semibold break-keep">
-                ☀️ 오전·오후·밤 상세 일진 + 행운 시간·방위 + 9:16·4:5 오늘의 행운카드 PNG 소장
+                ✨ 9:16 스토리 · 4:5 피드 고화질 오늘의 행운카드 PNG 소장
               </p>
               <button
                 type="button"
                 onClick={onUnlockTodayCard}
-                className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white text-xs font-extrabold hover:brightness-105 transition shadow"
+                className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white text-xs font-extrabold hover:brightness-105 transition shadow"
               >
                 {walletCoins >= 1
-                  ? `🥕 당근 1개로 오늘 일진 전체 + 행운카드 열기 (보유 ${walletCoins}개)`
-                  : "🥕 당근 충전하고 오늘 일진·행운카드 열기"}
+                  ? `🥕 당근 1개로 오늘의 행운카드 열기 (보유 ${walletCoins}개)`
+                  : "🥕 당근 충전하고 오늘의 행운카드 열기"}
               </button>
             </div>
           </div>

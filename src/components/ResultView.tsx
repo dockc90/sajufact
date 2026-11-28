@@ -210,7 +210,7 @@ export function ResultView({
     onTodayCardUnlocked?.(report.id);
     upsertLocalArchive(report, paidPlan, keeperPhone || undefined);
     showToast(
-      "🥕 당근 1개로 오늘 일진 전체 & 오늘의 행운카드가 열렸습니다! (내 보관함에 무료 평생 보관됨)"
+      "🥕 당근 1개로 오늘의 행운카드가 열렸습니다! (내 보관함에 무료 평생 보관됨)"
     );
   };
 
@@ -1493,7 +1493,7 @@ export function ResultView({
               </div>
 
               {(() => {
-                const isTodayFullUnlocked =
+                const isTodayCardUnlocked =
                   report.input.menu === "today"
                     ? Boolean(todayCardUnlocked)
                     : Boolean(paidPlan || todayCardUnlocked);
@@ -1505,169 +1505,133 @@ export function ResultView({
                 ] as const;
 
                 return (
-                  <div
-                    className={
-                      !isTodayFullUnlocked
-                        ? "relative rounded-3xl overflow-hidden max-h-[540px]"
-                        : "space-y-4"
-                    }
-                  >
-                    <div
-                      className={
-                        !isTodayFullUnlocked
-                          ? "space-y-4 select-none pointer-events-none"
-                          : "space-y-4"
-                      }
-                    >
-                      {/* 오늘 나와 일진 오행의 스토리텔링 + 체크/주의 */}
-                      <div className="rounded-2xl bg-white border border-amber-200/80 p-3.5 space-y-2.5 shadow-2xs">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-[10.5px] font-extrabold">
-                            {todayStory.todayElementEmoji} 오늘 기운 상호작용 · {todayStory.scoreGradeLabel}
-                          </span>
-                          <span className="text-[11px] font-bold text-slate-500">
-                            “{todayStory.cardTitle}”
-                          </span>
-                        </div>
-                        <p className="text-[13px] font-bold text-slate-900 leading-relaxed break-keep">
-                          {todayStory.storyBody}
-                        </p>
-                        <p className="text-xs text-slate-600 leading-relaxed break-keep border-t border-amber-100 pt-2">
-                          “{liveToday.headline}”
-                        </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
-                          <div className="rounded-xl bg-[#eefbf5] border border-emerald-200/80 px-3 py-2 space-y-0.5">
-                            <span className="text-[10.5px] font-extrabold text-emerald-800 block">
-                              ✅ 오늘 꼭 체크할 행동
-                            </span>
-                            <p className="text-xs font-bold text-slate-800 leading-snug break-keep">
-                              {todayStory.checkText}
-                            </p>
-                          </div>
-                          <div className="rounded-xl bg-[#fff3f5] border border-rose-200/80 px-3 py-2 space-y-0.5">
-                            <span className="text-[10.5px] font-extrabold text-rose-800 block">
-                              ⚠️ 오늘 조심할 포인트
-                            </span>
-                            <p className="text-xs font-bold text-slate-800 leading-snug break-keep">
-                              {todayStory.cautionText}
-                            </p>
-                          </div>
-                        </div>
+                  <div className="space-y-4">
+                    {/* 오늘 일진 전체 100% 무료 공개 */}
+                    <div className="rounded-2xl bg-white border border-amber-200/80 p-3.5 space-y-2.5 shadow-2xs">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-[10.5px] font-extrabold">
+                          {todayStory.todayElementEmoji} 오늘 기운 상호작용 · {todayStory.scoreGradeLabel}
+                        </span>
+                        <span className="text-[11px] font-bold text-slate-500">
+                          “{todayStory.cardTitle}”
+                        </span>
                       </div>
-
-                      {/* 4대 운세 신호 카드 */}
-                      <div className="grid grid-cols-2 gap-2">
-                        {allSignals.map(({ title, item }) => (
-                          <div
-                            key={title}
-                            className="rounded-2xl bg-white/90 border border-slate-200/70 p-3 space-y-1"
-                          >
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-[11px] font-bold text-slate-500">
-                                {title}
-                              </span>
-                              <span
-                                className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
-                                  item.tone === "good"
-                                    ? "bg-emerald-100 text-emerald-700"
-                                    : item.tone === "caution"
-                                    ? "bg-amber-100 text-amber-800"
-                                    : "bg-rose-100 text-rose-700"
-                                }`}
-                              >
-                                {item.label}
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-slate-700 leading-snug">
-                              {item.summary}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="space-y-1.5 text-xs">
-                        <div className="rounded-xl bg-white/85 px-3 py-2 border border-white flex gap-2">
-                          <span className="shrink-0 font-extrabold text-amber-700">🌅 오전</span>
-                          <span className="text-slate-700">{liveToday.timeFlow.morning}</span>
-                        </div>
-                        <div className="rounded-xl bg-white/85 px-3 py-2 border border-white flex gap-2">
-                          <span className="shrink-0 font-extrabold text-orange-700">☀️ 오후</span>
-                          <span className="text-slate-700">{liveToday.timeFlow.afternoon}</span>
-                        </div>
-                        <div className="rounded-xl bg-white/85 px-3 py-2 border border-white flex gap-2">
-                          <span className="shrink-0 font-extrabold text-indigo-700">🌙 밤</span>
-                          <span className="text-slate-700">{liveToday.timeFlow.evening}</span>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
-                        <div className="rounded-xl bg-slate-900 text-white px-3 py-2.5 flex items-center gap-2">
-                          <Clock className="w-4 h-4 text-amber-300 shrink-0" />
-                          <div className="min-w-0">
-                            <span className="text-[9.5px] font-bold text-amber-300 block">
-                              오늘의 행운 시간
-                            </span>
-                            <span className="text-xs font-extrabold text-white">
-                              {liveToday.luckyTime}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="rounded-xl bg-slate-900 text-white px-3 py-2.5 flex items-center gap-2">
-                          <Compass className="w-4 h-4 text-emerald-300 shrink-0" />
-                          <div className="min-w-0">
-                            <span className="text-[9.5px] font-bold text-emerald-300 block">
-                              오늘의 행운 방위
-                            </span>
-                            <span className="text-xs font-extrabold text-white">
-                              {liveToday.luckyDirection}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="rounded-xl bg-rose-100 text-rose-900 px-3 py-2.5 space-y-0.5">
-                          <span className="text-[9.5px] font-extrabold text-rose-600 block">
-                            오늘 피해야 할 행동
+                      <p className="text-[13px] font-bold text-slate-900 leading-relaxed break-keep">
+                        {todayStory.storyBody}
+                      </p>
+                      <p className="text-xs text-slate-600 leading-relaxed break-keep border-t border-amber-100 pt-2">
+                        “{liveToday.headline}”
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+                        <div className="rounded-xl bg-[#eefbf5] border border-emerald-200/80 px-3 py-2 space-y-0.5">
+                          <span className="text-[10.5px] font-extrabold text-emerald-800 block">
+                            ✅ 오늘 꼭 체크할 행동
                           </span>
-                          <span className="text-xs font-bold block">
-                            🚫 {liveToday.avoidAction}
-                          </span>
+                          <p className="text-xs font-bold text-slate-800 leading-snug break-keep">
+                            {todayStory.checkText}
+                          </p>
                         </div>
-                      </div>
-
-                      <div className="pt-1">
-                        <ShareCardStudio
-                          mode="today"
-                          report={report}
-                          liveToday={liveToday}
-                          isTodayCardLocked={!isTodayFullUnlocked}
-                          walletCoins={walletCoins}
-                          coinCost={1}
-                          onUnlockTodayCard={handleUnlockTodayCard}
-                        />
+                        <div className="rounded-xl bg-[#fff3f5] border border-rose-200/80 px-3 py-2 space-y-0.5">
+                          <span className="text-[10.5px] font-extrabold text-rose-800 block">
+                            ⚠️ 오늘 조심할 포인트
+                          </span>
+                          <p className="text-xs font-bold text-slate-800 leading-snug break-keep">
+                            {todayStory.cautionText}
+                          </p>
+                        </div>
                       </div>
                     </div>
 
-                    {!isTodayFullUnlocked && (
-                      <div className="absolute inset-x-0 top-[132px] bottom-0 z-10 flex flex-col justify-end p-4 sm:p-5 bg-gradient-to-b from-white/5 via-white/80 to-amber-50/95 backdrop-blur-[7px]">
-                        <div className="rounded-2xl bg-white/95 border border-amber-200 p-4 shadow-xl text-center space-y-2.5 max-w-md mx-auto w-full">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-[10px] font-extrabold">
-                            <Lock className="w-3 h-3" />
-                            앞부분 20% 무료 미리보기 · 나머지 80% 잠금
-                          </span>
-                          <p className="text-xs sm:text-sm font-black text-slate-900 break-keep">
-                            오늘 체크·주의, 재물·연애·일·컨디션, 오전/오후/밤 흐름과 오늘의 행운카드까지 전체 열기
+                    {/* 4대 운세 신호 카드 (무료) */}
+                    <div className="grid grid-cols-2 gap-2">
+                      {allSignals.map(({ title, item }) => (
+                        <div
+                          key={title}
+                          className="rounded-2xl bg-white/90 border border-slate-200/70 p-3 space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[11px] font-bold text-slate-500">
+                              {title}
+                            </span>
+                            <span
+                              className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
+                                item.tone === "good"
+                                  ? "bg-emerald-100 text-emerald-700"
+                                  : item.tone === "caution"
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-rose-100 text-rose-700"
+                              }`}
+                            >
+                              {item.label}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-700 leading-snug">
+                            {item.summary}
                           </p>
-                          <button
-                            type="button"
-                            onClick={handleUnlockTodayCard}
-                            className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
-                          >
-                            {walletCoins >= 1
-                              ? "🥕 당근 1개로 나머지 80% + 오늘의 행운카드 열기"
-                              : "🥕 당근 충전하고 전체 열기"}
-                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="space-y-1.5 text-xs">
+                      <div className="rounded-xl bg-white/85 px-3 py-2 border border-white flex gap-2">
+                        <span className="shrink-0 font-extrabold text-amber-700">🌅 오전</span>
+                        <span className="text-slate-700">{liveToday.timeFlow.morning}</span>
+                      </div>
+                      <div className="rounded-xl bg-white/85 px-3 py-2 border border-white flex gap-2">
+                        <span className="shrink-0 font-extrabold text-orange-700">☀️ 오후</span>
+                        <span className="text-slate-700">{liveToday.timeFlow.afternoon}</span>
+                      </div>
+                      <div className="rounded-xl bg-white/85 px-3 py-2 border border-white flex gap-2">
+                        <span className="shrink-0 font-extrabold text-indigo-700">🌙 밤</span>
+                        <span className="text-slate-700">{liveToday.timeFlow.evening}</span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                      <div className="rounded-xl bg-slate-900 text-white px-3 py-2.5 flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-amber-300 shrink-0" />
+                        <div className="min-w-0">
+                          <span className="text-[9.5px] font-bold text-amber-300 block">
+                            오늘의 행운 시간
+                          </span>
+                          <span className="text-xs font-extrabold text-white">
+                            {liveToday.luckyTime}
+                          </span>
                         </div>
                       </div>
-                    )}
+                      <div className="rounded-xl bg-slate-900 text-white px-3 py-2.5 flex items-center gap-2">
+                        <Compass className="w-4 h-4 text-emerald-300 shrink-0" />
+                        <div className="min-w-0">
+                          <span className="text-[9.5px] font-bold text-emerald-300 block">
+                            오늘의 행운 방위
+                          </span>
+                          <span className="text-xs font-extrabold text-white">
+                            {liveToday.luckyDirection}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-rose-100 text-rose-900 px-3 py-2.5 space-y-0.5">
+                        <span className="text-[9.5px] font-extrabold text-rose-600 block">
+                          오늘 피해야 할 행동
+                        </span>
+                        <span className="text-xs font-bold block">
+                          🚫 {liveToday.avoidAction}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* 오늘의 행운카드만 유료 (당근 1개) */}
+                    <div className="pt-1">
+                      <ShareCardStudio
+                        mode="today"
+                        report={report}
+                        liveToday={liveToday}
+                        isTodayCardLocked={!isTodayCardUnlocked}
+                        walletCoins={walletCoins}
+                        coinCost={1}
+                        onUnlockTodayCard={handleUnlockTodayCard}
+                      />
+                    </div>
                   </div>
                 );
               })()}

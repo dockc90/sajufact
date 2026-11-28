@@ -1742,14 +1742,14 @@ export default function HomePage() {
                 <div className="flex items-center gap-1.5">
                   <span className="text-base">☀️</span>
                   <span className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-black">
-                    20% 무료 · 전체 🥕 1
+                    오늘 일진 무료 · 카드 🥕 1
                   </span>
                 </div>
                 <p className="text-sm font-black text-slate-900">
                   오늘 일진 · 행운카드
                 </p>
                 <p className="text-[11px] text-slate-500 leading-snug break-keep">
-                  앞부분 20% 무료 확인 · 전체 일진+행운카드 🥕 1
+                  오늘 일진 100% 무료 · 오늘의 행운카드 🥕 1
                 </p>
               </div>
               <ArrowRight className="w-4 h-4 text-amber-600 shrink-0" />
@@ -2466,10 +2466,7 @@ export default function HomePage() {
         onClose={() => setChatOpen(false)}
         onConsumeForChat={handleConsumeForChat}
         onRefundForChat={handleRefundForChat}
-        onOpenChargeModal={() => {
-          setChatOpen(false);
-          setChargeOpen(true);
-        }}
+        onOpenChargeModal={() => setChargeOpen(true)}
       />
 
       {policyModal && (
