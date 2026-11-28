@@ -56,6 +56,8 @@ export interface NatureStoryProfile {
   missingCarryFull: string;
   balanceStory: string;
   cardStorySub: string;
+  cardDeepStory: string;
+  elementRoleNotes: Record<ElementKey, string>;
   carryAdviceOneLine: string;
   carryAdviceLong: string;
   pillarReadings: PillarReading[];
@@ -362,6 +364,14 @@ export function getElementNatureMeta(element: ElementKey): ElementNatureMeta {
   return ELEMENT_NATURE_MAP[element];
 }
 
+const ELEMENT_LIFE_DOMAIN: Record<ElementKey, string> = {
+  wood: "성장·기획·추진력",
+  fire: "표현력·매력·실행 열정",
+  earth: "안정감·신뢰·자산 축적",
+  metal: "결단력·실속·전문성",
+  water: "지혜·직관·유연한 현금흐름",
+};
+
 export function buildNatureStory(report: SajuReport): NatureStoryProfile {
   const stem = getStemNatureMeta(report.dayMasterHanja);
   const domEl = getElementNatureMeta(report.dominantElement);
@@ -383,6 +393,26 @@ export function buildNatureStory(report: SajuReport): NatureStoryProfile {
   );
 
   const cardStorySub = `${domEl.nameKo}(${domPct}%)이 강한 '${stem.shortName}' 사주예요. ${balanceStory}`;
+  const cardDeepStory = `${stem.strengthNote} ${balanceStory} 평소 ${weakEl.luckyColorShort} 계열의 ${weakEl.carryItemsShort}(숫자 ${weakEl.luckyNumbers})을 가까이 두면 흐름이 한결 부드럽고 단단하게 풀려요.`;
+
+  const elementRoleNotes = {} as Record<ElementKey, string>;
+  for (const el of report.elements) {
+    const domain = ELEMENT_LIFE_DOMAIN[el.key];
+    if (el.key === report.dominantElement && el.percentage >= 35) {
+      elementRoleNotes[el.key] =
+        `[핵심 무기 · 과열 주의] ${domain}이 가장 강하게 뻗어 판을 이끄는 힘이에요. 속도가 과열될 땐 한 템포 쉬어 주세요.`;
+    } else if (el.key === report.dominantElement) {
+      elementRoleNotes[el.key] =
+        `[중심 에너지] 내 사주를 대표하는 기운으로 ${domain} 영역에서 남다른 존재감과 성과를 만듭니다.`;
+    } else if (el.key === report.weakestElement || el.percentage <= 10) {
+      elementRoleNotes[el.key] =
+        `[보완 핵심] ${domain} 기운이 상대적으로 비어 있어요. 일상 소품·습관으로 채울수록 운의 빈틈이 채워집니다.`;
+    } else {
+      elementRoleNotes[el.key] =
+        `[안정 받침] ${domain} 기운이 과하지도 모자라지도 않게 받쳐주어 기본 생활 리듬을 지켜 줍니다.`;
+    }
+  }
+
   const carryAdviceOneLine = `부족한 ${weakEl.shortKo} 보완: ${weakEl.luckyColorShort} · 숫자 ${weakEl.luckyNumbers} (${weakEl.carryItemsShort})`;
   const carryAdviceLong = `내 사주에서 ${weakEl.nameKo} 기운이 ${weakPct}%로 부족하므로, 행운 숫자(${weakEl.luckyNumbers})나 ${weakEl.luckyColorShort} 계열의 ${weakEl.carryItemsFull}을(를) 평소 가방이나 손에 지니고 다니면 기운의 빈틈이 자연스럽게 채워져요.`;
 
@@ -410,6 +440,8 @@ export function buildNatureStory(report: SajuReport): NatureStoryProfile {
     missingCarryFull: weakEl.carryItemsFull,
     balanceStory,
     cardStorySub,
+    cardDeepStory,
+    elementRoleNotes,
     carryAdviceOneLine,
     carryAdviceLong,
     pillarReadings: report.pillars.map(buildPillarReading),

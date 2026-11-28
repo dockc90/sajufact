@@ -486,10 +486,27 @@ export default function HomePage() {
         setCompatSheetOpen(true);
       } else if (savedId) {
         setIsRestoringUrl(true);
+        let readUnlockedIds: string[] = [];
+        try {
+          const rw = localStorage.getItem(WALLET_STORAGE_KEY);
+          if (rw) {
+            readUnlockedIds = (JSON.parse(rw) as WalletState).unlockedReportIds ?? [];
+          }
+        } catch {}
+
+        const resolveSafePlan = (rep: SajuReport): PaymentPlan | null => {
+          if (rep.input.menu === "today") {
+            return readUnlockedIds.includes(`unlock_today_${rep.id}`)
+              ? "allinone"
+              : null;
+          }
+          return readUnlockedIds.includes(rep.id) ? "allinone" : null;
+        };
+
         const localHit = loadLocalArchive().find((x) => x.report.id === savedId);
         if (localHit) {
           setReport(localHit.report);
-          setPaidPlan(localHit.paidPlan);
+          setPaidPlan(resolveSafePlan(localHit.report));
           setKeeperPhone(localHit.keeperPhone ?? "");
           setPhase("result");
         }
@@ -506,12 +523,13 @@ export default function HomePage() {
           })
           .then((data) => {
             if (!active || !data?.ok || !data.report) return;
+            const safePlan = resolveSafePlan(data.report);
             setReport(data.report);
-            setPaidPlan((prev) => data.paidPlan ?? prev ?? null);
+            setPaidPlan(safePlan);
             if (data.keeperPhone) setKeeperPhone(data.keeperPhone);
             upsertLocalArchive(
               data.report,
-              data.paidPlan ?? localHit?.paidPlan ?? null,
+              safePlan,
               data.keeperPhone ?? localHit?.keeperPhone
             );
             setPhase("result");
@@ -611,12 +629,9 @@ export default function HomePage() {
     const catalogMeta = SAJU_CATALOG_ITEMS.find((m) => m.id === menu);
     const coinCost = catalogMeta?.coinCost ?? 1;
     const previewReport = generateSajuReport(payload);
-    const existingLocalPreview = loadLocalArchive().find(
-      (x) => x.report.id === previewReport.id
-    );
+    // 유료 리포트는 실제로 당근/결제로 잠금 해제된 unlockedReportIds가 있을 때만 열린 상태로 복원
     const alreadyUnlocked = Boolean(
-      existingLocalPreview?.paidPlan ||
-        wallet.unlockedReportIds.includes(previewReport.id)
+      isPaidMenu && wallet.unlockedReportIds.includes(previewReport.id)
     );
 
     if (
@@ -674,9 +689,9 @@ export default function HomePage() {
     );
     const isUnlockedInWallet =
       forcedPaidUnlock || wallet.unlockedReportIds.includes(computedReport.id);
-    const restoredPlan: PaymentPlan | null = isPaidMenu
-      ? existingLocal?.paidPlan ?? (isUnlockedInWallet ? "allinone" : null)
-      : existingLocal?.paidPlan ?? null;
+    // 무료 진입(today)은 항상 무료 전용(paidPlan = null)으로 시작해 유료 탭·기능이 노출되지 않도록 강제
+    const restoredPlan: PaymentPlan | null =
+      isPaidMenu && isUnlockedInWallet ? "allinone" : null;
 
     upsertLocalArchive(
       computedReport,
@@ -949,6 +964,16 @@ export default function HomePage() {
           onPaidPlanChange={(plan, phone) => {
             setPaidPlan(plan);
             if (phone) setKeeperPhone(phone);
+            const unlockKey =
+              report.input.menu === "today" ? `unlock_today_${report.id}` : report.id;
+            if (!wallet.unlockedReportIds.includes(unlockKey)) {
+              syncWallet({
+                ...wallet,
+                unlockedReportIds: Array.from(
+                  new Set([...wallet.unlockedReportIds, unlockKey])
+                ),
+              });
+            }
           }}
           onOpenArchive={() => setArchiveOpen(true)}
           onResetHome={() => {
@@ -1143,30 +1168,33 @@ export default function HomePage() {
               </div>
 
               {/* 오른쪽: 실시간 인터랙티브 예시 카드 쇼케이스 (오늘의 행운카드 / 내 사주 카드 전환) */}
-              <div className="md:col-span-5 flex flex-col items-center gap-2.5">
+              <div className="md:col-span-5 flex flex-col items-center gap-2">
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-300/20 border border-amber-200/45 px-3 py-0.5 text-[10px] font-black text-amber-100 tracking-wide">
+                  ✨ 예시 카드 미리보기 · 눌러서 비교해 보세요
+                </div>
                 {/* 1차 전환: 오늘의 행운카드 / 내 사주 카드 */}
                 <div className="grid grid-cols-2 gap-1 w-full max-w-[276px] bg-white/12 p-1 rounded-xl border border-white/15">
                   <button
                     type="button"
                     onClick={() => setShowcaseKind("today")}
-                    className={`py-1.5 rounded-lg text-[10.5px] font-extrabold transition whitespace-nowrap ${
+                    className={`py-1.5 rounded-lg text-[10px] font-extrabold transition whitespace-nowrap ${
                       showcaseKind === "today"
                         ? "bg-gradient-to-r from-[#ff7a90] to-[#f97316] text-white shadow-xs"
                         : "text-violet-100/85 hover:text-white"
                     }`}
                   >
-                    ☀️ 오늘의 행운카드
+                    ☀️ 오늘의 행운카드 (예시)
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowcaseKind("saju")}
-                    className={`py-1.5 rounded-lg text-[10.5px] font-extrabold transition whitespace-nowrap ${
+                    className={`py-1.5 rounded-lg text-[10px] font-extrabold transition whitespace-nowrap ${
                       showcaseKind === "saju"
                         ? "bg-white text-[#2a1d4f] shadow-xs"
                         : "text-violet-100/85 hover:text-white"
                     }`}
                   >
-                    ✨ 내 사주 카드
+                    ✨ 내 사주 카드 (예시)
                   </button>
                 </div>
 
@@ -1315,10 +1343,13 @@ export default function HomePage() {
                               ? previewTheme.image916
                               : previewTheme.image
                           }
-                          alt={`${showcaseTier} 티어 달토 카드 예시`}
+                          alt={`${showcaseTier} 티어 달토 사주 카드 예시`}
                           className="w-full h-full object-cover object-center"
                         />
-                        <div className="inset-x-0 top-0 px-2.5 pt-2.5 flex items-center justify-end gap-1 pointer-events-none absolute">
+                        <div className="inset-x-0 top-0 px-2.5 pt-2.5 flex items-center justify-between gap-1 pointer-events-none absolute">
+                          <span className="inline-flex items-center gap-1 bg-white/90 rounded-full px-2 py-0.5 text-[8px] font-extrabold text-[#4b3880] shadow-2xs">
+                            예시 카드
+                          </span>
                           <span
                             className={`rounded-full px-2 py-0.5 text-[8px] font-extrabold shadow-2xs ${previewTheme.accentPill}`}
                           >
@@ -1331,7 +1362,7 @@ export default function HomePage() {
                       </div>
 
                       <div
-                        className={`shrink-0 px-2.5 py-2 space-y-1 border-t border-white ${previewTheme.panelBg}`}
+                        className={`shrink-0 px-2.5 py-1.5 space-y-1 border-t border-white ${previewTheme.panelBg}`}
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span
@@ -1343,13 +1374,12 @@ export default function HomePage() {
                             금(金) 38% 강세
                           </span>
                         </div>
-                        <div className="rounded-xl bg-white/92 border border-white px-2 py-1 text-center">
+                        <div className="rounded-xl bg-white/92 border border-white px-2 py-1.5 text-center">
                           <p className="font-serif text-[10px] font-black leading-snug break-keep">
                             “섬세하게 빛나는 영롱한 보석 팔자”
                           </p>
-                          <p className="text-[8px] text-slate-600 font-medium leading-snug break-keep mt-0.5">
-                            보석이 빛나려면 따뜻한 불(화 6%) 기운을 보완해야
-                            빛나요.
+                          <p className="text-[7.5px] text-slate-700 font-medium leading-[1.32] break-keep mt-0.5">
+                            남다른 안목과 디테일 감각으로 전문성을 세울수록 몸값이 크게 올라가요. 다만 단단한 보석과 강철(금 38%)이 차갑게 굳기 쉬우니 따뜻한 불(화 6%) 기운의 코랄·골드 소품(숫자 2·7)을 가까이 두면 귀인과 재물운이 활짝 열려요.
                           </p>
                         </div>
                         <div className="grid grid-cols-5 gap-0.5 text-center">
@@ -1690,7 +1720,7 @@ export default function HomePage() {
                     onClick={() => void runAnalysis("compatibility")}
                     className="py-2 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-105 text-white text-xs font-extrabold transition"
                   >
-                    궁합 스캔 시작 →
+                    🥕 1 · 궁합 스캔 시작 →
                   </button>
                 </div>
               </motion.div>
@@ -2108,9 +2138,13 @@ export default function HomePage() {
         open={archiveOpen}
         currentReportId={report?.id}
         onClose={() => setArchiveOpen(false)}
-        onSelectReport={(selectedReport, selectedPlan, selectedPhone) => {
+        onSelectReport={(selectedReport, _selectedPlan, selectedPhone) => {
+          const isUnlocked =
+            selectedReport.input.menu === "today"
+              ? wallet.unlockedReportIds.includes(`unlock_today_${selectedReport.id}`)
+              : wallet.unlockedReportIds.includes(selectedReport.id);
           setReport(selectedReport);
-          setPaidPlan(selectedPlan);
+          setPaidPlan(isUnlocked ? "allinone" : null);
           setKeeperPhone(selectedPhone ?? "");
           setPhase("result");
           window.scrollTo({ top: 0, behavior: "smooth" });
