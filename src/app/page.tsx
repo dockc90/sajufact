@@ -136,7 +136,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     title: "2026~2028 3년 흐름",
     subtitle: "3개년 커리어·재물 상승곡선 비교",
     coinCost: 1,
-    image: "/mascot/dalto-party.jpg",
+    image: "/mascot/dalto-yeonun-v2.jpg",
   },
   {
     id: "taekil",
@@ -144,7 +144,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     title: "계약·이직·고백 길일",
     subtitle: "내 일주와 합이 맞는 대박 날짜 3선",
     coinCost: 1,
-    image: "/mascot/dalto-mortar.jpg",
+    image: "/mascot/dalto-taekil-v2.jpg",
   },
   {
     id: "exam",
@@ -153,7 +153,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     subtitle: "수능·자격증·공무원·이직 면접 합격 타이밍 스캔",
     coinCost: 1,
     badge: "NEW",
-    image: "/mascot/dalto-rabbit.jpg",
+    image: "/mascot/dalto-exam-v2.jpg",
   },
 ];
 
