@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { buildNatureStory } from "@/lib/nature-story";
 import { generateSajuReport } from "@/lib/saju-engine";
 import { calculateDetailedSaju } from "@/lib/sajuCalculator";
-import type { SajuInput } from "@/lib/saju-types";
+import type { SajuInput, SajuReport } from "@/lib/saju-types";
+
+const REPORT_CACHE = new Map<string, SajuReport>();
 
 async function saveReportToSupabase(
   report: ReturnType<typeof generateSajuReport>,
@@ -60,8 +62,24 @@ export async function POST(req: NextRequest) {
       partnerGender: body.partnerGender,
     };
 
-    // 1단계: 만세력 0원 계산 + 정밀 사주 전처리
+    // 1단계: 만세력 0원 계산 + 캐시 조회
     const baseReport = generateSajuReport(input);
+    const cachedReport = REPORT_CACHE.get(baseReport.id);
+    if (cachedReport) {
+      return NextResponse.json({ report: cachedReport, savedToDb: true });
+    }
+
+    // 무료 오늘 일진 진입은 즉시 응답 (Gemini 네트워크 대기 제거)
+    if (input.menu === "today") {
+      if (REPORT_CACHE.size > 150) {
+        const firstKey = REPORT_CACHE.keys().next().value;
+        if (firstKey) REPORT_CACHE.delete(firstKey);
+      }
+      REPORT_CACHE.set(baseReport.id, baseReport);
+      void saveReportToSupabase(baseReport, input);
+      return NextResponse.json({ report: baseReport, savedToDb: true });
+    }
+
     const detailedCalc = calculateDetailedSaju({
       name: input.name,
       gender: input.gender,
@@ -73,7 +91,7 @@ export async function POST(req: NextRequest) {
       partnerGender: input.partnerGender,
     });
 
-    // 2단계: GEMINI_API_KEY가 설정되어 있을 경우 Gemini Strict JSON Schema(0.85 temperature + 모델 폴백)로 문구 고도화
+    // 2단계: 고속 Flash 모델 + 5초 타임아웃으로 문구 고도화
     const apiKey = process.env.GEMINI_API_KEY;
     if (apiKey) {
       const nature = buildNatureStory(baseReport);
@@ -131,11 +149,13 @@ export async function POST(req: NextRequest) {
         },
       };
 
+      const envModel = process.env.GEMINI_MODEL;
       const candidateModels = Array.from(
         new Set([
-          process.env.GEMINI_MODEL || "gemini-4-hydrogen",
-          "gemini-3.8-flash",
+          ...(envModel && !envModel.includes("hydrogen") ? [envModel] : []),
           "gemini-3.5-flash-lite",
+          "gemini-3.8-flash",
+          "gemini-3.1-flash-lite",
         ])
       );
 
@@ -143,7 +163,7 @@ export async function POST(req: NextRequest) {
         let succeeded = false;
         try {
           const controller = new AbortController();
-          const tid = setTimeout(() => controller.abort(), 16000);
+          const tid = setTimeout(() => controller.abort(), 5000);
           const geminiRes = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
             {
@@ -161,9 +181,7 @@ export async function POST(req: NextRequest) {
                 contents: [{ parts: [{ text: prompt }] }],
                 generationConfig: {
                   temperature: 0.85,
-                  ...(modelName.includes("hydrogen")
-                    ? { thinkingConfig: { thinkingLevel: "LOW" } }
-                    : {}),
+                  maxOutputTokens: 1100,
                   responseMimeType: "application/json",
                   responseSchema: schema,
                 },
@@ -221,10 +239,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 3단계: Supabase DB에 리포트 결과 비동기 캐싱 저장
-    const savedToDb = await saveReportToSupabase(baseReport, input);
+    if (REPORT_CACHE.size > 150) {
+      const firstKey = REPORT_CACHE.keys().next().value;
+      if (firstKey) REPORT_CACHE.delete(firstKey);
+    }
+    REPORT_CACHE.set(baseReport.id, baseReport);
 
-    return NextResponse.json({ report: baseReport, savedToDb });
+    // 3단계: Supabase DB 비동기 백그라운드 저장 (응답 지연 방지)
+    void saveReportToSupabase(baseReport, input);
+
+    return NextResponse.json({ report: baseReport, savedToDb: true });
   } catch {
     return NextResponse.json(
       { error: "사주 분석 중 오류가 발생했습니다. 입력값을 확인해 주세요." },

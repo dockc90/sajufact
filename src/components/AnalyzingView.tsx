@@ -25,8 +25,8 @@ export function AnalyzingView({ userName }: { userName: string }) {
   const [stageIdx, setStageIdx] = useState(0);
 
   useEffect(() => {
-    const t1 = setTimeout(() => setStageIdx(1), 950);
-    const t2 = setTimeout(() => setStageIdx(2), 1950);
+    const t1 = setTimeout(() => setStageIdx(1), 1000);
+    const t2 = setTimeout(() => setStageIdx(2), 2000);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);

@@ -172,6 +172,14 @@ function buildWalletId(profile: WalletProfile): string {
   return `w_${cleanName}_${profile.birthDate}_${profile.birthHour}`;
 }
 
+function getTodayKstDateKey(): string {
+  const kst = new Date(Date.now() + 9 * 3600000);
+  return `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(
+    2,
+    "0"
+  )}-${String(kst.getUTCDate()).padStart(2, "0")}`;
+}
+
 type PendingAction =
   | { type: "menu"; menu: MenuCategory }
   | { type: "chat"; context?: string }
@@ -676,10 +684,13 @@ export default function HomePage() {
 
     setPhase("analyzing");
 
-    const minDelayPromise = new Promise((resolve) => setTimeout(resolve, 2600));
+    const minDelayPromise = new Promise((resolve) => setTimeout(resolve, 3000));
+    const analyzeController = new AbortController();
+    const analyzeTimer = setTimeout(() => analyzeController.abort(), 6500);
     const apiPromise = fetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: analyzeController.signal,
       body: JSON.stringify(payload),
     })
       .then(async (res) => {
@@ -687,7 +698,8 @@ export default function HomePage() {
         const data = (await res.json()) as { report: SajuReport };
         return data.report;
       })
-      .catch(() => previewReport);
+      .catch(() => previewReport)
+      .finally(() => clearTimeout(analyzeTimer));
 
     const [, computedReport] = await Promise.all([minDelayPromise, apiPromise]);
 
@@ -980,7 +992,14 @@ export default function HomePage() {
           initialReport={report}
           initialPaidPlan={paidPlan}
           initialTodayCardUnlocked={Boolean(
-            paidPlan || wallet.unlockedReportIds.includes(`today_card_${report.id}`)
+            report.input.menu === "today"
+              ? wallet.unlockedReportIds.includes(
+                  `today_card_${getTodayKstDateKey()}_${report.id}`
+                )
+              : paidPlan ||
+                  wallet.unlockedReportIds.includes(
+                    `today_card_${getTodayKstDateKey()}_${report.id}`
+                  )
           )}
           initialTab={resultInitialTab}
           initialPhone={keeperPhone}
@@ -989,7 +1008,7 @@ export default function HomePage() {
           freeChatTickets={wallet.freeChatTickets}
           onUnlockWithCoins={handleUnlockReportWithCoins}
           onTodayCardUnlocked={(rid) => {
-            const k = `today_card_${rid}`;
+            const k = `today_card_${getTodayKstDateKey()}_${rid}`;
             updateWallet((prev) =>
               prev.unlockedReportIds.includes(k)
                 ? prev
@@ -2182,7 +2201,9 @@ export default function HomePage() {
               : wallet.unlockedReportIds.includes(selectedReport.id);
           const isTodayCardOnly =
             !isFullUnlocked &&
-            wallet.unlockedReportIds.includes(`today_card_${selectedReport.id}`);
+            wallet.unlockedReportIds.includes(
+              `today_card_${getTodayKstDateKey()}_${selectedReport.id}`
+            );
           setReport(selectedReport);
           setPaidPlan(isFullUnlocked ? "allinone" : null);
           setResultInitialTab(isTodayCardOnly ? "today" : undefined);
@@ -2196,11 +2217,10 @@ export default function HomePage() {
         open={chargeOpen}
         currentCoins={wallet.coins}
         onClose={() => setChargeOpen(false)}
-        onChargeComplete={(addedCoins, addedChats) => {
+        onChargeComplete={(addedCoins) => {
           updateWallet((prev) => ({
             ...prev,
             coins: prev.coins + addedCoins,
-            chatFollowUpCredits: (prev.chatFollowUpCredits ?? 0) + addedChats,
           }));
           setChargeOpen(false);
         }}

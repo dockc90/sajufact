@@ -124,6 +124,7 @@ export function SajuChatDrawer({
   onOpenChargeModal,
 }: SajuChatDrawerProps) {
   const [step, setStep] = useState<ChatStep>("select-model");
+  const [intakeStepIdx, setIntakeStepIdx] = useState(0);
   const [selectedPersonaId, setSelectedPersonaId] =
     useState<ChatPersonaId>("fact");
   const [selectedCategoryId, setSelectedCategoryId] =
@@ -149,6 +150,7 @@ export function SajuChatDrawer({
   const activeCategory =
     CHAT_TOPIC_CATEGORIES.find((c) => c.id === selectedCategoryId) ??
     CHAT_TOPIC_CATEGORIES[0];
+  const totalWizardSteps = 2 + activeCategory.intakeQuestions.length + 1;
 
   const refreshPersonaHistoryFlags = () => {
     const flags: Partial<Record<ChatPersonaId, boolean>> = {};
@@ -163,6 +165,7 @@ export function SajuChatDrawer({
     if (!open) return;
     queueMicrotask(() => {
       setStep("select-model");
+      setIntakeStepIdx(0);
       setSelectedSubTopics([]);
       setIntakeAnswers({});
       setRefundNotice(null);
@@ -379,6 +382,12 @@ export function SajuChatDrawer({
     });
   };
 
+  const currentIntakeQuestion =
+    intakeStepIdx >= 2 &&
+    intakeStepIdx < 2 + activeCategory.intakeQuestions.length
+      ? activeCategory.intakeQuestions[intakeStepIdx - 2]
+      : null;
+
   return (
     <div
       role="dialog"
@@ -396,8 +405,14 @@ export function SajuChatDrawer({
             {step === "select-topic" && (
               <button
                 type="button"
-                onClick={() => setStep("select-model")}
-                aria-label="상담사 다시 선택"
+                onClick={() => {
+                  if (intakeStepIdx > 0) {
+                    setIntakeStepIdx((prev) => Math.max(0, prev - 1));
+                  } else {
+                    setStep("select-model");
+                  }
+                }}
+                aria-label="이전 단계"
                 className="p-1.5 rounded-full hover:bg-violet-100/70 text-slate-600 shrink-0"
               >
                 <ArrowLeft className="w-4 h-4" />
@@ -442,7 +457,10 @@ export function SajuChatDrawer({
             {step === "chat" && (
               <button
                 type="button"
-                onClick={() => setStep("select-model")}
+                onClick={() => {
+                  setIntakeStepIdx(0);
+                  setStep("select-model");
+                }}
                 className="rounded-full bg-violet-50 hover:bg-violet-100 border border-violet-200 px-2.5 py-1 text-[10.5px] font-extrabold text-violet-700 whitespace-nowrap transition"
               >
                 상담사·주제
@@ -459,7 +477,7 @@ export function SajuChatDrawer({
           </div>
         </div>
 
-        {/* 수다권 · 남은 수다 · 당근 상태바 (수다아이 스타일) */}
+        {/* 수다권 · 남은 수다 · 당근 상태바 */}
         <div className="bg-gradient-to-r from-[#fff6ef] via-[#fff3f8] to-[#f8f3ff] border-b border-violet-100 px-4 py-2 flex items-center justify-between gap-2 text-[11px] shrink-0">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span
@@ -494,12 +512,12 @@ export function SajuChatDrawer({
           </button>
         </div>
 
-        {/* 수다권 & 당근 1개 = 수다 9회 안내 칸 */}
+        {/* 수다권 & 당근 1개 → 수다 9회 교환 안내 칸 */}
         <div className="bg-white/90 border-b border-violet-100/80 px-4 py-1.5 text-[11px] font-bold text-[#4c3787] flex items-center justify-center gap-1.5 text-center break-keep shrink-0">
           <span>🎫 무료 수다권 1장(수다 3회)</span>
           <span className="text-slate-300">·</span>
           <span className="text-rose-600 font-extrabold">
-            다 쓰면 🥕 당근 1개 = 수다 9회
+            다 쓰면 🥕 당근 1개 → 수다 9회 교환
           </span>
         </div>
 
@@ -536,6 +554,7 @@ export function SajuChatDrawer({
                     whileTap={{ scale: 0.98 }}
                     onClick={() => {
                       setSelectedPersonaId(persona.id);
+                      setIntakeStepIdx(0);
                       setStep("select-topic");
                     }}
                     className={`rounded-3xl p-4 bg-white/95 border-2 text-left transition shadow-xs hover:shadow-md flex flex-col justify-between gap-3 ${
@@ -598,207 +617,328 @@ export function SajuChatDrawer({
           </div>
         )}
 
-        {/* STEP 2: 포괄 주제 → 세부 고민 선택 / 직접 입력 */}
+        {/* STEP 2: 한 화면에 1문항씩 진행되는 상담 질문 위자드 */}
         {step === "select-topic" && (
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-left">
-            <div className="rounded-2xl bg-white/95 border border-violet-100 p-3 flex items-center justify-between gap-2 shadow-2xs">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <img
-                  src={activePersona.avatar}
-                  alt={activePersona.name}
-                  className="w-10 h-10 rounded-2xl object-cover border border-violet-200 shrink-0"
-                />
-                <div className="min-w-0">
-                  <span className="text-[10px] font-extrabold text-violet-600 block">
-                    선택한 상담사 · {activePersona.badge}
-                  </span>
-                  <p className="text-xs sm:text-sm font-black text-slate-900 break-keep">
-                    {activePersona.name}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setStep("select-model")}
-                className="shrink-0 rounded-full bg-slate-100 hover:bg-slate-200 px-2.5 py-1 text-[10.5px] font-bold text-slate-600 transition"
-              >
-                변경
-              </button>
-            </div>
-
-            {/* A. 포괄적인 상담 분야 선택 */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-black text-slate-900">
-                  1. 어떤 큰 주제가 궁금하신가요? (포괄 선택)
-                </span>
-                <span className="text-[10.5px] font-bold text-violet-600">
-                  STEP 2 / 2
-                </span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {CHAT_TOPIC_CATEGORIES.map((cat) => {
-                  const active = selectedCategoryId === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedCategoryId(cat.id);
-                        setSelectedSubTopics([]);
-                        setIntakeAnswers({});
-                      }}
-                      className={`rounded-2xl p-2.5 border text-left transition space-y-0.5 ${
-                        active
-                          ? "bg-[#fff8ec] border-amber-400 shadow-xs ring-1 ring-amber-200"
-                          : "bg-white/90 border-slate-200/80 hover:border-violet-200"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-base">{cat.emoji}</span>
-                        {active && (
-                          <Check className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                        )}
-                      </div>
-                      <p className="text-xs font-black text-slate-900 leading-snug break-keep">
-                        {cat.shortLabel}
-                      </p>
-                      <p className="text-[10px] text-slate-500 leading-snug break-keep">
-                        {cat.description}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* B. 세부 고민 칩 선택 */}
-            <div className="space-y-2">
-              <span className="text-xs font-black text-slate-900 block">
-                2. 세부 고민을 골라보세요{" "}
-                <span className="font-bold text-slate-400">(최대 3개 · 선택)</span>
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {activeCategory.subTopics.map((sub) => {
-                  const picked = selectedSubTopics.includes(sub);
-                  return (
-                    <button
-                      key={sub}
-                      type="button"
-                      onClick={() => handleToggleSubTopic(sub)}
-                      className={`rounded-full px-3 py-1.5 text-[11px] font-extrabold border transition break-keep ${
-                        picked
-                          ? "bg-gradient-to-r from-[#5c489b] to-[#d96b8a] text-white border-transparent shadow-2xs"
-                          : "bg-white text-slate-700 border-violet-200/80 hover:bg-violet-50"
-                      }`}
-                    >
-                      {picked ? `✓ ${sub}` : sub}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* C. 상황 구체화 사전 질문 (4문항) */}
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-black text-slate-900">
-                  3. 달토가 정확히 짚어드리도록 아래 질문에 답해주세요
-                </span>
-                <span className="text-[10px] font-bold text-rose-600 shrink-0">
-                  {Object.keys(intakeAnswers).length}/{activeCategory.intakeQuestions.length} 체크
-                </span>
-              </div>
-              <div className="space-y-2">
-                {activeCategory.intakeQuestions.map((q, qIdx) => (
-                  <div
-                    key={q.id}
-                    className="rounded-2xl bg-white/95 border border-violet-100/90 p-3 space-y-2 shadow-2xs"
-                  >
-                    <p className="text-[11.5px] font-extrabold text-slate-900 break-keep">
-                      Q{qIdx + 1}. {q.question}
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col justify-between gap-4 text-left">
+            <div className="space-y-4">
+              {/* 선택 상담사 요약 바 */}
+              <div className="rounded-2xl bg-white/95 border border-violet-100 p-3 flex items-center justify-between gap-2 shadow-2xs">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src={activePersona.avatar}
+                    alt={activePersona.name}
+                    className="w-9 h-9 rounded-2xl object-cover border border-violet-200 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-extrabold text-violet-600 block">
+                      선택한 상담사 · {activePersona.badge}
+                    </span>
+                    <p className="text-xs sm:text-sm font-black text-slate-900 break-keep">
+                      {activePersona.name}
                     </p>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {q.options.map((opt) => {
-                        const selected = intakeAnswers[q.id] === opt;
-                        return (
-                          <button
-                            key={opt}
-                            type="button"
-                            onClick={() =>
-                              setIntakeAnswers((prev) => ({
-                                ...prev,
-                                [q.id]: prev[q.id] === opt ? "" : opt,
-                              }))
-                            }
-                            className={`rounded-xl px-2.5 py-1.5 text-[10.5px] font-bold border text-left transition break-keep ${
-                              selected
-                                ? "bg-violet-600 text-white border-transparent shadow-xs"
-                                : "bg-[#fdf9ff] text-slate-700 border-violet-100 hover:border-violet-300"
-                            }`}
-                          >
-                            {selected ? `✓ ${opt}` : opt}
-                          </button>
-                        );
-                      })}
-                    </div>
                   </div>
-                ))}
-              </div>
-            </div>
-
-            {/* D. 세부 상황 직접 입력 */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor="saju-chat-custom-detail"
-                className="text-xs font-black text-slate-900 block"
-              >
-                4. 추가로 전하고 싶은 상황이나 상대방 이야기를 적어주세요{" "}
-                <span className="font-bold text-slate-400">(선택)</span>
-              </label>
-              <textarea
-                id="saju-chat-custom-detail"
-                rows={3}
-                value={customDetail}
-                onChange={(e) => setCustomDetail(e.target.value)}
-                placeholder="예: 3년 다닌 회사를 4월에 퇴사하고 이직을 준비 중인데, 상반기에 옮기는 게 좋을지 아니면 가을까지 버티는 게 좋을지 궁금해요."
-                className="w-full rounded-2xl bg-white border border-violet-200/90 px-3.5 py-2.5 text-xs sm:text-[13px] font-medium text-slate-900 leading-relaxed outline-none focus:border-violet-400 resize-none"
-              />
-            </div>
-
-            <div className="space-y-2 pt-1">
-              <button
-                type="button"
-                onClick={handleStartTopicConsultation}
-                className={`w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r ${activePersona.accentGradient} hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-lg flex items-center justify-center gap-1.5 transition`}
-              >
-                <Sparkles className="w-4 h-4 shrink-0" />
-                <span>
-                  {activePersona.shortName}에게 상담 시작하기 (
-                  {followUpCredits > 0
-                    ? `남은 수다 ${followUpCredits}회`
-                    : freeChatTickets > 0
-                    ? "무료 수다권 1장 · 수다 3회"
-                    : coins > 0
-                    ? "당근 1개 · 수다 9회"
-                    : "당근 사러가기"}
-                  )
-                </span>
-              </button>
-
-              {personaHistoryMap[selectedPersonaId] && (
+                </div>
                 <button
                   type="button"
                   onClick={() => {
-                    const saved = loadPersonaMessages(walletId, selectedPersonaId);
-                    if (saved.length > 0) setMessages(saved);
-                    setStep("chat");
+                    setIntakeStepIdx(0);
+                    setStep("select-model");
                   }}
-                  className="w-full py-2.5 rounded-2xl bg-white hover:bg-violet-50 border border-violet-200 text-xs font-extrabold text-[#4c3787] transition"
+                  className="shrink-0 rounded-full bg-slate-100 hover:bg-slate-200 px-2.5 py-1 text-[10.5px] font-bold text-slate-600 transition"
                 >
-                  이전 대화 이어보기 (무료)
+                  변경
                 </button>
+              </div>
+
+              {/* 위자드 진행 바 */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-extrabold">
+                  <span className="text-violet-700">
+                    {intakeStepIdx === 0
+                      ? "1단계 · 큰 주제 선택"
+                      : intakeStepIdx === 1
+                      ? `${activeCategory.emoji} 세부 고민 고르기`
+                      : currentIntakeQuestion
+                      ? `${activeCategory.emoji} 상황 체크 Q${intakeStepIdx - 1}`
+                      : "마지막 · 추가 이야기"}
+                  </span>
+                  <span className="text-slate-500">
+                    질문 {intakeStepIdx + 1} / {totalWizardSteps}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-violet-100 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#5c489b] via-[#a855f7] to-[#e84b8a] transition-all duration-300"
+                    style={{
+                      width: `${Math.round(
+                        ((intakeStepIdx + 1) / totalWizardSteps) * 100
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* 질문 1: 큰 주제 선택 */}
+              {intakeStepIdx === 0 && (
+                <motion.div
+                  key="wizard-step-0"
+                  initial={{ opacity: 0, x: 12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  className="space-y-3"
+                >
+                  <div className="space-y-1">
+                    <h4 className="font-serif text-base font-black text-slate-900 break-keep">
+                      어떤 큰 주제가 가장 궁금하신가요?
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      선택하시면 바로 다음 질문으로 넘어가요.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {CHAT_TOPIC_CATEGORIES.map((cat) => {
+                      const active = selectedCategoryId === cat.id;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedCategoryId(cat.id);
+                            setSelectedSubTopics([]);
+                            setIntakeAnswers({});
+                            setIntakeStepIdx(1);
+                          }}
+                          className={`rounded-2xl p-3 border text-left transition space-y-1 ${
+                            active
+                              ? "bg-[#fff8ec] border-amber-400 shadow-xs ring-1 ring-amber-200"
+                              : "bg-white/95 border-slate-200/80 hover:border-violet-300"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-lg">{cat.emoji}</span>
+                            {active && (
+                              <Check className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            )}
+                          </div>
+                          <p className="text-xs font-black text-slate-900 leading-snug break-keep">
+                            {cat.shortLabel}
+                          </p>
+                          <p className="text-[10.5px] text-slate-500 leading-snug break-keep">
+                            {cat.description}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
               )}
+
+              {/* 질문 2: 세부 고민 선택 */}
+              {intakeStepIdx === 1 && (
+                <motion.div
+                  key="wizard-step-1"
+                  initial={{ opacity: 0, x: 12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  className="rounded-3xl bg-white/95 border border-violet-100 p-4 space-y-3 shadow-xs"
+                >
+                  <div className="space-y-1">
+                    <span className="inline-block rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-800">
+                      {activeCategory.emoji} {activeCategory.shortLabel}
+                    </span>
+                    <h4 className="font-serif text-base font-black text-slate-900 break-keep">
+                      세부 고민을 골라보세요{" "}
+                      <span className="text-xs font-bold text-slate-400">
+                        (최대 3개)
+                      </span>
+                    </h4>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {activeCategory.subTopics.map((sub) => {
+                      const picked = selectedSubTopics.includes(sub);
+                      return (
+                        <button
+                          key={sub}
+                          type="button"
+                          onClick={() => handleToggleSubTopic(sub)}
+                          className={`rounded-full px-3.5 py-2 text-xs font-extrabold border transition break-keep ${
+                            picked
+                              ? "bg-gradient-to-r from-[#5c489b] to-[#d96b8a] text-white border-transparent shadow-2xs"
+                              : "bg-[#fdfaff] text-slate-700 border-violet-200/80 hover:bg-violet-50"
+                          }`}
+                        >
+                          {picked ? `✓ ${sub}` : sub}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+
+              {/* 질문 3 ~ N: 사전 체크 질문 1개씩 단독 노출 */}
+              {currentIntakeQuestion && (
+                <motion.div
+                  key={`wizard-q-${currentIntakeQuestion.id}`}
+                  initial={{ opacity: 0, x: 14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  className="rounded-3xl bg-white/95 border border-violet-100 p-4 sm:p-5 space-y-3.5 shadow-xs"
+                >
+                  <span className="inline-block rounded-full bg-violet-100 text-violet-700 px-2.5 py-0.5 text-[10.5px] font-black">
+                    Q{intakeStepIdx - 1} / {activeCategory.intakeQuestions.length}
+                  </span>
+                  <h4 className="font-serif text-base font-black text-slate-900 leading-snug break-keep">
+                    {currentIntakeQuestion.question}
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {currentIntakeQuestion.options.map((opt) => {
+                      const selected =
+                        intakeAnswers[currentIntakeQuestion.id] === opt;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => {
+                            setIntakeAnswers((prev) => ({
+                              ...prev,
+                              [currentIntakeQuestion.id]: opt,
+                            }));
+                            setTimeout(() => {
+                              setIntakeStepIdx((prev) =>
+                                Math.min(prev + 1, totalWizardSteps - 1)
+                              );
+                            }, 160);
+                          }}
+                          className={`rounded-2xl px-3.5 py-3 text-xs font-extrabold border text-left transition break-keep ${
+                            selected
+                              ? "bg-gradient-to-r from-violet-600 to-rose-500 text-white border-transparent shadow-sm"
+                              : "bg-[#fdf9ff] text-slate-800 border-violet-100 hover:border-violet-300 hover:bg-violet-50/70"
+                          }`}
+                        >
+                          {selected ? `✓ ${opt}` : opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+
+              {/* 마지막 단계: 자유 상황 입력 & 상담 시작 */}
+              {intakeStepIdx === totalWizardSteps - 1 && (
+                <motion.div
+                  key="wizard-step-final"
+                  initial={{ opacity: 0, x: 14 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  className="rounded-3xl bg-white/95 border border-violet-100 p-4 space-y-3 shadow-xs"
+                >
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-800">
+                      {activeCategory.emoji} {activeCategory.shortLabel}
+                    </span>
+                    <span className="rounded-full bg-violet-50 border border-violet-200 px-2.5 py-0.5 text-[10.5px] font-extrabold text-violet-700">
+                      체크 {Object.keys(intakeAnswers).length}/
+                      {activeCategory.intakeQuestions.length}개 완료
+                    </span>
+                  </div>
+                  <label
+                    htmlFor="saju-chat-custom-detail"
+                    className="font-serif text-sm sm:text-base font-black text-slate-900 block break-keep"
+                  >
+                    추가로 전하고 싶은 상황이나 상대방 이야기가 있나요?{" "}
+                    <span className="font-sans text-xs font-bold text-slate-400">
+                      (선택)
+                    </span>
+                  </label>
+                  <textarea
+                    id="saju-chat-custom-detail"
+                    rows={4}
+                    value={customDetail}
+                    onChange={(e) => setCustomDetail(e.target.value)}
+                    placeholder="예: 3년 다닌 회사를 4월에 퇴사하고 이직을 준비 중인데, 상반기에 옮기는 게 좋을지 아니면 가을까지 버티는 게 좋을지 궁금해요."
+                    className="w-full rounded-2xl bg-[#fdf9ff] border border-violet-200/90 px-3.5 py-2.5 text-xs sm:text-[13px] font-medium text-slate-900 leading-relaxed outline-none focus:border-violet-400 focus:bg-white resize-none"
+                  />
+                </motion.div>
+              )}
+            </div>
+
+            {/* 하단 위자드 내비게이션 버튼 */}
+            <div className="space-y-2 pt-1 shrink-0">
+              {intakeStepIdx > 0 && intakeStepIdx < totalWizardSteps - 1 && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIntakeStepIdx((prev) => Math.max(0, prev - 1))
+                    }
+                    className="py-3 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-extrabold text-slate-700 transition"
+                  >
+                    ← 이전 질문
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIntakeStepIdx((prev) =>
+                        Math.min(prev + 1, totalWizardSteps - 1)
+                      )
+                    }
+                    className="py-3 rounded-2xl bg-gradient-to-r from-[#5c489b] to-[#c96a8b] hover:brightness-105 text-white text-xs font-black shadow-sm transition"
+                  >
+                    {(intakeStepIdx === 1 && selectedSubTopics.length > 0) ||
+                    (currentIntakeQuestion &&
+                      intakeAnswers[currentIntakeQuestion.id])
+                      ? "다음 질문 →"
+                      : "건너뛰기 →"}
+                  </button>
+                </div>
+              )}
+
+              {intakeStepIdx === totalWizardSteps - 1 && (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={handleStartTopicConsultation}
+                    className={`w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r ${activePersona.accentGradient} hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-lg flex items-center justify-center gap-1.5 transition`}
+                  >
+                    <Sparkles className="w-4 h-4 shrink-0" />
+                    <span>
+                      {activePersona.shortName}에게 상담 시작하기 (
+                      {followUpCredits > 0
+                        ? `남은 수다 ${followUpCredits}회`
+                        : freeChatTickets > 0
+                        ? "무료 수다권 1장 · 수다 3회"
+                        : coins > 0
+                        ? "당근 1개 → 수다 9회"
+                        : "당근 사러가기"}
+                      )
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIntakeStepIdx((prev) => Math.max(0, prev - 1))
+                    }
+                    className="w-full py-2.5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-slate-600 transition"
+                  >
+                    ← 이전 질문으로
+                  </button>
+                </div>
+              )}
+
+              {personaHistoryMap[selectedPersonaId] &&
+                (intakeStepIdx === 0 ||
+                  intakeStepIdx === totalWizardSteps - 1) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const saved = loadPersonaMessages(
+                        walletId,
+                        selectedPersonaId
+                      );
+                      if (saved.length > 0) setMessages(saved);
+                      setStep("chat");
+                    }}
+                    className="w-full py-2.5 rounded-2xl bg-white hover:bg-violet-50 border border-violet-200 text-xs font-extrabold text-[#4c3787] transition"
+                  >
+                    이전 대화 이어보기 (무료)
+                  </button>
+                )}
             </div>
           </div>
         )}
@@ -894,7 +1034,7 @@ export function SajuChatDrawer({
                     : freeChatTickets > 0
                     ? `무료 수다권 1장(수다 3회) · ${activePersona.shortName}에게 질문하기`
                     : coins > 0
-                    ? `당근 1개(수다 9회) · ${activePersona.shortName}에게 질문하기`
+                    ? `당근 1개 → 수다 9회 교환 · ${activePersona.shortName}에게 질문하기`
                     : "당근 1개면 9번 수다떨 수 있어요!"
                 }
                 className="flex-1 rounded-2xl bg-[#fdf6f0] border border-violet-100 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-900 outline-none focus:border-violet-400 focus:bg-white"
@@ -911,7 +1051,7 @@ export function SajuChatDrawer({
           </>
         )}
 
-        {/* 당근 소진 시 귀여운 달토 안내 모달 (수다아이 스타일) */}
+        {/* 당근 소진 시 귀여운 달토 안내 모달 */}
         {noCarrotModalOpen && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/45 backdrop-blur-[2px] p-5">
             <motion.div

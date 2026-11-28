@@ -10,7 +10,6 @@ interface ChargePackage {
   baseCoins: number;
   bonusCoins: number;
   totalCoins: number;
-  bonusChats: number;
   price: number;
   priceText: string;
   badge?: string;
@@ -24,10 +23,9 @@ const PACKAGES: ChargePackage[] = [
     baseCoins: 1,
     bonusCoins: 0,
     totalCoins: 1,
-    bonusChats: 0,
     price: 990,
     priceText: "990원",
-    desc: "1당근 · 정밀 사주 1편 또는 수다 9회",
+    desc: "정밀 사주 1편 열람 또는 수다 9회 교환",
   },
   {
     id: "pack_3",
@@ -35,34 +33,31 @@ const PACKAGES: ChargePackage[] = [
     baseCoins: 3,
     bonusCoins: 0,
     totalCoins: 3,
-    bonusChats: 3,
     price: 2970,
     priceText: "2,970원",
     badge: "BEST!",
-    desc: "3당근 + 수다 3회 보너스 (총 수다 30회)",
+    desc: "정밀 사주·수다 교환용 인기 패키지",
   },
   {
     id: "pack_5",
     name: "단골 달토",
     baseCoins: 5,
-    bonusCoins: 0,
-    totalCoins: 5,
-    bonusChats: 6,
+    bonusCoins: 1,
+    totalCoins: 6,
     price: 4950,
     priceText: "4,950원",
-    desc: "5당근 + 수다 6회 보너스 (총 수다 51회)",
+    desc: "보너스 1당근 포함 총 6당근 지급",
   },
   {
     id: "pack_10",
     name: "애착 달토",
     baseCoins: 10,
-    bonusCoins: 1,
-    totalCoins: 11,
-    bonusChats: 9,
+    bonusCoins: 2,
+    totalCoins: 12,
     price: 9900,
     priceText: "9,900원",
     badge: "최고혜택",
-    desc: "10당근 + 1당근 보너스 + 수다 9회 보너스",
+    desc: "보너스 2당근 포함 총 12당근 지급",
   },
 ];
 
@@ -76,7 +71,7 @@ interface WalletChargeModalProps {
   open: boolean;
   currentCoins: number;
   onClose: () => void;
-  onChargeComplete: (addedCoins: number, addedChats: number, packId: string) => void;
+  onChargeComplete: (addedCoins: number, packId: string) => void;
 }
 
 export function WalletChargeModal({
@@ -125,19 +120,11 @@ export function WalletChargeModal({
           return;
         }
       } else {
-        await new Promise((r) => setTimeout(r, 500));
+        await new Promise((r) => setTimeout(r, 400));
       }
-      onChargeComplete(
-        selectedPack.totalCoins,
-        selectedPack.bonusChats,
-        selectedPack.id
-      );
+      onChargeComplete(selectedPack.totalCoins, selectedPack.id);
     } catch {
-      onChargeComplete(
-        selectedPack.totalCoins,
-        selectedPack.bonusChats,
-        selectedPack.id
-      );
+      onChargeComplete(selectedPack.totalCoins, selectedPack.id);
     } finally {
       setIsProcessing(false);
     }
@@ -198,16 +185,16 @@ export function WalletChargeModal({
 
             <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-black text-slate-800">
               <span className="flex items-center gap-1.5 shrink-0">
-                <span>💬</span>
-                <span>수다 9회</span>
+                <span>🔄</span>
+                <span>수다 교환</span>
               </span>
               <span className="flex-1 border-b border-dotted border-slate-300 mx-1" />
-              <span className="text-rose-600 shrink-0">1당근 (회당 110원)</span>
+              <span className="text-rose-600 shrink-0">당근 1개 → 수다 9회</span>
             </div>
 
             <div className="rounded-xl bg-[#fff3f7] border border-rose-100 px-3 py-2 text-center space-y-0.5 mt-1">
               <p className="text-[11px] font-bold text-rose-600 leading-snug break-keep">
-                당근 1개로 정밀 사주 리포트 1편 또는 달토 1:1 수다 9회를 이용할 수 있어요
+                충전한 당근으로 정밀 사주 리포트를 열거나, 수다채팅에서 당근 1개를 수다 9회로 교환해 쓸 수 있어요
               </p>
               <p className="text-[10.5px] font-semibold text-rose-500 leading-snug break-keep">
                 무료 수다권은 매일 밤 11시 1장씩 자동 충전돼요 🐇
@@ -255,11 +242,6 @@ export function WalletChargeModal({
                         {pack.bonusCoins > 0 && (
                           <span className="text-orange-600 font-black">
                             {" "}+ {pack.bonusCoins}당근 보너스
-                          </span>
-                        )}
-                        {pack.bonusChats > 0 && (
-                          <span className="text-rose-500 font-black">
-                            {" "}+ 수다 {pack.bonusChats}회 보너스
                           </span>
                         )}
                       </p>
@@ -329,23 +311,16 @@ export function WalletChargeModal({
 
         <button
           type="button"
-          onClick={() =>
-            onChargeComplete(
-              selectedPack.totalCoins,
-              selectedPack.bonusChats,
-              selectedPack.id
-            )
-          }
+          onClick={() => onChargeComplete(selectedPack.totalCoins, selectedPack.id)}
           className="w-full mt-2 py-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100/80 text-rose-800 text-xs font-bold flex items-center justify-center gap-1.5 border border-rose-200 transition"
         >
           <Zap className="w-3.5 h-3.5" />
-          테스트용 즉시 충전 (+{selectedPack.totalCoins}당근
-          {selectedPack.bonusChats > 0 ? ` + 수다 ${selectedPack.bonusChats}회` : ""})
+          테스트용 즉시 충전 (+{selectedPack.totalCoins}당근 바로 받기)
         </button>
 
         <p className="text-[11px] text-slate-400 text-center mt-2.5 flex items-center justify-center gap-1">
           <ShieldCheck className="w-3.5 h-3.5" />
-          당근 1개면 정밀 사주 1편 또는 달토 1:1 수다 9회가 바로 열려요!
+          당근을 충전해 사주 리포트를 열거나, 수다채팅에서 당근 1개를 수다 9회로 교환해 보세요!
         </p>
         <div className="hidden">
           <Check />

@@ -376,6 +376,11 @@ function buildIntentAwareFallbackReply(
   };
 }
 
+const SAJU_CALC_CACHE = new Map<
+  string,
+  { calc: DetailedSajuResult; fullReport: SajuReport }
+>();
+
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as ChatRequestBody;
@@ -401,23 +406,34 @@ export async function POST(req: NextRequest) {
       birthHour: body.profile?.birthHour || "unknown",
     };
 
-    const calc = calculateDetailedSaju({
-      name: profile.name,
-      gender: profile.gender,
-      birthDate: profile.birthDate,
-      calendarType: profile.calendarType,
-      birthTime: profile.birthHour,
-    });
+    const calcCacheKey = `${profile.name}|${profile.gender}|${profile.birthDate}|${profile.calendarType}|${profile.birthHour}`;
+    let cachedSaju = SAJU_CALC_CACHE.get(calcCacheKey);
+    if (!cachedSaju) {
+      const calc = calculateDetailedSaju({
+        name: profile.name,
+        gender: profile.gender,
+        birthDate: profile.birthDate,
+        calendarType: profile.calendarType,
+        birthTime: profile.birthHour,
+      });
 
-    const fullReport = generateSajuReport({
-      name: profile.name,
-      gender: profile.gender,
-      birthDate: profile.birthDate,
-      calendarType: profile.calendarType,
-      birthHour: profile.birthHour,
-      worry: "wealth",
-      menu: "newyear2027",
-    });
+      const fullReport = generateSajuReport({
+        name: profile.name,
+        gender: profile.gender,
+        birthDate: profile.birthDate,
+        calendarType: profile.calendarType,
+        birthHour: profile.birthHour,
+        worry: "wealth",
+        menu: "newyear2027",
+      });
+      if (SAJU_CALC_CACHE.size > 100) {
+        const firstKey = SAJU_CALC_CACHE.keys().next().value;
+        if (firstKey) SAJU_CALC_CACHE.delete(firstKey);
+      }
+      cachedSaju = { calc, fullReport };
+      SAJU_CALC_CACHE.set(calcCacheKey, cachedSaju);
+    }
+    const { calc, fullReport } = cachedSaju;
 
     const sortedLow = [...fullReport.monthlyFlow].sort((a, b) => a.score - b.score);
     const sortedHigh = [...fullReport.monthlyFlow].sort((a, b) => b.score - a.score);
@@ -475,18 +491,20 @@ ${persona.systemPromptStyle}
     let result: GeminiChatOutput | null = null;
 
     if (apiKey) {
+      const envModel = process.env.GEMINI_MODEL;
       const candidateModels = Array.from(
         new Set([
-          process.env.GEMINI_MODEL || "gemini-4-hydrogen",
-          "gemini-3.8-flash",
+          ...(envModel && !envModel.includes("hydrogen") ? [envModel] : []),
           "gemini-3.5-flash-lite",
+          "gemini-3.8-flash",
+          "gemini-3.1-flash-lite",
         ])
       );
 
       for (const modelName of candidateModels) {
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
         const controller = new AbortController();
-        const tid = setTimeout(() => controller.abort(), 16000);
+        const tid = setTimeout(() => controller.abort(), 7000);
         try {
           const res = await fetch(endpoint, {
             method: "POST",
@@ -497,9 +515,7 @@ ${persona.systemPromptStyle}
               contents: [{ role: "user", parts: [{ text: prompt }] }],
               generationConfig: {
                 temperature: 0.85,
-                ...(modelName.includes("hydrogen")
-                  ? { thinkingConfig: { thinkingLevel: "LOW" } }
-                  : {}),
+                maxOutputTokens: 650,
                 responseMimeType: "application/json",
                 responseSchema: CHAT_RESPONSE_SCHEMA,
               },
