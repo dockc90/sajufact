@@ -190,7 +190,7 @@ export function ArchiveModal({
     if (isFullPaid(item) || (isCloud && item.paidPlan)) {
       return (
         <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap">
-          🥕 정밀 리포트 소장
+          ✨ 소장 중
         </span>
       );
     }
@@ -203,7 +203,7 @@ export function ArchiveModal({
     }
     return (
       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 whitespace-nowrap">
-        무료 일진·미리보기
+        무료 기록
       </span>
     );
   };
@@ -234,10 +234,10 @@ export function ArchiveModal({
                 </div>
                 <div>
                   <h3 className="text-lg font-extrabold text-slate-900">
-                    내 사주 유료 보관함
+                    내 사주 보관함
                   </h3>
                   <p className="text-xs text-slate-500">
-                    당근으로 열람한 정밀 리포트와 카드를 보관하고 언제든 다시 불러오세요
+                    열어본 리포트와 카드는 무료로 평생 보관돼요 · 언제든 다시 불러오기
                   </p>
                 </div>
               </div>
@@ -346,7 +346,7 @@ export function ArchiveModal({
                 </div>
               )}
 
-              {/* 유료 / 전체 보관함 전환 탭 + 사용자별 필터 칩 */}
+              {/* 소장한 리포트 / 전체 기록 전환 탭 + 사용자별 필터 칩 */}
               <div>
                 <div className="mb-2.5 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
                   <button
@@ -361,7 +361,7 @@ export function ArchiveModal({
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    🥕 유료 보관함 ({paidItems.length})
+                    ✨ 소장한 리포트 ({paidItems.length})
                   </button>
                   <button
                     type="button"
@@ -375,7 +375,7 @@ export function ArchiveModal({
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    📱 전체 기록 ({localItems.length})
+                    🕒 전체 기록 ({localItems.length})
                   </button>
                 </div>
 
@@ -414,12 +414,12 @@ export function ArchiveModal({
                     <Sparkles className="mx-auto h-5 w-5 text-slate-400" />
                     <p className="text-xs font-semibold text-slate-600">
                       {archiveScope === "paid"
-                        ? "아직 당근으로 잠금 해제한 유료 리포트·카드가 없습니다."
+                        ? "아직 소장한 리포트·카드가 없어요."
                         : "아직 이 기기에 저장된 사주 결과가 없습니다."}
                     </p>
                     <p className="text-[11px] text-slate-400 break-keep">
                       {archiveScope === "paid"
-                        ? "당근을 사용해 정밀 사주, 오늘의 행운카드, 사주 카드를 열면 이곳에 자동 소장돼 언제든 다시 불러올 수 있어요."
+                        ? "정밀 사주 리포트나 오늘의 행운카드를 한 번 열면 이곳에 무료로 자동 보관되어, 다시 결제하지 않고 언제든 불러올 수 있어요."
                         : "사주를 1회만 분석해도 이곳과 전용 URL에 자동 보관됩니다."}
                     </p>
                     {archiveScope === "paid" && localItems.length > 0 && (

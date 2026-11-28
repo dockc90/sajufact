@@ -197,7 +197,7 @@ export function ResultView({
     setTodayCardUnlocked(true);
     onTodayCardUnlocked?.(report.id);
     upsertLocalArchive(report, paidPlan, keeperPhone || undefined);
-    showToast("🥕 당근 1개로 오늘의 행운카드가 열렸습니다! (보관함 자동 저장)");
+    showToast("🥕 당근 1개로 오늘의 행운카드가 열렸습니다! (내 보관함에 무료 평생 보관됨)");
   };
 
   const handleUnlockByCoins = () => {
@@ -541,11 +541,7 @@ export function ResultView({
                 { id: "core", label: paidPlan ? "🧭 사주·오행" : "🔒 사주·오행" },
                 {
                   id: "card",
-                  label: paidPlan
-                    ? "✨ 사주 카드"
-                    : todayCardUnlocked
-                    ? "☀️ 행운카드"
-                    : "🔒 카드",
+                  label: paidPlan ? "✨ 사주 카드" : "🔒 사주 카드",
                 },
               ] as const
             ).map((tab) => {
@@ -1612,6 +1608,18 @@ export function ResultView({
                 </div>
               </div>
 
+              <div className="space-y-3 pt-1">
+                <ShareCardStudio
+                  mode="today"
+                  report={report}
+                  liveToday={liveToday}
+                  isTodayCardLocked={!paidPlan && !todayCardUnlocked}
+                  walletCoins={walletCoins}
+                  coinCost={1}
+                  onUnlockTodayCard={handleUnlockTodayCard}
+                />
+              </div>
+
               {!paidPlan && (
                 <button
                   type="button"
@@ -1947,6 +1955,7 @@ export function ResultView({
           {activeTab === "card" && (
             <div>
               <ShareCardStudio
+                mode="saju"
                 report={report}
                 liveToday={liveToday}
                 isTodayCardLocked={!paidPlan && !todayCardUnlocked}
@@ -1964,6 +1973,7 @@ export function ResultView({
         <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
           <div className="hidden lg:block">
             <ShareCardStudio
+              mode="saju"
               report={report}
               liveToday={liveToday}
               isTodayCardLocked={!paidPlan && !todayCardUnlocked}

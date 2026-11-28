@@ -858,26 +858,6 @@ export default function HomePage() {
           </button>
 
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setArchiveOpen(true)}
-              aria-label="유료 보관함 열기"
-              title="유료로 본 사주·카드 보관함"
-              className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-amber-50 border border-amber-200/80 text-[10px] sm:text-[11px] font-extrabold text-slate-800 transition whitespace-nowrap shadow-2xs"
-            >
-              <FolderOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-600 shrink-0" />
-              <span>보관함</span>
-              {(() => {
-                const paidCount = wallet.unlockedReportIds.filter(
-                  (id) => !id.startsWith("compat-")
-                ).length;
-                return paidCount > 0 ? (
-                  <span className="rounded-full bg-amber-100 text-amber-800 px-1.5 text-[9.5px] font-black leading-tight">
-                    {paidCount}
-                  </span>
-                ) : null;
-              })()}
-            </button>
             <div className="inline-flex items-center rounded-full bg-gradient-to-r from-[#fff5eb] via-white to-[#fdf0f6] border border-orange-200/80 shadow-xs p-0.5 text-[10px] sm:text-[11px] font-extrabold">
               <button
                 type="button"
@@ -944,6 +924,26 @@ export default function HomePage() {
               ) : (
                 <span>로그인</span>
               )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setArchiveOpen(true)}
+              aria-label="내 보관함 열기"
+              title="열어본 리포트·카드 무료 평생 보관함"
+              className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-amber-50 border border-amber-200/80 text-[10px] sm:text-[11px] font-extrabold text-slate-800 transition whitespace-nowrap shadow-2xs"
+            >
+              <FolderOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-600 shrink-0" />
+              <span>보관함</span>
+              {(() => {
+                const paidCount = wallet.unlockedReportIds.filter(
+                  (id) => !id.startsWith("compat-")
+                ).length;
+                return paidCount > 0 ? (
+                  <span className="rounded-full bg-amber-100 text-amber-800 px-1.5 text-[9.5px] font-black leading-tight">
+                    {paidCount}
+                  </span>
+                ) : null;
+              })()}
             </button>
           </div>
         </div>
@@ -1285,13 +1285,9 @@ export default function HomePage() {
                       >
                         <div className="relative flex-1 min-h-0 overflow-hidden">
                           <img
-                            src={
-                              showcaseRatio === "9:16"
-                                ? previewTheme.image916
-                                : previewTheme.image
-                            }
+                            src={previewTheme.image}
                             alt={`${showcaseTier} 오늘의 행운카드 예시`}
-                            className="w-full h-full object-cover object-center"
+                            className="w-full h-full object-cover object-[50%_20%]"
                           />
                           <div className="inset-x-0 top-0 px-2.5 pt-2.5 flex items-center justify-between gap-1 pointer-events-none absolute">
                             <span className="inline-flex items-center gap-1 bg-white/92 rounded-full px-2 py-0.5 text-[8.5px] font-extrabold text-[#4b3880] shadow-2xs">
@@ -1368,13 +1364,9 @@ export default function HomePage() {
                     >
                       <div className="relative flex-1 min-h-0 overflow-hidden">
                         <img
-                          src={
-                            showcaseRatio === "9:16"
-                              ? previewTheme.image916
-                              : previewTheme.image
-                          }
+                          src={previewTheme.image}
                           alt={`${showcaseTier} 티어 달토 사주 카드 예시`}
-                          className="w-full h-full object-cover object-center"
+                          className="w-full h-full object-cover object-[50%_20%]"
                         />
                         <div className="inset-x-0 top-0 px-2.5 pt-2.5 flex items-center justify-between gap-1 pointer-events-none absolute">
                           <span className="inline-flex items-center gap-1 bg-white/90 rounded-full px-2 py-0.5 text-[8px] font-extrabold text-[#4b3880] shadow-2xs">
@@ -2213,7 +2205,7 @@ export default function HomePage() {
             wallet.unlockedReportIds.includes(`today_card_${selectedReport.id}`);
           setReport(selectedReport);
           setPaidPlan(isFullUnlocked ? "allinone" : null);
-          setResultInitialTab(isTodayCardOnly ? "card" : undefined);
+          setResultInitialTab(isTodayCardOnly ? "today" : undefined);
           setKeeperPhone(selectedPhone ?? "");
           setPhase("result");
           window.scrollTo({ top: 0, behavior: "smooth" });
