@@ -2430,7 +2430,7 @@ export default function HomePage() {
           const packLabelMap: Record<string, { name: string; price: string }> = {
             pack_1: { name: "맛보기 달토 (1당근)", price: "990원" },
             pack_3: { name: "초보 달토 (3당근)", price: "2,970원" },
-            pack_5: { name: "단골 달토 (5+1당근)", price: "4,950원" },
+            pack_5: { name: "단골 달토 (5당근)", price: "4,950원" },
             pack_10: { name: "애착 달토 (10+2당근)", price: "9,900원" },
           };
           const meta = packLabelMap[packId] ?? {
