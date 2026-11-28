@@ -8,6 +8,7 @@ export type MenuCategory =
   | "daeun"
   | "yeonun"
   | "taekil"
+  | "exam"
   | "health"
   | "tarot";
 
@@ -157,6 +158,17 @@ export interface LoveReport {
   lovePrescription: string;
 }
 
+export interface ExamReport {
+  passScore: number;
+  passGradeLabel: string;
+  headline: string;
+  strengthStudyStyle: string;
+  bestExamMonths: string;
+  cautionTrap: string;
+  luckyStudySetup: string;
+  dDayChecklist: string[];
+}
+
 export interface WalletProfile {
   name: string;
   gender: GenderType;
@@ -284,6 +296,7 @@ export interface SajuReport {
     recommendedDates: TaekilDateItem[];
   };
   loveReport?: LoveReport;
+  examReport?: ExamReport;
   // All-in-one sections
   monthlyFlow: MonthlyScore[];
   talisman: LuckyTalisman;

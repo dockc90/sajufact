@@ -74,7 +74,6 @@ const SAJU_CATALOG_ITEMS: Array<{
   category: "basic" | "love" | "timing";
   title: string;
   subtitle: string;
-  cardTag: string;
   coinCost: number;
   image: string;
   badge?: "BEST" | "NEW" | "인기";
@@ -84,7 +83,6 @@ const SAJU_CATALOG_ITEMS: Array<{
     category: "basic",
     title: "내 사주 원국 풀이",
     subtitle: "타고난 자연 물상 · 기질 · 재물 · 개운 사물 총정리",
-    cardTag: "✨ 20% 무료 · 전체 🥕 1 (사주 카드 포함)",
     coinCost: 1,
     badge: "BEST",
     image: "/mascot/dalto-basic.jpg",
@@ -94,7 +92,6 @@ const SAJU_CATALOG_ITEMS: Array<{
     category: "basic",
     title: "2027 정미년 신년운세",
     subtitle: "월별 상승·주의 흐름과 올해 황금 타이밍",
-    cardTag: "✨ 20% 무료 · 전체 🥕 1 (사주 카드 포함)",
     coinCost: 1,
     badge: "NEW",
     image: "/mascot/dalto-newyear2027.jpg",
@@ -104,7 +101,6 @@ const SAJU_CATALOG_ITEMS: Array<{
     category: "love",
     title: "연애·도화살 운세",
     subtitle: "끌리는 인연 유형, 썸·결혼·재회 흐름",
-    cardTag: "✨ 20% 무료 · 전체 🥕 1 (사주 카드 포함)",
     coinCost: 1,
     image: "/mascot/dalto-love.jpg",
   },
@@ -113,7 +109,6 @@ const SAJU_CATALOG_ITEMS: Array<{
     category: "love",
     title: "너와 나의 오행 궁합",
     subtitle: "우리 기운은 상생일까 상극일까? 관계 역학 분석",
-    cardTag: "✨ 20% 무료 · 전체 🥕 1 (궁합 점수 포함)",
     coinCost: 1,
     badge: "인기",
     image: "/mascot/dalto-compat.jpg",
@@ -123,7 +118,6 @@ const SAJU_CATALOG_ITEMS: Array<{
     category: "timing",
     title: "인생 10년 대운",
     subtitle: "10년 주기 인생 전성기와 전환점 스캔",
-    cardTag: "✨ 20% 무료 · 전체 🥕 2 (사주 카드 포함)",
     coinCost: 2,
     image: "/mascot/dalto-mortar.jpg",
   },
@@ -132,7 +126,6 @@ const SAJU_CATALOG_ITEMS: Array<{
     category: "timing",
     title: "2026~2028 3년 흐름",
     subtitle: "3개년 커리어·재물 상승곡선 비교",
-    cardTag: "✨ 20% 무료 · 전체 🥕 1 (사주 카드 포함)",
     coinCost: 1,
     image: "/mascot/dalto-party.jpg",
   },
@@ -141,9 +134,17 @@ const SAJU_CATALOG_ITEMS: Array<{
     category: "timing",
     title: "계약·이직·고백 길일",
     subtitle: "내 일주와 합이 맞는 대박 날짜 3선",
-    cardTag: "✨ 20% 무료 · 전체 🥕 1 (사주 카드 포함)",
     coinCost: 1,
     image: "/mascot/dalto-mortar.jpg",
+  },
+  {
+    id: "exam",
+    category: "timing",
+    title: "시험·합격운",
+    subtitle: "수능·자격증·공무원·이직 면접 합격 타이밍 스캔",
+    coinCost: 1,
+    badge: "NEW",
+    image: "/mascot/dalto-rabbit.jpg",
   },
 ];
 
@@ -623,6 +624,7 @@ export default function HomePage() {
       daeun: "career",
       yeonun: "wealth",
       taekil: "career",
+      exam: "career",
       health: "health",
       tarot: "wealth",
     };
@@ -1596,7 +1598,7 @@ export default function HomePage() {
                   달토 정밀 사주 리포트
                 </h2>
                 <p className="text-xs text-slate-500">
-                  모든 사주 앞부분 20% 무료 확인 · 전체 풀이와 사주 카드는 🥕 당근으로 열어보세요
+                  모든 리포트 앞부분 20% 무료 확인 · 🥕 당근으로 전체 해제 시 전용 사주 카드(9:16·4:5)와 궁합 점수가 함께 열려요
                 </p>
               </div>
               <div className="flex items-center gap-1 bg-white/90 border border-violet-100 p-1 rounded-xl">
@@ -1605,7 +1607,7 @@ export default function HomePage() {
                     { id: "all", label: "전체" },
                     { id: "basic", label: "기본·신년" },
                     { id: "love", label: "연애·궁합" },
-                    { id: "timing", label: "대운·택일" },
+                    { id: "timing", label: "대운·시험" },
                   ] as const
                 ).map((f) => (
                   <button
@@ -1675,45 +1677,9 @@ export default function HomePage() {
                         {item.subtitle}
                       </p>
                     </div>
-                    <p className="text-[10px] sm:text-[11px] font-bold text-violet-700">
-                      {item.cardTag}
-                    </p>
                   </div>
                 </motion.button>
               ))}
-
-              {/* Coming Soon 카드 */}
-              {catalogFilter === "all" && (
-                <div className="text-left rounded-[26px] bg-[#f5f2fb] border border-dashed border-violet-200 p-2.5 sm:p-3.5 flex flex-col justify-between gap-2.5">
-                  <div className="relative aspect-[3/4] w-full rounded-[20px] overflow-hidden bg-white">
-                    <img
-                      src="/mascot/dalto-rabbit.jpg"
-                      alt="시험·합격운 준비 중"
-                      className="w-full h-full object-cover object-top opacity-55 grayscale-[25%]"
-                    />
-                    <span className="absolute inset-0 bg-violet-950/20 flex items-center justify-center">
-                      <span className="rounded-full bg-white/95 px-3 py-1 text-[10.5px] font-black text-violet-700 shadow-xs">
-                        SOON
-                      </span>
-                    </span>
-                  </div>
-                  <div className="px-0.5 space-y-1 flex-1 flex flex-col justify-between">
-                    <div className="space-y-1">
-                      <div className="flex items-start justify-between gap-1.5">
-                        <h3 className="text-[14px] sm:text-base font-black text-slate-700 leading-snug break-keep">
-                          시험·합격운
-                        </h3>
-                        <span className="shrink-0 rounded-full bg-violet-100 text-violet-700 px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap">
-                          12월 오픈
-                        </span>
-                      </div>
-                      <p className="text-[11.5px] sm:text-xs text-slate-500 leading-snug break-keep">
-                        수능·자격증·이직 시험 합격 타이밍 스캔 준비 중
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* 궁합 상대방 입력 시트 (너와 나의 오행 궁합 선택 시 확장) */}

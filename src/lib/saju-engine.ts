@@ -7,6 +7,7 @@ import type {
   ElementKey,
   ElementStat,
   ElementTheme,
+  ExamReport,
   LoveReport,
   MenuCategory,
   MonthlyScore,
@@ -94,6 +95,15 @@ export const MENU_ITEMS: Array<{
     title: "계약·이직·연애 택일",
     subtitle: "계약·면접·고백·이사하기 가장 좋은 대박 길일",
     emoji: "🗓️",
+    coinCost: 1,
+  },
+  {
+    id: "exam",
+    badge: "합격 스캔 · 1개",
+    badgeStyle: "bg-sky-600/90 text-white",
+    title: "시험·합격운",
+    subtitle: "수능·자격증·공무원·이직 면접 합격 타이밍과 공부법",
+    emoji: "🎓",
     coinCost: 1,
   },
   {
@@ -1521,6 +1531,7 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
     daeun: `${cleanName}님의 10년 단위 대운 흐름과 인생 최고의 황금 전성기 나이대를 산출했습니다.`,
     yeonun: `${cleanName}님의 2026~2028년 3개년 세운 상승·주의 곡선을 대조했습니다.`,
     taekil: `${cleanName}님의 ${dayIlju} 일주와 가장 잘 맞는 계약·이직·연애 대박 길일을 선별했습니다.`,
+    exam: `${cleanName}님의 ${dayIlju} 일주 문창·학당 기운과 2027년 시험·면접 합격 타이밍을 정밀 스캔했습니다.`,
     health: `${cleanName}님의 오행 과다(${domTheme.nameKo})·결핍(${weakTheme.nameKo}) 데이터로 취약 장기와 멘탈 번아웃 신호를 정밀 스캔했습니다.`,
     tarot: `오늘의 타로 기운과 ${cleanName}님의 타고난 오행 흐름을 교차 검증한 결과입니다.`,
   };
@@ -1602,6 +1613,7 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
     daeun: `${cleanName}님의 황금 대운은 ${seed % 2 === 0 ? "30대 중반~40대" : "20대 후반~30대 후반"}에 정점을 찍습니다`,
     yeonun: `2026~2028년 3년 운세 — 2027년 ${bestMonth.month}월을 기점으로 우상향 급등 구간 진입`,
     taekil: `${dayIlju} 맞춤 길일 스캔 완료 — 중요 계약·이직·고백에 딱 맞는 대박 날짜 3선`,
+    exam: `${dayIlju} 합격운 스캔 — ${bestMonth.month}월 전후 문창·관운 집중, 실전 적중력 급상승 구간`,
     health: `${domTheme.nameKo} 과열·${weakTheme.nameKo} 결핍 체질 — ${pick(ONE_LINE_FACTS[calc.dominantElement].health, seed, 1)}`,
     tarot: `${stemTrait.symbol} 기질의 ${baseOneLine}`,
   };
@@ -1680,6 +1692,47 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
     lovePrescription: `상대방 비위를 맞추다 지쳐 혼자 잠수 타는 습관만 버리세요. 서운함은 다음 날 낮 1시 전에 담백한 1문장으로 말해야 오래 갑니다.`,
   };
 
+  const sortedExamMonths = [...monthlyFlow].sort((a, b) => b.score - a.score);
+  const secondBestMonth = sortedExamMonths[1] ?? bestMonth;
+  const passScore = Math.min(
+    97,
+    Math.max(74, Math.round(bestMonth.score * 0.65 + 32 + ((seed % 7) - 3)))
+  );
+  const passGradeLabel =
+    passScore >= 90
+      ? "문창·관운 최상위 · 단기 합격권"
+      : passScore >= 82
+      ? "실전 집중형 · 안정 합격권"
+      : "꾸준한 축적형 · 후반 역전 합격권";
+  const studyStyleByEl: Record<ElementKey, string> = {
+    wood: "목(木) 기운이 강해 큰 목차·개념 트리부터 뼈대를 세우고 가지를 치듯 암기할 때 기억력이 2배로 뜁니다. 백지 복습법이 가장 잘 맞아요.",
+    fire: "화(火) 기운이 강해 남에게 설명하듯 입으로 읊거나 스터디 피드백을 받을 때 뇌가 즉시 각성됩니다. 25분 몰입 + 5분 환기 리듬을 추천합니다.",
+    earth: "토(土) 기운이 강해 단권화 노트 한 권을 끝까지 다회독하며 기출 오답을 묵직하게 쌓는 방식에서 압도적인 실전 안정감을 발휘합니다.",
+    metal: "금(金) 기운이 강해 불필요한 지엽 개념을 쳐내고 출제 빈도와 논리 구조·키워드만 예리하게 압축 정리할수록 점수가 수직 상승합니다.",
+    water: "수(水) 기운이 강해 새벽·조용한 혼자만의 시간대에 흐름과 맥락을 연결해 통섭적으로 이해할 때 어려운 응용·서술형 문제까지 뚫어냅니다.",
+  };
+  const studySlotByEl: Record<ElementKey, string> = {
+    wood: "오전 06:30~09:30 (청량한 아침 시간대)",
+    fire: "오전 10:00~12:30 & 오후 14:00~16:30",
+    earth: "오후 13:30~17:00 (안정적인 낮 집중 구간)",
+    metal: "오후 16:00~19:00 & 저녁 복습 타임",
+    water: "밤 21:00~23:30 또는 이른 새벽 05:30~08:00",
+  };
+  const examReport: ExamReport = {
+    passScore,
+    passGradeLabel,
+    headline: `${cleanName}님(${dayIlju})은 ${domTheme.nameKo} 강점과 2027년 ${bestMonth.month}월(${bestMonth.score}점) 문창 기운이 맞물려, 막판 집중력으로 커트라인을 돌파하는 합격 구조입니다.`,
+    strengthStudyStyle: studyStyleByEl[calc.dominantElement],
+    bestExamMonths: `최적 응시·발표 골든타임은 2027년 ${bestMonth.month}월(${bestMonth.score}점) & ${secondBestMonth.month}월(${secondBestMonth.score}점)입니다. 최종 면접·실기·원서 접수 일정도 이 상승 구간에 맞추면 승률이 높습니다.`,
+    cautionTrap: `${worstMonth.month}월 전후엔 ${weakTheme.nameKo} 기운 결핍으로 막판 컨디션 난조와 '알던 문제 고쳐 틀리기' 실수가 잦아집니다. 시험 2주 전부터 새 교재 추가를 멈추고 기출 오답만 반복하세요.`,
+    luckyStudySetup: `최고 몰입 시간대는 ${studySlotByEl[calc.dominantElement]}입니다. 책상 배치나 좌석은 ${talismanBase.luckyDirection}을 바라보고, ${talismanBase.luckyColor} 필기구·${talismanBase.luckyItem}을 곁에 두면 긴장 완화와 문창운 상승에 좋습니다.`,
+    dDayChecklist: [
+      "D-7: 새로운 요약서나 모의고사 욕심을 끊고, 기존 오답 노트 1권만 3회독하며 감각 잠그기",
+      "D-1: 평소 취침 루틴 그대로 밤 11시 전 소등하고, 낯선 보양식·고카페인 대신 미지근한 물 챙기기",
+      `시험 당일: ${talismanBase.luckyColor} 포인트 소품을 지니고 1번으로 헷갈린 선지는 절대 마지막 3분에 고치지 않기`,
+    ],
+  };
+
   const elementDiagnosis = `${dayIlju} 일주 기준, 가장 강한 기운은 ${domTheme.nameKo}(${calc.elements.find((e) => e.key === calc.dominantElement)?.percentage}%)이며 보완할 기운은 ${weakTheme.nameKo}(${calc.elements.find((e) => e.key === calc.weakestElement)?.percentage}%)입니다.`;
 
   return {
@@ -1734,6 +1787,7 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
       recommendedDates,
     },
     loveReport,
+    examReport,
     monthlyFlow,
     talisman: {
       missingElement: calc.weakestElement,

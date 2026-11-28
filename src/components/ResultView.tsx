@@ -41,6 +41,7 @@ const MENU_COVER_IMAGE: Record<MenuCategory, string> = {
   daeun: "/mascot/dalto-mortar.jpg",
   yeonun: "/mascot/dalto-party.jpg",
   taekil: "/mascot/dalto-mortar.jpg",
+  exam: "/mascot/dalto-rabbit.jpg",
   today: "/mascot/dalto-basic.jpg",
   wealth: "/mascot/dalto-basic.jpg",
   health: "/mascot/dalto-basic.jpg",
@@ -84,6 +85,7 @@ type DeepSubTab =
   | "daeun"
   | "yeonun"
   | "taekil"
+  | "exam"
   | "love";
 
 export function ResultView({
@@ -133,6 +135,8 @@ export function ResultView({
         return "yeonun";
       case "taekil":
         return "taekil";
+      case "exam":
+        return "exam";
       case "love":
         return "love";
       case "health":
@@ -349,6 +353,8 @@ export function ResultView({
       ? report.yeonunReport.headline
       : report.input.menu === "taekil" && report.taekilReport
       ? report.taekilReport.headline
+      : report.input.menu === "exam" && report.examReport
+      ? report.examReport.headline
       : report.input.menu === "love" && report.loveReport
       ? report.loveReport.patternTitle
       : report.criticalMistake2027.detail.slice(0, 75) + "…";
@@ -587,6 +593,9 @@ export function ResultView({
                     ...(report.input.menu === "taekil"
                       ? [{ id: "taekil" as const, label: "🗓️ 대박 길일" }]
                       : []),
+                    ...(report.input.menu === "exam"
+                      ? [{ id: "exam" as const, label: "🎓 시험·합격운" }]
+                      : []),
                     ...(report.input.menu === "love"
                       ? [{ id: "love" as const, label: "💘 연애운" }]
                       : []),
@@ -771,6 +780,71 @@ export function ResultView({
                         <p className="text-slate-700 leading-relaxed break-keep">
                           내 원국에 부족한 <strong className="text-slate-900">{nature.missingNameKo}</strong> 기운을 지닌 차분하고 배려 깊은 타입과 만날 때 긴장이 풀려요. 데이트 땐 {nature.missingColorShort} 계열 아이템으로 인상을 부드럽게 만들어 보세요.
                         </p>
+                      </div>
+                    </section>
+                  )}
+
+                  {deepSubTab === "exam" && report.examReport && (
+                    <section className="glass-card rounded-3xl p-5 border-l-4 border-l-sky-500 space-y-3.5 text-left">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <h3 className="font-serif text-base font-black text-slate-900">
+                          🎓 {report.input.name}님 시험·합격운 정밀 스캔
+                        </h3>
+                        <span className="rounded-full bg-sky-100 text-sky-800 border border-sky-200 px-2.5 py-0.5 text-[11px] font-black">
+                          합격 지수 {report.examReport.passScore}점 · {report.examReport.passGradeLabel}
+                        </span>
+                      </div>
+
+                      <p className="text-xs font-semibold text-sky-950 bg-sky-50/90 p-3 rounded-xl border border-sky-200 leading-relaxed break-keep">
+                        {report.examReport.headline}
+                      </p>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="rounded-2xl bg-white/90 border border-sky-100 p-3.5 space-y-1">
+                          <span className="text-[11px] font-extrabold text-sky-700 block">
+                            📚 타고난 공부·암기 스타일
+                          </span>
+                          <p className="text-xs text-slate-700 leading-relaxed break-keep">
+                            {report.examReport.strengthStudyStyle}
+                          </p>
+                        </div>
+                        <div className="rounded-2xl bg-white/90 border border-emerald-200/80 p-3.5 space-y-1">
+                          <span className="text-[11px] font-extrabold text-emerald-700 block">
+                            📅 2027 합격 피크 타이밍
+                          </span>
+                          <p className="text-xs text-slate-700 leading-relaxed break-keep">
+                            {report.examReport.bestExamMonths}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="rounded-2xl bg-rose-50/90 border border-rose-200/80 p-3.5 space-y-1 text-xs">
+                        <p className="font-extrabold text-rose-800">
+                          ⚠️ 시험 직전·당일 꼭 피할 실수 함정
+                        </p>
+                        <p className="text-slate-700 leading-relaxed break-keep">
+                          {report.examReport.cautionTrap}
+                        </p>
+                      </div>
+
+                      <div className="rounded-2xl bg-violet-50/85 border border-violet-200/80 p-3.5 space-y-1 text-xs">
+                        <p className="font-extrabold text-[#4c3787]">
+                          🧭 집중력·운기 끌어올리는 개운 공부 환경
+                        </p>
+                        <p className="text-slate-700 leading-relaxed break-keep">
+                          {report.examReport.luckyStudySetup}
+                        </p>
+                      </div>
+
+                      <div className="rounded-2xl bg-white/95 border border-sky-100 p-3.5 space-y-1.5 text-xs">
+                        <p className="font-extrabold text-slate-900">
+                          ✅ D-7 ~ 시험 당일 3단계 합격 체크리스트
+                        </p>
+                        <ul className="space-y-1 text-slate-700 leading-snug break-keep">
+                          {report.examReport.dDayChecklist.map((stepText) => (
+                            <li key={stepText}>• {stepText}</li>
+                          ))}
+                        </ul>
                       </div>
                     </section>
                   )}
@@ -1982,7 +2056,7 @@ export function ResultView({
               className="w-full py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              홈에서 다른 7종 운세 보기
+              홈에서 다른 8종 운세 보기
             </button>
           </section>
         </div>
