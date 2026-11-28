@@ -63,6 +63,7 @@ interface ResultViewProps {
   initialPhone?: string;
   isInvitedFriendMode?: boolean;
   walletCoins?: number;
+  freeChatTickets?: number;
   onUnlockWithCoins?: (reportId: string, coinCost: number) => boolean;
   onTodayCardUnlocked?: (reportId: string) => void;
   onOpenChargeModal?: () => void;
@@ -93,6 +94,7 @@ export function ResultView({
   initialPhone = "",
   isInvitedFriendMode = false,
   walletCoins = 1,
+  freeChatTickets = 0,
   onUnlockWithCoins,
   onTodayCardUnlocked,
   onOpenChargeModal,
@@ -522,15 +524,17 @@ export function ResultView({
                   />
                   <div className="min-w-0">
                     <p className="text-xs font-extrabold text-slate-900 leading-snug break-keep">
-                      🐇 달토에게 이 결과로 꼬리 질문하기
+                      🐇 달토에게 이 결과로 수다 질문하기
                     </p>
                     <p className="text-[10.5px] text-slate-600 leading-snug break-keep">
-                      내 원국과 오행 물상을 기억한 1:1 맞춤 상담 (당근 1개 · 꼬리질문 3회 포함)
+                      매일 무료 수다권 1장(수다 3회) · 다 쓰면 당근 1개 = 수다 9회
                     </p>
                   </div>
                 </div>
                 <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 text-white px-2.5 py-1 text-[10px] font-extrabold whitespace-nowrap">
-                  🥕 1 · 꼬리질문 3회
+                  {freeChatTickets > 0
+                    ? `🎫 무료 수다권 ${freeChatTickets}장`
+                    : "🥕 1 = 수다 9회"}
                 </span>
               </button>
             )}

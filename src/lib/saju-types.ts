@@ -169,8 +169,8 @@ export interface WalletState {
   walletId: string;
   profile: WalletProfile;
   coins: number; // 당근 개수
-  freeChatTickets: number; // 매일 밤 11시 리셋 무료 수다권
-  chatFollowUpCredits?: number; // 1회권/당근 1개당 부여되는 무료 꼬리질문 잔여 횟수 (최대 3회)
+  freeChatTickets: number; // 매일 밤 11시 리셋 무료 수다권 (1장 = 수다 3회)
+  chatFollowUpCredits?: number; // 잔여 수다 횟수 (무료 수다권 1장 = 총 3회, 당근 1개 = 총 9회)
   lastFreeResetKey: string;
   unlockedReportIds: string[];
 }

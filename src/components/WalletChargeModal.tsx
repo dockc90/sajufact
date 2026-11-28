@@ -10,6 +10,7 @@ interface ChargePackage {
   baseCoins: number;
   bonusCoins: number;
   totalCoins: number;
+  bonusChats: number;
   price: number;
   priceText: string;
   badge?: string;
@@ -19,46 +20,49 @@ interface ChargePackage {
 const PACKAGES: ChargePackage[] = [
   {
     id: "pack_1",
-    name: "당근 1개",
+    name: "맛보기 달토",
     baseCoins: 1,
     bonusCoins: 0,
     totalCoins: 1,
+    bonusChats: 0,
     price: 990,
     priceText: "990원",
-    desc: "궁금한 사주 리포트 1종 즉시 열기",
+    desc: "1당근 · 정밀 사주 1편 또는 수다 9회",
   },
   {
     id: "pack_3",
-    name: "당근 한 다발 (3개)",
+    name: "초보 달토",
     baseCoins: 3,
     bonusCoins: 0,
     totalCoins: 3,
-    price: 2900,
-    priceText: "2,900원",
-    badge: "인기",
-    desc: "기본·신년·연애 핵심 메뉴 가볍게 열기",
+    bonusChats: 3,
+    price: 2970,
+    priceText: "2,970원",
+    badge: "BEST!",
+    desc: "3당근 + 수다 3회 보너스 (총 수다 30회)",
   },
   {
-    id: "pack_6",
-    name: "당근 바구니 (5+1개)",
+    id: "pack_5",
+    name: "단골 달토",
     baseCoins: 5,
-    bonusCoins: 1,
-    totalCoins: 6,
-    price: 4900,
-    priceText: "4,900원",
-    badge: "BEST · +1 보너스",
-    desc: "인기 테마 몰아보기 + 달토 집중 수다",
+    bonusCoins: 0,
+    totalCoins: 5,
+    bonusChats: 6,
+    price: 4950,
+    priceText: "4,950원",
+    desc: "5당근 + 수다 6회 보너스 (총 수다 51회)",
   },
   {
-    id: "pack_13",
-    name: "당근 농장 (10+3개)",
+    id: "pack_10",
+    name: "애착 달토",
     baseCoins: 10,
-    bonusCoins: 3,
-    totalCoins: 13,
+    bonusCoins: 1,
+    totalCoins: 11,
+    bonusChats: 9,
     price: 9900,
     priceText: "9,900원",
-    badge: "최고혜택 · +3 보너스",
-    desc: "7종 전 테마 + 친구 궁합·달토 상담까지 넉넉하게",
+    badge: "최고혜택",
+    desc: "10당근 + 1당근 보너스 + 수다 9회 보너스",
   },
 ];
 
@@ -72,7 +76,7 @@ interface WalletChargeModalProps {
   open: boolean;
   currentCoins: number;
   onClose: () => void;
-  onChargeComplete: (addedCoins: number, packId: string) => void;
+  onChargeComplete: (addedCoins: number, addedChats: number, packId: string) => void;
 }
 
 export function WalletChargeModal({
@@ -81,14 +85,14 @@ export function WalletChargeModal({
   onClose,
   onChargeComplete,
 }: WalletChargeModalProps) {
-  const [selectedPackId, setSelectedPackId] = useState<string>("pack_6");
+  const [selectedPackId, setSelectedPackId] = useState<string>("pack_3");
   const [payMethod, setPayMethod] = useState<"kakao" | "toss" | "naver">("kakao");
   const [isProcessing, setIsProcessing] = useState(false);
 
   if (!open) return null;
 
   const selectedPack =
-    PACKAGES.find((p) => p.id === selectedPackId) ?? PACKAGES[2];
+    PACKAGES.find((p) => p.id === selectedPackId) ?? PACKAGES[1];
 
   const portoneStoreId = process.env.NEXT_PUBLIC_PORTONE_STORE_ID;
   const portoneChannelKey = process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY;
@@ -123,9 +127,17 @@ export function WalletChargeModal({
       } else {
         await new Promise((r) => setTimeout(r, 500));
       }
-      onChargeComplete(selectedPack.totalCoins, selectedPack.id);
+      onChargeComplete(
+        selectedPack.totalCoins,
+        selectedPack.bonusChats,
+        selectedPack.id
+      );
     } catch {
-      onChargeComplete(selectedPack.totalCoins, selectedPack.id);
+      onChargeComplete(
+        selectedPack.totalCoins,
+        selectedPack.bonusChats,
+        selectedPack.id
+      );
     } finally {
       setIsProcessing(false);
     }
@@ -140,35 +152,71 @@ export function WalletChargeModal({
       <motion.div
         initial={{ opacity: 0, y: 36, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="w-full max-w-[460px] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fffaf5] via-[#fdf5fb] to-white p-5 sm:p-6 shadow-2xl border border-white max-h-[92vh] overflow-y-auto"
+        className="w-full max-w-[440px] rounded-t-[30px] sm:rounded-[30px] bg-white p-5 sm:p-6 shadow-2xl border border-rose-100 max-h-[92vh] overflow-y-auto"
       >
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <img
-              src="/mascot/dalto-rabbit.jpg"
-              alt="달토끼 달토"
-              className="w-11 h-11 rounded-2xl object-cover border-2 border-orange-200 shadow-sm"
-            />
-            <div>
-              <h3 className="text-base sm:text-lg font-black text-slate-900">
-                🥕 달토의 당근 충전소
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                현재 보유:{" "}
-                <strong className="text-orange-600">🥕 당근 {currentCoins}개</strong> · 당근
-                1개=990원
-              </p>
-            </div>
-          </div>
+        {/* 상단 가격표 헤더 */}
+        <div className="relative flex items-center justify-between mb-3.5">
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-violet-100/70 text-slate-500 transition"
+            aria-label="닫기"
+            className="w-9 h-9 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200/80 flex items-center justify-center text-slate-600 transition shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
+          <h3 className="text-base sm:text-lg font-black text-slate-900">
+            가격표
+          </h3>
+          <span className="rounded-full bg-[#fff3e8] border border-orange-200 px-2.5 py-1 text-[11px] font-black text-orange-700 shrink-0">
+            보유 🥕 {currentCoins}개
+          </span>
         </div>
 
+        {/* 파스텔 깅엄 MENU 안내 카드 */}
+        <div
+          className="relative rounded-3xl p-4 mb-4 border border-rose-200/70 shadow-2xs"
+          style={{
+            backgroundColor: "#fff5f8",
+            backgroundImage:
+              "linear-gradient(90deg, rgba(244,114,182,0.08) 50%, transparent 50%), linear-gradient(rgba(244,114,182,0.08) 50%, transparent 50%)",
+            backgroundSize: "18px 18px",
+          }}
+        >
+          <div className="rounded-2xl bg-white/95 border border-rose-100 p-4 pt-5 shadow-xs space-y-2.5 relative">
+            <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-[#ff7eb3] to-[#f472b6] text-white px-4 py-0.5 text-xs font-black tracking-wider shadow-xs">
+              MENU
+            </span>
+
+            <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-black text-slate-800">
+              <span className="flex items-center gap-1.5 shrink-0">
+                <span>🥕</span>
+                <span>1당근</span>
+              </span>
+              <span className="flex-1 border-b border-dotted border-slate-300 mx-1" />
+              <span className="text-slate-900 shrink-0">990원</span>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-black text-slate-800">
+              <span className="flex items-center gap-1.5 shrink-0">
+                <span>💬</span>
+                <span>수다 9회</span>
+              </span>
+              <span className="flex-1 border-b border-dotted border-slate-300 mx-1" />
+              <span className="text-rose-600 shrink-0">1당근 (회당 110원)</span>
+            </div>
+
+            <div className="rounded-xl bg-[#fff3f7] border border-rose-100 px-3 py-2 text-center space-y-0.5 mt-1">
+              <p className="text-[11px] font-bold text-rose-600 leading-snug break-keep">
+                당근 1개로 정밀 사주 리포트 1편 또는 달토 1:1 수다 9회를 이용할 수 있어요
+              </p>
+              <p className="text-[10.5px] font-semibold text-rose-500 leading-snug break-keep">
+                무료 수다권은 매일 밤 11시 1장씩 자동 충전돼요 🐇
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* 4종 패키지 선택 */}
         <div className="space-y-2.5 mb-4">
           {PACKAGES.map((pack) => {
             const active = selectedPackId === pack.id;
@@ -176,41 +224,73 @@ export function WalletChargeModal({
               <motion.button
                 key={pack.id}
                 type="button"
-                whileHover={{ scale: 1.01 }}
-                whileTap={{ scale: 0.99 }}
+                whileHover={{ scale: 1.008 }}
+                whileTap={{ scale: 0.992 }}
                 onClick={() => setSelectedPackId(pack.id)}
                 className={`w-full text-left p-3.5 rounded-2xl border-2 transition relative ${
                   active
-                    ? "border-orange-400 bg-gradient-to-r from-orange-50/90 via-rose-50/70 to-violet-50/80 shadow-md"
-                    : "border-violet-100 bg-white/80 hover:border-orange-200"
+                    ? "border-[#e84b8a] bg-[#fff7fa] shadow-sm"
+                    : "border-slate-200/80 bg-white hover:border-rose-200"
                 }`}
               >
                 {pack.badge && (
-                  <span className="absolute -top-2.5 right-3 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 text-white text-[10px] font-extrabold shadow-xs">
+                  <span className="absolute -top-2.5 left-3 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#e84b8a] to-[#f472b6] text-white text-[10px] font-black shadow-xs">
                     {pack.badge}
                   </span>
                 )}
                 <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-                      <span>🥕 {pack.name}</span>
-                      {pack.bonusCoins > 0 && (
-                        <span className="rounded-full bg-orange-100 text-orange-700 px-2 py-0.5 text-[10px] font-extrabold">
-                          총 {pack.totalCoins}개
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">{pack.desc}</p>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-50 to-rose-50 border border-orange-200/70 flex flex-col items-center justify-center shrink-0">
+                      <span className="text-base leading-none">🥕</span>
+                      <span className="text-[9.5px] font-black text-orange-700 mt-0.5">
+                        {pack.baseCoins}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-black text-slate-900 break-keep">
+                        {pack.name}
+                      </p>
+                      <p className="text-[11px] font-bold text-slate-600 mt-0.5 break-keep">
+                        {pack.baseCoins}당근
+                        {pack.bonusCoins > 0 && (
+                          <span className="text-orange-600 font-black">
+                            {" "}+ {pack.bonusCoins}당근 보너스
+                          </span>
+                        )}
+                        {pack.bonusChats > 0 && (
+                          <span className="text-rose-500 font-black">
+                            {" "}+ 수다 {pack.bonusChats}회 보너스
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-[10px] text-slate-400 mt-0.5 break-keep">
+                        {pack.desc}
+                      </p>
+                    </div>
                   </div>
-                  <span className="text-base font-black text-[#4d3780] shrink-0">
-                    {pack.priceText}
-                  </span>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span className="text-sm sm:text-base font-black text-slate-900">
+                      {pack.priceText}
+                    </span>
+                    <span
+                      className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition ${
+                        active
+                          ? "border-[#e84b8a] bg-white"
+                          : "border-slate-300 bg-white"
+                      }`}
+                    >
+                      {active && (
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#e84b8a]" />
+                      )}
+                    </span>
+                  </div>
                 </div>
               </motion.button>
             );
           })}
         </div>
 
+        {/* 간편결제 선택 */}
         <div className="mb-4">
           <p className="text-xs font-bold text-slate-600 mb-2">간편결제 선택</p>
           <div className="grid grid-cols-3 gap-2">
@@ -239,26 +319,33 @@ export function WalletChargeModal({
           whileTap={{ scale: 0.98 }}
           disabled={isProcessing}
           onClick={handlePay}
-          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-orange-500 via-rose-500 to-violet-500 hover:brightness-105 text-white font-extrabold text-sm shadow-lg transition disabled:opacity-60 flex items-center justify-center gap-1.5"
+          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#e84b8a] to-[#f472b6] hover:brightness-105 text-white font-black text-sm shadow-lg transition disabled:opacity-60 flex items-center justify-center gap-1.5"
         >
-          <Sparkles className="w-4 h-4 text-amber-200" />
+          <Sparkles className="w-4 h-4 text-amber-100" />
           {isProcessing
             ? "달토 바구니에 당근 담는 중..."
-            : `${selectedPack.priceText} 결제하고 🥕 ${selectedPack.totalCoins}개 받기`}
+            : `${selectedPack.name} 결제하기 · ${selectedPack.priceText}`}
         </motion.button>
 
         <button
           type="button"
-          onClick={() => onChargeComplete(selectedPack.totalCoins, selectedPack.id)}
-          className="w-full mt-2 py-2.5 rounded-2xl bg-orange-100/80 hover:bg-orange-200/80 text-orange-900 text-xs font-bold flex items-center justify-center gap-1.5 border border-orange-200 transition"
+          onClick={() =>
+            onChargeComplete(
+              selectedPack.totalCoins,
+              selectedPack.bonusChats,
+              selectedPack.id
+            )
+          }
+          className="w-full mt-2 py-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100/80 text-rose-800 text-xs font-bold flex items-center justify-center gap-1.5 border border-rose-200 transition"
         >
           <Zap className="w-3.5 h-3.5" />
-          테스트용 즉시 충전 (+{selectedPack.totalCoins}당근 바로 받기)
+          테스트용 즉시 충전 (+{selectedPack.totalCoins}당근
+          {selectedPack.bonusChats > 0 ? ` + 수다 ${selectedPack.bonusChats}회` : ""})
         </button>
 
         <p className="text-[11px] text-slate-400 text-center mt-2.5 flex items-center justify-center gap-1">
           <ShieldCheck className="w-3.5 h-3.5" />
-          당근을 주면 달토의 뼈 때리는 채찍과 따뜻한 처방전이 바로 열려요!
+          당근 1개면 정밀 사주 1편 또는 달토 1:1 수다 9회가 바로 열려요!
         </p>
         <div className="hidden">
           <Check />

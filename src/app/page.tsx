@@ -13,6 +13,7 @@ import {
   MessageCircleHeart,
   Plus,
   Sparkles,
+  Ticket,
   UserRound,
   Users,
   X,
@@ -20,6 +21,8 @@ import {
 import {
   BENCHMARK_REVIEWS,
   generateSajuReport,
+  getKst23ResetCycleKey,
+  getNext23KstCountdown,
 } from "@/lib/saju-engine";
 import type {
   AccountSession,
@@ -154,8 +157,8 @@ const HOME_FAQ_ITEMS = [
     a: "네, 가능합니다. '시간 모름 (삼주 분석)' 상태에서도 년주·월주·일주 6글자를 기준으로 오행 분포, 2027 정미년 세운, 달토 사주 카드 및 오늘의 행운카드를 정밀하게 생성해 드립니다.",
   },
   {
-    q: "달토 1:1 상담실 이용 시 당근은 어떻게 차감되나요?",
-    a: "당근 1개(990원)를 사용하면 기본 질문 1회와 꼬리질문 2회(총 3회 질문)를 이어서 묻고 답을 받을 수 있어요. 네트워크 오류로 답변 생성에 실패한 경우 차감된 당근/꼬리질문은 즉시 자동 반환됩니다.",
+    q: "달토 1:1 상담실 수다권과 당근 차감은 어떻게 되나요?",
+    a: "매일 밤 11시마다 무료 수다권 1장(수다 3회)이 자동 충전돼요. 무료 수다권을 다 쓰면 당근 1개(990원)로 수다 9번을 이용할 수 있고, 네트워크 오류로 답변 생성에 실패하면 차감된 수다권/당근은 즉시 자동 반환됩니다.",
   },
   {
     q: "환불 규정은 어떻게 되나요?",
@@ -194,7 +197,7 @@ export default function HomePage() {
     birth: string;
   } | null>(null);
 
-  // 지갑 상태 (당근 코인 단일 재화 통합)
+  // 지갑 상태 (무료 수다권 1일 1장 + 당근 코인)
   const [wallet, setWallet] = useState<WalletState>({
     walletId: "w_guest_1996-05-14_unknown",
     profile: {
@@ -205,12 +208,13 @@ export default function HomePage() {
       birthHour: "unknown",
     },
     coins: 0,
-    freeChatTickets: 0,
+    freeChatTickets: 1,
     chatFollowUpCredits: 0,
     lastFreeResetKey: "",
     unlockedReportIds: [],
   });
   const walletRef = useRef<WalletState>(wallet);
+  const [countdownLabel, setCountdownLabel] = useState("");
   const [catalogFilter, setCatalogFilter] = useState<
     "all" | "basic" | "love" | "timing"
   >("all");
@@ -407,23 +411,42 @@ export default function HomePage() {
   };
 
   useEffect(() => {
+    setCountdownLabel(getNext23KstCountdown());
+    const timer = setInterval(() => {
+      setCountdownLabel(getNext23KstCountdown());
+    }, 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
     let active = true;
     queueMicrotask(() => {
       if (!active || typeof window === "undefined") return;
 
-      // 1) 로컬 지갑 로드 (당근 단일 재화)
+      // 1) 로컬 지갑 로드 (매일 밤 11시 무료 수다권 리셋 + 당근)
+      const cycleKey = getKst23ResetCycleKey();
       try {
         const rawWallet = localStorage.getItem(WALLET_STORAGE_KEY);
         if (rawWallet) {
           const parsed = JSON.parse(rawWallet) as WalletState;
           if (parsed?.profile) {
+            const needsReset = parsed.lastFreeResetKey !== cycleKey;
             const loadedWallet: WalletState = {
               ...parsed,
-              freeChatTickets: 0,
+              freeChatTickets: needsReset
+                ? Math.max(1, parsed.freeChatTickets ?? 0)
+                : (parsed.freeChatTickets ?? 0),
+              lastFreeResetKey: cycleKey,
             };
             walletRef.current = loadedWallet;
             setWallet(loadedWallet);
           }
+        } else {
+          updateWallet((prev) => ({
+            ...prev,
+            freeChatTickets: 1,
+            lastFreeResetKey: cycleKey,
+          }));
         }
       } catch {
         // ignore invalid wallet storage
@@ -548,11 +571,19 @@ export default function HomePage() {
       birthHour: prof.birthHour,
     };
     const nextWalletId = buildWalletId(walletProfile);
-    updateWallet((prev) => ({
-      ...prev,
-      walletId: nextWalletId,
-      profile: walletProfile,
-    }));
+    const cycleKey = getKst23ResetCycleKey();
+    updateWallet((prev) => {
+      const needsReset = prev.lastFreeResetKey !== cycleKey;
+      return {
+        ...prev,
+        walletId: nextWalletId,
+        profile: walletProfile,
+        freeChatTickets: needsReset
+          ? Math.max(1, prev.freeChatTickets ?? 0)
+          : (prev.freeChatTickets ?? 0),
+        lastFreeResetKey: cycleKey,
+      };
+    });
   };
 
   const runAnalysis = async (
@@ -718,7 +749,8 @@ export default function HomePage() {
     if (followUps > 0) {
       const receipt: ChatConsumptionReceipt = {
         kind: "followup",
-        label: "꼬리질문 1회",
+        label: "남은 수다 1회",
+        prevTickets: cur.freeChatTickets,
         prevCoins: cur.coins,
         prevFollowUps: followUps,
       };
@@ -728,17 +760,33 @@ export default function HomePage() {
       }));
       return receipt;
     }
+    if (cur.freeChatTickets > 0) {
+      const receipt: ChatConsumptionReceipt = {
+        kind: "ticket",
+        label: "무료 수다권 1장",
+        prevTickets: cur.freeChatTickets,
+        prevCoins: cur.coins,
+        prevFollowUps: followUps,
+      };
+      updateWallet((prev) => ({
+        ...prev,
+        freeChatTickets: Math.max(0, prev.freeChatTickets - 1),
+        chatFollowUpCredits: 2,
+      }));
+      return receipt;
+    }
     if (cur.coins > 0) {
       const receipt: ChatConsumptionReceipt = {
         kind: "coin",
         label: "당근 1개",
+        prevTickets: cur.freeChatTickets,
         prevCoins: cur.coins,
         prevFollowUps: followUps,
       };
       updateWallet((prev) => ({
         ...prev,
         coins: Math.max(0, prev.coins - 1),
-        chatFollowUpCredits: 2,
+        chatFollowUpCredits: 8,
       }));
       return receipt;
     }
@@ -748,6 +796,7 @@ export default function HomePage() {
   const handleRefundForChat = (receipt: ChatConsumptionReceipt) => {
     updateWallet((prev) => ({
       ...prev,
+      freeChatTickets: receipt.prevTickets,
       coins: receipt.prevCoins,
       chatFollowUpCredits: receipt.prevFollowUps,
     }));
@@ -824,7 +873,7 @@ export default function HomePage() {
                 onClick={() => setChargeOpen(true)}
                 aria-label="당근 충전하기"
                 title="클릭해서 당근 충전하기"
-                className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full hover:bg-orange-100/80 text-orange-800 transition whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-full hover:bg-orange-100/80 text-orange-800 transition whitespace-nowrap"
               >
                 <span>
                   🥕 <span className="hidden sm:inline">당근 </span>
@@ -833,6 +882,17 @@ export default function HomePage() {
                 <span className="inline-flex items-center justify-center w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-orange-500 text-white shadow-2xs">
                   <Plus className="w-2.5 h-2.5 stroke-[3]" />
                 </span>
+              </button>
+              <span className="w-px h-3.5 bg-orange-200/80 shrink-0" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => handleOpenChat()}
+                aria-label="무료 수다권으로 달토 1:1 상담 열기"
+                title="무료 수다권 · 매일 밤 11시 1장 충전"
+                className="inline-flex items-center gap-0.5 px-1.5 sm:px-2.5 py-1 rounded-full hover:bg-rose-100/70 text-rose-600 transition whitespace-nowrap"
+              >
+                <Ticket className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                <span>{wallet.freeChatTickets}</span>
               </button>
             </div>
             <button
@@ -924,6 +984,7 @@ export default function HomePage() {
           initialPhone={keeperPhone}
           isInvitedFriendMode={Boolean(inviterBanner)}
           walletCoins={wallet.coins}
+          freeChatTickets={wallet.freeChatTickets}
           onUnlockWithCoins={handleUnlockReportWithCoins}
           onTodayCardUnlocked={(rid) => {
             const k = `today_card_${rid}`;
@@ -1498,17 +1559,19 @@ export default function HomePage() {
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-black text-white">
-                    🥕 당근 1개
+                    무료 수다권 {wallet.freeChatTickets}/1
                   </span>
-                  <span className="text-[10px] font-bold text-amber-200">
-                    꼬리질문 3회 포함
-                  </span>
+                  {countdownLabel && (
+                    <span className="text-[10px] font-bold text-amber-200">
+                      {countdownLabel}
+                    </span>
+                  )}
                 </div>
                 <p className="text-sm font-black text-white">
                   💬 달토 1:1 상담실
                 </p>
                 <p className="text-[11px] text-white/85 leading-snug break-keep">
-                  당근 1개(꼬리질문 3회 포함) 1:1 맞춤 상담
+                  수다권 다 쓰면 🥕 당근 1개 = 수다 9회
                 </p>
               </div>
               <MessageCircleHeart className="w-6 h-6 text-amber-200 shrink-0" />
@@ -1942,6 +2005,11 @@ export default function HomePage() {
               className="relative flex flex-col items-center justify-center gap-0.5 text-slate-500 hover:text-rose-600"
             >
               <MessageCircle className="w-4 h-4" />
+              {wallet.freeChatTickets > 0 && (
+                <span className="absolute top-0 right-3.5 min-w-[14px] h-3.5 px-1 rounded-full bg-rose-500 text-white text-[8px] font-black flex items-center justify-center">
+                  {wallet.freeChatTickets}
+                </span>
+              )}
               <span className="text-[10px] font-bold">달토 톡</span>
             </button>
             <button
@@ -2162,10 +2230,11 @@ export default function HomePage() {
         open={chargeOpen}
         currentCoins={wallet.coins}
         onClose={() => setChargeOpen(false)}
-        onChargeComplete={(addedCoins) => {
+        onChargeComplete={(addedCoins, addedChats) => {
           updateWallet((prev) => ({
             ...prev,
             coins: prev.coins + addedCoins,
+            chatFollowUpCredits: (prev.chatFollowUpCredits ?? 0) + addedChats,
           }));
           setChargeOpen(false);
         }}
@@ -2182,6 +2251,7 @@ export default function HomePage() {
           birthHour: activeProfile?.birthHour || wallet.profile.birthHour,
         }}
         coins={wallet.coins}
+        freeChatTickets={wallet.freeChatTickets}
         followUpCredits={wallet.chatFollowUpCredits ?? 0}
         initialContext={chatContext}
         onClose={() => setChatOpen(false)}
@@ -2231,7 +2301,7 @@ export default function HomePage() {
                     1. 수집 항목: 이름(닉네임), 성별, 생년월일, 태어난 시간, 지갑 식별 키 및 이용 기록.
                   </p>
                   <p>
-                    2. 이용 목적: 정밀 만세력 계산, 당근 잔액 동기화, 보관함 리포트 복원 및 고객 문의 응대.
+                    2. 이용 목적: 정밀 만세력 계산, 당근/수다권 잔액 동기화, 보관함 리포트 복원 및 고객 문의 응대.
                   </p>
                   <p>
                     3. 보관 및 파기: 이용자의 삭제 요청 또는 서비스 종료 시 지체 없이 파기합니다.

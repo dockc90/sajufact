@@ -10,8 +10,10 @@ import {
   Plus,
   Send,
   Sparkles,
+  Ticket,
   X,
 } from "lucide-react";
+import { getNext23KstCountdown } from "@/lib/saju-engine";
 import {
   CHAT_PERSONAS,
   CHAT_TOPIC_CATEGORIES,
@@ -24,8 +26,9 @@ import type {
 } from "@/lib/saju-types";
 
 export interface ChatConsumptionReceipt {
-  kind: "followup" | "coin";
+  kind: "followup" | "ticket" | "coin";
   label: string;
+  prevTickets: number;
   prevCoins: number;
   prevFollowUps: number;
 }
@@ -35,6 +38,7 @@ interface SajuChatDrawerProps {
   walletId: string;
   profile: WalletProfile;
   coins: number;
+  freeChatTickets?: number;
   followUpCredits?: number;
   initialContext?: string;
   onClose: () => void;
@@ -111,6 +115,7 @@ export function SajuChatDrawer({
   walletId,
   profile,
   coins,
+  freeChatTickets = 0,
   followUpCredits = 0,
   initialContext,
   onClose,
@@ -129,6 +134,8 @@ export function SajuChatDrawer({
   );
   const [customDetail, setCustomDetail] = useState("");
   const [refundNotice, setRefundNotice] = useState<string | null>(null);
+  const [noCarrotModalOpen, setNoCarrotModalOpen] = useState(false);
+  const [countdownLabel, setCountdownLabel] = useState("");
   const [personaHistoryMap, setPersonaHistoryMap] = useState<
     Partial<Record<ChatPersonaId, boolean>>
   >({});
@@ -159,10 +166,16 @@ export function SajuChatDrawer({
       setSelectedSubTopics([]);
       setIntakeAnswers({});
       setRefundNotice(null);
+      setNoCarrotModalOpen(false);
+      setCountdownLabel(getNext23KstCountdown());
       setCustomDetail(initialContext ? initialContext : "");
       setInput("");
       refreshPersonaHistoryFlags();
     });
+    const timer = setInterval(() => {
+      setCountdownLabel(getNext23KstCountdown());
+    }, 60000);
+    return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, walletId, initialContext]);
 
@@ -239,7 +252,7 @@ export function SajuChatDrawer({
 
     const receipt = onConsumeForChat();
     if (!receipt) {
-      onOpenChargeModal();
+      setNoCarrotModalOpen(true);
       return;
     }
 
@@ -375,7 +388,7 @@ export function SajuChatDrawer({
       <motion.div
         initial={{ opacity: 0, y: 36 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-[540px] h-[92vh] sm:h-[85vh] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-[#fff9f3] flex flex-col overflow-hidden shadow-2xl border border-white"
+        className="relative w-full max-w-[540px] h-[92vh] sm:h-[85vh] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-[#fff9f3] flex flex-col overflow-hidden shadow-2xl border border-white"
       >
         {/* 상단 헤더 */}
         <div className="bg-white/95 border-b border-violet-100 px-4 py-3 flex items-center justify-between gap-2 shrink-0">
@@ -419,7 +432,8 @@ export function SajuChatDrawer({
                 </span>
               </div>
               <p className="text-[10.5px] text-slate-500 leading-snug break-keep">
-                {profile.name}님 ({profile.birthDate}) · 만세력 정밀 연동
+                {profile.name}님 ({profile.birthDate})
+                {countdownLabel ? ` · ${countdownLabel}` : " · 만세력 정밀 연동"}
               </p>
             </div>
           </div>
@@ -445,34 +459,47 @@ export function SajuChatDrawer({
           </div>
         </div>
 
-        {/* 잔여 당근 / 꼬리질문 바 */}
-        <div className="bg-gradient-to-r from-orange-50/90 via-rose-50/70 to-violet-50/90 border-b border-violet-100 px-4 py-2 flex items-center justify-between gap-2 text-[11px] shrink-0">
+        {/* 수다권 · 남은 수다 · 당근 상태바 (수다아이 스타일) */}
+        <div className="bg-gradient-to-r from-[#fff6ef] via-[#fff3f8] to-[#f8f3ff] border-b border-violet-100 px-4 py-2 flex items-center justify-between gap-2 text-[11px] shrink-0">
           <div className="flex items-center gap-1.5 flex-wrap">
-            {followUpCredits > 0 && (
-              <span className="inline-flex items-center gap-1 font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 shadow-2xs">
-                💬 꼬리질문 {followUpCredits}개 남음
-              </span>
-            )}
-            <span className="inline-flex items-center gap-1 font-extrabold text-orange-800 bg-white px-2.5 py-1 rounded-full border border-orange-200/80 shadow-2xs">
-              🥕 보유 당근 {coins}개
+            <span
+              className={`inline-flex items-center gap-1 font-extrabold px-2.5 py-1 rounded-full border shadow-2xs ${
+                freeChatTickets > 0
+                  ? "bg-rose-50 text-rose-700 border-rose-200"
+                  : "bg-white/90 text-slate-500 border-slate-200"
+              }`}
+            >
+              <Ticket className="w-3 h-3 shrink-0" />
+              무료 {freeChatTickets}/1
+            </span>
+            <span
+              className={`inline-flex items-center gap-1 font-extrabold px-2.5 py-1 rounded-full border shadow-2xs ${
+                followUpCredits > 0
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  : "bg-white/90 text-slate-500 border-slate-200"
+              }`}
+            >
+              남은 수다 {followUpCredits}회
             </span>
           </div>
           <button
             type="button"
             onClick={onOpenChargeModal}
-            className="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 text-white px-2.5 py-1 font-extrabold hover:brightness-105 transition whitespace-nowrap shadow-xs shrink-0"
+            className="inline-flex items-center gap-1 rounded-full bg-white hover:bg-orange-50 text-orange-700 border border-orange-200 px-2.5 py-1 font-black transition whitespace-nowrap shadow-2xs shrink-0"
           >
-            <Plus className="w-3 h-3" />
-            당근 충전
+            <span>🥕 당근 {coins}</span>
+            <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-orange-500 text-white">
+              <Plus className="w-2.5 h-2.5 stroke-[3]" />
+            </span>
           </button>
         </div>
 
-        {/* 당근 1개 = 꼬리질문 3회 안내 칸 */}
+        {/* 수다권 & 당근 1개 = 수다 9회 안내 칸 */}
         <div className="bg-white/90 border-b border-violet-100/80 px-4 py-1.5 text-[11px] font-bold text-[#4c3787] flex items-center justify-center gap-1.5 text-center break-keep shrink-0">
-          <span>🥕 당근 1개 상담 시작</span>
-          <span className="text-slate-400">=</span>
+          <span>🎫 무료 수다권 1장(수다 3회)</span>
+          <span className="text-slate-300">·</span>
           <span className="text-rose-600 font-extrabold">
-            꼬리질문 3회 포함
+            다 쓰면 🥕 당근 1개 = 수다 9회
           </span>
         </div>
 
@@ -749,10 +776,12 @@ export function SajuChatDrawer({
                 <span>
                   {activePersona.shortName}에게 상담 시작하기 (
                   {followUpCredits > 0
-                    ? `꼬리질문 ${followUpCredits}개 남음`
+                    ? `남은 수다 ${followUpCredits}회`
+                    : freeChatTickets > 0
+                    ? "무료 수다권 1장 · 수다 3회"
                     : coins > 0
-                    ? "당근 1개 · 꼬리질문 3회 포함"
-                    : "당근 충전"}
+                    ? "당근 1개 · 수다 9회"
+                    : "당근 사러가기"}
                   )
                 </span>
               </button>
@@ -861,10 +890,12 @@ export function SajuChatDrawer({
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={
                   followUpCredits > 0
-                    ? `꼬리질문 ${followUpCredits}개 남음 · 더 구체적으로 물어보세요`
+                    ? `남은 수다 ${followUpCredits}회 · 더 구체적으로 물어보세요`
+                    : freeChatTickets > 0
+                    ? `무료 수다권 1장(수다 3회) · ${activePersona.shortName}에게 질문하기`
                     : coins > 0
-                    ? `당근 1개(꼬리질문 3회 포함) · ${activePersona.shortName}에게 질문하기`
-                    : "당근을 충전하고 물어보세요"
+                    ? `당근 1개(수다 9회) · ${activePersona.shortName}에게 질문하기`
+                    : "당근 1개면 9번 수다떨 수 있어요!"
                 }
                 className="flex-1 rounded-2xl bg-[#fdf6f0] border border-violet-100 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-900 outline-none focus:border-violet-400 focus:bg-white"
               />
@@ -878,6 +909,58 @@ export function SajuChatDrawer({
               </button>
             </form>
           </>
+        )}
+
+        {/* 당근 소진 시 귀여운 달토 안내 모달 (수다아이 스타일) */}
+        {noCarrotModalOpen && (
+          <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-950/45 backdrop-blur-[2px] p-5">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.92 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="relative w-full max-w-[320px] rounded-[28px] bg-white p-6 pt-12 text-center shadow-2xl border border-rose-100"
+            >
+              <div className="absolute -top-10 left-5 flex items-end gap-2">
+                <img
+                  src="/mascot/dalto-rabbit.jpg"
+                  alt="달토 마스코트"
+                  className="w-16 h-16 rounded-2xl object-cover border-2 border-white shadow-lg"
+                />
+                <span className="mb-3 rounded-full bg-white border border-slate-200 px-2.5 py-1 text-[10.5px] font-extrabold text-slate-700 shadow-sm whitespace-nowrap">
+                  배고프토... 🥕
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setNoCarrotModalOpen(false)}
+                aria-label="닫기"
+                className="absolute top-3.5 right-3.5 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <h4 className="text-lg font-black text-slate-900 mt-1">
+                당근이 없어요!
+              </h4>
+              <p className="text-xs sm:text-sm text-slate-600 mt-1.5 break-keep">
+                당근 1개면{" "}
+                <strong className="text-rose-500 font-black">9번</strong> 수다떨
+                수 있어요
+              </p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setNoCarrotModalOpen(false);
+                  onOpenChargeModal();
+                }}
+                className="mt-5 w-full py-3.5 rounded-full bg-gradient-to-r from-[#e84b8a] to-[#f472b6] hover:brightness-105 text-white text-sm font-black shadow-md transition flex items-center justify-center gap-1.5"
+              >
+                <span>🥕</span>
+                <span>당근 사러가기</span>
+              </button>
+            </motion.div>
+          </div>
         )}
       </motion.div>
     </div>
