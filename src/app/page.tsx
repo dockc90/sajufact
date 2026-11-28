@@ -8,7 +8,9 @@ import {
   Clover,
   FolderOpen,
   HeartHandshake,
+  HelpCircle,
   Home,
+  Menu,
   MessageCircle,
   MessageCircleHeart,
   Plus,
@@ -54,6 +56,7 @@ import {
   type ChatConsumptionReceipt,
 } from "@/components/SajuChatDrawer";
 import { SocialLoginModal } from "@/components/SocialLoginModal";
+import { SupportCenterModal } from "@/components/SupportCenterModal";
 import { TarotModal } from "@/components/TarotModal";
 import { WalletChargeModal } from "@/components/WalletChargeModal";
 import {
@@ -251,10 +254,14 @@ export default function HomePage() {
   const [showcaseRatio, setShowcaseRatio] = useState<"9:16" | "4:5">("9:16");
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [policyModal, setPolicyModal] = useState<"terms" | "privacy" | null>(null);
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const uiDepth =
     (phase !== "home" ? 1 : 0) +
     (policyModal !== null ? 1 : 0) +
+    (supportOpen ? 1 : 0) +
+    (menuOpen ? 1 : 0) +
     (chargeOpen ? 1 : 0) +
     (archiveOpen ? 1 : 0) +
     (tarotOpen ? 1 : 0) +
@@ -270,6 +277,8 @@ export default function HomePage() {
   const navStateRef = useRef({
     phase,
     policyModal,
+    supportOpen,
+    menuOpen,
     chargeOpen,
     archiveOpen,
     tarotOpen,
@@ -284,6 +293,8 @@ export default function HomePage() {
     navStateRef.current = {
       phase,
       policyModal,
+      supportOpen,
+      menuOpen,
       chargeOpen,
       archiveOpen,
       tarotOpen,
@@ -308,6 +319,10 @@ export default function HomePage() {
       const cur = navStateRef.current;
       if (cur.policyModal !== null) {
         setPolicyModal(null);
+      } else if (cur.supportOpen) {
+        setSupportOpen(false);
+      } else if (cur.menuOpen) {
+        setMenuOpen(false);
       } else if (cur.chargeOpen) {
         setChargeOpen(false);
       } else if (cur.archiveOpen) {
@@ -847,6 +862,8 @@ export default function HomePage() {
     setChargeOpen(false);
     setChatOpen(false);
     setCompatSheetOpen(false);
+    setSupportOpen(false);
+    setMenuOpen(false);
     setPolicyModal(null);
     setPendingAction(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -858,7 +875,7 @@ export default function HomePage() {
         element={phase === "result" && report ? report.dominantElement : "default"}
       />
 
-      {/* 상단 고정 GNB — 모바일/데스크톱 모두 달토사주·보관함·지갑·프로필 한눈에 표시 */}
+      {/* 상단 고정 GNB — 모바일/데스크톱 모두 달토사주·지갑·프로필·보관함·문의·메뉴 한눈에 표시 */}
       <header className="fixed top-0 inset-x-0 z-40 w-full backdrop-blur-xl bg-white/88 border-b border-violet-100/90 shadow-[0_2px_12px_rgba(42,29,79,0.05)]">
         <div className="max-w-6xl mx-auto px-2 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-1 sm:gap-2">
           <button
@@ -880,7 +897,7 @@ export default function HomePage() {
             </span>
           </button>
 
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <div className="inline-flex items-center rounded-full bg-gradient-to-r from-[#fff5eb] via-white to-[#fdf0f6] border border-orange-200/80 shadow-xs p-0.5 text-[10px] sm:text-[11px] font-extrabold">
               <button
                 type="button"
@@ -922,7 +939,7 @@ export default function HomePage() {
               }}
               className={
                 accountSession?.loggedIn || activeProfile
-                  ? "inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-[10px] sm:text-[11px] font-extrabold transition whitespace-nowrap shadow-2xs"
+                  ? "inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-[10px] sm:text-[11px] font-extrabold transition whitespace-nowrap shadow-2xs"
                   : "inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-full bg-[#ffe46b] hover:bg-[#ffd93d] text-slate-900 text-[10px] sm:text-[11px] font-black transition whitespace-nowrap shadow-2xs"
               }
             >
@@ -951,10 +968,10 @@ export default function HomePage() {
               onClick={() => setArchiveOpen(true)}
               aria-label="내 보관함 열기"
               title="열어본 리포트·카드 무료 평생 보관함"
-              className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-amber-50 border border-amber-200/80 text-[10px] sm:text-[11px] font-extrabold text-slate-800 transition whitespace-nowrap shadow-2xs"
+              className="inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-amber-50 border border-amber-200/80 text-[10px] sm:text-[11px] font-extrabold text-slate-800 transition whitespace-nowrap shadow-2xs"
             >
-              <FolderOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-600 shrink-0" />
-              <span>보관함</span>
+              <FolderOpen className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span className="hidden sm:inline">보관함</span>
               {(() => {
                 const paidCount = wallet.unlockedReportIds.filter(
                   (id) => !id.startsWith("compat-")
@@ -965,6 +982,24 @@ export default function HomePage() {
                   </span>
                 ) : null;
               })()}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSupportOpen(true)}
+              aria-label="문의하기"
+              title="문의하기 · 오류·피드백·리뷰·환불"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200/80 flex items-center justify-center text-[#4c3787] transition shadow-2xs shrink-0"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="메뉴 열기"
+              title="메뉴"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200/80 flex items-center justify-center text-[#4c3787] transition shadow-2xs shrink-0"
+            >
+              <Menu className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -2306,6 +2341,116 @@ export default function HomePage() {
               확인
             </button>
           </div>
+        </div>
+      )}
+
+      <SupportCenterModal
+        open={supportOpen}
+        walletCoins={wallet.coins}
+        unlockedReportIds={wallet.unlockedReportIds}
+        onClose={() => setSupportOpen(false)}
+      />
+
+      {menuOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setMenuOpen(false)}
+          className="fixed inset-0 z-50 flex justify-end bg-violet-950/35 backdrop-blur-sm"
+        >
+          <motion.div
+            initial={{ x: 280, opacity: 0.9 }}
+            animate={{ x: 0, opacity: 1 }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[300px] h-full bg-gradient-to-b from-[#fdf8ff] via-white to-[#fff9f4] p-5 shadow-2xl border-l border-violet-100 flex flex-col justify-between text-left"
+          >
+            <div className="space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-violet-100">
+                <div className="flex items-center gap-2">
+                  <img
+                    src="/mascot/dalto-rabbit.jpg"
+                    alt="달토사주"
+                    className="w-8 h-8 rounded-xl object-cover border border-violet-200"
+                  />
+                  <span className="font-serif text-base font-black text-slate-900">
+                    달토사주 메뉴
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen(false)}
+                  aria-label="닫기"
+                  className="p-1.5 rounded-full hover:bg-violet-50 text-slate-500"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setArchiveOpen(true);
+                  }}
+                  className="w-full px-3.5 py-3 rounded-2xl bg-white hover:bg-amber-50/60 border border-violet-100 text-xs font-extrabold text-slate-800 flex items-center justify-between transition"
+                >
+                  <span>📂 내 리포트 보관함</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setChargeOpen(true);
+                  }}
+                  className="w-full px-3.5 py-3 rounded-2xl bg-white hover:bg-orange-50/60 border border-violet-100 text-xs font-extrabold text-slate-800 flex items-center justify-between transition"
+                >
+                  <span>🥕 당근 충전소 (가격표)</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setSupportOpen(true);
+                  }}
+                  className="w-full px-3.5 py-3 rounded-2xl bg-white hover:bg-violet-50/60 border border-violet-100 text-xs font-extrabold text-slate-800 flex items-center justify-between transition"
+                >
+                  <span>❓ 문의하기 · 오류·리뷰·환불</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+                </button>
+              </div>
+
+              <div className="rounded-2xl bg-violet-50/70 border border-violet-100 p-3 text-[11px] text-violet-800 font-semibold leading-relaxed">
+                추가 메뉴를 준비 중이에요 🐇
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-violet-100 flex items-center justify-center gap-3 text-[11px] font-bold text-slate-500">
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setPolicyModal("terms");
+                }}
+                className="hover:text-slate-800"
+              >
+                이용약관
+              </button>
+              <span>·</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setPolicyModal("privacy");
+                }}
+                className="hover:text-slate-800"
+              >
+                개인정보처리방침
+              </button>
+            </div>
+          </motion.div>
         </div>
       )}
     </>

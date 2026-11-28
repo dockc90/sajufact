@@ -1,0 +1,1060 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "framer-motion";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  ImagePlus,
+  MessageSquare,
+  RefreshCw,
+  Search,
+  Star,
+  Trash2,
+  X,
+} from "lucide-react";
+import { MENU_ITEMS } from "@/lib/saju-engine";
+import { loadLocalArchive, type SavedReportRecord } from "./ArchiveModal";
+
+export type SupportInquiryType = "error" | "feedback" | "review" | "refund";
+type SupportView = "hub" | "error" | "feedback" | "review" | "refund" | "detail";
+
+export interface SupportInquiryRecord {
+  id: string;
+  type: SupportInquiryType;
+  title: string;
+  content: string;
+  createdAt: string;
+  status: "접수 완료";
+  rating?: number;
+  marketingAgreed?: boolean;
+  contact?: string;
+  selectedReportLabels?: string[];
+  images?: string[];
+}
+
+const SUPPORT_STORAGE_KEY = "sajufact_support_inquiries_v1";
+
+const TYPE_META: Record<
+  SupportInquiryType,
+  { label: string; badgeCls: string }
+> = {
+  error: {
+    label: "오류 문의",
+    badgeCls: "bg-rose-50 text-rose-700 border-rose-200",
+  },
+  feedback: {
+    label: "피드백",
+    badgeCls: "bg-amber-50 text-amber-800 border-amber-200",
+  },
+  review: {
+    label: "리뷰",
+    badgeCls: "bg-violet-50 text-violet-700 border-violet-200",
+  },
+  refund: {
+    label: "환불 요청",
+    badgeCls: "bg-sky-50 text-sky-700 border-sky-200",
+  },
+};
+
+function loadInquiries(): SupportInquiryRecord[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(SUPPORT_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as SupportInquiryRecord[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveInquiries(list: SupportInquiryRecord[]) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SUPPORT_STORAGE_KEY, JSON.stringify(list.slice(0, 40)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+async function compressImageToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("read failed"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("decode failed"));
+      img.onload = () => {
+        const maxW = 960;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("canvas unavailable"));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function formatKoreanTimestamp(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("ko-KR", {
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+interface ScreenshotUploaderProps {
+  images: string[];
+  onAddImages: (newUrls: string[]) => void;
+  onRemoveImage: (index: number) => void;
+}
+
+function ScreenshotUploader({
+  images,
+  onAddImages,
+  onRemoveImage,
+}: ScreenshotUploaderProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleFilesChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []).slice(
+      0,
+      Math.max(0, 3 - images.length)
+    );
+    e.target.value = "";
+    if (files.length === 0) return;
+
+    const compressed: string[] = [];
+    for (const file of files) {
+      try {
+        compressed.push(await compressImageToDataUrl(file));
+      } catch {
+        // skip invalid image
+      }
+    }
+    if (compressed.length > 0) {
+      onAddImages(compressed);
+    }
+  };
+
+  return (
+    <div className="space-y-2 text-left">
+      <div className="flex items-center gap-2 flex-wrap">
+        {images.map((src, idx) => (
+          <div
+            key={`${idx}-${src.slice(0, 24)}`}
+            className="relative w-20 h-20 rounded-2xl overflow-hidden border border-violet-200 bg-white shadow-2xs shrink-0"
+          >
+            <img
+              src={src}
+              alt={`첨부 스크린샷 ${idx + 1}`}
+              className="w-full h-full object-cover"
+            />
+            <button
+              type="button"
+              onClick={() => onRemoveImage(idx)}
+              aria-label="첨부 이미지 삭제"
+              className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/75 text-white flex items-center justify-center hover:bg-slate-900 transition"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        ))}
+
+        {images.length < 3 && (
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="w-20 h-20 rounded-2xl border-2 border-dashed border-violet-200 hover:border-violet-400 bg-white/80 hover:bg-violet-50/60 flex flex-col items-center justify-center gap-1 text-slate-500 transition shrink-0"
+          >
+            <ImagePlus className="w-5 h-5 text-violet-500" />
+            <span className="text-[11px] font-bold">사진 {images.length}/3</span>
+          </button>
+        )}
+
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          onChange={(e) => void handleFilesChange(e)}
+          className="hidden"
+        />
+      </div>
+      <p className="text-[11px] text-slate-400">
+        스크린샷은 3장까지 붙일 수 있어요. 올릴 때 자동으로 작게 줄여요.
+      </p>
+    </div>
+  );
+}
+
+interface SupportCenterModalProps {
+  open: boolean;
+  walletCoins: number;
+  unlockedReportIds: string[];
+  onClose: () => void;
+}
+
+export function SupportCenterModal({
+  open,
+  walletCoins,
+  unlockedReportIds,
+  onClose,
+}: SupportCenterModalProps) {
+  const [view, setView] = useState<SupportView>("hub");
+  const [inquiries, setInquiries] = useState<SupportInquiryRecord[]>([]);
+  const [recentReports, setRecentReports] = useState<SavedReportRecord[]>([]);
+  const [selectedDetail, setSelectedDetail] =
+    useState<SupportInquiryRecord | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // 오류 문의 상태
+  const [reportQuery, setReportQuery] = useState("");
+  const [checkedReportIds, setCheckedReportIds] = useState<string[]>([]);
+  const [errorText, setErrorText] = useState("");
+  const [errorImages, setErrorImages] = useState<string[]>([]);
+
+  // 피드백 상태
+  const [feedbackText, setFeedbackText] = useState("");
+  const [feedbackImages, setFeedbackImages] = useState<string[]>([]);
+
+  // 리뷰 남기기 상태
+  const [rating, setRating] = useState(5);
+  const [reviewText, setReviewText] = useState("");
+  const [marketingAgreed, setMarketingAgreed] = useState(false);
+
+  // 환불 요청 상태
+  const [refundContact, setRefundContact] = useState("");
+  const [refundReason, setRefundReason] = useState("");
+  const [refundImages, setRefundImages] = useState<string[]>([]);
+  const [todayDatePrefix, setTodayDatePrefix] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    queueMicrotask(() => {
+      const kst = new Date(Date.now() + 9 * 3600000);
+      setTodayDatePrefix(
+        `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(
+          2,
+          "0"
+        )}-${String(kst.getUTCDate()).padStart(2, "0")}`
+      );
+      setView("hub");
+      setInquiries(loadInquiries());
+      setRecentReports(loadLocalArchive());
+      setSelectedDetail(null);
+      setToastMsg(null);
+    });
+  }, [open]);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3200);
+  };
+
+  const isReportUnlocked = (rec: SavedReportRecord): boolean => {
+    if (rec.paidPlan) return true;
+    const rid = rec.report.id;
+    if (rec.report.input.menu === "today") {
+      return (
+        unlockedReportIds.includes(`unlock_today_${rid}`) ||
+        unlockedReportIds.includes(`today_card_${todayDatePrefix}_${rid}`) ||
+        unlockedReportIds.includes(`today_card_${rid}`)
+      );
+    }
+    return unlockedReportIds.includes(rid);
+  };
+
+  const getReportRowLabel = (rec: SavedReportRecord): string => {
+    const menuMeta = MENU_ITEMS.find((m) => m.id === rec.report.input.menu);
+    if (rec.report.input.menu === "today") {
+      const kst = new Date(rec.savedAt || rec.report.createdAt);
+      const y = kst.getFullYear();
+      const m = String(kst.getMonth() + 1).padStart(2, "0");
+      const d = String(kst.getDate()).padStart(2, "0");
+      return `${rec.report.input.name}님 ${y}-${m}-${d}`;
+    }
+    return `${rec.report.input.name}님 ${menuMeta?.title ?? "사주해설"}`;
+  };
+
+  const filteredReports = useMemo(() => {
+    const q = reportQuery.trim().toLowerCase();
+    if (!q) return recentReports;
+    return recentReports.filter((rec) => {
+      const menuMeta = MENU_ITEMS.find((m) => m.id === rec.report.input.menu);
+      const label = getReportRowLabel(rec).toLowerCase();
+      const menuTitle = (menuMeta?.title ?? "").toLowerCase();
+      const dateStr = formatKoreanTimestamp(
+        rec.savedAt || rec.report.createdAt
+      ).toLowerCase();
+      return (
+        label.includes(q) || menuTitle.includes(q) || dateStr.includes(q)
+      );
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recentReports, reportQuery]);
+
+  if (!open) return null;
+
+  const errorInquiryCount = inquiries.filter((i) => i.type === "error").length;
+
+  const appendInquiry = (rec: SupportInquiryRecord, successNotice: string) => {
+    const next = [rec, ...inquiries];
+    setInquiries(next);
+    saveInquiries(next);
+    setView("hub");
+    showToast(successNotice);
+  };
+
+  const handleSubmitError = () => {
+    const clean = errorText.trim();
+    if (!clean) return;
+    const selectedLabels = recentReports
+      .filter((r) => checkedReportIds.includes(r.report.id))
+      .map(getReportRowLabel);
+
+    appendInquiry(
+      {
+        id: `inq-${Date.now()}`,
+        type: "error",
+        title:
+          selectedLabels.length > 0
+            ? `[오류] ${selectedLabels[0]}${
+                selectedLabels.length > 1 ? ` 외 ${selectedLabels.length - 1}건` : ""
+              }`
+            : "해설 오류 문의",
+        content: clean,
+        createdAt: new Date().toISOString(),
+        status: "접수 완료",
+        selectedReportLabels: selectedLabels,
+        images: errorImages,
+      },
+      "오류 문의가 접수되었어요! 빠르게 확인해 드릴게요."
+    );
+    setCheckedReportIds([]);
+    setErrorText("");
+    setErrorImages([]);
+    setReportQuery("");
+  };
+
+  const handleSubmitFeedback = () => {
+    const clean = feedbackText.trim();
+    if (!clean) return;
+    appendInquiry(
+      {
+        id: `inq-${Date.now()}`,
+        type: "feedback",
+        title: clean.length > 26 ? `${clean.slice(0, 26)}…` : clean,
+        content: clean,
+        createdAt: new Date().toISOString(),
+        status: "접수 완료",
+        images: feedbackImages,
+      },
+      "소중한 피드백이 달토 팀에 전달되었어요!"
+    );
+    setFeedbackText("");
+    setFeedbackImages([]);
+  };
+
+  const handleSubmitReview = () => {
+    if (!marketingAgreed) return;
+    const clean = reviewText.trim();
+    appendInquiry(
+      {
+        id: `inq-${Date.now()}`,
+        type: "review",
+        title: `별점 ${rating}점 리뷰`,
+        content: clean || `별점 ${rating}점 / 5점으로 평가해 주셨습니다.`,
+        createdAt: new Date().toISOString(),
+        status: "접수 완료",
+        rating,
+        marketingAgreed,
+      },
+      "소중한 리뷰 감사합니다! 🐇💛"
+    );
+    setRating(5);
+    setReviewText("");
+    setMarketingAgreed(false);
+  };
+
+  const handleSubmitRefund = () => {
+    const cleanReason = refundReason.trim();
+    const cleanContact = refundContact.trim();
+    if (!cleanReason || !cleanContact) return;
+    appendInquiry(
+      {
+        id: `inq-${Date.now()}`,
+        type: "refund",
+        title: `당근 환불 요청 (현재 보유 ${walletCoins}개)`,
+        content: cleanReason,
+        contact: cleanContact,
+        createdAt: new Date().toISOString(),
+        status: "접수 완료",
+        images: refundImages,
+      },
+      "환불 요청이 접수되었어요. 영업일 기준 순차 안내드릴게요."
+    );
+    setRefundContact("");
+    setRefundReason("");
+    setRefundImages([]);
+  };
+
+  const viewTitleMap: Record<SupportView, string> = {
+    hub: "문의하기",
+    error: "오류 문의",
+    feedback: "피드백",
+    review: "리뷰 남기기",
+    refund: "환불 요청",
+    detail: "문의 상세 내역",
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-violet-950/35 backdrop-blur-sm p-0 sm:p-4"
+    >
+      <motion.div
+        initial={{ opacity: 0, y: 28, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        className="w-full max-w-[480px] h-[92vh] sm:h-[85vh] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf8ff] via-white to-[#fff9f4] shadow-2xl border border-white flex flex-col overflow-hidden"
+      >
+        {/* 상단 헤더 */}
+        <div className="bg-white/95 border-b border-violet-100 px-4 py-3.5 flex items-center justify-between gap-2 shrink-0">
+          <div className="w-8 flex items-center justify-start">
+            {view !== "hub" && (
+              <button
+                type="button"
+                onClick={() => setView("hub")}
+                aria-label="뒤로 가기"
+                className="p-1.5 rounded-full hover:bg-violet-50 text-slate-700 transition"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+          <h3 className="font-serif text-base font-black text-slate-900">
+            {viewTitleMap[view]}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="닫기"
+            className="w-8 h-8 rounded-full hover:bg-violet-50 flex items-center justify-center text-slate-500 transition"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {toastMsg && (
+          <div className="bg-emerald-50 border-b border-emerald-200 px-4 py-2 text-xs font-extrabold text-emerald-800 flex items-center justify-center gap-1.5 shrink-0">
+            <Check className="w-3.5 h-3.5 shrink-0" />
+            <span>{toastMsg}</span>
+          </div>
+        )}
+
+        {/* 본문 스크롤 */}
+        <div className="flex-1 overflow-y-auto">
+          {view === "hub" && (
+            <div className="divide-y divide-violet-100/80">
+              <div className="bg-gradient-to-r from-[#fff3d6] via-[#ffe9df] to-[#fce7f3] px-4 py-4 text-center border-b border-amber-200/70">
+                <p className="text-sm font-black text-slate-800">
+                  문의 유형을 선택해주세요
+                </p>
+              </div>
+
+              {(
+                [
+                  {
+                    id: "error" as const,
+                    icon: AlertTriangle,
+                    iconCls: "text-amber-600",
+                    title: "오류 문의",
+                    sub: "해설이 나오지 않나요?",
+                  },
+                  {
+                    id: "feedback" as const,
+                    icon: MessageSquare,
+                    iconCls: "text-violet-600",
+                    title: "피드백 보내기",
+                    sub: "서비스 개선 의견이 있으신가요?",
+                  },
+                  {
+                    id: "review" as const,
+                    icon: Star,
+                    iconCls: "text-amber-500",
+                    title: "리뷰 남기기",
+                    sub: "소중한 후기를 남겨주세요.",
+                  },
+                  {
+                    id: "refund" as const,
+                    icon: RefreshCw,
+                    iconCls: "text-rose-500",
+                    title: "환불 요청",
+                    sub: "당근 환불을 원하시나요?",
+                  },
+                ] as const
+              ).map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setView(item.id)}
+                    className="w-full px-5 py-4 bg-white hover:bg-[#fdfaff] transition flex items-center justify-between gap-3 text-left"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <Icon className={`w-5 h-5 shrink-0 ${item.iconCls}`} />
+                      <div className="space-y-0.5 min-w-0">
+                        <p className="text-sm font-black text-slate-900">
+                          {item.title}
+                        </p>
+                        <p className="text-xs text-slate-500">{item.sub}</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
+                );
+              })}
+
+              <div className="bg-gradient-to-r from-[#6c52a8] via-[#9857a8] to-[#df6c94] px-4 py-3 text-center text-white">
+                <p className="text-sm font-black">내 문의 내역</p>
+              </div>
+              <div className="bg-white/90 px-4 py-2 text-center border-b border-violet-100/70">
+                <p className="text-[11px] text-slate-500">
+                  클릭하시면 상세 내용을 보실 수 있습니다.
+                </p>
+              </div>
+
+              {inquiries.length === 0 ? (
+                <div className="py-14 px-4 text-center bg-white/60">
+                  <p className="text-xs font-semibold text-slate-400">
+                    아직 문의하신 내용이 없습니다.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-violet-100/70 bg-white">
+                  {inquiries.map((inq) => {
+                    const meta = TYPE_META[inq.type];
+                    return (
+                      <button
+                        key={inq.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedDetail(inq);
+                          setView("detail");
+                        }}
+                        className="w-full px-4 py-3.5 hover:bg-violet-50/50 transition flex items-center justify-between gap-3 text-left"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-extrabold ${meta.badgeCls}`}
+                            >
+                              {meta.label}
+                            </span>
+                            <span className="text-[10.5px] text-slate-400">
+                              {formatKoreanTimestamp(inq.createdAt)}
+                            </span>
+                          </div>
+                          <p className="text-xs sm:text-[13px] font-bold text-slate-900 truncate">
+                            {inq.title}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 px-2.5 py-0.5 text-[10px] font-extrabold">
+                          {inq.status}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {view === "error" && (
+            <div className="space-y-0">
+              {/* 전체 / 오류 카운트 요약 */}
+              <div className="grid grid-cols-2 divide-x divide-violet-100 bg-white border-b border-violet-100">
+                <div className="py-4 text-center space-y-1">
+                  <span className="text-xs font-bold text-slate-500 block">
+                    전체
+                  </span>
+                  <strong className="text-xl font-black text-slate-900">
+                    {recentReports.length}
+                  </strong>
+                </div>
+                <div className="py-4 text-center space-y-1">
+                  <span className="text-xs font-bold text-slate-500 block">
+                    오류
+                  </span>
+                  <strong className="text-xl font-black text-rose-500">
+                    {errorInquiryCount}
+                  </strong>
+                </div>
+              </div>
+
+              {/* 최근 이용한 해설 */}
+              <div className="bg-white p-4 space-y-3 border-b border-violet-100 text-left">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-sm font-black text-slate-900">
+                      최근 이용한 해설
+                    </h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      {filteredReports.length}건 표시
+                    </p>
+                  </div>
+                  <span className="rounded-lg border border-violet-200 bg-violet-50/60 px-2.5 py-1 text-[11px] font-extrabold text-violet-700">
+                    최근 {Math.min(recentReports.length, 20)}건
+                  </span>
+                </div>
+
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={reportQuery}
+                    onChange={(e) => setReportQuery(e.target.value)}
+                    placeholder="이름, 해설 유형, 날짜 검색"
+                    className="w-full rounded-xl bg-[#fdfaff] border border-violet-200/80 pl-9 pr-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-violet-400"
+                  />
+                </div>
+
+                <div className="divide-y divide-violet-100/70 max-h-52 overflow-y-auto rounded-2xl border border-violet-100 bg-white">
+                  {filteredReports.length === 0 ? (
+                    <p className="py-6 text-center text-xs text-slate-400">
+                      최근 이용한 해설 기록이 없습니다.
+                    </p>
+                  ) : (
+                    filteredReports.slice(0, 20).map((rec) => {
+                      const checked = checkedReportIds.includes(rec.report.id);
+                      const unlocked = isReportUnlocked(rec);
+                      const isToday = rec.report.input.menu === "today";
+                      return (
+                        <label
+                          key={rec.report.id}
+                          className="flex items-center justify-between gap-2.5 px-3 py-2.5 hover:bg-violet-50/40 cursor-pointer transition"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setCheckedReportIds((prev) =>
+                                  prev.includes(rec.report.id)
+                                    ? prev.filter((id) => id !== rec.report.id)
+                                    : [...prev, rec.report.id]
+                                )
+                              }
+                              className="w-4 h-4 rounded accent-[#5c489b] shrink-0"
+                            />
+                            <span
+                              className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-extrabold border ${
+                                isToday
+                                  ? "bg-sky-50 text-sky-600 border-sky-200"
+                                  : "bg-violet-50 text-violet-700 border-violet-200"
+                              }`}
+                            >
+                              {isToday ? "일일 운세" : "사주"}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-xs font-black text-slate-900 truncate">
+                                {getReportRowLabel(rec)}
+                              </p>
+                              <p className="text-[10.5px] text-slate-400">
+                                {formatKoreanTimestamp(
+                                  rec.savedAt || rec.report.createdAt
+                                )}
+                              </p>
+                            </div>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-md px-2 py-0.5 text-[10.5px] font-extrabold border ${
+                              unlocked
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : "bg-slate-50 text-slate-500 border-slate-200"
+                            }`}
+                          >
+                            {unlocked ? "정상" : "미구매"}
+                          </span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* 상세 설명 + 이미지 + 제출 */}
+              <div className="bg-white p-4 space-y-3 text-left">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-sm font-black text-slate-900">
+                    상세 설명
+                  </span>
+                  <span className="text-xs font-bold text-rose-500">(필수)</span>
+                </div>
+                <textarea
+                  rows={4}
+                  maxLength={300}
+                  value={errorText}
+                  onChange={(e) => setErrorText(e.target.value)}
+                  placeholder="어떤 오류가 발생했는지 적어주시면 빠르게 처리해드리겠습니다."
+                  className="w-full rounded-2xl bg-[#fdfaff] border border-violet-200/80 p-3.5 text-xs sm:text-[13px] text-slate-900 leading-relaxed outline-none focus:border-violet-400 resize-none"
+                />
+                <p className="text-right text-[11px] font-semibold text-slate-400">
+                  {errorText.length}/300
+                </p>
+
+                <ScreenshotUploader
+                  images={errorImages}
+                  onAddImages={(urls) =>
+                    setErrorImages((prev) => [...prev, ...urls].slice(0, 3))
+                  }
+                  onRemoveImage={(idx) =>
+                    setErrorImages((prev) => prev.filter((_, i) => i !== idx))
+                  }
+                />
+
+                <button
+                  type="button"
+                  disabled={!errorText.trim()}
+                  onClick={handleSubmitError}
+                  className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#f6c445] via-[#f59e0b] to-[#f97316] hover:brightness-105 text-slate-900 font-black text-sm shadow-md transition disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  제출하기
+                </button>
+              </div>
+            </div>
+          )}
+
+          {view === "feedback" && (
+            <div className="space-y-4">
+              <div className="bg-gradient-to-r from-[#fff3d6] via-[#ffe9df] to-[#fce7f3] px-4 py-4 text-center border-b border-amber-200/70 space-y-0.5">
+                <p className="text-xs sm:text-[13px] font-black text-slate-800">
+                  달토사주에게 전하고 싶은 의견이 있나요?
+                </p>
+                <p className="text-xs font-semibold text-slate-600">
+                  더 좋은 서비스를 만들기 위해 소중한 의견을 들려주세요.
+                </p>
+              </div>
+
+              <div className="px-4 pb-5 space-y-4 text-left">
+                <textarea
+                  rows={5}
+                  maxLength={500}
+                  value={feedbackText}
+                  onChange={(e) => setFeedbackText(e.target.value)}
+                  placeholder="예) 재회운을 추가해주세요!"
+                  className="w-full rounded-2xl bg-white border border-violet-200/80 p-3.5 text-xs sm:text-[13px] text-slate-900 leading-relaxed outline-none focus:border-violet-400 resize-none shadow-2xs"
+                />
+
+                <ScreenshotUploader
+                  images={feedbackImages}
+                  onAddImages={(urls) =>
+                    setFeedbackImages((prev) => [...prev, ...urls].slice(0, 3))
+                  }
+                  onRemoveImage={(idx) =>
+                    setFeedbackImages((prev) => prev.filter((_, i) => i !== idx))
+                  }
+                />
+
+                <button
+                  type="button"
+                  disabled={!feedbackText.trim()}
+                  onClick={handleSubmitFeedback}
+                  className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#f6c445] via-[#f59e0b] to-[#f97316] hover:brightness-105 text-slate-900 font-black text-sm shadow-md transition disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  피드백 보내기
+                </button>
+              </div>
+            </div>
+          )}
+
+          {view === "review" && (
+            <div className="space-y-4">
+              <div className="bg-gradient-to-r from-[#fff3d6] via-[#ffe9df] to-[#fce7f3] px-4 py-4 text-center border-b border-amber-200/70 space-y-0.5">
+                <p className="text-xs sm:text-[13px] font-black text-slate-800">
+                  달토사주를 이용해보신 느낌은 어떠셨나요?
+                </p>
+                <p className="text-xs font-semibold text-slate-600">
+                  여러분의 리뷰는 서비스 성장에 큰 힘이 됩니다.
+                </p>
+              </div>
+
+              <div className="px-4 pb-5 space-y-4 text-left">
+                {/* 별점 평가 */}
+                <div className="rounded-2xl bg-white border border-violet-100 p-4 text-center space-y-2.5 shadow-2xs">
+                  <p className="text-sm font-black text-slate-900">별점 평가</p>
+                  <div className="flex items-center justify-center gap-2">
+                    {[1, 2, 3, 4, 5].map((starVal) => {
+                      const active = starVal <= rating;
+                      return (
+                        <button
+                          key={starVal}
+                          type="button"
+                          onClick={() => setRating(starVal)}
+                          aria-label={`${starVal}점`}
+                          className="p-0.5 transition hover:scale-110 active:scale-95"
+                        >
+                          <Star
+                            className={`w-8 h-8 ${
+                              active
+                                ? "fill-amber-400 text-amber-400"
+                                : "text-slate-200"
+                            }`}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs font-semibold text-slate-500">
+                    {rating}점 / 5점
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-sm font-black text-slate-900">
+                      리뷰 내용
+                    </span>
+                    <span className="text-xs font-semibold text-slate-400">
+                      (선택)
+                    </span>
+                  </div>
+                  <textarea
+                    rows={4}
+                    maxLength={400}
+                    value={reviewText}
+                    onChange={(e) => setReviewText(e.target.value)}
+                    placeholder="서비스 이용 경험을 자유롭게 적어주세요 😊"
+                    className="w-full rounded-2xl bg-white border border-violet-200/80 p-3.5 text-xs sm:text-[13px] text-slate-900 leading-relaxed outline-none focus:border-violet-400 resize-none shadow-2xs"
+                  />
+                </div>
+
+                <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={marketingAgreed}
+                    onChange={(e) => setMarketingAgreed(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded accent-[#5c489b] shrink-0"
+                  />
+                  <span className="text-xs text-slate-600 leading-relaxed break-keep">
+                    리뷰 내용은{" "}
+                    <strong className="underline text-slate-800">
+                      마케팅에 사용될 수 있음
+                    </strong>
+                    에 동의하시나요?
+                    <br />
+                    <span className="text-[11px] text-slate-400">
+                      (직접 작성해주신 내용 외의 정보는 절대 활용되지 않습니다.)
+                    </span>
+                  </span>
+                </label>
+
+                <button
+                  type="button"
+                  disabled={!marketingAgreed}
+                  onClick={handleSubmitReview}
+                  className={`w-full py-3.5 rounded-full font-black text-sm transition ${
+                    marketingAgreed
+                      ? "bg-gradient-to-r from-[#5c489b] via-[#9857a8] to-[#df6c94] hover:brightness-105 text-white shadow-md"
+                      : "bg-slate-200 text-slate-400 cursor-not-allowed"
+                  }`}
+                >
+                  리뷰 등록하기
+                </button>
+              </div>
+            </div>
+          )}
+
+          {view === "refund" && (
+            <div className="space-y-4">
+              <div className="bg-gradient-to-r from-[#fff3d6] via-[#ffe9df] to-[#fce7f3] px-4 py-4 text-center border-b border-amber-200/70 space-y-0.5">
+                <p className="text-xs sm:text-[13px] font-black text-slate-800">
+                  당근 환불을 원하시나요?
+                </p>
+                <p className="text-xs font-semibold text-slate-600">
+                  미사용 잔여 당근은 결제일로부터 7일 이내 전액 환불 가능해요.
+                </p>
+              </div>
+
+              <div className="px-4 pb-5 space-y-3.5 text-left">
+                <div className="rounded-2xl bg-[#fff7ef] border border-orange-200/80 px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold">
+                  <span className="text-orange-900">현재 보유 당근</span>
+                  <span className="text-orange-600 font-black">
+                    🥕 {walletCoins}개
+                  </span>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-black text-slate-900 block">
+                    답변받으실 이메일 또는 연락처{" "}
+                    <span className="text-rose-500">(필수)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={refundContact}
+                    onChange={(e) => setRefundContact(e.target.value)}
+                    placeholder="예: user@naver.com 또는 010-0000-0000"
+                    className="w-full rounded-xl bg-white border border-violet-200/80 px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-violet-400"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-black text-slate-900 block">
+                    환불 사유 및 결제 정보{" "}
+                    <span className="text-rose-500">(필수)</span>
+                  </label>
+                  <textarea
+                    rows={4}
+                    maxLength={400}
+                    value={refundReason}
+                    onChange={(e) => setRefundReason(e.target.value)}
+                    placeholder="결제 일시, 결제 수단(카카오페이/토스/네이버페이), 환불 요청 사유를 적어주세요."
+                    className="w-full rounded-2xl bg-white border border-violet-200/80 p-3.5 text-xs sm:text-[13px] text-slate-900 leading-relaxed outline-none focus:border-violet-400 resize-none"
+                  />
+                </div>
+
+                <ScreenshotUploader
+                  images={refundImages}
+                  onAddImages={(urls) =>
+                    setRefundImages((prev) => [...prev, ...urls].slice(0, 3))
+                  }
+                  onRemoveImage={(idx) =>
+                    setRefundImages((prev) => prev.filter((_, i) => i !== idx))
+                  }
+                />
+
+                <button
+                  type="button"
+                  disabled={!refundContact.trim() || !refundReason.trim()}
+                  onClick={handleSubmitRefund}
+                  className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#5c489b] via-[#9857a8] to-[#df6c94] hover:brightness-105 text-white font-black text-sm shadow-md transition disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  환불 요청 제출하기
+                </button>
+
+                <p className="text-[11px] text-slate-400 text-center">
+                  고객센터: dawn-corp@naver.com · 070-4519-8604
+                </p>
+              </div>
+            </div>
+          )}
+
+          {view === "detail" && selectedDetail && (
+            <div className="p-4 space-y-3.5 text-left">
+              <div className="rounded-2xl bg-white border border-violet-100 p-4 space-y-2.5 shadow-2xs">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-extrabold ${
+                      TYPE_META[selectedDetail.type].badgeCls
+                    }`}
+                  >
+                    {TYPE_META[selectedDetail.type].label}
+                  </span>
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 px-2.5 py-0.5 text-[10.5px] font-extrabold">
+                    {selectedDetail.status}
+                  </span>
+                </div>
+
+                <h4 className="text-sm font-black text-slate-900">
+                  {selectedDetail.title}
+                </h4>
+                <p className="text-[11px] text-slate-400">
+                  {formatKoreanTimestamp(selectedDetail.createdAt)}
+                </p>
+
+                {selectedDetail.rating && (
+                  <div className="flex items-center gap-1 pt-0.5">
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <Star
+                        key={s}
+                        className={`w-4 h-4 ${
+                          s <= (selectedDetail.rating ?? 0)
+                            ? "fill-amber-400 text-amber-400"
+                            : "text-slate-200"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {selectedDetail.selectedReportLabels &&
+                  selectedDetail.selectedReportLabels.length > 0 && (
+                    <div className="rounded-xl bg-violet-50/70 border border-violet-100 p-2.5 space-y-1">
+                      <span className="text-[10.5px] font-extrabold text-violet-700 block">
+                        선택한 해설
+                      </span>
+                      <p className="text-xs font-semibold text-slate-700">
+                        {selectedDetail.selectedReportLabels.join(", ")}
+                      </p>
+                    </div>
+                  )}
+
+                {selectedDetail.contact && (
+                  <p className="text-xs text-slate-600">
+                    연락처: <strong className="text-slate-900">{selectedDetail.contact}</strong>
+                  </p>
+                )}
+
+                <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed whitespace-pre-wrap break-keep bg-[#fdfaff] rounded-xl p-3 border border-violet-100">
+                  {selectedDetail.content}
+                </p>
+
+                {selectedDetail.images && selectedDetail.images.length > 0 && (
+                  <div className="flex items-center gap-2 flex-wrap pt-1">
+                    {selectedDetail.images.map((img, i) => (
+                      <img
+                        key={i}
+                        src={img}
+                        alt={`첨부 이미지 ${i + 1}`}
+                        className="w-20 h-20 rounded-xl object-cover border border-violet-200"
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = inquiries.filter(
+                    (i) => i.id !== selectedDetail.id
+                  );
+                  setInquiries(next);
+                  saveInquiries(next);
+                  setSelectedDetail(null);
+                  setView("hub");
+                  showToast("문의 내역을 삭제했습니다.");
+                }}
+                className="w-full py-2.5 rounded-xl bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 text-xs font-extrabold flex items-center justify-center gap-1.5 transition"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                문의 내역 삭제
+              </button>
+            </div>
+          )}
+        </div>
+      </motion.div>
+    </div>
+  );
+}
