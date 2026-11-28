@@ -21,7 +21,6 @@ import {
   ShieldAlert,
   Sparkles,
   Sun,
-  Ticket,
   TrendingUp,
 } from "lucide-react";
 import {
@@ -64,7 +63,6 @@ interface ResultViewProps {
   initialPhone?: string;
   isInvitedFriendMode?: boolean;
   walletCoins?: number;
-  freeChatTickets?: number;
   onUnlockWithCoins?: (reportId: string, coinCost: number) => boolean;
   onTodayCardUnlocked?: (reportId: string) => void;
   onOpenChargeModal?: () => void;
@@ -95,7 +93,6 @@ export function ResultView({
   initialPhone = "",
   isInvitedFriendMode = false,
   walletCoins = 1,
-  freeChatTickets = 1,
   onUnlockWithCoins,
   onTodayCardUnlocked,
   onOpenChargeModal,
@@ -528,13 +525,12 @@ export function ResultView({
                       🐇 달토에게 이 결과로 꼬리 질문하기
                     </p>
                     <p className="text-[10.5px] text-slate-600 leading-snug break-keep">
-                      내 원국과 오행 물상을 기억한 1:1 맞춤 상담 (달빛 톡권 우선 사용)
+                      내 원국과 오행 물상을 기억한 1:1 맞춤 상담 (당근 1개 · 꼬리질문 3회 포함)
                     </p>
                   </div>
                 </div>
-                <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#5c489b] to-[#d96b8a] text-white px-2.5 py-1 text-[10px] font-extrabold whitespace-nowrap">
-                  <Ticket className="w-3 h-3" />
-                  {freeChatTickets > 0 ? `톡권 ${freeChatTickets}장` : "1:1 상담"}
+                <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 text-white px-2.5 py-1 text-[10px] font-extrabold whitespace-nowrap">
+                  🥕 1 · 꼬리질문 3회
                 </span>
               </button>
             )}
@@ -574,272 +570,59 @@ export function ResultView({
           {/* ③ 탭별 콘텐츠 영역 */}
           {activeTab === "deep" && (
             <div className="space-y-4">
-              {!paidPlan ? (
-                /* 모든 메뉴 공통: 앞부분 부분무료 미리보기 + 블러 티저 + 당근 코인 1클릭 잠금 해제 */
-                <section className="glass-card rounded-3xl p-5 space-y-4 border border-orange-200/80 text-left">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold">
-                        ✨ 부분무료 미리보기
-                      </span>
-                      <span className="text-[11px] font-bold text-orange-700">
-                        보유 🥕 당근 {walletCoins}개
-                      </span>
-                    </div>
-                    <h2 className="font-serif text-base sm:text-lg font-black text-slate-900">
-                      {activeMenuMeta.emoji} {activeMenuMeta.title} 핵심 미리보기
-                    </h2>
-                    <p className="text-xs text-slate-700 leading-relaxed bg-white/85 rounded-2xl p-3 border border-white break-keep">
-                      {previewSnippet}
-                    </p>
-                  </div>
-
-                  {/* 메뉴별 맞춤 부분무료 상세 미리보기 */}
-                  {report.input.menu === "daeun" && report.daeunReport && (
-                    <div className="space-y-2">
-                      <div className="rounded-2xl bg-amber-50/90 border border-amber-200 p-3 space-y-1">
-                        <span className="text-[10px] font-extrabold text-amber-800 block">
-                          🎁 무료 공개 · 인생 첫 번째 대운 시기
-                        </span>
-                        <div className="flex items-center justify-between text-xs font-extrabold">
-                          <span className="text-slate-900">
-                            {report.daeunReport.decades[0].ageRange} · {report.daeunReport.decades[0].ganZhi}
-                          </span>
-                          <span className="rounded-full bg-slate-900 text-amber-200 px-2 py-0.5 text-[10px]">
-                            {report.daeunReport.decades[0].keyword} {report.daeunReport.decades[0].score}점
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-700 leading-relaxed">
-                          {report.daeunReport.decades[0].summary}
-                        </p>
-                      </div>
-                      <div className="rounded-2xl bg-white/75 border border-violet-100 p-3 blur-[3px] select-none opacity-80 space-y-1">
-                        <p className="text-xs font-extrabold text-slate-900">
-                          {report.daeunReport.goldenAge} 황금 대운 · 핵심 돌파 타이밍
-                        </p>
-                        <p className="text-xs text-slate-600">
-                          {report.daeunReport.decades[2]?.summary ?? report.daeunReport.headline}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {report.input.menu === "yeonun" && report.yeonunReport && (
-                    <div className="space-y-2">
-                      <div className="rounded-2xl bg-indigo-50/85 border border-indigo-200 p-3 space-y-1">
-                        <span className="text-[10px] font-extrabold text-indigo-700 block">
-                          🎁 무료 공개 · 2026년 준비 구간 흐름
-                        </span>
-                        <div className="flex items-center justify-between text-xs font-extrabold">
-                          <span className="text-slate-900">
-                            {report.yeonunReport.years[0].year}년 {report.yeonunReport.years[0].ganZhi}
-                          </span>
-                          <span className="rounded-full bg-indigo-100 text-indigo-800 px-2 py-0.5 text-[10px]">
-                            {report.yeonunReport.years[0].score}점
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-700 leading-relaxed">
-                          {report.yeonunReport.years[0].summary}
-                        </p>
-                      </div>
-                      <div className="rounded-2xl bg-white/75 border border-violet-100 p-3 blur-[3px] select-none opacity-80 space-y-1">
-                        <p className="text-xs font-extrabold text-slate-900">
-                          2027년 정미년 돌파 · 2028년 무신년 수확 전략
-                        </p>
-                        <p className="text-xs text-slate-600">
-                          {report.yeonunReport.years[1]?.summary}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {report.input.menu === "taekil" && report.taekilReport && (
-                    <div className="space-y-2">
-                      <div className="rounded-2xl bg-emerald-50/85 border border-emerald-200 p-3 space-y-1">
-                        <span className="text-[10px] font-extrabold text-emerald-700 block">
-                          🎁 무료 공개 · 추천 길일 1순위 주제
-                        </span>
-                        <p className="text-xs font-extrabold text-emerald-950">
-                          {report.taekilReport.recommendedDates[0]?.purpose} (날짜 잠금 해제 후 공개)
-                        </p>
-                        <p className="text-xs text-slate-700 leading-relaxed">
-                          {report.taekilReport.recommendedDates[0]?.reason}
-                        </p>
-                      </div>
-                      <div className="rounded-2xl bg-white/75 border border-emerald-100 p-3 blur-[3px] select-none opacity-80 space-y-1">
-                        <p className="text-xs font-extrabold text-emerald-900">
-                          계약·이직·고백 대박 날짜 3선 &amp; 피할 날 안내
-                        </p>
-                        <p className="text-xs text-slate-600">
-                          {report.taekilReport.avoidDatesNote}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {report.input.menu === "love" && report.loveReport && (
-                    <div className="space-y-2">
-                      <div className="rounded-2xl bg-pink-50/85 border border-pink-200 p-3 space-y-1">
-                        <span className="text-[10px] font-extrabold text-pink-700 block">
-                          🎁 무료 공개 · 내 연애 끌림 포인트
-                        </span>
-                        <p className="text-xs font-extrabold text-slate-900">
-                          {report.loveReport.patternTitle}
-                        </p>
-                        <p className="text-xs text-slate-700 leading-relaxed">
-                          {report.loveReport.attractionTrigger}
-                        </p>
-                      </div>
-                      <div className="rounded-2xl bg-white/75 border border-pink-100 p-3 blur-[3px] select-none opacity-80 space-y-1">
-                        <p className="text-xs font-extrabold text-rose-800">
-                          도화살 인연 타이밍 &amp; 달토의 연애 처방전
-                        </p>
-                        <p className="text-xs text-slate-600">
-                          {report.loveReport.lovePrescription}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {report.input.menu === "compatibility" && report.compatibility && (
-                    <div className="space-y-2">
-                      <div className="rounded-2xl bg-rose-50/85 border border-rose-200 p-3 space-y-1">
-                        <span className="text-[10px] font-extrabold text-rose-700 block">
-                          🎁 무료 공개 · {report.input.name} × {report.compatibility.partnerName} 첫인상 케미
-                        </span>
-                        <p className="text-xs font-bold text-slate-900 leading-relaxed">
-                          {report.compatibility.headline}
-                        </p>
-                      </div>
-                      <div className="rounded-2xl bg-white/75 border border-rose-100 p-3 blur-[3px] select-none opacity-80 space-y-1">
-                        <p className="text-xs font-extrabold text-rose-900">
-                          궁합 점수 · 에너지 역학 · 갈등 지뢰밭 &amp; 오래 가는 솔루션
-                        </p>
-                        <p className="text-xs text-slate-600">
-                          {report.compatibility.dynamicRole}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {!["daeun", "yeonun", "taekil", "love", "compatibility"].includes(
-                    report.input.menu
-                  ) && (
-                    <div className="space-y-2">
-                      <div className="rounded-2xl bg-rose-50/85 border border-rose-200 p-3 space-y-1">
-                        <span className="text-[10px] font-extrabold text-rose-700 block">
-                          🎁 무료 공개 · {report.criticalMistake2027.dangerMonth} 핵심 주의 신호
-                        </span>
-                        <p className="text-xs font-extrabold text-slate-900">
-                          {report.criticalMistake2027.title}
-                        </p>
-                        <p className="text-xs text-slate-700 leading-relaxed break-keep">
-                          {report.coreFactReport.temperament}
-                        </p>
-                      </div>
-                      <div className="rounded-2xl bg-white/75 border border-violet-100 p-3 blur-[3px] select-none opacity-80 space-y-1">
-                        <p className="text-xs font-extrabold text-emerald-800">
-                          {report.windfallTiming.bestMonth} 횡재 피크 · {report.windfallTiming.moneyRoute}
-                        </p>
-                        <p className="text-xs text-slate-600">
-                          {report.windfallTiming.detail}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  <ul className="space-y-1.5 text-xs font-semibold text-slate-800 bg-[#fdf8ff] rounded-2xl p-3.5 border border-violet-100">
-                    <li className="flex items-center gap-2">
-                      <span>🔓</span>
-                      <span>
-                        {report.criticalMistake2027.dangerMonth} 방어 체크리스트 &amp; {report.windfallTiming.bestMonth} 횡재 로드맵 전체 공개
-                      </span>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <span>🔓</span>
-                      <span>본성·소비·귀인 유형, 오행 체질 루틴, 2027 12개월 운세 &amp; 맞춤 개운·부적</span>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <span>🔓</span>
-                      <span>
-                        만세력 4기둥·5원소 역할 풀이 &amp; 9:16·4:5 달토 사주 카드 PNG 저장
-                      </span>
-                    </li>
-                  </ul>
-
-                  <div className="space-y-2">
+              {/* 세부 서브탭 — 부분무료에서도 모든 탭의 앞부분 20%를 직접 확인 가능 */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
+                  {[
+                    ...(report.input.menu === "daeun"
+                      ? [{ id: "daeun" as const, label: "🌌 10년 대운" }]
+                      : []),
+                    ...(report.input.menu === "yeonun"
+                      ? [{ id: "yeonun" as const, label: "📆 3년 연운" }]
+                      : []),
+                    ...(report.input.menu === "taekil"
+                      ? [{ id: "taekil" as const, label: "🗓️ 대박 길일" }]
+                      : []),
+                    ...(report.input.menu === "love"
+                      ? [{ id: "love" as const, label: "💘 연애운" }]
+                      : []),
+                    { id: "risk" as const, label: "⚠️ 주의·횡재" },
+                    { id: "temperament" as const, label: "⚡ 본성·관계" },
+                    { id: "health" as const, label: "🩺 체질·건강" },
+                    ...(report.compatibility
+                      ? [{ id: "compat" as const, label: "💕 궁합 상세" }]
+                      : []),
+                    { id: "flow" as const, label: "📈 12개월 운세" },
+                    { id: "talisman" as const, label: "🧿 맞춤 개운·부적" },
+                  ].map((sub) => (
                     <button
+                      key={sub.id}
                       type="button"
-                      onClick={handleUnlockByCoins}
-                      className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-orange-500 via-rose-500 to-violet-500 hover:brightness-105 text-white shadow-lg flex items-center justify-between transition"
+                      onClick={() => setDeepSubTab(sub.id)}
+                      className={`rounded-full px-3 py-1.5 text-xs font-bold border transition whitespace-nowrap ${
+                        deepSubTab === sub.id
+                          ? "bg-gradient-to-r from-[#5b469c] to-[#d96b8a] text-white border-transparent shadow-xs"
+                          : "bg-white/80 text-slate-700 border-violet-100 hover:bg-white"
+                      }`}
                     >
-                      <div className="text-left">
-                        <span className="inline-block text-[10px] font-bold bg-white/25 text-white px-2 py-0.5 rounded-full mb-0.5">
-                          {walletCoins >= coinCost
-                            ? "즉시 1클릭 잠금 해제"
-                            : "당근 충전 필요"}
-                        </span>
-                        <p className="text-sm font-extrabold">
-                          🥕 당근 {coinCost}개로 전체 열기
-                        </p>
-                      </div>
-                      <span className="text-xs font-extrabold text-amber-100 shrink-0">
-                        {walletCoins >= coinCost
-                          ? `보유 ${walletCoins}개 →`
-                          : "충전하기 →"}
-                      </span>
+                      {sub.label}
                     </button>
+                  ))}
+                </div>
 
-                    <button
-                      type="button"
-                      onClick={() => openPayModal("single")}
-                      className="w-full py-2.5 px-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-between text-xs font-bold transition"
-                    >
-                      <span>단건 카드 결제로 바로 열기</span>
-                      <span className="text-slate-900 font-extrabold">990원 →</span>
-                    </button>
-                  </div>
-                </section>
-              ) : (
-                /* 해제된 상세 풀이 — 화면 너비에 맞춰 자동 줄바꿈되는 서브탭 */
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
-                    {[
-                      ...(report.input.menu === "daeun"
-                        ? [{ id: "daeun" as const, label: "🌌 10년 대운" }]
-                        : []),
-                      ...(report.input.menu === "yeonun"
-                        ? [{ id: "yeonun" as const, label: "📆 3년 연운" }]
-                        : []),
-                      ...(report.input.menu === "taekil"
-                        ? [{ id: "taekil" as const, label: "🗓️ 대박 길일" }]
-                        : []),
-                      ...(report.input.menu === "love"
-                        ? [{ id: "love" as const, label: "💘 연애운" }]
-                        : []),
-                      { id: "risk" as const, label: "⚠️ 주의·횡재" },
-                      { id: "temperament" as const, label: "⚡ 본성·관계" },
-                      { id: "health" as const, label: "🩺 체질·건강" },
-                      ...(report.compatibility
-                        ? [{ id: "compat" as const, label: "💕 궁합 상세" }]
-                        : []),
-                      { id: "flow" as const, label: "📈 12개월 운세" },
-                      { id: "talisman" as const, label: "🧿 맞춤 개운·부적" },
-                    ].map((sub) => (
-                      <button
-                        key={sub.id}
-                        type="button"
-                        onClick={() => setDeepSubTab(sub.id)}
-                        className={`rounded-full px-3 py-1.5 text-xs font-bold border transition whitespace-nowrap ${
-                          deepSubTab === sub.id
-                            ? "bg-gradient-to-r from-[#5b469c] to-[#d96b8a] text-white border-transparent shadow-xs"
-                            : "bg-white/80 text-slate-700 border-violet-100 hover:bg-white"
-                        }`}
-                      >
-                        {sub.label}
-                      </button>
-                    ))}
-                  </div>
+                {/* 실제 전체 콘텐츠 렌더링 — 미해제 시 상단 ~20%는 선명하게, 아래 ~80%는 블러 처리 */}
+                <div
+                  className={
+                    !paidPlan
+                      ? "relative rounded-3xl overflow-hidden max-h-[540px]"
+                      : "space-y-3"
+                  }
+                >
+                  <div
+                    className={
+                      !paidPlan ? "space-y-3 select-none pointer-events-none" : "space-y-3"
+                    }
+                  >
 
                   {deepSubTab === "daeun" && report.daeunReport && (
                     <section className="glass-card rounded-3xl p-5 space-y-3.5 text-left">
@@ -1188,8 +971,7 @@ export function ResultView({
 
                   {deepSubTab === "flow" && (
                     <>
-                      {paidPlan === "allinone" ? (
-                        (() => {
+                        {(() => {
                           const bestMonthObj = [...report.monthlyFlow].sort(
                             (a, b) => b.score - a.score
                           )[0];
@@ -1419,37 +1201,12 @@ export function ResultView({
                               </section>
                             </div>
                           );
-                        })()
-                      ) : (
-                        <div className="rounded-3xl p-5 bg-amber-50/90 border border-amber-200 flex items-center justify-between gap-3 text-left">
-                          <div>
-                            <span className="inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800 mb-1">
-                              990원 기결제 적용 · 차액 결제
-                            </span>
-                            <p className="text-xs font-extrabold text-amber-950">
-                              2027년 12개월 운세 그래프 &amp; 분기별 상세 풀이 열기
-                            </p>
-                            <p className="text-[11px] text-amber-800 mt-0.5">
-                              차액{" "}
-                              <strong className="text-rose-700">1,910원만</strong>{" "}
-                              결제하면 즉시 업그레이드됩니다.
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => openPayModal("allinone")}
-                            className="px-3.5 py-2.5 rounded-xl bg-slate-900 text-amber-200 text-xs font-extrabold shrink-0"
-                          >
-                            1,910원 업그레이드
-                          </button>
-                        </div>
-                      )}
+                        })()}
                     </>
                   )}
 
                   {deepSubTab === "talisman" && (
                     <>
-                      {paidPlan === "allinone" ? (
                         <div className="space-y-4">
                           {/* 맞춤 부적 비주얼 카드 */}
                           <section className="rounded-3xl p-5 bg-gradient-to-br from-slate-900 via-[#1f1c38] to-slate-900 text-white shadow-xl border border-amber-300/30 space-y-3.5 text-left">
@@ -1595,34 +1352,33 @@ export function ResultView({
                             </button>
                           </section>
                         </div>
-                      ) : (
-                        <div className="rounded-3xl p-5 bg-amber-50/90 border border-amber-200 flex items-center justify-between gap-3 text-left">
-                          <div>
-                            <span className="inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800 mb-1">
-                              990원 기결제 적용 · 차액 결제
-                            </span>
-                            <p className="text-xs font-extrabold text-amber-950">
-                              맞춤 개운 부적 &amp; 부족 오행 보완 사물 상세 가이드 열기
-                            </p>
-                            <p className="text-[11px] text-amber-800 mt-0.5">
-                              차액{" "}
-                              <strong className="text-rose-700">1,910원만</strong>{" "}
-                              결제하면 즉시 업그레이드됩니다.
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => openPayModal("allinone")}
-                            className="px-3.5 py-2.5 rounded-xl bg-slate-900 text-amber-200 text-xs font-extrabold shrink-0"
-                          >
-                            1,910원 업그레이드
-                          </button>
-                        </div>
-                      )}
                     </>
                   )}
                 </div>
-              )}
+                {!paidPlan && (
+                  <div className="absolute inset-x-0 top-[148px] bottom-0 z-10 flex flex-col justify-end p-4 sm:p-5 bg-gradient-to-b from-white/5 via-white/75 to-[#fdfaff]/95 backdrop-blur-[7px]">
+                    <div className="rounded-2xl bg-white/95 border border-violet-200/90 p-4 shadow-xl text-center space-y-2.5 max-w-md mx-auto w-full">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10px] font-extrabold">
+                        <Lock className="w-3 h-3" />
+                        앞부분 20% 무료 미리보기 · 나머지 80% 잠금
+                      </span>
+                      <p className="text-xs sm:text-sm font-black text-slate-900 break-keep">
+                        뒤에 이어지는 전체 핵심 풀이·12개월 운세·맞춤 부적까지 바로 보시겠어요?
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleUnlockByCoins}
+                        className="w-full py-3 rounded-xl bg-gradient-to-r from-[#5b469c] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
+                      >
+                        {walletCoins >= coinCost
+                          ? `🥕 당근 ${coinCost}개로 나머지 80% 전체 열기`
+                          : `🥕 당근 충전하고 전체 열기 (${coinCost}개 필요)`}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
             </div>
           )}
 
@@ -1728,8 +1484,20 @@ export function ResultView({
                       ))}
                     </div>
 
-                    {isTodayFullUnlocked ? (
-                      <>
+                    <div
+                      className={
+                        !isTodayFullUnlocked
+                          ? "relative rounded-2xl overflow-hidden max-h-[300px]"
+                          : "space-y-2.5"
+                      }
+                    >
+                      <div
+                        className={
+                          !isTodayFullUnlocked
+                            ? "space-y-2.5 select-none pointer-events-none"
+                            : "space-y-2.5"
+                        }
+                      >
                         <div className="grid grid-cols-2 gap-2">
                           {lockedSignals.map(({ title, item }) => (
                             <div
@@ -1806,38 +1574,31 @@ export function ResultView({
                             </span>
                           </div>
                         </div>
-                      </>
-                    ) : (
-                      /* 부분무료 하단: 일·컨디션·오전/오후/밤·행운시간·방위 블러 프리뷰 */
-                      <div className="relative rounded-2xl bg-white/80 border border-amber-200/80 p-3.5 overflow-hidden">
-                        <div className="space-y-2 blur-[3px] select-none opacity-75">
-                          <div className="grid grid-cols-2 gap-2">
-                            {lockedSignals.map(({ title, item }) => (
-                              <div
-                                key={title}
-                                className="rounded-xl bg-white p-2.5 border border-slate-100"
-                              >
-                                <span className="text-[10.5px] font-bold text-slate-500 block">
-                                  {title} · {item.label}
-                                </span>
-                                <p className="text-[11px] text-slate-700 mt-0.5">
-                                  {item.summary}
-                                </p>
-                              </div>
-                            ))}
-                          </div>
-                          <div className="rounded-xl bg-white p-2.5 text-xs text-slate-700">
-                            🌅 오전 · ☀️ 오후 · 🌙 밤 시간대별 흐름 및 ⏰ 행운 시간·방위 안내
-                          </div>
-                        </div>
-                        <div className="absolute inset-0 bg-gradient-to-t from-amber-50/95 via-white/55 to-transparent flex flex-col items-center justify-center p-3 text-center gap-1.5">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-900/90 text-amber-200 px-3 py-1 text-[11px] font-extrabold shadow">
-                            <Lock className="w-3 h-3" />
-                            일·컨디션 · 오전/오후/밤 · 행운 시간·방위 (아래 당근 1개로 함께 열기)
-                          </span>
-                        </div>
                       </div>
-                    )}
+
+                      {!isTodayFullUnlocked && (
+                        <div className="absolute inset-x-0 top-[76px] bottom-0 z-10 flex flex-col justify-end p-3.5 bg-gradient-to-b from-white/5 via-white/80 to-amber-50/95 backdrop-blur-[7px]">
+                          <div className="rounded-2xl bg-white/95 border border-amber-200 p-3.5 shadow-lg text-center space-y-2">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-[10px] font-extrabold">
+                              <Lock className="w-3 h-3" />
+                              앞부분 20% 무료 · 나머지 80% &amp; 행운카드 잠금
+                            </span>
+                            <p className="text-xs font-black text-slate-900 break-keep">
+                              일·컨디션 · 오전/오후/밤 흐름 · 행운 시간·방위 + 오늘의 행운카드까지
+                            </p>
+                            <button
+                              type="button"
+                              onClick={handleUnlockTodayCard}
+                              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:brightness-105 text-white text-xs font-black shadow-md transition"
+                            >
+                              {walletCoins >= 1
+                                ? "🥕 당근 1개로 전체 일진 + 행운카드 열기"
+                                : "🥕 당근 충전하고 전체 열기"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </>
                 );
               })()}
@@ -1877,97 +1638,20 @@ export function ResultView({
           )}
 
           {activeTab === "core" && (
-            <div className="space-y-4">
-              {!paidPlan ? (
-                <section className="glass-card rounded-3xl p-5 space-y-4 border border-orange-200/80 text-left">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold">
-                        ✨ 부분무료 미리보기
-                      </span>
-                      <span className="text-[11px] font-bold text-orange-700">
-                        보유 🥕 당근 {walletCoins}개
-                      </span>
-                    </div>
-                    <h2 className="font-serif text-base sm:text-lg font-black text-slate-900">
-                      {nature.stemEmoji} {report.input.name}님은{" "}
-                      <span className="text-[#5c489b]">‘{nature.stemObjectName}’</span> 사주예요
-                    </h2>
-                    <p className="text-xs text-slate-700 leading-relaxed bg-white/85 rounded-2xl p-3 border border-white break-keep">
-                      {nature.metaphorDesc}
-                    </p>
-                  </div>
-
-                  {/* 원국 4기둥 부분무료: 일주(나 자신) 무료 공개 + 나머지 3기둥 & 오행 비율 블러 */}
-                  <div className="relative rounded-2xl bg-white/75 border border-violet-100 p-3 overflow-hidden space-y-2">
-                    <div className="grid grid-cols-4 gap-2 text-center select-none">
-                      {report.pillars.map((p) => {
-                        const isSelfPillar = p.label === "일주";
-                        return (
-                          <div
-                            key={p.label}
-                            className={`rounded-xl bg-white py-2 px-1 border ${
-                              isSelfPillar
-                                ? "border-violet-300 shadow-xs"
-                                : "border-slate-100 blur-[3px] opacity-75"
-                            }`}
-                          >
-                            <span className="block text-[10px] text-slate-500 font-bold">
-                              {p.label}{isSelfPillar ? "(무료)" : ""}
-                            </span>
-                            <span className="block font-serif text-base font-extrabold text-slate-900">
-                              {p.hanja}
-                            </span>
-                            <span className="block text-[10px] font-bold text-slate-500">
-                              {p.hangul}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <div className="rounded-xl bg-violet-50/90 border border-violet-200/70 px-3 py-2 text-center">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#4c3787]">
-                        <Lock className="w-3 h-3 text-violet-600" />
-                        년·월·시주 풀이 · 오행 5원소(%) · 부족 오행 보완 처방 전체 보기
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <button
-                      type="button"
-                      onClick={handleUnlockByCoins}
-                      className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-orange-500 via-rose-500 to-violet-500 hover:brightness-105 text-white shadow-lg flex items-center justify-between transition"
-                    >
-                      <div className="text-left">
-                        <span className="inline-block text-[10px] font-bold bg-white/25 text-white px-2 py-0.5 rounded-full mb-0.5">
-                          {walletCoins >= coinCost
-                            ? "즉시 1클릭 잠금 해제"
-                            : "당근 충전 필요"}
-                        </span>
-                        <p className="text-sm font-extrabold">
-                          🥕 당근 {coinCost}개로 사주·오행 &amp; 전체 리포트 열기
-                        </p>
-                      </div>
-                      <span className="text-xs font-extrabold text-amber-100 shrink-0">
-                        {walletCoins >= coinCost
-                          ? `보유 ${walletCoins}개 →`
-                          : "충전하기 →"}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => openPayModal("single")}
-                      className="w-full py-2.5 px-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-between text-xs font-bold transition"
-                    >
-                      <span>단건 카드 결제로 바로 열기</span>
-                      <span className="text-slate-900 font-extrabold">990원 →</span>
-                    </button>
-                  </div>
-                </section>
-              ) : (
-                <>
+            <div
+              className={
+                !paidPlan
+                  ? "relative rounded-3xl overflow-hidden max-h-[540px]"
+                  : "space-y-4"
+              }
+            >
+              <div
+                className={
+                  !paidPlan
+                    ? "space-y-4 select-none pointer-events-none"
+                    : "space-y-4"
+                }
+              >
                   {/* A. 나의 사주 자연 물상 풀이 */}
                   <section className="glass-card rounded-3xl p-5 space-y-3 border-l-4 border-l-violet-500 text-left">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -2191,7 +1875,28 @@ export function ResultView({
                       {report.elementDiagnosis}
                     </p>
                   </section>
-                </>
+              </div>
+              {!paidPlan && (
+                <div className="absolute inset-x-0 top-[148px] bottom-0 z-10 flex flex-col justify-end p-4 sm:p-5 bg-gradient-to-b from-white/5 via-white/80 to-[#fdfaff]/95 backdrop-blur-[7px]">
+                  <div className="rounded-2xl bg-white/95 border border-violet-200/90 p-4 shadow-xl text-center space-y-2.5 max-w-md mx-auto w-full">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10px] font-extrabold">
+                      <Lock className="w-3 h-3" />
+                      앞부분 20% 무료 미리보기 · 나머지 80% 잠금
+                    </span>
+                    <p className="text-xs sm:text-sm font-black text-slate-900 break-keep">
+                      사주 원국 4기둥 · 오행 균형 · 부족 오행 개운 처방까지 전체 열기
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleUnlockByCoins}
+                      className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-500 via-rose-500 to-violet-500 hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
+                    >
+                      {walletCoins >= coinCost
+                        ? `🥕 당근 ${coinCost}개로 나머지 80% 전체 열기`
+                        : `🥕 당근 충전하고 전체 열기 (${coinCost}개 필요)`}
+                    </button>
+                  </div>
+                </div>
               )}
             </div>
           )}

@@ -10,7 +10,6 @@ import {
   Plus,
   Send,
   Sparkles,
-  Ticket,
   X,
 } from "lucide-react";
 import {
@@ -18,7 +17,6 @@ import {
   CHAT_TOPIC_CATEGORIES,
   getChatPersona,
 } from "@/lib/chat-personas";
-import { getNext23KstCountdown } from "@/lib/saju-engine";
 import type {
   ChatMessage,
   ChatPersonaId,
@@ -26,10 +24,9 @@ import type {
 } from "@/lib/saju-types";
 
 export interface ChatConsumptionReceipt {
-  kind: "followup" | "ticket" | "coin";
+  kind: "followup" | "coin";
   label: string;
   prevCoins: number;
-  prevTickets: number;
   prevFollowUps: number;
 }
 
@@ -38,7 +35,6 @@ interface SajuChatDrawerProps {
   walletId: string;
   profile: WalletProfile;
   coins: number;
-  freeChatTickets: number;
   followUpCredits?: number;
   initialContext?: string;
   onClose: () => void;
@@ -115,7 +111,6 @@ export function SajuChatDrawer({
   walletId,
   profile,
   coins,
-  freeChatTickets,
   followUpCredits = 0,
   initialContext,
   onClose,
@@ -141,17 +136,6 @@ export function SajuChatDrawer({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
-  const [pendingExchange, setPendingExchange] = useState<{
-    text: string;
-    clearInput: boolean;
-    overrides?: {
-      personaId?: ChatPersonaId;
-      topicCategory?: string;
-      topicDetail?: string;
-      baseMessages?: ChatMessage[];
-    };
-  } | null>(null);
-  const [countdownLabel, setCountdownLabel] = useState("매일 자정(00시) 충전");
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const activePersona = getChatPersona(selectedPersonaId);
@@ -171,14 +155,12 @@ export function SajuChatDrawer({
   useEffect(() => {
     if (!open) return;
     queueMicrotask(() => {
-      setCountdownLabel(getNext23KstCountdown());
       setStep("select-model");
       setSelectedSubTopics([]);
       setIntakeAnswers({});
       setRefundNotice(null);
       setCustomDetail(initialContext ? initialContext : "");
       setInput("");
-      setPendingExchange(null);
       refreshPersonaHistoryFlags();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -250,25 +232,10 @@ export function SajuChatDrawer({
       topicCategory?: string;
       topicDetail?: string;
       baseMessages?: ChatMessage[];
-    },
-    skipExchangeConfirm = false
+    }
   ) => {
     const clean = (textToSend ?? input).trim();
     if (!clean || isSending) return;
-
-    if (
-      !skipExchangeConfirm &&
-      followUpCredits <= 0 &&
-      freeChatTickets <= 0 &&
-      coins > 0
-    ) {
-      setPendingExchange({
-        text: clean,
-        clearInput: !textToSend,
-        overrides,
-      });
-      return;
-    }
 
     const receipt = onConsumeForChat();
     if (!receipt) {
@@ -452,7 +419,7 @@ export function SajuChatDrawer({
                 </span>
               </div>
               <p className="text-[10.5px] text-slate-500 leading-snug break-keep">
-                {profile.name}님 ({profile.birthDate}) · {countdownLabel}
+                {profile.name}님 ({profile.birthDate}) · 만세력 정밀 연동
               </p>
             </div>
           </div>
@@ -478,20 +445,16 @@ export function SajuChatDrawer({
           </div>
         </div>
 
-        {/* 잔여 수다권 / 당근 / 꼬리질문 바 */}
+        {/* 잔여 당근 / 꼬리질문 바 */}
         <div className="bg-gradient-to-r from-orange-50/90 via-rose-50/70 to-violet-50/90 border-b border-violet-100 px-4 py-2 flex items-center justify-between gap-2 text-[11px] shrink-0">
           <div className="flex items-center gap-1.5 flex-wrap">
             {followUpCredits > 0 && (
               <span className="inline-flex items-center gap-1 font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 shadow-2xs">
-                💬 꼬리질문 {followUpCredits}개
+                💬 꼬리질문 {followUpCredits}개 남음
               </span>
             )}
-            <span className="inline-flex items-center gap-1 font-extrabold text-rose-700 bg-white px-2.5 py-1 rounded-full border border-rose-200/80 shadow-2xs">
-              <Ticket className="w-3 h-3" />
-              달빛 톡권 {freeChatTickets}장
-            </span>
             <span className="inline-flex items-center gap-1 font-extrabold text-orange-800 bg-white px-2.5 py-1 rounded-full border border-orange-200/80 shadow-2xs">
-              🥕 당근 {coins}개
+              🥕 보유 당근 {coins}개
             </span>
           </div>
           <button
@@ -504,12 +467,12 @@ export function SajuChatDrawer({
           </button>
         </div>
 
-        {/* 당근 1개 = 꼬리질문 3개 안내 칸 */}
+        {/* 당근 1개 = 꼬리질문 3회 안내 칸 */}
         <div className="bg-white/90 border-b border-violet-100/80 px-4 py-1.5 text-[11px] font-bold text-[#4c3787] flex items-center justify-center gap-1.5 text-center break-keep shrink-0">
-          <span>🥕 당근 1개(또는 달빛 톡권 1장)</span>
+          <span>🥕 당근 1개 상담 시작</span>
           <span className="text-slate-400">=</span>
           <span className="text-rose-600 font-extrabold">
-            꼬리질문 3개
+            꼬리질문 3회 포함
           </span>
         </div>
 
@@ -787,10 +750,8 @@ export function SajuChatDrawer({
                   {activePersona.shortName}에게 상담 시작하기 (
                   {followUpCredits > 0
                     ? `꼬리질문 ${followUpCredits}개 남음`
-                    : freeChatTickets > 0
-                    ? "달빛 톡권 1장 · 3회 질문"
                     : coins > 0
-                    ? "당근 1개 · 3회 질문"
+                    ? "당근 1개 · 꼬리질문 3회 포함"
                     : "당근 충전"}
                   )
                 </span>
@@ -901,11 +862,9 @@ export function SajuChatDrawer({
                 placeholder={
                   followUpCredits > 0
                     ? `꼬리질문 ${followUpCredits}개 남음 · 더 구체적으로 물어보세요`
-                    : freeChatTickets > 0
-                    ? `달빛 톡권 1장(꼬리질문 3개) · ${activePersona.shortName}에게 질문하기`
                     : coins > 0
-                    ? `당근 1개(꼬리질문 3개) · ${activePersona.shortName}에게 질문하기`
-                    : "달빛 톡권 또는 당근을 충전하고 물어보세요"
+                    ? `당근 1개(꼬리질문 3회 포함) · ${activePersona.shortName}에게 질문하기`
+                    : "당근을 충전하고 물어보세요"
                 }
                 className="flex-1 rounded-2xl bg-[#fdf6f0] border border-violet-100 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-900 outline-none focus:border-violet-400 focus:bg-white"
               />
@@ -919,56 +878,6 @@ export function SajuChatDrawer({
               </button>
             </form>
           </>
-        )}
-
-        {/* 꼬리질문 0개일 때 당근 1개 → 꼬리질문 3개 교환 안내 팝업 */}
-        {pendingExchange && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="w-full max-w-[340px] rounded-3xl bg-white p-5 shadow-2xl border border-orange-100 space-y-4 text-center"
-            >
-              <div className="mx-auto w-12 h-12 rounded-2xl bg-orange-50 border border-orange-200 flex items-center justify-center text-2xl">
-                🥕
-              </div>
-              <div className="space-y-1.5">
-                <h4 className="text-base font-black text-slate-900 break-keep text-balance">
-                  당근 1개로 꼬리질문 3개 교환하기
-                </h4>
-                <p className="text-xs text-slate-600 leading-relaxed break-keep">
-                  꼬리질문이 0개예요.{" "}
-                  <strong className="text-orange-600">당근 1개</strong>를 사용해{" "}
-                  <strong className="text-rose-600">꼬리질문 3개</strong>로 교환하고
-                  이번 질문(1개 차감)을 바로 보낼까요?
-                </p>
-              </div>
-              <div className="rounded-2xl bg-[#fff8f1] border border-orange-200/70 px-3 py-2 text-[11px] font-extrabold text-orange-900">
-                보유 당근 {coins}개 → {Math.max(0, coins - 1)}개 · 질문 후 꼬리질문 2개 남음
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPendingExchange(null)}
-                  className="py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-600 transition"
-                >
-                  취소
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = pendingExchange;
-                    setPendingExchange(null);
-                    if (next.clearInput) setInput("");
-                    void handleSend(next.text, next.overrides, true);
-                  }}
-                  className="py-2.5 rounded-2xl bg-gradient-to-r from-orange-500 to-rose-500 hover:brightness-105 text-white text-xs font-black shadow-md transition"
-                >
-                  교환하고 질문하기
-                </button>
-              </div>
-            </motion.div>
-          </div>
         )}
       </motion.div>
     </div>

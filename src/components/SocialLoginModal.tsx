@@ -87,7 +87,7 @@ export function SocialLoginModal({
         </div>
 
         <p className="text-[10.5px] text-slate-400 text-center">
-          로그인 즉시 오늘의 달빛 지수 &amp; 매일 자정 달빛 톡권 1장이 제공됩니다.
+          로그인 즉시 오늘 일진 20% 무료 미리보기 &amp; 결과 영구 보관함을 이용할 수 있어요.
         </p>
       </motion.div>
     </div>
