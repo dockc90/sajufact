@@ -34,11 +34,11 @@ import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
 import type { MenuCategory, PaymentPlan, SajuReport } from "@/lib/saju-types";
 
 const MENU_COVER_IMAGE: Record<MenuCategory, string> = {
-  lifetime: "/mascot/dalto-basic.jpg",
-  newyear2027: "/mascot/dalto-newyear2027.jpg",
-  love: "/mascot/dalto-love.jpg",
-  compatibility: "/mascot/dalto-compat.jpg",
-  daeun: "/mascot/dalto-mortar.jpg",
+  lifetime: "/mascot/dalto-basic-v2.jpg",
+  newyear2027: "/mascot/dalto-newyear2027-v2.jpg",
+  love: "/mascot/dalto-love-v2.jpg",
+  compatibility: "/mascot/dalto-compat-v2.jpg",
+  daeun: "/mascot/dalto-daeun-v2.jpg",
   yeonun: "/mascot/dalto-party.jpg",
   taekil: "/mascot/dalto-mortar.jpg",
   exam: "/mascot/dalto-rabbit.jpg",

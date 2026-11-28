@@ -94,7 +94,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     subtitle: "타고난 자연 물상 · 기질 · 재물 · 개운 사물 총정리",
     coinCost: 1,
     badge: "BEST",
-    image: "/mascot/dalto-basic.jpg",
+    image: "/mascot/dalto-basic-v2.jpg",
   },
   {
     id: "newyear2027",
@@ -103,7 +103,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     subtitle: "월별 상승·주의 흐름과 올해 황금 타이밍",
     coinCost: 1,
     badge: "NEW",
-    image: "/mascot/dalto-newyear2027.jpg",
+    image: "/mascot/dalto-newyear2027-v2.jpg",
   },
   {
     id: "love",
@@ -111,7 +111,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     title: "연애·도화살 운세",
     subtitle: "끌리는 인연 유형, 썸·결혼·재회 흐름",
     coinCost: 1,
-    image: "/mascot/dalto-love.jpg",
+    image: "/mascot/dalto-love-v2.jpg",
   },
   {
     id: "compatibility",
@@ -120,7 +120,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     subtitle: "우리 기운은 상생일까 상극일까? 관계 역학 분석",
     coinCost: 1,
     badge: "인기",
-    image: "/mascot/dalto-compat.jpg",
+    image: "/mascot/dalto-compat-v2.jpg",
   },
   {
     id: "daeun",
@@ -128,7 +128,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     title: "인생 10년 대운",
     subtitle: "10년 주기 인생 전성기와 전환점 스캔",
     coinCost: 2,
-    image: "/mascot/dalto-mortar.jpg",
+    image: "/mascot/dalto-daeun-v2.jpg",
   },
   {
     id: "yeonun",
