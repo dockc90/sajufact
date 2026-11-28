@@ -197,7 +197,9 @@ export function ResultView({
     setTodayCardUnlocked(true);
     onTodayCardUnlocked?.(report.id);
     upsertLocalArchive(report, paidPlan, keeperPhone || undefined);
-    showToast("🥕 당근 1개로 오늘의 행운카드가 열렸습니다! (내 보관함에 무료 평생 보관됨)");
+    showToast(
+      "🥕 당근 1개로 오늘 일진 전체 & 오늘의 행운카드가 열렸습니다! (내 보관함에 무료 평생 보관됨)"
+    );
   };
 
   const handleUnlockByCoins = () => {
@@ -494,9 +496,15 @@ export function ResultView({
                       {report.compatibility.gradeLabel}
                     </span>
                   </div>
-                  <span className="text-2xl font-black text-rose-600 shrink-0">
-                    {report.compatibility.score}점
-                  </span>
+                  {paidPlan ? (
+                    <span className="text-2xl font-black text-rose-600 shrink-0">
+                      {report.compatibility.score}점
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-rose-100 border border-rose-200 px-2.5 py-1 text-xs font-black text-rose-700 shrink-0">
+                      🔒 ??점
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -533,11 +541,11 @@ export function ResultView({
           </section>
 
           {/* ② 메인 4탭 바 */}
-          <div className="sticky top-[58px] z-20 rounded-2xl bg-white/85 backdrop-blur-xl border border-violet-100 p-1.5 shadow-sm grid grid-cols-4 gap-1">
+          <div className="sticky top-[58px] z-20 rounded-2xl bg-white/85 backdrop-blur-xl border border-violet-100 p-1.5 shadow-sm grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             {(
               [
                 { id: "deep", label: paidPlan ? "🎯 핵심 풀이" : "🔒 핵심 풀이" },
-                { id: "today", label: "☀️ 오늘 일진" },
+                { id: "today", label: "☀️ 오늘 일진 · 행운카드" },
                 { id: "core", label: paidPlan ? "🧭 사주·오행" : "🔒 사주·오행" },
                 {
                   id: "card",
@@ -551,7 +559,7 @@ export function ResultView({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`py-2 px-0.5 rounded-xl text-[10.5px] sm:text-xs font-extrabold transition whitespace-nowrap ${
+                  className={`py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition whitespace-nowrap ${
                     active
                       ? "bg-gradient-to-r from-[#5b469c] to-[#d96b8a] text-white shadow-sm"
                       : "text-slate-600 hover:bg-violet-50"
@@ -567,13 +575,12 @@ export function ResultView({
           {activeTab === "deep" && (
             <div className="space-y-4">
               {!paidPlan ? (
-                /* 앞부분 20% 무료 티저 + 당근 코인 1클릭 잠금 해제 */
+                /* 모든 메뉴 공통: 앞부분 부분무료 미리보기 + 블러 티저 + 당근 코인 1클릭 잠금 해제 */
                 <section className="glass-card rounded-3xl p-5 space-y-4 border border-orange-200/80 text-left">
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-extrabold">
-                        <Lock className="w-3 h-3" />
-                        정밀 사주 리포트 잠금됨 · 20% 미리보기
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold">
+                        ✨ 부분무료 미리보기
                       </span>
                       <span className="text-[11px] font-bold text-orange-700">
                         보유 🥕 당근 {walletCoins}개
@@ -582,24 +589,178 @@ export function ResultView({
                     <h2 className="font-serif text-base sm:text-lg font-black text-slate-900">
                       {activeMenuMeta.emoji} {activeMenuMeta.title} 핵심 미리보기
                     </h2>
-                    <p className="text-xs text-slate-700 leading-relaxed bg-white/85 rounded-2xl p-3 border border-white">
+                    <p className="text-xs text-slate-700 leading-relaxed bg-white/85 rounded-2xl p-3 border border-white break-keep">
                       {previewSnippet}
                     </p>
                   </div>
 
+                  {/* 메뉴별 맞춤 부분무료 상세 미리보기 */}
+                  {report.input.menu === "daeun" && report.daeunReport && (
+                    <div className="space-y-2">
+                      <div className="rounded-2xl bg-amber-50/90 border border-amber-200 p-3 space-y-1">
+                        <span className="text-[10px] font-extrabold text-amber-800 block">
+                          🎁 무료 공개 · 인생 첫 번째 대운 시기
+                        </span>
+                        <div className="flex items-center justify-between text-xs font-extrabold">
+                          <span className="text-slate-900">
+                            {report.daeunReport.decades[0].ageRange} · {report.daeunReport.decades[0].ganZhi}
+                          </span>
+                          <span className="rounded-full bg-slate-900 text-amber-200 px-2 py-0.5 text-[10px]">
+                            {report.daeunReport.decades[0].keyword} {report.daeunReport.decades[0].score}점
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-700 leading-relaxed">
+                          {report.daeunReport.decades[0].summary}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl bg-white/75 border border-violet-100 p-3 blur-[3px] select-none opacity-80 space-y-1">
+                        <p className="text-xs font-extrabold text-slate-900">
+                          {report.daeunReport.goldenAge} 황금 대운 · 핵심 돌파 타이밍
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          {report.daeunReport.decades[2]?.summary ?? report.daeunReport.headline}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {report.input.menu === "yeonun" && report.yeonunReport && (
+                    <div className="space-y-2">
+                      <div className="rounded-2xl bg-indigo-50/85 border border-indigo-200 p-3 space-y-1">
+                        <span className="text-[10px] font-extrabold text-indigo-700 block">
+                          🎁 무료 공개 · 2026년 준비 구간 흐름
+                        </span>
+                        <div className="flex items-center justify-between text-xs font-extrabold">
+                          <span className="text-slate-900">
+                            {report.yeonunReport.years[0].year}년 {report.yeonunReport.years[0].ganZhi}
+                          </span>
+                          <span className="rounded-full bg-indigo-100 text-indigo-800 px-2 py-0.5 text-[10px]">
+                            {report.yeonunReport.years[0].score}점
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-700 leading-relaxed">
+                          {report.yeonunReport.years[0].summary}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl bg-white/75 border border-violet-100 p-3 blur-[3px] select-none opacity-80 space-y-1">
+                        <p className="text-xs font-extrabold text-slate-900">
+                          2027년 정미년 돌파 · 2028년 무신년 수확 전략
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          {report.yeonunReport.years[1]?.summary}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {report.input.menu === "taekil" && report.taekilReport && (
+                    <div className="space-y-2">
+                      <div className="rounded-2xl bg-emerald-50/85 border border-emerald-200 p-3 space-y-1">
+                        <span className="text-[10px] font-extrabold text-emerald-700 block">
+                          🎁 무료 공개 · 추천 길일 1순위 주제
+                        </span>
+                        <p className="text-xs font-extrabold text-emerald-950">
+                          {report.taekilReport.recommendedDates[0]?.purpose} (날짜 잠금 해제 후 공개)
+                        </p>
+                        <p className="text-xs text-slate-700 leading-relaxed">
+                          {report.taekilReport.recommendedDates[0]?.reason}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl bg-white/75 border border-emerald-100 p-3 blur-[3px] select-none opacity-80 space-y-1">
+                        <p className="text-xs font-extrabold text-emerald-900">
+                          계약·이직·고백 대박 날짜 3선 &amp; 피할 날 안내
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          {report.taekilReport.avoidDatesNote}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {report.input.menu === "love" && report.loveReport && (
+                    <div className="space-y-2">
+                      <div className="rounded-2xl bg-pink-50/85 border border-pink-200 p-3 space-y-1">
+                        <span className="text-[10px] font-extrabold text-pink-700 block">
+                          🎁 무료 공개 · 내 연애 끌림 포인트
+                        </span>
+                        <p className="text-xs font-extrabold text-slate-900">
+                          {report.loveReport.patternTitle}
+                        </p>
+                        <p className="text-xs text-slate-700 leading-relaxed">
+                          {report.loveReport.attractionTrigger}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl bg-white/75 border border-pink-100 p-3 blur-[3px] select-none opacity-80 space-y-1">
+                        <p className="text-xs font-extrabold text-rose-800">
+                          도화살 인연 타이밍 &amp; 달토의 연애 처방전
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          {report.loveReport.lovePrescription}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {report.input.menu === "compatibility" && report.compatibility && (
+                    <div className="space-y-2">
+                      <div className="rounded-2xl bg-rose-50/85 border border-rose-200 p-3 space-y-1">
+                        <span className="text-[10px] font-extrabold text-rose-700 block">
+                          🎁 무료 공개 · {report.input.name} × {report.compatibility.partnerName} 첫인상 케미
+                        </span>
+                        <p className="text-xs font-bold text-slate-900 leading-relaxed">
+                          {report.compatibility.headline}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl bg-white/75 border border-rose-100 p-3 blur-[3px] select-none opacity-80 space-y-1">
+                        <p className="text-xs font-extrabold text-rose-900">
+                          궁합 점수 · 에너지 역학 · 갈등 지뢰밭 &amp; 오래 가는 솔루션
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          {report.compatibility.dynamicRole}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {!["daeun", "yeonun", "taekil", "love", "compatibility"].includes(
+                    report.input.menu
+                  ) && (
+                    <div className="space-y-2">
+                      <div className="rounded-2xl bg-rose-50/85 border border-rose-200 p-3 space-y-1">
+                        <span className="text-[10px] font-extrabold text-rose-700 block">
+                          🎁 무료 공개 · {report.criticalMistake2027.dangerMonth} 핵심 주의 신호
+                        </span>
+                        <p className="text-xs font-extrabold text-slate-900">
+                          {report.criticalMistake2027.title}
+                        </p>
+                        <p className="text-xs text-slate-700 leading-relaxed break-keep">
+                          {report.coreFactReport.temperament}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl bg-white/75 border border-violet-100 p-3 blur-[3px] select-none opacity-80 space-y-1">
+                        <p className="text-xs font-extrabold text-emerald-800">
+                          {report.windfallTiming.bestMonth} 횡재 피크 · {report.windfallTiming.moneyRoute}
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          {report.windfallTiming.detail}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
                   <ul className="space-y-1.5 text-xs font-semibold text-slate-800 bg-[#fdf8ff] rounded-2xl p-3.5 border border-violet-100">
                     <li className="flex items-center gap-2">
-                      <span>🔒</span>
+                      <span>🔓</span>
                       <span>
-                        {report.criticalMistake2027.dangerMonth} 주의보 방어 체크리스트 &amp; 횡재 실현 3단계 로드맵
+                        {report.criticalMistake2027.dangerMonth} 방어 체크리스트 &amp; {report.windfallTiming.bestMonth} 횡재 로드맵 전체 공개
                       </span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <span>🔒</span>
+                      <span>🔓</span>
                       <span>본성·소비·귀인 유형, 오행 체질 루틴, 2027 12개월 운세 &amp; 맞춤 개운·부적</span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <span>🔒</span>
+                      <span>🔓</span>
                       <span>
                         만세력 4기둥·5원소 역할 풀이 &amp; 9:16·4:5 달토 사주 카드 PNG 저장
                       </span>
@@ -1524,89 +1685,162 @@ export function ResultView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                {(
-                  [
-                    { title: "재물", item: liveToday.signals.wealth },
-                    { title: "연애·대인", item: liveToday.signals.love },
-                    { title: "일·직장", item: liveToday.signals.work },
-                    { title: "컨디션", item: liveToday.signals.condition },
-                  ] as const
-                ).map(({ title, item }) => (
-                  <div
-                    key={title}
-                    className="rounded-2xl bg-white/90 border border-slate-200/70 p-3 space-y-1"
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[11px] font-bold text-slate-500">
-                        {title}
-                      </span>
-                      <span
-                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
-                          item.tone === "good"
-                            ? "bg-emerald-100 text-emerald-700"
-                            : item.tone === "caution"
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-rose-100 text-rose-700"
-                        }`}
-                      >
-                        {item.label}
-                      </span>
+              {(() => {
+                const isTodayFullUnlocked = Boolean(paidPlan || todayCardUnlocked);
+                const freeSignals = [
+                  { title: "재물", item: liveToday.signals.wealth },
+                  { title: "연애·대인", item: liveToday.signals.love },
+                ] as const;
+                const lockedSignals = [
+                  { title: "일·직장", item: liveToday.signals.work },
+                  { title: "컨디션", item: liveToday.signals.condition },
+                ] as const;
+
+                return (
+                  <>
+                    {/* 부분무료 영역: 재물 · 연애·대인 신호 */}
+                    <div className="grid grid-cols-2 gap-2">
+                      {freeSignals.map(({ title, item }) => (
+                        <div
+                          key={title}
+                          className="rounded-2xl bg-white/90 border border-slate-200/70 p-3 space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[11px] font-bold text-slate-500">
+                              {title}
+                            </span>
+                            <span
+                              className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
+                                item.tone === "good"
+                                  ? "bg-emerald-100 text-emerald-700"
+                                  : item.tone === "caution"
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-rose-100 text-rose-700"
+                              }`}
+                            >
+                              {item.label}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-700 leading-snug">
+                            {item.summary}
+                          </p>
+                        </div>
+                      ))}
                     </div>
-                    <p className="text-[11px] text-slate-700 leading-snug">
-                      {item.summary}
-                    </p>
-                  </div>
-                ))}
-              </div>
 
-              <div className="space-y-1.5 text-xs">
-                <div className="rounded-xl bg-white/85 px-3 py-2 border border-white flex gap-2">
-                  <span className="shrink-0 font-extrabold text-amber-700">🌅 오전</span>
-                  <span className="text-slate-700">{liveToday.timeFlow.morning}</span>
-                </div>
-                <div className="rounded-xl bg-white/85 px-3 py-2 border border-white flex gap-2">
-                  <span className="shrink-0 font-extrabold text-orange-700">☀️ 오후</span>
-                  <span className="text-slate-700">{liveToday.timeFlow.afternoon}</span>
-                </div>
-                <div className="rounded-xl bg-white/85 px-3 py-2 border border-white flex gap-2">
-                  <span className="shrink-0 font-extrabold text-indigo-700">🌙 밤</span>
-                  <span className="text-slate-700">{liveToday.timeFlow.evening}</span>
-                </div>
-              </div>
+                    {isTodayFullUnlocked ? (
+                      <>
+                        <div className="grid grid-cols-2 gap-2">
+                          {lockedSignals.map(({ title, item }) => (
+                            <div
+                              key={title}
+                              className="rounded-2xl bg-white/90 border border-slate-200/70 p-3 space-y-1"
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-[11px] font-bold text-slate-500">
+                                  {title}
+                                </span>
+                                <span
+                                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
+                                    item.tone === "good"
+                                      ? "bg-emerald-100 text-emerald-700"
+                                      : item.tone === "caution"
+                                      ? "bg-amber-100 text-amber-800"
+                                      : "bg-rose-100 text-rose-700"
+                                  }`}
+                                >
+                                  {item.label}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-700 leading-snug">
+                                {item.summary}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
-                <div className="rounded-xl bg-slate-900 text-white px-3 py-2.5 flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-amber-300 shrink-0" />
-                  <div className="min-w-0">
-                    <span className="text-[9.5px] font-bold text-amber-300 block">
-                      오늘의 행운 시간
-                    </span>
-                    <span className="text-xs font-extrabold text-white">
-                      {liveToday.luckyTime}
-                    </span>
-                  </div>
-                </div>
-                <div className="rounded-xl bg-slate-900 text-white px-3 py-2.5 flex items-center gap-2">
-                  <Compass className="w-4 h-4 text-emerald-300 shrink-0" />
-                  <div className="min-w-0">
-                    <span className="text-[9.5px] font-bold text-emerald-300 block">
-                      오늘의 행운 방위
-                    </span>
-                    <span className="text-xs font-extrabold text-white">
-                      {liveToday.luckyDirection}
-                    </span>
-                  </div>
-                </div>
-                <div className="rounded-xl bg-rose-100 text-rose-900 px-3 py-2.5 space-y-0.5">
-                  <span className="text-[9.5px] font-extrabold text-rose-600 block">
-                    오늘 피해야 할 행동
-                  </span>
-                  <span className="text-xs font-bold block">
-                    🚫 {liveToday.avoidAction}
-                  </span>
-                </div>
-              </div>
+                        <div className="space-y-1.5 text-xs">
+                          <div className="rounded-xl bg-white/85 px-3 py-2 border border-white flex gap-2">
+                            <span className="shrink-0 font-extrabold text-amber-700">🌅 오전</span>
+                            <span className="text-slate-700">{liveToday.timeFlow.morning}</span>
+                          </div>
+                          <div className="rounded-xl bg-white/85 px-3 py-2 border border-white flex gap-2">
+                            <span className="shrink-0 font-extrabold text-orange-700">☀️ 오후</span>
+                            <span className="text-slate-700">{liveToday.timeFlow.afternoon}</span>
+                          </div>
+                          <div className="rounded-xl bg-white/85 px-3 py-2 border border-white flex gap-2">
+                            <span className="shrink-0 font-extrabold text-indigo-700">🌙 밤</span>
+                            <span className="text-slate-700">{liveToday.timeFlow.evening}</span>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                          <div className="rounded-xl bg-slate-900 text-white px-3 py-2.5 flex items-center gap-2">
+                            <Clock className="w-4 h-4 text-amber-300 shrink-0" />
+                            <div className="min-w-0">
+                              <span className="text-[9.5px] font-bold text-amber-300 block">
+                                오늘의 행운 시간
+                              </span>
+                              <span className="text-xs font-extrabold text-white">
+                                {liveToday.luckyTime}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="rounded-xl bg-slate-900 text-white px-3 py-2.5 flex items-center gap-2">
+                            <Compass className="w-4 h-4 text-emerald-300 shrink-0" />
+                            <div className="min-w-0">
+                              <span className="text-[9.5px] font-bold text-emerald-300 block">
+                                오늘의 행운 방위
+                              </span>
+                              <span className="text-xs font-extrabold text-white">
+                                {liveToday.luckyDirection}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="rounded-xl bg-rose-100 text-rose-900 px-3 py-2.5 space-y-0.5">
+                            <span className="text-[9.5px] font-extrabold text-rose-600 block">
+                              오늘 피해야 할 행동
+                            </span>
+                            <span className="text-xs font-bold block">
+                              🚫 {liveToday.avoidAction}
+                            </span>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      /* 부분무료 하단: 일·컨디션·오전/오후/밤·행운시간·방위 블러 프리뷰 */
+                      <div className="relative rounded-2xl bg-white/80 border border-amber-200/80 p-3.5 overflow-hidden">
+                        <div className="space-y-2 blur-[3px] select-none opacity-75">
+                          <div className="grid grid-cols-2 gap-2">
+                            {lockedSignals.map(({ title, item }) => (
+                              <div
+                                key={title}
+                                className="rounded-xl bg-white p-2.5 border border-slate-100"
+                              >
+                                <span className="text-[10.5px] font-bold text-slate-500 block">
+                                  {title} · {item.label}
+                                </span>
+                                <p className="text-[11px] text-slate-700 mt-0.5">
+                                  {item.summary}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="rounded-xl bg-white p-2.5 text-xs text-slate-700">
+                            🌅 오전 · ☀️ 오후 · 🌙 밤 시간대별 흐름 및 ⏰ 행운 시간·방위 안내
+                          </div>
+                        </div>
+                        <div className="absolute inset-0 bg-gradient-to-t from-amber-50/95 via-white/55 to-transparent flex flex-col items-center justify-center p-3 text-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-900/90 text-amber-200 px-3 py-1 text-[11px] font-extrabold shadow">
+                            <Lock className="w-3 h-3" />
+                            일·컨디션 · 오전/오후/밤 · 행운 시간·방위 (아래 당근 1개로 함께 열기)
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
 
               <div className="space-y-3 pt-1">
                 <ShareCardStudio
@@ -1648,43 +1882,53 @@ export function ResultView({
                 <section className="glass-card rounded-3xl p-5 space-y-4 border border-orange-200/80 text-left">
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-extrabold">
-                        <Lock className="w-3 h-3" />
-                        정밀 사주·오행 풀이 잠금됨
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold">
+                        ✨ 부분무료 미리보기
                       </span>
                       <span className="text-[11px] font-bold text-orange-700">
                         보유 🥕 당근 {walletCoins}개
                       </span>
                     </div>
                     <h2 className="font-serif text-base sm:text-lg font-black text-slate-900">
-                      🧭 {report.input.name}님의 만세력 4기둥 &amp; 오행 정밀 풀이
+                      {nature.stemEmoji} {report.input.name}님은{" "}
+                      <span className="text-[#5c489b]">‘{nature.stemObjectName}’</span> 사주예요
                     </h2>
-                    <p className="text-xs text-slate-600 leading-relaxed break-keep">
-                      생년월일시 기준 사주 원국 4기둥, 목·화·토·금·수 오행 비율, 내 사주 자연 물상 비유 및 부족한 기운을 채우는 행운 컬러·숫자·사물 처방은 유료 정밀 리포트 전용입니다.
+                    <p className="text-xs text-slate-700 leading-relaxed bg-white/85 rounded-2xl p-3 border border-white break-keep">
+                      {nature.metaphorDesc}
                     </p>
                   </div>
 
-                  {/* 원국 4기둥 미리보기 블러 */}
-                  <div className="relative rounded-2xl bg-white/75 border border-violet-100 p-3 overflow-hidden">
-                    <div className="grid grid-cols-4 gap-2 text-center blur-[3px] select-none opacity-75">
-                      {report.pillars.map((p) => (
-                        <div
-                          key={p.label}
-                          className="rounded-xl bg-white py-2 px-1 border border-slate-100"
-                        >
-                          <span className="block text-[10px] text-slate-400">
-                            {p.label}
-                          </span>
-                          <span className="block font-serif text-base font-extrabold text-slate-900">
-                            {p.hanja}
-                          </span>
-                        </div>
-                      ))}
+                  {/* 원국 4기둥 부분무료: 일주(나 자신) 무료 공개 + 나머지 3기둥 & 오행 비율 블러 */}
+                  <div className="relative rounded-2xl bg-white/75 border border-violet-100 p-3 overflow-hidden space-y-2">
+                    <div className="grid grid-cols-4 gap-2 text-center select-none">
+                      {report.pillars.map((p) => {
+                        const isSelfPillar = p.label === "일주";
+                        return (
+                          <div
+                            key={p.label}
+                            className={`rounded-xl bg-white py-2 px-1 border ${
+                              isSelfPillar
+                                ? "border-violet-300 shadow-xs"
+                                : "border-slate-100 blur-[3px] opacity-75"
+                            }`}
+                          >
+                            <span className="block text-[10px] text-slate-500 font-bold">
+                              {p.label}{isSelfPillar ? "(무료)" : ""}
+                            </span>
+                            <span className="block font-serif text-base font-extrabold text-slate-900">
+                              {p.hanja}
+                            </span>
+                            <span className="block text-[10px] font-bold text-slate-500">
+                              {p.hangul}
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
-                    <div className="absolute inset-0 bg-gradient-to-t from-white/85 via-white/30 to-transparent flex items-center justify-center">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-900/90 text-amber-200 px-3 py-1 text-[11px] font-extrabold shadow">
-                        <Lock className="w-3 h-3" />
-                        원국 · 오행 비율 · 물상 처방 잠금 해제 필요
+                    <div className="rounded-xl bg-violet-50/90 border border-violet-200/70 px-3 py-2 text-center">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#4c3787]">
+                        <Lock className="w-3 h-3 text-violet-600" />
+                        년·월·시주 풀이 · 오행 5원소(%) · 부족 오행 보완 처방 전체 보기
                       </span>
                     </div>
                   </div>

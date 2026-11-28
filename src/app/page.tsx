@@ -84,7 +84,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     category: "basic",
     title: "내 사주 원국 풀이",
     subtitle: "타고난 자연 물상 · 기질 · 재물 · 개운 사물 총정리",
-    cardTag: "🎴 사주 카드 포함",
+    cardTag: "🎴 사주 카드 포함 · 부분무료",
     coinCost: 1,
     badge: "BEST",
     image: "/mascot/dalto-basic.jpg",
@@ -94,7 +94,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     category: "basic",
     title: "2027 정미년 신년운세",
     subtitle: "월별 상승·주의 흐름과 올해 황금 타이밍",
-    cardTag: "🎴 사주 카드 포함",
+    cardTag: "🎴 사주 카드 포함 · 부분무료",
     coinCost: 1,
     badge: "NEW",
     image: "/mascot/dalto-newyear2027.jpg",
@@ -104,7 +104,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     category: "love",
     title: "연애·도화살 운세",
     subtitle: "끌리는 인연 유형, 썸·결혼·재회 흐름",
-    cardTag: "🎴 사주 카드 포함",
+    cardTag: "🎴 사주 카드 포함 · 부분무료",
     coinCost: 1,
     image: "/mascot/dalto-love.jpg",
   },
@@ -113,7 +113,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     category: "love",
     title: "너와 나의 오행 궁합",
     subtitle: "우리 기운은 상생일까 상극일까? 관계 역학 분석",
-    cardTag: "🎴 궁합 점수 포함",
+    cardTag: "🎴 궁합 점수 포함 · 부분무료",
     coinCost: 1,
     badge: "인기",
     image: "/mascot/dalto-compat.jpg",
@@ -123,7 +123,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     category: "timing",
     title: "인생 10년 대운",
     subtitle: "10년 주기 인생 전성기와 전환점 스캔",
-    cardTag: "🎴 사주 카드 포함",
+    cardTag: "🎴 사주 카드 포함 · 부분무료",
     coinCost: 2,
     image: "/mascot/dalto-mortar.jpg",
   },
@@ -132,7 +132,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     category: "timing",
     title: "2026~2028 3년 흐름",
     subtitle: "3개년 커리어·재물 상승곡선 비교",
-    cardTag: "🎴 사주 카드 포함",
+    cardTag: "🎴 사주 카드 포함 · 부분무료",
     coinCost: 1,
     image: "/mascot/dalto-party.jpg",
   },
@@ -141,7 +141,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     category: "timing",
     title: "계약·이직·고백 길일",
     subtitle: "내 일주와 합이 맞는 대박 날짜 3선",
-    cardTag: "🎴 사주 카드 포함",
+    cardTag: "🎴 사주 카드 포함 · 부분무료",
     coinCost: 1,
     image: "/mascot/dalto-mortar.jpg",
   },
@@ -633,24 +633,10 @@ export default function HomePage() {
     const coinCost = catalogMeta?.coinCost ?? 1;
     const previewReport = generateSajuReport(payload);
     // 유료 리포트는 실제로 당근/결제로 잠금 해제된 unlockedReportIds가 있을 때만 열린 상태로 복원
+    // 미해제 상태에서도 차단 팝업 없이 모든 기능을 부분무료(앞부분 무료 미리보기)로 바로 열람
     const alreadyUnlocked = Boolean(
       isPaidMenu && wallet.unlockedReportIds.includes(previewReport.id)
     );
-
-    if (
-      isPaidMenu &&
-      !alreadyUnlocked &&
-      !options?.autoUnlockWithCoins &&
-      !options?.previewOnly
-    ) {
-      setPendingPaidMenu({
-        menu,
-        title: catalogMeta?.title ?? "정밀 사주 리포트",
-        coinCost,
-        profile: targetProf,
-      });
-      return;
-    }
 
     let forcedPaidUnlock = false;
     if (isPaidMenu && !alreadyUnlocked && options?.autoUnlockWithCoins) {
@@ -1493,7 +1479,7 @@ export default function HomePage() {
             </div>
           </section>
 
-          {/* ② 매일 데일리 허브 (오늘의 일진 · 오늘의 타로 · 달토 1:1 상담실) */}
+          {/* ② 매일 데일리 허브 (오늘 일진 · 행운카드 · 오늘의 타로 · 달토 1:1 상담실) */}
           <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <button
               type="button"
@@ -1504,14 +1490,14 @@ export default function HomePage() {
                 <div className="flex items-center gap-1.5">
                   <span className="text-base">☀️</span>
                   <span className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-black">
-                    일진 무료 · 카드 🥕 1
+                    부분무료 · 카드 🥕 1
                   </span>
                 </div>
                 <p className="text-sm font-black text-slate-900">
-                  오늘의 일진 &amp; 행운카드
+                  오늘 일진 · 행운카드
                 </p>
                 <p className="text-[11px] text-slate-500 leading-snug break-keep">
-                  오늘 일진 무료 확인 · 행운카드 소장 🥕 1
+                  오늘 점수·핵심 조언 무료 · 전체 일진+행운카드 🥕 1
                 </p>
               </div>
               <ArrowRight className="w-4 h-4 text-amber-600 shrink-0" />
@@ -1582,7 +1568,7 @@ export default function HomePage() {
                   달토 정밀 사주 리포트
                 </h2>
                 <p className="text-xs text-slate-500">
-                  각 리포트마다 오행 분석 풀이와 전용 달토 사주 카드(9:16 · 4:5)가 함께 제공됩니다
+                  모든 리포트 앞부분 무료 미리보기 제공 · 전체 해제 시 전용 달토 사주 카드(9:16 · 4:5) 포함
                 </p>
               </div>
               <div className="flex items-center gap-1 bg-white/90 border border-violet-100 p-1 rounded-xl">
@@ -1776,7 +1762,7 @@ export default function HomePage() {
                     onClick={() => void runAnalysis("compatibility")}
                     className="py-2 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-105 text-white text-xs font-extrabold transition"
                   >
-                    🥕 1 · 궁합 스캔 시작 →
+                    궁합 부분무료 미리보기 →
                   </button>
                 </div>
               </motion.div>
