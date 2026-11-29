@@ -44,7 +44,6 @@ import {
   loadLocalArchive,
   upsertLocalArchive,
 } from "@/components/ArchiveModal";
-import { FortuneCatcherDevice } from "@/components/FortuneCatcherDevice";
 import { FortuneCatcherModal } from "@/components/FortuneCatcherModal";
 import {
   ProfileManagerModal,
@@ -65,11 +64,6 @@ import { SocialLoginModal } from "@/components/SocialLoginModal";
 import { SupportCenterModal } from "@/components/SupportCenterModal";
 import { TarotModal } from "@/components/TarotModal";
 import { WalletChargeModal } from "@/components/WalletChargeModal";
-import {
-  TIER_CARD_THEMES,
-  type CardTierKey,
-} from "@/components/ShareCardStudio";
-import { getVariantsByTier } from "@/lib/card-collection";
 
 type ScreenPhase = "home" | "analyzing" | "result";
 
@@ -270,12 +264,6 @@ export default function HomePage() {
   const [profileInitialForm, setProfileInitialForm] = useState(false);
   const [catcherModalOpen, setCatcherModalOpen] = useState(false);
   const [dailyDraw, setDailyDraw] = useState<DailyCatcherDraw | null>(null);
-
-  // 파스텔 오라 인스타 카드 쇼케이스 프리뷰 상태 (티어별 SSR/SR/S/A · 다중 일러스트)
-  const [showcaseKind, setShowcaseKind] = useState<"today" | "saju">("today");
-  const [showcaseTier, setShowcaseTier] = useState<CardTierKey>("SSR");
-  const [showcaseVariantIdx, setShowcaseVariantIdx] = useState(0);
-  const [showcaseRatio, setShowcaseRatio] = useState<"9:16" | "4:5">("9:16");
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(null);
   const [policyModal, setPolicyModal] = useState<"terms" | "privacy" | null>(null);
   const [supportOpen, setSupportOpen] = useState(false);
@@ -1322,497 +1310,141 @@ export default function HomePage() {
 
       {phase === "home" && (
         <div className="max-w-4xl mx-auto w-full px-4 sm:px-6 pt-5 pb-28 space-y-6 relative">
-          {/* ① 달토 문라이트 카드 퍼스트 히어로 — 왼쪽: 오늘의 달빛 지수·스토리 / 오른쪽: 인터랙티브 달토 사주 카드 */}
-          <section className="moonlight-atelier-bg rounded-[32px] p-5 sm:p-7 text-white shadow-[0_24px_60px_rgba(32,20,68,0.28)] border border-violet-300/20 overflow-hidden">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-              {/* 왼쪽: 브랜드 카피 + 개인화된 오늘의 운세/행동 패널 */}
-              <div className="md:col-span-7 text-left space-y-4">
-                <div className="flex items-center flex-wrap gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white/12 border border-white/20 px-3 py-1 text-[10.5px] font-extrabold text-amber-200">
-                    ✨ 모든 사주 앞부분 20% 무료 · 전체는 🥕 당근
-                  </span>
-                  {activeProfile && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPendingAction(null);
-                        setProfileInitialForm(false);
-                        setProfileModalOpen(true);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-full bg-white/95 hover:bg-white px-2.5 py-1 text-[10.5px] font-extrabold text-[#2a1d4f] transition"
-                    >
-                      <span>
-                        🐇 {activeProfile.name} (
-                        {activeProfile.customRelation || activeProfile.relation})
-                      </span>
-                      <span className="text-violet-600">전환</span>
-                    </button>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <h1 className="font-serif text-2xl sm:text-3xl font-black leading-tight text-white tracking-tight">
-                    내 사주를 한 장의{" "}
-                    <span className="text-amber-200">달토 사주 카드</span>로
-                    소장해요
-                  </h1>
-                  <p className="text-xs sm:text-sm text-violet-100/90 leading-relaxed break-keep">
-                    앞부분 <strong className="text-white">20%는 무료</strong>로
-                    미리 보고, 전체 사주 풀이·{" "}
-                    <strong className="text-white">9:16·4:5 카드</strong>는{" "}
-                    <strong className="text-amber-200">🥕 당근</strong>으로
-                    열어 소장하세요.
-                  </p>
-                </div>
-
-                {/* 로그인 / 오늘의 달빛 지수 상태별 인터랙션 카드 */}
-                {!accountSession?.loggedIn && !activeProfile ? (
-                  <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-4 space-y-3">
-                    <div className="flex items-center gap-3">
-                      <div className="shrink-0">
-                        <FortuneCatcherDevice
-                          mode="off"
-                          size="sm"
-                          onPress={() => setSocialLoginOpen(true)}
-                        />
-                      </div>
-                      <div className="space-y-1 min-w-0">
-                        <p className="text-xs sm:text-sm font-black text-white">
-                          생년월일 한 번 입력하면 바로 완성!
-                        </p>
-                        <p className="text-[11px] text-violet-100/85 leading-snug break-keep">
-                          모든 사주 앞부분 20% 무료 확인 · 전체 풀이 및 사주 카드는 🥕 당근으로 열어보세요.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSocialLoginOpen(true)}
-                        className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#ff7a90] to-[#f97316] hover:brightness-105 text-white text-xs font-black shadow-md transition flex items-center justify-center gap-1.5"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        3초 시작 · 내 사주 카드 만들기
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSocialLoginOpen(true)}
-                        className="py-2.5 px-4 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-extrabold transition"
-                      >
-                        🌕 오늘의 달빛 지수 확인
-                      </button>
-                    </div>
-                  </div>
-                ) : !currentProfileDraw || !activeProfile ? (
-                  <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-4 space-y-3">
-                    <div className="flex items-center gap-3">
-                      <div className="shrink-0">
-                        <FortuneCatcherDevice
-                          mode="idle"
-                          size="sm"
-                          onPress={() => {
-                            if (!activeProfile) {
-                              setProfileInitialForm(true);
-                              setProfileModalOpen(true);
-                            } else {
-                              setCatcherModalOpen(true);
-                            }
-                          }}
-                        />
-                      </div>
-                      <div className="space-y-1 min-w-0">
-                        <p className="text-xs sm:text-sm font-black text-amber-200">
-                          {activeProfile?.name || "회원"}님, 오늘의 달빛 지수가
-                          열렸어요
-                        </p>
-                        <p className="text-[11px] text-violet-100/85 leading-snug break-keep">
-                          보름달을 눌러 오늘 점수와 부족한 기운을 채울 행운
-                          사물을 확인해 보세요.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!activeProfile) {
-                            setProfileInitialForm(true);
-                            setProfileModalOpen(true);
-                          } else {
-                            setCatcherModalOpen(true);
-                          }
-                        }}
-                        className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#ff7a90] to-[#a855f7] hover:brightness-105 text-white text-xs font-black shadow-md transition"
-                      >
-                        🌕 오늘의 달빛 지수 뽑기
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void runAnalysis("lifetime")}
-                        className="py-2.5 px-4 rounded-xl bg-white text-[#2a1d4f] hover:bg-amber-50 text-xs font-black transition"
-                      >
-                        🎴 내 사주 카드 만들기
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="rounded-2xl bg-white/12 backdrop-blur-md border border-white/20 p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="space-y-1.5 min-w-0 flex-1">
-                        <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 border border-emerald-300/40 px-2.5 py-0.5 text-[10.5px] font-extrabold text-emerald-200">
-                          🍀 {currentProfileDraw.dateDisplay} · 행운지수{" "}
-                          {currentProfileDraw.score}점
-                        </div>
-                        <p className="text-sm sm:text-base font-black text-white leading-snug break-keep">
-                          &ldquo;{currentProfileDraw.quote}&rdquo;
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          <span className="rounded-full bg-white/15 border border-white/20 px-2.5 py-0.5 text-[10.5px] font-bold text-amber-100">
-                            🎨 {currentProfileDraw.luckyColor.split(/[·&,]/)[0].trim()}
-                          </span>
-                          <span className="rounded-full bg-white/15 border border-white/20 px-2.5 py-0.5 text-[10.5px] font-bold text-violet-100">
-                            🎒 {currentProfileDraw.luckyItem.split(/[·&,]/)[0].trim()}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="shrink-0">
-                        <FortuneCatcherDevice
-                          mode="result"
-                          score={currentProfileDraw.score}
-                          size="sm"
-                          onPress={() => setCatcherModalOpen(true)}
-                        />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void runAnalysis("today", activeProfile)}
-                        className="py-2.5 px-3 rounded-xl bg-white text-[#2a1d4f] hover:bg-amber-50 text-xs font-black transition"
-                      >
-                        ☀️ 오늘 일진 보기
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void runAnalysis("lifetime", activeProfile)}
-                        className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#ff7a90] to-[#f97316] hover:brightness-105 text-white text-xs font-black transition"
-                      >
-                        🎴 내 사주 카드 보기
-                      </button>
-                    </div>
-                  </div>
+          {/* ① 심플 다이어트 첫 홈 히어로 + 한 줄 2카드(오늘의 행운카드 · 내 사주 카드) 예시 */}
+          <section className="moonlight-atelier-bg rounded-[32px] p-5 sm:p-7 text-white shadow-[0_24px_60px_rgba(32,20,68,0.28)] border border-violet-300/20 overflow-hidden space-y-5">
+            {/* 상단 헤더 & 프로필 전환 */}
+            <div className="space-y-2 text-center sm:text-left">
+              <div className="flex items-center justify-center sm:justify-between flex-wrap gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/12 border border-white/20 px-3 py-1 text-[10.5px] font-extrabold text-amber-200">
+                  ✨ 달토 사주 · 오늘 운세
+                </span>
+                {activeProfile && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingAction(null);
+                      setProfileInitialForm(false);
+                      setProfileModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full bg-white/95 hover:bg-white px-2.5 py-1 text-[10.5px] font-extrabold text-[#2a1d4f] transition"
+                  >
+                    <span>
+                      🐇 {activeProfile.name} (
+                      {activeProfile.customRelation || activeProfile.relation})
+                    </span>
+                    <span className="text-violet-600">전환</span>
+                  </button>
                 )}
               </div>
 
-              {/* 오른쪽: 실시간 인터랙티브 예시 카드 쇼케이스 (오늘의 행운카드 / 내 사주 카드 전환) */}
-              <div className="md:col-span-5 flex flex-col items-center gap-2">
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-300/20 border border-amber-200/45 px-3 py-0.5 text-[10px] font-black text-amber-100 tracking-wide">
-                  ✨ 티어별 16종 달토 아트 · 당근 1개로 다시 뽑기 가능
-                </div>
-                {/* 1차 전환: 오늘의 행운카드 / 내 사주 카드 */}
-                <div className="grid grid-cols-2 gap-1 w-full max-w-[276px] bg-white/12 p-1 rounded-xl border border-white/15">
-                  <button
-                    type="button"
-                    onClick={() => setShowcaseKind("today")}
-                    className={`py-1.5 rounded-lg text-[10px] font-extrabold transition whitespace-nowrap ${
-                      showcaseKind === "today"
-                        ? "bg-gradient-to-r from-[#ff7a90] to-[#f97316] text-white shadow-xs"
-                        : "text-violet-100/85 hover:text-white"
-                    }`}
-                  >
-                    ☀️ 오늘의 행운카드 (예시)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowcaseKind("saju")}
-                    className={`py-1.5 rounded-lg text-[10px] font-extrabold transition whitespace-nowrap ${
-                      showcaseKind === "saju"
-                        ? "bg-white text-[#2a1d4f] shadow-xs"
-                        : "text-violet-100/85 hover:text-white"
-                    }`}
-                  >
-                    ✨ 내 사주 카드 (예시)
-                  </button>
-                </div>
+              <h1 className="font-serif text-[22px] sm:text-3xl font-black leading-tight text-white tracking-tight break-keep">
+                내 사주와 오늘 운세를{" "}
+                <span className="text-amber-200">한 장의 달토 카드로</span>
+              </h1>
+              <p className="text-xs sm:text-sm text-violet-100/90 leading-snug break-keep">
+                생년월일만 입력하면 내 오행 사주 카드와 오늘 신분 행운카드가 완성돼요.
+              </p>
+            </div>
 
-                {/* 2차 전환: 등급(SSR/SR/S/A) + 다른 아트 + 비율(9:16/4:5) */}
-                <div className="flex items-center justify-between gap-1 w-full max-w-[276px]">
-                  <div className="flex items-center gap-0.5 bg-white/10 p-1 rounded-xl border border-white/15">
-                    {(["SSR", "SR", "S", "A"] as CardTierKey[]).map((tKey) => (
-                      <button
-                        key={tKey}
-                        type="button"
-                        onClick={() => {
-                          setShowcaseTier(tKey);
-                          setShowcaseVariantIdx(0);
-                        }}
-                        className={`px-1.5 py-0.5 rounded-lg text-[10px] font-extrabold transition whitespace-nowrap ${
-                          showcaseTier === tKey
-                            ? "bg-white text-[#2a1d4f] shadow-xs"
-                            : "text-violet-100/80 hover:text-white"
-                        }`}
-                      >
-                        {tKey}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowcaseVariantIdx((v) => v + 1)}
-                    title="이 티어의 다른 달토 일러스트 보기"
-                    className="px-2 py-1 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-[9.5px] font-extrabold text-amber-200 transition whitespace-nowrap"
-                  >
-                    🎲 {(showcaseVariantIdx % 4) + 1}/4
-                  </button>
-                  <div className="flex items-center gap-0.5 bg-white/10 p-1 rounded-xl border border-white/15">
-                    {(["9:16", "4:5"] as const).map((rId) => (
-                      <button
-                        key={rId}
-                        type="button"
-                        onClick={() => setShowcaseRatio(rId)}
-                        className={`px-1.5 py-0.5 rounded-lg text-[10px] font-extrabold transition whitespace-nowrap ${
-                          showcaseRatio === rId
-                            ? "bg-amber-300 text-[#2a1d4f]"
-                            : "text-violet-100/80 hover:text-white"
-                        }`}
-                      >
-                        {rId}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {(() => {
-                  const previewTheme = TIER_CARD_THEMES[showcaseTier];
-                  const tierVariants = getVariantsByTier(showcaseTier);
-                  const previewVariant =
-                    tierVariants[showcaseVariantIdx % tierVariants.length];
-                  const previewImageSrc =
-                    previewVariant?.image ?? previewTheme.image;
-                  const sampleScoreByTier: Record<CardTierKey, number> = {
-                    SSR: 92,
-                    SR: 85,
-                    S: 74,
-                    A: 62,
-                  };
-                  const sampleScore = sampleScoreByTier[showcaseTier];
-
-                  if (showcaseKind === "today") {
-                    return (
-                      <div
-                        className={`${
-                          showcaseRatio === "9:16"
-                            ? "w-[248px] h-[424px]"
-                            : "w-[268px] h-[335px]"
-                        } rounded-[24px] relative overflow-hidden border-2 border-white/95 shadow-[0_20px_50px_rgba(12,8,30,0.45)] flex flex-col text-[#2b2242] transition-all duration-300 bg-gradient-to-br ${previewTheme.bg}`}
-                      >
-                        <div className="relative flex-1 min-h-0 overflow-hidden">
-                          <img
-                            src={previewImageSrc}
-                            alt={`${showcaseTier} 오늘의 행운카드 예시`}
-                            className="w-full h-full object-cover object-[50%_20%]"
-                          />
-                          <div className="inset-x-0 top-0 px-2.5 pt-2.5 flex items-center justify-between gap-1 pointer-events-none absolute">
-                            <span className="inline-flex items-center gap-1 bg-white/92 rounded-full px-2 py-0.5 text-[8.5px] font-extrabold text-[#4b3880] shadow-2xs">
-                              🌊 11월 28일 · 수(水)의 날
-                            </span>
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[8.5px] font-black shadow-2xs ${previewTheme.accentPill}`}
-                            >
-                              🍀 {sampleScore}점 · {showcaseTier}
-                            </span>
-                          </div>
-                          <div
-                            className={`absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t ${previewTheme.fadeColor} to-transparent pointer-events-none`}
-                          />
-                        </div>
-
-                        <div
-                          className={`shrink-0 px-2.5 py-2 space-y-1 border-t border-white ${previewTheme.panelBg}`}
-                        >
-                          <div className="flex items-center justify-between gap-1">
-                            <span
-                              className={`text-[9px] font-extrabold ${previewTheme.accentText}`}
-                            >
-                              예시) 김민지 · 🌳 큰 소나무
-                            </span>
-                            <span className="text-[8px] font-bold text-slate-600">
-                              행운 {sampleScore}점
-                            </span>
-                          </div>
-                          <div className="rounded-xl bg-white/92 border border-white px-2 py-1 text-center">
-                            <p className="font-serif text-[10px] font-black leading-snug break-keep">
-                              “큰 소나무 · 맑은 물을 만나 쑥쑥 자라는 날”
-                            </p>
-                            <p className="text-[8px] text-slate-600 font-medium leading-snug break-keep mt-0.5">
-                              나는 큰 소나무인데 오늘은 수(水)의 날이에요. 뿌리까지 단비가 스며들어 쑥쑥 자랄 수 있는 날이에요!
-                            </p>
-                          </div>
-                          <div className="grid grid-cols-2 gap-1 text-left">
-                            <div className="rounded-lg bg-[#eefbf5] border border-emerald-200/70 px-1.5 py-1">
-                              <span className="block text-[7px] font-extrabold text-emerald-700">
-                                ✅ 오늘 체크
-                              </span>
-                              <span className="block text-[7.5px] font-bold text-slate-800 leading-tight">
-                                오전 기획·제안 먼저 던지기
-                              </span>
-                            </div>
-                            <div className="rounded-lg bg-[#fff3f5] border border-rose-200/70 px-1.5 py-1">
-                              <span className="block text-[7px] font-extrabold text-rose-700">
-                                ⚠️ 오늘 주의
-                              </span>
-                              <span className="block text-[7.5px] font-bold text-slate-800 leading-tight">
-                                무리한 일정·휴식 거르지 않기
-                              </span>
-                            </div>
-                          </div>
-                          <div className="flex items-center justify-between text-[8px] font-bold text-[#55447a]">
-                            <span>#행운{sampleScore}점 #수의날</span>
-                            <span className="font-serif font-black tracking-wider">
-                              🐇 daltosaju.com
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    );
+            {/* 한 줄 2카드 예시 (오늘의 행운카드 · 내 사주 카드) */}
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 max-w-2xl mx-auto">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!accountSession?.loggedIn && !activeProfile) {
+                    setSocialLoginOpen(true);
+                  } else {
+                    void runAnalysis("today", activeProfile ?? undefined);
                   }
+                }}
+                className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#faf5ff] text-[#2b2242] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:scale-[1.01] transition"
+              >
+                <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden">
+                  <img
+                    src="/images/ranks/rank-01-king.webp"
+                    alt="오늘의 행운카드 임금 등급 예시"
+                    className="w-full h-full object-cover object-[50%_42%] group-hover:scale-105 transition duration-300"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#fffaf0] to-transparent pointer-events-none" />
+                </div>
+                <div className="px-2.5 pb-2.5 pt-1 text-center space-y-1">
+                  <div className="flex items-center justify-center">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 text-white px-2 py-0.5 text-[9px] sm:text-[10px] font-black shadow-2xs whitespace-nowrap">
+                      👑 임금 · 96점
+                    </span>
+                  </div>
+                  <p className="font-serif text-[11px] sm:text-[13px] font-black leading-tight text-[#2b2242] truncate">
+                    “온 세상이 내 편인 날”
+                  </p>
+                  <p className="text-[9px] sm:text-[10px] font-bold text-slate-500">
+                    오늘의 행운카드 (예시)
+                  </p>
+                </div>
+              </button>
 
-                  return (
-                    <div
-                      className={`${
-                        showcaseRatio === "9:16"
-                          ? "w-[248px] h-[424px]"
-                          : "w-[268px] h-[335px]"
-                      } rounded-[24px] relative overflow-hidden border-2 border-white/95 shadow-[0_20px_50px_rgba(12,8,30,0.45)] flex flex-col text-[#2b2242] transition-all duration-300 bg-gradient-to-br ${previewTheme.bg}`}
-                    >
-                      <div className="relative flex-1 min-h-0 overflow-hidden">
-                        <img
-                          src={previewImageSrc}
-                          alt={`${showcaseTier} 티어 달토 사주 카드 예시`}
-                          className="w-full h-full object-cover object-[50%_20%]"
-                        />
-                        <div className="inset-x-0 top-0 px-2.5 pt-2.5 flex items-center justify-between gap-1 pointer-events-none absolute">
-                          <span className="inline-flex items-center gap-1 bg-white/90 rounded-full px-2 py-0.5 text-[8px] font-extrabold text-[#4b3880] shadow-2xs">
-                            예시 카드
-                          </span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[8px] font-extrabold shadow-2xs ${previewTheme.accentPill}`}
-                          >
-                            {previewTheme.sampleBadge}
-                          </span>
-                        </div>
-                        <div
-                          className={`absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t ${previewTheme.fadeColor} to-transparent pointer-events-none`}
-                        />
-                      </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!accountSession?.loggedIn && !activeProfile) {
+                    setSocialLoginOpen(true);
+                  } else {
+                    void runAnalysis("lifetime", activeProfile ?? undefined);
+                  }
+                }}
+                className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#f5f3ff] text-[#2b2242] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:scale-[1.01] transition"
+              >
+                <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden">
+                  <img
+                    src="/images/bg/wood-flower.webp"
+                    alt="내 사주 카드 화초 정원 예시"
+                    className="w-full h-full object-cover object-[50%_58%] group-hover:scale-105 transition duration-300"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#fffaf0] to-transparent pointer-events-none" />
+                </div>
+                <div className="px-2.5 pb-2.5 pt-1 text-center space-y-1">
+                  <div className="flex items-center justify-center">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold whitespace-nowrap">
+                      🌿 화초 정원(을목)
+                    </span>
+                  </div>
+                  <p className="font-serif text-[11px] sm:text-[13px] font-black leading-tight text-[#2b2242] truncate">
+                    “유연하게 피어나는 들꽃”
+                  </p>
+                  <p className="text-[9px] sm:text-[10px] font-bold text-slate-500">
+                    내 사주 카드 (예시)
+                  </p>
+                </div>
+              </button>
+            </div>
 
-                      <div
-                        className={`shrink-0 px-2.5 py-1.5 space-y-1 border-t border-white ${previewTheme.panelBg}`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <span
-                            className={`text-[9px] font-extrabold ${previewTheme.accentText}`}
-                          >
-                            예시) 김민지 · 신해(辛亥)일주
-                          </span>
-                          <span className="text-[8px] font-bold text-slate-500">
-                            금(金) 38% 강세
-                          </span>
-                        </div>
-                        <div className="rounded-xl bg-white/92 border border-white px-2 py-1 text-center">
-                          <p className="font-serif text-[9.5px] font-black leading-snug break-keep">
-                            “섬세하게 빛나는 영롱한 보석 팔자”
-                          </p>
-                          <p className="text-[7px] text-slate-700 font-medium leading-[1.25] break-keep mt-0.5">
-                            금(金 38%) 강세를 돈·건강·인연으로 풀려면 따뜻한 화(火 6%) 온기가 핵심이에요.
-                          </p>
-                        </div>
-                        <div className="grid grid-cols-2 gap-1 text-left">
-                          <div className="rounded-lg bg-[#fff9eb] border border-amber-200/75 px-1.5 py-1">
-                            <span className="block text-[6.5px] font-extrabold text-amber-700">
-                              💰 재물·돈
-                            </span>
-                            <span className="block text-[7px] font-bold text-slate-900 leading-tight break-keep">
-                              8월 피크 · 고단가 전문 수주
-                            </span>
-                          </div>
-                          <div className="rounded-lg bg-[#eefbf5] border border-emerald-200/75 px-1.5 py-1">
-                            <span className="block text-[6.5px] font-extrabold text-emerald-700">
-                              🩺 건강·체질
-                            </span>
-                            <span className="block text-[7px] font-bold text-slate-900 leading-tight break-keep">
-                              심혈관·수면 관리 · 화(火) 충전
-                            </span>
-                          </div>
-                          <div className="rounded-lg bg-[#fff3f7] border border-pink-200/75 px-1.5 py-1">
-                            <span className="block text-[6.5px] font-extrabold text-rose-700">
-                              💘 연애·귀인
-                            </span>
-                            <span className="block text-[7px] font-bold text-slate-900 leading-tight break-keep">
-                              5·10월 도화 · 화(화) 보완 귀인
-                            </span>
-                          </div>
-                          <div className="rounded-lg bg-[#f5f3ff] border border-violet-200/75 px-1.5 py-1">
-                            <span className="block text-[6.5px] font-extrabold text-violet-700">
-                              🍀 개운 처방
-                            </span>
-                            <span className="block text-[7px] font-bold text-slate-900 leading-tight break-keep">
-                              코랄·골드 · #2·7 · 주얼리
-                            </span>
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-5 gap-0.5 text-center">
-                          {[
-                            {
-                              label: "목(木)",
-                              pct: "18%",
-                              cls: "bg-[#eaf9f0] border-[#a7e6c0] text-[#11643b]",
-                            },
-                            {
-                              label: "화(火)",
-                              pct: "6%",
-                              cls: "bg-[#fff0ee] border-[#ffc1b8] text-[#9b271c]",
-                            },
-                            {
-                              label: "토(土)",
-                              pct: "22%",
-                              cls: "bg-[#fff7e5] border-[#f4d794] text-[#7c5009]",
-                            },
-                            {
-                              label: "금(金)",
-                              pct: "38%",
-                              cls: "bg-[#eff5ff] border-[#bed6fb] text-[#1f4287]",
-                            },
-                            {
-                              label: "수(水)",
-                              pct: "16%",
-                              cls: "bg-[#f3efff] border-[#cfc1fb] text-[#4c2889]",
-                            },
-                          ].map((el) => (
-                            <div
-                              key={el.label}
-                              className={`rounded-md border px-0.5 py-0.5 ${el.cls}`}
-                            >
-                              <span className="block text-[6.5px] font-bold leading-tight">
-                                {el.label}
-                              </span>
-                              <span className="block text-[7.5px] font-black leading-tight">
-                                {el.pct}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                        <div className="flex items-center justify-between text-[7.5px] font-bold text-[#55447a]">
-                          <span>#재물·건강·연애 #영롱한보석</span>
-                          <span className="font-serif font-black tracking-wider">
-                            🐇 daltosaju.com
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })()}
-              </div>
+            {/* 핵심 실행 버튼 2개 */}
+            <div className="grid grid-cols-2 gap-2.5 max-w-2xl mx-auto">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!accountSession?.loggedIn && !activeProfile) {
+                    setSocialLoginOpen(true);
+                  } else {
+                    void runAnalysis("today", activeProfile ?? undefined);
+                  }
+                }}
+                className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#ff7a90] to-[#a855f7] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition whitespace-nowrap"
+              >
+                ☀️ 오늘 행운카드 보기
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!accountSession?.loggedIn && !activeProfile) {
+                    setSocialLoginOpen(true);
+                  } else {
+                    void runAnalysis("lifetime", activeProfile ?? undefined);
+                  }
+                }}
+                className="py-3 px-3 rounded-2xl bg-white text-[#2a1d4f] hover:bg-amber-50 text-xs sm:text-sm font-black shadow-md transition whitespace-nowrap"
+              >
+                🎴 내 사주 카드 만들기
+              </button>
             </div>
           </section>
 
