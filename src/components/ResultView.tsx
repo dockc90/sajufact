@@ -67,6 +67,7 @@ interface ResultViewProps {
   freeChatTickets?: number;
   onUnlockWithCoins?: (reportId: string, coinCost: number) => boolean;
   onTodayCardUnlocked?: (reportId: string) => void;
+  onRedrawCard?: (kind: "today" | "saju", cost?: number) => boolean;
   onOpenChargeModal?: () => void;
   onOpenChat?: (contextText?: string) => void;
   onPaidPlanChange?: (plan: PaymentPlan, phone?: string) => void;
@@ -99,6 +100,7 @@ export function ResultView({
   freeChatTickets = 0,
   onUnlockWithCoins,
   onTodayCardUnlocked,
+  onRedrawCard,
   onOpenChargeModal,
   onOpenChat,
   onPaidPlanChange,
@@ -113,6 +115,7 @@ export function ResultView({
   const [keeperPhone, setKeeperPhone] = useState<string>(initialPhone);
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [modalInitialPlan, setModalInitialPlan] = useState<PaymentPlan>("allinone");
+  const [collectionSyncKey, setCollectionSyncKey] = useState(0);
 
   useEffect(() => {
     setPaidPlan(initialPaidPlan);
@@ -1656,7 +1659,11 @@ export function ResultView({
                         isTodayCardLocked={!isTodayCardUnlocked}
                         walletCoins={walletCoins}
                         coinCost={1}
+                        syncVersion={collectionSyncKey}
+                        onCollectionChange={() => setCollectionSyncKey((v) => v + 1)}
                         onUnlockTodayCard={handleUnlockTodayCard}
+                        onRedrawCard={onRedrawCard}
+                        onOpenChargeModal={onOpenChargeModal}
                       />
                     </div>
                   </div>
@@ -1959,8 +1966,12 @@ export function ResultView({
                 isSajuCardLocked={!paidPlan}
                 walletCoins={walletCoins}
                 coinCost={coinCost}
+                syncVersion={collectionSyncKey}
+                onCollectionChange={() => setCollectionSyncKey((v) => v + 1)}
                 onUnlockTodayCard={handleUnlockTodayCard}
                 onUnlockSajuCard={handleUnlockByCoins}
+                onRedrawCard={onRedrawCard}
+                onOpenChargeModal={onOpenChargeModal}
               />
             </div>
           )}
@@ -1977,8 +1988,12 @@ export function ResultView({
               isSajuCardLocked={!paidPlan}
               walletCoins={walletCoins}
               coinCost={coinCost}
+              syncVersion={collectionSyncKey}
+              onCollectionChange={() => setCollectionSyncKey((v) => v + 1)}
               onUnlockTodayCard={handleUnlockTodayCard}
               onUnlockSajuCard={handleUnlockByCoins}
+              onRedrawCard={onRedrawCard}
+              onOpenChargeModal={onOpenChargeModal}
             />
           </div>
 

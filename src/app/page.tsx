@@ -69,6 +69,7 @@ import {
   TIER_CARD_THEMES,
   type CardTierKey,
 } from "@/components/ShareCardStudio";
+import { getVariantsByTier } from "@/lib/card-collection";
 
 type ScreenPhase = "home" | "analyzing" | "result";
 
@@ -270,9 +271,10 @@ export default function HomePage() {
   const [catcherModalOpen, setCatcherModalOpen] = useState(false);
   const [dailyDraw, setDailyDraw] = useState<DailyCatcherDraw | null>(null);
 
-  // 파스텔 오라 인스타 카드 쇼케이스 프리뷰 상태 (티어별 SSR/SR/S/A)
+  // 파스텔 오라 인스타 카드 쇼케이스 프리뷰 상태 (티어별 SSR/SR/S/A · 다중 일러스트)
   const [showcaseKind, setShowcaseKind] = useState<"today" | "saju">("today");
   const [showcaseTier, setShowcaseTier] = useState<CardTierKey>("SSR");
+  const [showcaseVariantIdx, setShowcaseVariantIdx] = useState(0);
   const [showcaseRatio, setShowcaseRatio] = useState<"9:16" | "4:5">("9:16");
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(null);
   const [policyModal, setPolicyModal] = useState<"terms" | "privacy" | null>(null);
@@ -1063,6 +1065,26 @@ export default function HomePage() {
     return true;
   };
 
+  const handleRedrawCardWithCoins = (
+    kind: "today" | "saju",
+    cost = 1
+  ): boolean => {
+    if (walletRef.current.coins < cost) return false;
+    updateWallet((prev) => ({
+      ...prev,
+      coins: Math.max(0, prev.coins - cost),
+    }));
+    appendPaymentHistory({
+      id: `pay-${Date.now()}`,
+      kind: "redraw",
+      title: `${kind === "today" ? "오늘의 행운카드" : "내 사주 카드"} 다시 뽑기`,
+      amountText: `-🥕 ${cost}개`,
+      detail: "랜덤 티어·일러스트 1회 소환",
+      createdAt: new Date().toLocaleString("ko-KR"),
+    });
+    return true;
+  };
+
   const handleGoHome = () => {
     setPhase("home");
     setProfileModalOpen(false);
@@ -1258,6 +1280,7 @@ export default function HomePage() {
           walletCoins={wallet.coins}
           freeChatTickets={wallet.freeChatTickets}
           onUnlockWithCoins={handleUnlockReportWithCoins}
+          onRedrawCard={handleRedrawCardWithCoins}
           onTodayCardUnlocked={(rid) => {
             const k = `today_card_${getTodayKstDateKey()}_${rid}`;
             updateWallet((prev) =>
@@ -1484,7 +1507,7 @@ export default function HomePage() {
               {/* 오른쪽: 실시간 인터랙티브 예시 카드 쇼케이스 (오늘의 행운카드 / 내 사주 카드 전환) */}
               <div className="md:col-span-5 flex flex-col items-center gap-2">
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-300/20 border border-amber-200/45 px-3 py-0.5 text-[10px] font-black text-amber-100 tracking-wide">
-                  ✨ 예시 카드 미리보기 · 눌러서 비교해 보세요
+                  ✨ 티어별 16종 달토 아트 · 당근 1개로 다시 뽑기 가능
                 </div>
                 {/* 1차 전환: 오늘의 행운카드 / 내 사주 카드 */}
                 <div className="grid grid-cols-2 gap-1 w-full max-w-[276px] bg-white/12 p-1 rounded-xl border border-white/15">
@@ -1512,15 +1535,18 @@ export default function HomePage() {
                   </button>
                 </div>
 
-                {/* 2차 전환: 등급(SSR/SR/S/A) + 비율(9:16/4:5) */}
-                <div className="flex items-center justify-between gap-1.5 w-full max-w-[276px]">
-                  <div className="flex items-center gap-1 bg-white/10 p-1 rounded-xl border border-white/15">
+                {/* 2차 전환: 등급(SSR/SR/S/A) + 다른 아트 + 비율(9:16/4:5) */}
+                <div className="flex items-center justify-between gap-1 w-full max-w-[276px]">
+                  <div className="flex items-center gap-0.5 bg-white/10 p-1 rounded-xl border border-white/15">
                     {(["SSR", "SR", "S", "A"] as CardTierKey[]).map((tKey) => (
                       <button
                         key={tKey}
                         type="button"
-                        onClick={() => setShowcaseTier(tKey)}
-                        className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold transition whitespace-nowrap ${
+                        onClick={() => {
+                          setShowcaseTier(tKey);
+                          setShowcaseVariantIdx(0);
+                        }}
+                        className={`px-1.5 py-0.5 rounded-lg text-[10px] font-extrabold transition whitespace-nowrap ${
                           showcaseTier === tKey
                             ? "bg-white text-[#2a1d4f] shadow-xs"
                             : "text-violet-100/80 hover:text-white"
@@ -1530,13 +1556,21 @@ export default function HomePage() {
                       </button>
                     ))}
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowcaseVariantIdx((v) => v + 1)}
+                    title="이 티어의 다른 달토 일러스트 보기"
+                    className="px-2 py-1 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-[9.5px] font-extrabold text-amber-200 transition whitespace-nowrap"
+                  >
+                    🎲 {(showcaseVariantIdx % 4) + 1}/4
+                  </button>
                   <div className="flex items-center gap-0.5 bg-white/10 p-1 rounded-xl border border-white/15">
                     {(["9:16", "4:5"] as const).map((rId) => (
                       <button
                         key={rId}
                         type="button"
                         onClick={() => setShowcaseRatio(rId)}
-                        className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold transition whitespace-nowrap ${
+                        className={`px-1.5 py-0.5 rounded-lg text-[10px] font-extrabold transition whitespace-nowrap ${
                           showcaseRatio === rId
                             ? "bg-amber-300 text-[#2a1d4f]"
                             : "text-violet-100/80 hover:text-white"
@@ -1550,6 +1584,11 @@ export default function HomePage() {
 
                 {(() => {
                   const previewTheme = TIER_CARD_THEMES[showcaseTier];
+                  const tierVariants = getVariantsByTier(showcaseTier);
+                  const previewVariant =
+                    tierVariants[showcaseVariantIdx % tierVariants.length];
+                  const previewImageSrc =
+                    previewVariant?.image ?? previewTheme.image;
                   const sampleScoreByTier: Record<CardTierKey, number> = {
                     SSR: 92,
                     SR: 85,
@@ -1569,7 +1608,7 @@ export default function HomePage() {
                       >
                         <div className="relative flex-1 min-h-0 overflow-hidden">
                           <img
-                            src={previewTheme.image}
+                            src={previewImageSrc}
                             alt={`${showcaseTier} 오늘의 행운카드 예시`}
                             className="w-full h-full object-cover object-[50%_20%]"
                           />
@@ -1648,7 +1687,7 @@ export default function HomePage() {
                     >
                       <div className="relative flex-1 min-h-0 overflow-hidden">
                         <img
-                          src={previewTheme.image}
+                          src={previewImageSrc}
                           alt={`${showcaseTier} 티어 달토 사주 카드 예시`}
                           className="w-full h-full object-cover object-[50%_20%]"
                         />

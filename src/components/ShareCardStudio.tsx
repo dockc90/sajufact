@@ -1,11 +1,25 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toPng } from "html-to-image";
-import { Camera, Check, Download, Lock, Sparkles } from "lucide-react";
+import { Camera, Check, Dices, Download, Lock, Sparkles } from "lucide-react";
+import {
+  CARD_VARIANTS,
+  getTotalCollectedVariantCount,
+  getVariantById,
+  getVariantsByTier,
+  loadCardSlotState,
+  rollRedrawVariant,
+  saveCardSlotState,
+  type CardSlotState,
+  type CardTierKey,
+  type CardVariant,
+} from "@/lib/card-collection";
 import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
 import { ELEMENT_THEMES, calculateTodayFortune } from "@/lib/saju-engine";
 import type { ElementKey, SajuReport, TodayFortuneReport } from "@/lib/saju-types";
+
+export type { CardTierKey } from "@/lib/card-collection";
 
 interface ShareCardStudioProps {
   report: SajuReport;
@@ -15,13 +29,16 @@ interface ShareCardStudioProps {
   isSajuCardLocked?: boolean;
   walletCoins?: number;
   coinCost?: number;
+  syncVersion?: number;
+  onCollectionChange?: () => void;
   onUnlockTodayCard?: () => void;
   onUnlockSajuCard?: () => void;
+  onRedrawCard?: (kind: "today" | "saju", cost?: number) => boolean;
+  onOpenChargeModal?: () => void;
 }
 
 type CardKind = "today" | "saju";
 type CardRatio = "9:16" | "4:5";
-export type CardTierKey = "SSR" | "SR" | "S" | "A";
 
 export interface TierCardTheme {
   key: CardTierKey;
@@ -106,6 +123,14 @@ const ELEMENT_CHIP_STYLES: Record<ElementKey, string> = {
   water: "bg-[#f3efff] border-[#cfc1fb] text-[#4c2889]",
 };
 
+function getTodayKstDateKey(): string {
+  const kst = new Date(Date.now() + 9 * 3600000);
+  return `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(
+    2,
+    "0"
+  )}-${String(kst.getUTCDate()).padStart(2, "0")}`;
+}
+
 export function ShareCardStudio({
   report,
   liveToday,
@@ -114,14 +139,20 @@ export function ShareCardStudio({
   isSajuCardLocked = false,
   walletCoins = 0,
   coinCost = 1,
+  syncVersion = 0,
+  onCollectionChange,
   onUnlockTodayCard,
   onUnlockSajuCard,
+  onRedrawCard,
+  onOpenChargeModal,
 }: ShareCardStudioProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [cardKind, setCardKind] = useState<CardKind>("today");
   const [ratio, setRatio] = useState<CardRatio>("9:16");
   const [downloading, setDownloading] = useState<CardRatio | null>(null);
   const [savedToast, setSavedToast] = useState<string | null>(null);
+  const [isRolling, setIsRolling] = useState(false);
+  const [pullBanner, setPullBanner] = useState<string | null>(null);
 
   const effectiveKind: CardKind =
     mode === "today" ? "today" : mode === "saju" ? "saju" : cardKind;
@@ -129,7 +160,6 @@ export function ShareCardStudio({
   const theme = ELEMENT_THEMES[report.dominantElement];
   const nature = buildNatureStory(report);
   const cardTier = resolveCardTier(report.tierBadge);
-  const tierTheme = TIER_CARD_THEMES[cardTier];
 
   const todayData =
     liveToday ??
@@ -141,10 +171,136 @@ export function ShareCardStudio({
       report.weakestElement
     );
   const todayStory = buildTodayCardStory(report, todayData);
-  const todayTierTheme = TIER_CARD_THEMES[todayStory.scoreTier];
+
+  const todayDateKey = getTodayKstDateKey();
+  const todaySlotKey = `today_${todayDateKey}_${report.id}`;
+  const sajuSlotKey = `saju_${report.id}`;
+
+  const defaultTodayVariant = getVariantsByTier(todayStory.scoreTier)[0] ?? CARD_VARIANTS[0];
+  const defaultSajuVariant = getVariantsByTier(cardTier)[0] ?? CARD_VARIANTS[0];
+
+  const [todaySlotState, setTodaySlotState] = useState<CardSlotState>({
+    activeVariantId: defaultTodayVariant.id,
+    collectedIds: [defaultTodayVariant.id],
+    rollCount: 0,
+  });
+  const [sajuSlotState, setSajuSlotState] = useState<CardSlotState>({
+    activeVariantId: defaultSajuVariant.id,
+    collectedIds: [defaultSajuVariant.id],
+    rollCount: 0,
+  });
+  const [totalCollected, setTotalCollected] = useState<number>(1);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      setTodaySlotState(
+        loadCardSlotState(
+          todaySlotKey,
+          todayStory.scoreTier,
+          `${report.id}|${todayStory.score}`
+        )
+      );
+      setSajuSlotState(loadCardSlotState(sajuSlotKey, cardTier, report.id));
+      setTotalCollected(getTotalCollectedVariantCount());
+    });
+  }, [
+    todaySlotKey,
+    sajuSlotKey,
+    todayStory.scoreTier,
+    todayStory.score,
+    cardTier,
+    report.id,
+    syncVersion,
+  ]);
+
+  const activeSlotState =
+    effectiveKind === "today" ? todaySlotState : sajuSlotState;
+  const activeBaseTier: CardTierKey =
+    effectiveKind === "today" ? todayStory.scoreTier : cardTier;
+  const fallbackVariant =
+    effectiveKind === "today" ? defaultTodayVariant : defaultSajuVariant;
+  const activeVariant: CardVariant =
+    getVariantById(activeSlotState.activeVariantId) ?? fallbackVariant;
+
+  const todayVariant =
+    getVariantById(todaySlotState.activeVariantId) ?? defaultTodayVariant;
+  const sajuVariant =
+    getVariantById(sajuSlotState.activeVariantId) ?? defaultSajuVariant;
+
+  const todayTierTheme = TIER_CARD_THEMES[todayVariant.tier];
+  const tierTheme = TIER_CARD_THEMES[sajuVariant.tier];
+
+  const collectedVariants: CardVariant[] = activeSlotState.collectedIds
+    .map((id) => getVariantById(id))
+    .filter((v): v is CardVariant => Boolean(v));
 
   const dayPillar =
     report.pillars.find((p) => p.label === "일주") ?? report.pillars[1];
+
+  const handleSelectCollectedVariant = (variantId: string) => {
+    const slotKey = effectiveKind === "today" ? todaySlotKey : sajuSlotKey;
+    const nextState: CardSlotState = {
+      ...activeSlotState,
+      activeVariantId: variantId,
+    };
+    saveCardSlotState(slotKey, nextState);
+    if (effectiveKind === "today") {
+      setTodaySlotState(nextState);
+    } else {
+      setSajuSlotState(nextState);
+    }
+    onCollectionChange?.();
+  };
+
+  const handleRedraw = () => {
+    if (isRolling) return;
+    if (walletCoins < 1 || !onRedrawCard) {
+      onOpenChargeModal?.();
+      return;
+    }
+
+    const ok = onRedrawCard(effectiveKind, 1);
+    if (!ok) {
+      onOpenChargeModal?.();
+      return;
+    }
+
+    setIsRolling(true);
+    setPullBanner(null);
+
+    const slotKey = effectiveKind === "today" ? todaySlotKey : sajuSlotKey;
+    const prevSlot = activeSlotState;
+    const { variant, isPityBoost } = rollRedrawVariant(
+      prevSlot.activeVariantId,
+      prevSlot.rollCount,
+      activeBaseTier
+    );
+
+    const isNew = !prevSlot.collectedIds.includes(variant.id);
+    const nextCollected = Array.from(
+      new Set([variant.id, ...prevSlot.collectedIds])
+    );
+    const nextState: CardSlotState = {
+      activeVariantId: variant.id,
+      collectedIds: nextCollected,
+      rollCount: prevSlot.rollCount + 1,
+    };
+
+    setTimeout(() => {
+      saveCardSlotState(slotKey, nextState);
+      if (effectiveKind === "today") {
+        setTodaySlotState(nextState);
+      } else {
+        setSajuSlotState(nextState);
+      }
+      setTotalCollected(getTotalCollectedVariantCount());
+      setIsRolling(false);
+      setPullBanner(
+        `${isPityBoost ? "🌟 달빛 피버! " : ""}${isNew ? "NEW! " : ""}[${variant.code}] ${variant.title} (${variant.tier}) 카드를 뽑았어요!`
+      );
+      onCollectionChange?.();
+    }, 850);
+  };
 
   const handleDownload = async (targetRatio: CardRatio) => {
     setRatio(targetRatio);
@@ -159,8 +315,8 @@ export function ShareCardStudio({
 
     const fileName =
       effectiveKind === "today"
-        ? `daltosaju_${report.input.name}_today_${todayStory.score}pt_${targetRatio.replace(":", "x")}.png`
-        : `daltosaju_${report.input.name}_tier_${cardTier.toLowerCase()}_${targetRatio.replace(":", "x")}.png`;
+        ? `daltosaju_${report.input.name}_today_${todayVariant.code.toLowerCase()}_${targetRatio.replace(":", "x")}.png`
+        : `daltosaju_${report.input.name}_${sajuVariant.code.toLowerCase()}_${targetRatio.replace(":", "x")}.png`;
 
     try {
       let dataUrl: string;
@@ -184,8 +340,8 @@ export function ShareCardStudio({
 
       setSavedToast(
         effectiveKind === "today"
-          ? `${targetRatio} 오늘의 행운카드 (${todayStory.score}점)가 고화질 PNG로 저장되었습니다!`
-          : `${targetRatio} ${cardTier} 티어 달토 사주 카드가 고화질 PNG로 저장되었습니다!`
+          ? `${targetRatio} 오늘의 행운카드 [${todayVariant.code}]가 고화질 PNG로 저장되었습니다!`
+          : `${targetRatio} ${sajuVariant.tier} 티어 사주 카드 [${sajuVariant.code}]가 고화질 PNG로 저장되었습니다!`
       );
       setTimeout(() => setSavedToast(null), 3000);
     } catch {
@@ -195,6 +351,11 @@ export function ShareCardStudio({
       setDownloading(null);
     }
   };
+
+  const isCurrentCardUnlocked =
+    effectiveKind === "today" ? !isTodayCardLocked : !isSajuCardLocked;
+  const rollsUntilFever = 5 - (activeSlotState.rollCount % 5);
+  const isNextRollFever = rollsUntilFever === 1;
 
   return (
     <section className="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5 border border-white/90">
@@ -213,7 +374,7 @@ export function ShareCardStudio({
         <h3 className="font-serif text-base sm:text-lg font-black text-slate-900 leading-snug break-keep">
           {effectiveKind === "today"
             ? `${report.input.name}님의 오늘의 행운카드 · ${todayStory.score}점`
-            : `${report.input.name}님의 ${cardTier} 티어 사주 카드 · ${nature.stemShortName}`}
+            : `${report.input.name}님의 ${sajuVariant.tier} 티어 사주 카드 · ${nature.stemShortName}`}
         </h3>
       </div>
 
@@ -222,7 +383,10 @@ export function ShareCardStudio({
         <div className="grid grid-cols-2 gap-1.5 p-1 bg-violet-100/70 rounded-2xl">
           <button
             type="button"
-            onClick={() => setCardKind("today")}
+            onClick={() => {
+              setCardKind("today");
+              setPullBanner(null);
+            }}
             className={`py-2 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 ${
               cardKind === "today"
                 ? "bg-gradient-to-r from-[#5b469c] to-[#d96b8a] text-white shadow-sm"
@@ -234,7 +398,10 @@ export function ShareCardStudio({
           </button>
           <button
             type="button"
-            onClick={() => setCardKind("saju")}
+            onClick={() => {
+              setCardKind("saju");
+              setPullBanner(null);
+            }}
             className={`py-2 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 ${
               cardKind === "saju"
                 ? "bg-gradient-to-r from-[#5b469c] to-[#d96b8a] text-white shadow-sm"
@@ -279,8 +446,8 @@ export function ShareCardStudio({
           <div className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fef3c7] via-[#fff5eb] to-[#f3e8ff] text-[#2b2242] shadow-lg">
             <div className="relative h-56 overflow-hidden">
               <img
-                src={todayTierTheme.image}
-                alt={`오늘의 행운카드 ${todayStory.scoreTier} 티어`}
+                src={todayVariant.image}
+                alt={`오늘의 행운카드 ${todayVariant.tier} 티어`}
                 className="w-full h-full object-cover object-[50%_22%] blur-[2.5px] opacity-90"
               />
               <div className="absolute inset-0 bg-gradient-to-b from-amber-950/25 via-violet-950/35 to-[#fff8fc]/90 flex flex-col items-center justify-center p-4 text-center">
@@ -295,7 +462,7 @@ export function ShareCardStudio({
             </div>
             <div className="p-3.5 bg-white/92 backdrop-blur-sm border-t border-white text-center space-y-2.5">
               <p className="text-xs text-slate-600 font-semibold break-keep">
-                ✨ 9:16 스토리 · 4:5 피드 고화질 오늘의 행운카드 PNG 소장
+                ✨ 티어별 16종 랜덤 일러스트 · 열람 후 당근 1개로 다시 뽑기 가능
               </p>
               <button
                 type="button"
@@ -317,14 +484,14 @@ export function ShareCardStudio({
                 ratio === "9:16" ? "w-[324px] h-[576px]" : "w-[340px] h-[425px]"
               } rounded-[28px] bg-gradient-to-br ${todayTierTheme.bg} text-[#2b2242] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
             >
-              {/* 상단 풀블리드 행운지수 점수별 달토 일러스트 — 귀·왕관·당근 비율 밸런스 최적화 */}
+              {/* 상단 풀블리드 달토 일러스트 */}
               <div className="relative flex-1 min-h-0 overflow-hidden">
                 <img
-                  src={todayTierTheme.image}
-                  alt={`오늘의 행운지수 ${todayStory.score}점 달토 카드`}
+                  src={todayVariant.image}
+                  alt={`오늘의 행운지수 ${todayStory.score}점 ${todayVariant.title}`}
                   className="w-full h-full object-cover object-[50%_20%]"
                 />
-                {/* 상단 배지: 오늘 날짜·오행 + 오늘의 행운지수 점수 */}
+                {/* 상단 배지: 오늘 날짜·오행 + 티어·에디션 */}
                 <div className="absolute inset-x-0 top-0 px-3 pt-3 flex items-center justify-between gap-2 pointer-events-none">
                   <span className="inline-flex items-center gap-1 bg-white/90 backdrop-blur-sm border border-white rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-[#4b3880] shadow-xs whitespace-nowrap">
                     {todayStory.todayElementEmoji} {todayStory.todayDateShort} · {todayStory.todayElementNameKo}의 날
@@ -332,7 +499,7 @@ export function ShareCardStudio({
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap shadow-xs ${todayTierTheme.accentPill}`}
                   >
-                    🍀 {todayStory.score}점 · {todayStory.scoreTier}
+                    🍀 {todayStory.score}점 · {todayVariant.tier}
                   </span>
                 </div>
                 <div
@@ -349,7 +516,7 @@ export function ShareCardStudio({
                     {report.input.name} · {nature.stemEmoji} {todayStory.myShortName}
                   </span>
                   <span className="text-[9.5px] font-extrabold text-slate-600 whitespace-nowrap">
-                    {todayStory.todayGanZhiLabel} · {todayStory.scoreGradeLabel}
+                    {todayVariant.code} · {todayVariant.title}
                   </span>
                 </div>
 
@@ -418,6 +585,18 @@ export function ShareCardStudio({
                   </span>
                 </div>
               </div>
+
+              {isRolling && (
+                <div className="absolute inset-0 z-20 bg-[#1b1334]/75 backdrop-blur-sm flex flex-col items-center justify-center gap-2 text-white px-5 text-center">
+                  <Sparkles className="w-8 h-8 text-amber-300 animate-spin" />
+                  <p className="font-serif text-base font-black">
+                    달토가 새 티어 카드를 소환 중... ✨
+                  </p>
+                  <p className="text-[11px] text-violet-200">
+                    SSR · SR 희귀 달토 에디션이 나올지도 몰라요!
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
@@ -425,7 +604,7 @@ export function ShareCardStudio({
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
-              disabled={downloading !== null}
+              disabled={downloading !== null || isRolling}
               onClick={() => handleDownload("9:16")}
               className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#5c489b] to-[#c96a8b] hover:brightness-105 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60"
             >
@@ -434,7 +613,7 @@ export function ShareCardStudio({
             </button>
             <button
               type="button"
-              disabled={downloading !== null}
+              disabled={downloading !== null || isRolling}
               onClick={() => handleDownload("4:5")}
               className="py-3 px-3 rounded-2xl bg-white hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition disabled:opacity-60"
             >
@@ -448,14 +627,14 @@ export function ShareCardStudio({
         <div className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fce7f3] via-[#fff2ea] to-[#f4ecff] text-[#2b2242] shadow-lg">
           <div className="relative h-56 overflow-hidden">
             <img
-              src={tierTheme.image}
-              alt={`${cardTier} 티어 달토 사주 카드`}
+              src={sajuVariant.image}
+              alt={`${sajuVariant.tier} 티어 달토 사주 카드`}
               className="w-full h-full object-cover object-[50%_22%] blur-[2.5px] opacity-90"
             />
             <div className="absolute inset-0 bg-gradient-to-b from-violet-950/25 via-violet-950/35 to-[#fff8fc]/90 flex flex-col items-center justify-center p-4 text-center">
               <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-[10.5px] font-extrabold text-violet-700 mb-1.5 shadow">
                 <Lock className="w-3 h-3" />
-                {cardTier} 티어 달토 사주 카드 잠금됨
+                {sajuVariant.tier} 티어 달토 사주 카드 잠금됨
               </span>
               <p className="font-serif text-sm font-black text-white drop-shadow">
                 {report.input.name}님 · {report.tierBadge}
@@ -464,12 +643,12 @@ export function ShareCardStudio({
           </div>
           <div className="p-3.5 bg-white/90 backdrop-blur-sm border-t border-white text-center space-y-2.5">
             <p className="text-xs text-slate-600 font-semibold break-keep">
-              💰 재물·돈 · 🩺 건강·체질 · 💘 연애·귀인 · 🍀 개운 &amp; 오행 지수 포함 ({ratio} PNG 저장)
+              ✨ 티어별 16종 랜덤 일러스트 · 열람 후 당근 1개로 다시 뽑기 가능 ({ratio} PNG)
             </p>
             <button
               type="button"
               onClick={onUnlockSajuCard}
-              className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-orange-500 via-rose-500 to-violet-500 text-white text-xs font-extrabold hover:brightness-105 transition shadow"
+              className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white text-xs font-extrabold hover:brightness-105 transition shadow"
             >
               {walletCoins >= coinCost
                 ? `🥕 당근 ${coinCost}개로 바로 열기 (보유 ${walletCoins}개)`
@@ -486,22 +665,24 @@ export function ShareCardStudio({
                 ratio === "9:16" ? "w-[324px] h-[576px]" : "w-[340px] h-[425px]"
               } rounded-[28px] bg-gradient-to-br ${tierTheme.bg} text-[#2b2242] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
             >
-              {/* 1) 상단 풀블리드 티어 전용 달토 사진 — 귀·왕관·당근 비율 밸런스 최적화 */}
+              {/* 1) 상단 풀블리드 티어 전용 달토 일러스트 */}
               <div className="relative flex-1 min-h-0 overflow-hidden">
                 <img
-                  src={tierTheme.image}
-                  alt={`${cardTier} 티어 달토 카드`}
+                  src={sajuVariant.image}
+                  alt={`${sajuVariant.tier} 티어 ${sajuVariant.title}`}
                   className="w-full h-full object-cover object-[50%_20%]"
                 />
                 {/* 상단 가장자리 작은 배지 2개 */}
                 <div className="absolute inset-x-0 top-0 px-3 pt-3 flex items-center justify-between gap-2 pointer-events-none">
                   <span className="inline-flex items-center gap-1 bg-white/88 backdrop-blur-sm border border-white rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-[#4b3880] shadow-xs whitespace-nowrap">
-                    {nature.stemEmoji} {nature.stemShortName}
+                    {nature.stemEmoji} {nature.stemShortName} · {sajuVariant.code}
                   </span>
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[9.5px] font-extrabold whitespace-nowrap shadow-xs ${tierTheme.accentPill}`}
                   >
-                    {report.tierBadge}
+                    {sajuVariant.tier === cardTier
+                      ? report.tierBadge
+                      : `TIER: ${sajuVariant.tier} · ${sajuVariant.title}`}
                   </span>
                 </div>
                 {/* 하단 패널과 자연스럽게 이어지는 파스텔 페이드 */}
@@ -522,7 +703,7 @@ export function ShareCardStudio({
                     {report.input.name} · {dayPillar.hangul}({dayPillar.hanja})일주
                   </span>
                   <span className="text-[9px] font-bold text-slate-600 whitespace-nowrap">
-                    {nature.dominantSummary}
+                    {sajuVariant.title}
                   </span>
                 </div>
 
@@ -550,7 +731,7 @@ export function ShareCardStudio({
                   </p>
                 </div>
 
-                {/* 4대 인간 욕구 그리드: 💰 재물·돈 / 🩺 건강·체질 / 💘 연애·귀인 / 🍀 개운 처방 */}
+                {/* 4대 인간 욕구 그리드 */}
                 <div className="grid grid-cols-2 gap-1 text-left">
                   <div
                     className={`rounded-xl px-2 bg-[#fff9eb] border border-amber-200/75 ${
@@ -648,6 +829,18 @@ export function ShareCardStudio({
                   </span>
                 </div>
               </div>
+
+              {isRolling && (
+                <div className="absolute inset-0 z-20 bg-[#1b1334]/75 backdrop-blur-sm flex flex-col items-center justify-center gap-2 text-white px-5 text-center">
+                  <Sparkles className="w-8 h-8 text-amber-300 animate-spin" />
+                  <p className="font-serif text-base font-black">
+                    달토가 새 티어 카드를 소환 중... ✨
+                  </p>
+                  <p className="text-[11px] text-violet-200">
+                    SSR · SR 희귀 달토 에디션이 나올지도 몰라요!
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
@@ -655,7 +848,7 @@ export function ShareCardStudio({
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
-              disabled={downloading !== null}
+              disabled={downloading !== null || isRolling}
               onClick={() => handleDownload("9:16")}
               className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#5c489b] to-[#c96a8b] hover:brightness-105 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60"
             >
@@ -664,7 +857,7 @@ export function ShareCardStudio({
             </button>
             <button
               type="button"
-              disabled={downloading !== null}
+              disabled={downloading !== null || isRolling}
               onClick={() => handleDownload("4:5")}
               className="py-3 px-3 rounded-2xl bg-white hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition disabled:opacity-60"
             >
@@ -673,6 +866,103 @@ export function ShareCardStudio({
             </button>
           </div>
         </>
+      )}
+
+      {/* 달토 카드 다시 뽑기 & 수집 도감 패널 (열람 완료 상태일 때 표시) */}
+      {isCurrentCardUnlocked && (
+        <div className="rounded-2xl bg-gradient-to-b from-[#fff8f0] via-[#fdf4fc] to-[#f8f3ff] border border-violet-200/80 p-3.5 space-y-2.5 text-left">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5">
+              <Dices className="w-4 h-4 text-[#5c489b] shrink-0" />
+              <span className="text-xs font-black text-[#2b2242]">
+                달토 카드 다시 뽑기
+              </span>
+              <span className="rounded-full bg-violet-100 text-violet-800 px-2 py-0.5 text-[10px] font-extrabold">
+                도감 {totalCollected}/16종
+              </span>
+            </div>
+            <span
+              className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                isNextRollFever
+                  ? "bg-amber-100 text-amber-800 border border-amber-300"
+                  : "bg-white/90 text-slate-500 border border-violet-100"
+              }`}
+            >
+              {isNextRollFever
+                ? "🌟 다음 뽑기 SR 이상 확정!"
+                : `달빛 피버까지 ${rollsUntilFever}회`}
+            </span>
+          </div>
+
+          {pullBanner && (
+            <p className="rounded-xl bg-gradient-to-r from-[#2a1d4f] to-[#5c489b] text-amber-200 px-3 py-2 text-[11px] font-extrabold leading-snug break-keep shadow-xs">
+              🎉 {pullBanner}
+            </p>
+          )}
+
+          <button
+            type="button"
+            disabled={isRolling}
+            onClick={handleRedraw}
+            className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-xs font-black shadow-md transition disabled:opacity-60 flex items-center justify-center gap-1.5"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+            {isRolling
+              ? "새 카드 소환 중..."
+              : walletCoins >= 1
+              ? `🥕 당근 1개로 새 카드 다시 뽑기 (보유 ${walletCoins}개)`
+              : "🥕 당근 충전하고 새 카드 다시 뽑기"}
+          </button>
+
+          <p className="text-[10px] text-slate-500 text-center break-keep">
+            등장 확률 · 👑 SSR 10% · 💎 SR 20% · 🎀 S 35% · 🌙 A 35% (수집한 카드는 사라지지 않아요!)
+          </p>
+
+          {/* 수집한 카드 썸네일 스트립 */}
+          {collectedVariants.length > 0 && (
+            <div className="space-y-1.5 pt-0.5">
+              <div className="flex items-center justify-between text-[10.5px] font-bold text-slate-600">
+                <span>
+                  수집한 카드 ({collectedVariants.length}종) · 눌러서 PNG 저장 교체
+                </span>
+                <span className="text-violet-700 font-extrabold">
+                  현재: {activeVariant.code}
+                </span>
+              </div>
+              <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                {collectedVariants.map((v) => {
+                  const isActive = v.id === activeVariant.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => handleSelectCollectedVariant(v.id)}
+                      className={`shrink-0 w-[68px] rounded-xl overflow-hidden border-2 bg-white text-left transition ${
+                        isActive
+                          ? "border-[#5c489b] ring-2 ring-violet-200 shadow-xs"
+                          : "border-white/90 hover:border-violet-300 opacity-85 hover:opacity-100"
+                      }`}
+                    >
+                      <div className="relative h-14 w-full overflow-hidden">
+                        <img
+                          src={v.image}
+                          alt={v.title}
+                          className="w-full h-full object-cover object-[50%_20%]"
+                        />
+                        <span className="absolute top-1 left-1 rounded-full bg-slate-900/75 text-amber-200 px-1.5 py-0 text-[8.5px] font-black leading-tight">
+                          {v.tier}
+                        </span>
+                      </div>
+                      <p className="px-1 py-1 text-[9px] font-bold text-slate-700 truncate">
+                        {v.title}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
       {savedToast && (

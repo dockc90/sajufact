@@ -27,7 +27,7 @@ import type {
 
 export interface PaymentHistoryRecord {
   id: string;
-  kind: "charge" | "exchange" | "gift" | "coupon";
+  kind: "charge" | "exchange" | "gift" | "coupon" | "redraw";
   title: string;
   amountText: string;
   detail: string;
@@ -113,6 +113,10 @@ const HISTORY_BADGE_MAP: Record<
   coupon: {
     label: "쿠폰",
     cls: "bg-violet-50 text-violet-700 border-violet-200",
+  },
+  redraw: {
+    label: "카드 뽑기",
+    cls: "bg-amber-50 text-amber-800 border-amber-200",
   },
 };
 
