@@ -1448,8 +1448,12 @@ export function buildCompatibilityReport(
 export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuReport {
   const cleanName = input.name.trim() || "익명";
   const calc = calculatePillars(input);
+  const partnerSeedPart =
+    input.menu === "compatibility" || input.partnerBirthDate
+      ? `|${(input.partnerName || "").trim()}|${input.partnerBirthDate || ""}`
+      : "";
   const seed = hashSeed(
-    `${cleanName}|${input.birthDate}|${input.birthHour}|${input.calendarType}|${input.worry}|${input.menu}|${calc.dayMasterHanja}${calc.dayBranchHanja}`
+    `${cleanName}|${input.birthDate}|${input.birthHour}|${input.calendarType}|${input.worry}|${input.menu}|${calc.dayMasterHanja}${calc.dayBranchHanja}${partnerSeedPart}`
   );
 
   const domTheme = ELEMENT_THEMES[calc.dominantElement];

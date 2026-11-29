@@ -119,7 +119,11 @@ export function ArchiveModal({
   };
 
   const isTodayCardPaid = (item: SavedReportRecord): boolean =>
-    unlockedReportIds.includes(`today_card_${item.report.id}`);
+    unlockedReportIds.some(
+      (k) =>
+        k === `today_card_${item.report.id}` ||
+        (k.startsWith("today_card_") && k.endsWith(`_${item.report.id}`))
+    );
 
   const isAnyPaid = (item: SavedReportRecord): boolean =>
     isFullPaid(item) || isTodayCardPaid(item);

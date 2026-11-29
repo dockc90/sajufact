@@ -748,7 +748,9 @@ export default function HomePage() {
       walletRef.current.unlockedReportIds.includes(computedReport.id);
     // 무료 진입(today)은 항상 부분무료(paidPlan = null)로 시작해 유료 영역이 노출되지 않도록 강제
     const restoredPlan: PaymentPlan | null =
-      isPaidMenu && isUnlockedInWallet ? "allinone" : null;
+      !options?.previewOnly && isPaidMenu && isUnlockedInWallet
+        ? "allinone"
+        : null;
 
     upsertLocalArchive(
       computedReport,
@@ -1214,12 +1216,16 @@ export default function HomePage() {
           initialPaidPlan={paidPlan}
           initialTodayCardUnlocked={Boolean(
             report.input.menu === "today"
-              ? wallet.unlockedReportIds.includes(
-                  `today_card_${getTodayKstDateKey()}_${report.id}`
+              ? wallet.unlockedReportIds.some(
+                  (k) =>
+                    k === `today_card_${getTodayKstDateKey()}_${report.id}` ||
+                    k === `today_card_${report.id}`
                 )
               : paidPlan ||
-                  wallet.unlockedReportIds.includes(
-                    `today_card_${getTodayKstDateKey()}_${report.id}`
+                  wallet.unlockedReportIds.some(
+                    (k) =>
+                      k === `today_card_${getTodayKstDateKey()}_${report.id}` ||
+                      k === `today_card_${report.id}`
                   )
           )}
           initialTab={resultInitialTab}
@@ -2428,8 +2434,10 @@ export default function HomePage() {
               : wallet.unlockedReportIds.includes(selectedReport.id);
           const isTodayCardOnly =
             !isFullUnlocked &&
-            wallet.unlockedReportIds.includes(
-              `today_card_${getTodayKstDateKey()}_${selectedReport.id}`
+            wallet.unlockedReportIds.some(
+              (k) =>
+                k === `today_card_${selectedReport.id}` ||
+                (k.startsWith("today_card_") && k.endsWith(`_${selectedReport.id}`))
             );
           setReport(selectedReport);
           setPaidPlan(isFullUnlocked ? "allinone" : null);
@@ -2438,6 +2446,26 @@ export default function HomePage() {
           setPhase("result");
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
+      />
+
+      <SajuChatDrawer
+        open={chatOpen}
+        walletId={wallet.walletId}
+        profile={{
+          name: activeProfile?.name || wallet.profile.name || "회원",
+          gender: activeProfile?.gender || wallet.profile.gender,
+          birthDate: activeProfile?.birthDate || wallet.profile.birthDate,
+          calendarType: activeProfile?.calendarType || wallet.profile.calendarType,
+          birthHour: activeProfile?.birthHour || wallet.profile.birthHour,
+        }}
+        coins={wallet.coins}
+        freeChatTickets={wallet.freeChatTickets}
+        followUpCredits={wallet.chatFollowUpCredits ?? 0}
+        initialContext={chatContext}
+        onClose={() => setChatOpen(false)}
+        onConsumeForChat={handleConsumeForChat}
+        onRefundForChat={handleRefundForChat}
+        onOpenChargeModal={() => setChargeOpen(true)}
       />
 
       <WalletChargeModal
@@ -2469,26 +2497,6 @@ export default function HomePage() {
           });
           setChargeOpen(false);
         }}
-      />
-
-      <SajuChatDrawer
-        open={chatOpen}
-        walletId={wallet.walletId}
-        profile={{
-          name: activeProfile?.name || wallet.profile.name || "회원",
-          gender: activeProfile?.gender || wallet.profile.gender,
-          birthDate: activeProfile?.birthDate || wallet.profile.birthDate,
-          calendarType: activeProfile?.calendarType || wallet.profile.calendarType,
-          birthHour: activeProfile?.birthHour || wallet.profile.birthHour,
-        }}
-        coins={wallet.coins}
-        freeChatTickets={wallet.freeChatTickets}
-        followUpCredits={wallet.chatFollowUpCredits ?? 0}
-        initialContext={chatContext}
-        onClose={() => setChatOpen(false)}
-        onConsumeForChat={handleConsumeForChat}
-        onRefundForChat={handleRefundForChat}
-        onOpenChargeModal={() => setChargeOpen(true)}
       />
 
       {policyModal && (

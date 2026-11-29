@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, X, ArrowRight, RotateCcw } from "lucide-react";
 import { TAROT_DECK, ELEMENT_THEMES } from "@/lib/saju-engine";
@@ -17,6 +17,14 @@ export function TarotModal({ open, onClose, onConvertToSaju }: TarotModalProps) 
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [drawnCard, setDrawnCard] = useState<TarotCardData | null>(null);
   const [deckSeed, setDeckSeed] = useState(0);
+
+  useEffect(() => {
+    if (open) return;
+    queueMicrotask(() => {
+      setSelectedIndex(null);
+      setDrawnCard(null);
+    });
+  }, [open]);
 
   if (!open) return null;
 
@@ -158,12 +166,11 @@ export function TarotModal({ open, onClose, onConvertToSaju }: TarotModalProps) 
                 <button
                   type="button"
                   onClick={() => {
-                    onClose();
                     onConvertToSaju();
                   }}
                   className="flex-1 py-3 px-4 rounded-2xl bg-slate-900 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 hover:bg-slate-800 shadow-lg break-keep"
                 >
-                  2027 내 사주 원국까지 스캔
+                  2027 내 사주 원국 스캔 (20% 무료)
                   <ArrowRight className="w-4 h-4 shrink-0" />
                 </button>
               </div>

@@ -354,7 +354,18 @@ export function ResultView({
   const activeMonthObj =
     report.monthlyFlow.find((m) => m.month === selectedMonth) ??
     report.monthlyFlow[3];
-  const shortSummaryFact = toShortCardFact(report.oneLineFact, 56);
+  const rawShortFact = toShortCardFact(report.oneLineFact, 56);
+  const shortSummaryFact =
+    !paidPlan && report.input.menu === "compatibility"
+      ? rawShortFact.replace(/\d+점/g, "??점")
+      : rawShortFact;
+  const dayPillarLabel = `${report.dayMasterHangul}${report.dayBranchHangul ?? ""}(${report.dayMasterHanja}${report.dayBranchHanja ?? ""})`;
+  const safeSubHook =
+    !paidPlan && report.input.menu !== "today"
+      ? report.subHook.split(dayPillarLabel).join(nature.stemShortName)
+      : report.subHook;
+  const primarySubTab = getInitialSubTab();
+  const isPrimarySubTab = deepSubTab === primarySubTab;
   const previewSnippet =
     report.input.menu === "daeun" && report.daeunReport
       ? report.daeunReport.headline
@@ -420,11 +431,15 @@ export function ResultView({
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold whitespace-nowrap ${theme.badgeBg}`}
                   >
-                    {report.tierBadge}
+                    ✨ 소장 중 · {report.tierBadge}
                   </span>
-                ) : (
+                ) : report.input.menu === "today" ? (
                   <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold whitespace-nowrap">
                     ☀️ 무료 일진 리딩
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[11px] font-extrabold whitespace-nowrap">
+                    ✨ 앞부분 20% 무료 미리보기
                   </span>
                 )}
               </div>
@@ -466,7 +481,7 @@ export function ResultView({
                   “{shortSummaryFact}”
                 </h1>
                 <p className="text-xs text-slate-600 leading-relaxed break-keep">
-                  {report.subHook}
+                  {safeSubHook}
                 </p>
               </div>
             </div>
@@ -627,6 +642,7 @@ export function ResultView({
                           : "bg-white/80 text-slate-700 border-violet-100 hover:bg-white"
                       }`}
                     >
+                      {!paidPlan && sub.id !== primarySubTab ? "🔒 " : ""}
                       {sub.label}
                     </button>
                   ))}
@@ -636,11 +652,14 @@ export function ResultView({
                 <div
                   className={
                     !paidPlan
-                      ? "relative rounded-3xl overflow-hidden max-h-[540px]"
+                      ? `relative rounded-3xl overflow-hidden ${
+                          isPrimarySubTab ? "max-h-[460px]" : "max-h-[380px]"
+                        }`
                       : "space-y-3"
                   }
                 >
                   <div
+                    aria-hidden={!paidPlan ? true : undefined}
                     className={
                       !paidPlan ? "space-y-3 select-none pointer-events-none" : "space-y-3"
                     }
@@ -800,7 +819,9 @@ export function ResultView({
                           🎓 {report.input.name}님 시험·합격운 정밀 스캔
                         </h3>
                         <span className="rounded-full bg-sky-100 text-sky-800 border border-sky-200 px-2.5 py-0.5 text-[11px] font-black">
-                          합격 지수 {report.examReport.passScore}점 · {report.examReport.passGradeLabel}
+                          {paidPlan
+                            ? `합격 지수 ${report.examReport.passScore}점 · ${report.examReport.passGradeLabel}`
+                            : "🔒 합격 지수 ??점"}
                         </span>
                       </div>
 
@@ -1028,7 +1049,7 @@ export function ResultView({
                           {report.input.name} × {report.compatibility.partnerName} 정밀 궁합
                         </h3>
                         <span className="text-xl font-black text-rose-600">
-                          {report.compatibility.score}점
+                          {paidPlan ? `${report.compatibility.score}점` : "🔒 ??점"}
                         </span>
                       </div>
                       <p className="text-xs font-bold text-slate-900 bg-rose-50/80 p-3 rounded-xl leading-relaxed">
@@ -1443,7 +1464,13 @@ export function ResultView({
                   )}
                 </div>
                 {!paidPlan && (
-                  <div className="absolute inset-x-0 top-[148px] bottom-0 z-10 flex flex-col justify-end p-4 sm:p-5 bg-gradient-to-b from-white/5 via-white/75 to-[#fdfaff]/95 backdrop-blur-[7px]">
+                  <div
+                    className={`absolute inset-x-0 bottom-0 z-10 flex flex-col justify-end p-4 sm:p-5 bg-gradient-to-b ${
+                      isPrimarySubTab
+                        ? "top-[112px] from-white/5 via-white/75 to-[#fdfaff]/95 backdrop-blur-[7px]"
+                        : "top-[44px] from-white/40 via-white/85 to-[#fdfaff]/95 backdrop-blur-[9px]"
+                    }`}
+                  >
                     <div className="rounded-2xl bg-white/95 border border-violet-200/90 p-4 shadow-xl text-center space-y-2.5 max-w-md mx-auto w-full">
                       <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10px] font-extrabold">
                         <Lock className="w-3 h-3" />
@@ -1910,7 +1937,7 @@ export function ResultView({
                     <button
                       type="button"
                       onClick={handleUnlockByCoins}
-                      className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-500 via-rose-500 to-violet-500 hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
+                      className="w-full py-3 rounded-xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
                     >
                       {walletCoins >= coinCost
                         ? `🥕 당근 ${coinCost}개로 나머지 80% 전체 열기`

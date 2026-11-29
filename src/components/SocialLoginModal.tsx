@@ -87,7 +87,7 @@ export function SocialLoginModal({
         </div>
 
         <p className="text-[10.5px] text-slate-400 text-center">
-          로그인 즉시 오늘 일진 20% 무료 · 매일 무료 수다권 1장 &amp; 결과 영구 보관함을 이용할 수 있어요.
+          로그인 즉시 오늘 일진 무료 · 매일 무료 수다권 1장 &amp; 결과 영구 보관함을 이용할 수 있어요.
         </p>
       </motion.div>
     </div>
