@@ -655,25 +655,25 @@ export function ShareCardStudio({
             </div>
           </div>
 
-          {/* PNG 저장 버튼 */}
+          {/* 사진 저장 버튼 */}
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
               disabled={downloading !== null || isRolling}
               onClick={() => void handleDownload("9:16")}
-              className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#5c489b] to-[#c96a8b] hover:brightness-105 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60"
+              className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#5c489b] to-[#c96a8b] hover:brightness-105 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60 whitespace-nowrap"
             >
-              <Download className="w-3.5 h-3.5" />
-              {downloading === "9:16" ? "생성 중..." : "9:16 스토리 PNG 저장"}
+              <Download className="w-3.5 h-3.5 shrink-0" />
+              {downloading === "9:16" ? "생성 중..." : "9:16 사진 저장"}
             </button>
             <button
               type="button"
               disabled={downloading !== null || isRolling}
               onClick={() => void handleDownload("4:5")}
-              className="py-3 px-3 rounded-2xl bg-white hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition disabled:opacity-60"
+              className="py-3 px-3 rounded-2xl bg-white hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition disabled:opacity-60 whitespace-nowrap"
             >
-              <Download className="w-3.5 h-3.5" />
-              {downloading === "4:5" ? "생성 중..." : "4:5 피드 PNG 저장"}
+              <Download className="w-3.5 h-3.5 shrink-0" />
+              {downloading === "4:5" ? "생성 중..." : "4:5 사진 저장"}
             </button>
           </div>
         </>
@@ -788,25 +788,25 @@ export function ShareCardStudio({
             </div>
           </div>
 
-          {/* PNG 저장 버튼 */}
+          {/* 사진 저장 버튼 */}
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
               disabled={downloading !== null || isRolling}
               onClick={() => void handleDownload("9:16")}
-              className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#5c489b] to-[#c96a8b] hover:brightness-105 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60"
+              className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#5c489b] to-[#c96a8b] hover:brightness-105 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60 whitespace-nowrap"
             >
-              <Download className="w-3.5 h-3.5" />
-              {downloading === "9:16" ? "생성 중..." : "9:16 스토리 PNG 저장"}
+              <Download className="w-3.5 h-3.5 shrink-0" />
+              {downloading === "9:16" ? "생성 중..." : "9:16 사진 저장"}
             </button>
             <button
               type="button"
               disabled={downloading !== null || isRolling}
               onClick={() => void handleDownload("4:5")}
-              className="py-3 px-3 rounded-2xl bg-white hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition disabled:opacity-60"
+              className="py-3 px-3 rounded-2xl bg-white hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition disabled:opacity-60 whitespace-nowrap"
             >
-              <Download className="w-3.5 h-3.5" />
-              {downloading === "4:5" ? "생성 중..." : "4:5 피드 PNG 저장"}
+              <Download className="w-3.5 h-3.5 shrink-0" />
+              {downloading === "4:5" ? "생성 중..." : "4:5 사진 저장"}
             </button>
           </div>
         </>
