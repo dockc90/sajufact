@@ -953,8 +953,8 @@ export function SupportCenterModal({
                   환불 요청 제출하기
                 </button>
 
-                <p className="text-[11px] text-slate-400 text-center">
-                  고객센터: dawn-corp@naver.com · 070-4519-8604
+                <p className="text-[11px] text-slate-400 text-center break-keep">
+                  환불 요청은 접수 후 영업일 기준 순차 처리되며, 진행 현황은 &lsquo;내 문의 내역&rsquo;에서 확인하실 수 있어요.
                 </p>
               </div>
             </div>

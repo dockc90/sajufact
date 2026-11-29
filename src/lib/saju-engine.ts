@@ -182,24 +182,28 @@ export const BENCHMARK_REVIEWS = [
   },
 ];
 
-// 매일 자정(00:00 KST, 새로운 일진이 시작되는 자시) 기준 리셋 사이클 키 반환
+// 매일 밤 11시(23:00 KST, 새로운 일진의 자시 시작) 기준 리셋 사이클 키 반환
 export function getKst23ResetCycleKey(now = new Date()): string {
-  const kstMs = now.getTime() + 9 * 60 * 60 * 1000;
-  const kst = new Date(kstMs);
-  const y = kst.getUTCFullYear();
-  const m = String(kst.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(kst.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${d}-00h`;
+  // +9h(KST) + 1h 시프트: 23:00 KST가 되는 순간 다음 날 00:00으로 넘어가 새 사이클 키 생성
+  const shiftedMs = now.getTime() + 10 * 60 * 60 * 1000;
+  const shifted = new Date(shiftedMs);
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(shifted.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}-23h`;
 }
 
 export function getNext23KstCountdown(now = new Date()): string {
   const kstNowMs = now.getTime() + 9 * 60 * 60 * 1000;
   const next = new Date(kstNowMs);
-  next.setUTCHours(24, 0, 0, 0);
-  const diffMin = Math.max(1, Math.floor((next.getTime() - kstNowMs) / 60000));
+  next.setUTCHours(23, 0, 0, 0);
+  if (next.getTime() <= kstNowMs) {
+    next.setUTCDate(next.getUTCDate() + 1);
+  }
+  const diffMin = Math.max(1, Math.ceil((next.getTime() - kstNowMs) / 60000));
   const h = Math.floor(diffMin / 60);
   const m = diffMin % 60;
-  return `${h}시간 ${m}분 후 자정 충전`;
+  return h > 0 ? `${h}시간 ${m}분 후 밤 11시 충전` : `${m}분 후 밤 11시 충전`;
 }
 
 export const BIRTH_HOUR_OPTIONS: Array<{ value: string; label: string }> = [

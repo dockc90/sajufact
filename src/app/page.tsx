@@ -184,7 +184,7 @@ const HOME_FAQ_ITEMS = [
   },
   {
     q: "환불 규정은 어떻게 되나요?",
-    a: "사용하지 않은 미사용 당근 패키지는 결제일로부터 7일 이내 고객센터(dawn-corp@naver.com / 070-4519-8604) 또는 우측 상단 문의하기(?)로 요청 시 전액 환불 가능합니다. 이미 당근을 사용해 열람한 디지털 사주 리포트는 콘텐츠 특성상 환불이 제한됩니다.",
+    a: "사용하지 않은 미사용 당근 패키지는 결제일로부터 7일 이내 우측 상단 문의하기(?)의 '환불 요청' 메뉴로 접수해 주시면 전액 환불 가능합니다. 이미 당근을 사용해 열람한 디지털 사주 리포트는 콘텐츠 특성상 환불이 제한됩니다.",
   },
   {
     q: "사주를 보면 미래를 알 수 있나요?",
@@ -457,11 +457,30 @@ export default function HomePage() {
   };
 
   useEffect(() => {
-    setCountdownLabel(getNext23KstCountdown());
-    const timer = setInterval(() => {
+    const syncCountdownAndRecharge = () => {
       setCountdownLabel(getNext23KstCountdown());
-    }, 60000);
-    return () => clearInterval(timer);
+      const cycleKey = getKst23ResetCycleKey();
+      const cur = walletRef.current;
+      if (cur.lastFreeResetKey && cur.lastFreeResetKey !== cycleKey) {
+        updateWallet((prev) => ({
+          ...prev,
+          freeChatTickets: Math.max(1, prev.freeChatTickets ?? 0),
+          lastFreeResetKey: cycleKey,
+        }));
+      }
+    };
+    syncCountdownAndRecharge();
+    const timer = setInterval(syncCountdownAndRecharge, 30000);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        syncCountdownAndRecharge();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, []);
 
   useEffect(() => {
@@ -486,6 +505,11 @@ export default function HomePage() {
             };
             walletRef.current = loadedWallet;
             setWallet(loadedWallet);
+            if (needsReset) {
+              try {
+                localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify(loadedWallet));
+              } catch {}
+            }
           }
         } else {
           updateWallet((prev) => ({
@@ -1819,7 +1843,7 @@ export default function HomePage() {
                   💬 달토 1:1 상담실
                 </p>
                 <p className="text-[11px] text-white/85 leading-snug break-keep">
-                  수다권 다 쓰면 🥕 당근 1개 = 수다 9회
+                  매일 밤 11시 무료 수다권 1장(수다 3회) 충전 · 🥕 1 = 수다 9회
                 </p>
               </div>
               <MessageCircleHeart className="w-6 h-6 text-amber-200 shrink-0" />
