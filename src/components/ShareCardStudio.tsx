@@ -12,6 +12,8 @@ import {
   X,
 } from "lucide-react";
 import { renderDaltoCardPng } from "@/lib/card-canvas-renderer";
+import { OhaengSajuCard } from "@/components/OhaengSajuCard";
+import { resolveElementVisuals } from "@/lib/elementVisuals";
 import {
   CARD_VARIANTS,
   getTotalCollectedVariantCount,
@@ -202,6 +204,18 @@ export function ShareCardStudio({
       report.weakestElement
     );
   const todayStory = buildTodayCardStory(report, todayData);
+  const todayVisuals = resolveElementVisuals({
+    dayMasterHanja: report.dayMasterHanja,
+    elements: report.elements,
+    todayGanZhiHanja: todayData.todayGanZhiHanja,
+    kind: "today",
+  });
+  const sajuVisuals = resolveElementVisuals({
+    dayMasterHanja: report.dayMasterHanja,
+    elements: report.elements,
+    todayGanZhiHanja: todayData.todayGanZhiHanja,
+    kind: "saju",
+  });
 
   const todayDateKey = getTodayKstDateKey();
   const todaySlotKey = `today_${todayDateKey}_${report.id}`;
@@ -554,32 +568,32 @@ export function ShareCardStudio({
                 ratio === "9:16" ? "max-w-[324px]" : "max-w-[340px]"
               } rounded-[28px] bg-gradient-to-br ${todayTierTheme.bg} text-[#2b2242] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
             >
-              {/* 상단 풀블리드 달토 일러스트 (고정 비율로 아이폰에서도 항상 선명하게 확보) */}
-              <div
-                className={`relative w-full overflow-hidden shrink-0 ${
-                  ratio === "9:16" ? "h-[248px] sm:h-[272px]" : "h-[190px] sm:h-[210px]"
-                }`}
-              >
-                <img
-                  src={todayVariant.image}
-                  alt={`오늘의 행운지수 ${todayStory.score}점 ${todayVariant.title}`}
-                  className="w-full h-full object-cover object-[50%_20%]"
-                />
-                {/* 상단 배지 */}
-                <div className="absolute inset-x-0 top-0 px-3 pt-3 flex items-center justify-between gap-2 pointer-events-none">
+              {/* 상단 3중 레이어 (10천간 자연 배경 + 상생 오라/파티클 + 달토끼 & 필 배지) */}
+              <OhaengSajuCard
+                visuals={todayVisuals}
+                mascotImage={todayVariant.image}
+                mascotAlt={`오늘의 행운지수 ${todayStory.score}점 ${todayVariant.title}`}
+                ratio={ratio}
+                fadeColorClass={todayTierTheme.fadeColor}
+                heightClassName={
+                  ratio === "9:16"
+                    ? "h-[256px] sm:h-[276px]"
+                    : "h-[196px] sm:h-[214px]"
+                }
+                topLeftBadge={
                   <span className="inline-flex items-center gap-1 bg-white/90 backdrop-blur-sm border border-white rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-[#4b3880] shadow-xs whitespace-nowrap">
-                    {todayStory.todayElementEmoji} {todayStory.todayDateShort} · {todayStory.todayElementNameKo}의 날
+                    {todayStory.todayElementEmoji} {todayStory.todayDateShort} ·{" "}
+                    {todayStory.todayElementNameKo}의 날
                   </span>
+                }
+                topRightBadge={
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap shadow-xs ${todayTierTheme.accentPill}`}
                   >
                     🍀 {todayStory.score}점 · {todayVariant.tier}
                   </span>
-                </div>
-                <div
-                  className={`absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t ${todayTierTheme.fadeColor} to-transparent pointer-events-none`}
-                />
-              </div>
+                }
+              />
 
               {/* 하단 오늘의 일진 스토리텔링 & 체크/주의 패널 */}
               <div
@@ -742,22 +756,24 @@ export function ShareCardStudio({
                 ratio === "9:16" ? "max-w-[324px]" : "max-w-[340px]"
               } rounded-[28px] bg-gradient-to-br ${tierTheme.bg} text-[#2b2242] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
             >
-              {/* 1) 상단 풀블리드 티어 전용 달토 일러스트 */}
-              <div
-                className={`relative w-full overflow-hidden shrink-0 ${
-                  ratio === "9:16" ? "h-[232px] sm:h-[256px]" : "h-[176px] sm:h-[196px]"
-                }`}
-              >
-                <img
-                  src={sajuVariant.image}
-                  alt={`${sajuVariant.tier} 티어 ${sajuVariant.title}`}
-                  className="w-full h-full object-cover object-[50%_20%]"
-                />
-                {/* 상단 가장자리 작은 배지 2개 */}
-                <div className="absolute inset-x-0 top-0 px-3 pt-3 flex items-center justify-between gap-2 pointer-events-none">
+              {/* 1) 상단 3중 레이어 (10천간 자연 배경 + 보완 오라/파티클 + 달토끼 & 필 배지) */}
+              <OhaengSajuCard
+                visuals={sajuVisuals}
+                mascotImage={sajuVariant.image}
+                mascotAlt={`${sajuVariant.tier} 티어 ${sajuVariant.title}`}
+                ratio={ratio}
+                fadeColorClass={tierTheme.fadeColor}
+                heightClassName={
+                  ratio === "9:16"
+                    ? "h-[244px] sm:h-[264px]"
+                    : "h-[186px] sm:h-[204px]"
+                }
+                topLeftBadge={
                   <span className="inline-flex items-center gap-1 bg-white/88 backdrop-blur-sm border border-white rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-[#4b3880] shadow-xs whitespace-nowrap">
                     {nature.stemEmoji} {nature.stemShortName} · {sajuVariant.code}
                   </span>
+                }
+                topRightBadge={
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[9.5px] font-extrabold whitespace-nowrap shadow-xs ${tierTheme.accentPill}`}
                   >
@@ -765,11 +781,8 @@ export function ShareCardStudio({
                       ? report.tierBadge
                       : `TIER: ${sajuVariant.tier} · ${sajuVariant.title}`}
                   </span>
-                </div>
-                <div
-                  className={`absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t ${tierTheme.fadeColor} to-transparent pointer-events-none`}
-                />
-              </div>
+                }
+              />
 
               {/* 2) 하단 4대 인간 욕구 & 오행 지수 패널 */}
               <div

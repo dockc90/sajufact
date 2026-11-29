@@ -1,4 +1,8 @@
 import type { CardTierKey, CardVariant } from "@/lib/card-collection";
+import {
+  resolveElementVisuals,
+  type SynergyParticleType,
+} from "@/lib/elementVisuals";
 import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
 import type { ElementKey, SajuReport, TodayFortuneReport } from "@/lib/saju-types";
 
@@ -280,6 +284,160 @@ function drawPill(
   return w;
 }
 
+function drawArchMaskPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  bottomR = 40
+) {
+  const topR = w / 2;
+  ctx.beginPath();
+  ctx.moveTo(x, y + topR);
+  ctx.arc(x + topR, y + topR, topR, Math.PI, 0, false);
+  ctx.lineTo(x + w, y + h - bottomR);
+  ctx.arcTo(x + w, y + h, x + w - bottomR, y + h, bottomR);
+  ctx.lineTo(x + bottomR, y + h);
+  ctx.arcTo(x, y + h, x, y + h - bottomR, bottomR);
+  ctx.closePath();
+}
+
+function drawSynergyParticles(
+  ctx: CanvasRenderingContext2D,
+  particleType: SynergyParticleType,
+  w: number,
+  h: number
+) {
+  ctx.save();
+  const anchors: Array<{ x: number; y: number; s: number; rot: number }> = [
+    { x: w * 0.12, y: h * 0.28, s: 1.0, rot: -0.45 },
+    { x: w * 0.22, y: h * 0.48, s: 0.85, rot: 0.35 },
+    { x: w * 0.87, y: h * 0.29, s: 1.05, rot: 0.52 },
+    { x: w * 0.78, y: h * 0.49, s: 0.88, rot: -0.32 },
+    { x: w * 0.14, y: h * 0.72, s: 0.95, rot: 0.65 },
+    { x: w * 0.86, y: h * 0.71, s: 0.96, rot: -0.58 },
+    { x: w * 0.34, y: h * 0.23, s: 0.72, rot: 0.22 },
+    { x: w * 0.66, y: h * 0.24, s: 0.75, rot: -0.25 },
+  ];
+
+  if (particleType === "sunbeams") {
+    const beam1 = ctx.createLinearGradient(0, 0, w * 0.65, h);
+    beam1.addColorStop(0, "rgba(254,249,195,0.36)");
+    beam1.addColorStop(1, "rgba(254,240,138,0)");
+    ctx.fillStyle = beam1;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w * 0.36, 0);
+    ctx.lineTo(w * 0.68, h);
+    ctx.lineTo(w * 0.24, h);
+    ctx.closePath();
+    ctx.fill();
+
+    const beam2 = ctx.createLinearGradient(w, 0, w * 0.45, h);
+    beam2.addColorStop(0, "rgba(254,240,138,0.28)");
+    beam2.addColorStop(1, "rgba(254,240,138,0)");
+    ctx.fillStyle = beam2;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.64, 0);
+    ctx.lineTo(w * 0.94, 0);
+    ctx.lineTo(w, h * 0.72);
+    ctx.lineTo(w * 0.76, h);
+    ctx.closePath();
+    ctx.fill();
+
+    anchors.forEach((a) => {
+      const r = 24 * a.s;
+      const g = ctx.createRadialGradient(a.x, a.y, 0, a.x, a.y, r);
+      g.addColorStop(0, "rgba(255,255,255,0.72)");
+      g.addColorStop(0.45, "rgba(254,240,138,0.52)");
+      g.addColorStop(1, "rgba(254,240,138,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (particleType === "petals") {
+    anchors.forEach((a) => {
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      ctx.rotate(a.rot);
+      const r = 18 * a.s;
+      const g = ctx.createRadialGradient(0, 0, 1, 0, 0, r);
+      g.addColorStop(0, "rgba(253,232,243,0.92)");
+      g.addColorStop(1, "rgba(249,168,212,0.52)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.bezierCurveTo(r * 0.72, -r * 0.45, r * 0.68, r * 0.68, 0, r);
+      ctx.bezierCurveTo(-r * 0.68, r * 0.68, -r * 0.72, -r * 0.45, 0, -r);
+      ctx.fill();
+      ctx.restore();
+    });
+  } else if (particleType === "droplets") {
+    anchors.forEach((a, idx) => {
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      const r = 13 * a.s;
+      ctx.fillStyle = "rgba(224,242,254,0.76)";
+      ctx.strokeStyle = "rgba(255,255,255,0.88)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.35);
+      ctx.bezierCurveTo(r * 0.9, -r * 0.3, r, r * 0.6, 0, r);
+      ctx.bezierCurveTo(-r, r * 0.6, -r * 0.9, -r * 0.3, 0, -r * 1.35);
+      ctx.fill();
+      ctx.stroke();
+      if (idx % 2 === 0) {
+        ctx.strokeStyle = "rgba(186,230,253,0.52)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, r * 0.3, r * 1.9, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+  } else if (particleType === "stardust") {
+    anchors.forEach((a) => {
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      const r = 18 * a.s;
+      ctx.fillStyle = "rgba(254,243,199,0.9)";
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r * 0.24, -r * 0.24);
+      ctx.lineTo(r, 0);
+      ctx.lineTo(r * 0.24, r * 0.24);
+      ctx.lineTo(0, r);
+      ctx.lineTo(-r * 0.24, r * 0.24);
+      ctx.lineTo(-r, 0);
+      ctx.lineTo(-r * 0.24, -r * 0.24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.beginPath();
+      ctx.arc(r * 1.2, -r * 0.6, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  } else {
+    // earthglow
+    anchors.forEach((a) => {
+      const r = 24 * a.s;
+      const g = ctx.createRadialGradient(a.x, a.y, 0, a.x, a.y, r);
+      g.addColorStop(0, "rgba(255,255,255,0.88)");
+      g.addColorStop(0.42, "rgba(253,230,138,0.62)");
+      g.addColorStop(1, "rgba(253,230,138,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  ctx.restore();
+}
+
 export async function renderDaltoCardPng(
   params: RenderDaltoCardParams
 ): Promise<RenderedCardResult> {
@@ -308,6 +466,12 @@ export async function renderDaltoCardPng(
   const todayStory = buildTodayCardStory(report, liveToday);
   const dayPillar =
     report.pillars.find((p) => p.label === "일주") ?? report.pillars[1];
+  const visuals = resolveElementVisuals({
+    dayMasterHanja: report.dayMasterHanja,
+    elements: report.elements,
+    todayGanZhiHanja: liveToday.todayGanZhiHanja,
+    kind,
+  });
 
   // Outer card background
   const bgGrad = ctx.createLinearGradient(0, 0, width, height);
@@ -325,32 +489,99 @@ export async function renderDaltoCardPng(
       ? 870
       : 540;
 
-  // Load and draw Dalto portrait art
-  const artImg = await loadImageElement(variant.image);
+  // Load Layer 1 scenic background & Layer 3 Dalto mascot portrait in parallel
+  const [bgImg, artImg] = await Promise.all([
+    loadImageElement(visuals.mainTheme.bgImage).catch(() => null),
+    loadImageElement(variant.image),
+  ]);
+
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, width, imgHeight);
   ctx.clip();
-  drawImageCoverAnchored(
-    ctx,
-    artImg,
-    0,
-    0,
-    width,
-    imgHeight,
-    ratio === "4:5" ? 0.34 : 0.22
+
+  // Layer 1: 10천간 자연물 메인 배경
+  if (bgImg) {
+    drawImageCoverAnchored(ctx, bgImg, 0, 0, width, imgHeight, 0.5);
+  }
+
+  // Layer 2: 상생/보완 오행 오라 그라데이션 & 파티클
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  const auraGrad = ctx.createLinearGradient(0, 0, width, imgHeight);
+  auraGrad.addColorStop(0, visuals.synergyMeta.canvasTintStops[0]);
+  auraGrad.addColorStop(0.55, visuals.synergyMeta.canvasTintStops[1]);
+  auraGrad.addColorStop(1, visuals.synergyMeta.canvasTintStops[2]);
+  ctx.fillStyle = auraGrad;
+  ctx.fillRect(0, 0, width, imgHeight);
+
+  const auraRadial = ctx.createRadialGradient(
+    width * 0.72,
+    imgHeight * 0.25,
+    20,
+    width * 0.72,
+    imgHeight * 0.25,
+    width * 0.62
   );
+  auraRadial.addColorStop(0, visuals.synergyMeta.canvasGlowColor);
+  auraRadial.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = auraRadial;
+  ctx.fillRect(0, 0, width, imgHeight);
+  ctx.restore();
+
+  drawSynergyParticles(ctx, visuals.synergyMeta.particleType, width, imgHeight);
+
+  // Layer 3: 중앙 하단 달토 마스코트 아치형 메달리온 초상
+  const medW =
+    kind === "today"
+      ? ratio === "9:16"
+        ? 580
+        : 380
+      : ratio === "9:16"
+      ? 540
+      : 330;
+  const medH =
+    kind === "today"
+      ? ratio === "9:16"
+        ? 630
+        : 390
+      : ratio === "9:16"
+      ? 575
+      : 335;
+  const medX = Math.round((width - medW) / 2);
+  const medY = imgHeight - medH - 12;
+
+  ctx.save();
+  ctx.shadowColor = "rgba(255, 255, 255, 0.92)";
+  ctx.shadowBlur = 42;
+  drawArchMaskPath(ctx, medX, medY, medW, medH, 36);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  drawArchMaskPath(ctx, medX, medY, medW, medH, 36);
+  ctx.clip();
+  drawImageCoverAnchored(ctx, artImg, medX, medY, medW, medH, 0.18);
+  ctx.restore();
+
+  ctx.save();
+  drawArchMaskPath(ctx, medX, medY, medW, medH, 36);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.restore();
 
   // Soft bottom fade blend into panel
-  const fadeGrad = ctx.createLinearGradient(0, imgHeight - 160, 0, imgHeight);
+  const fadeGrad = ctx.createLinearGradient(0, imgHeight - 115, 0, imgHeight);
   fadeGrad.addColorStop(0, "rgba(255,250,240,0)");
   fadeGrad.addColorStop(1, palette.panelTop);
   ctx.fillStyle = fadeGrad;
-  ctx.fillRect(0, imgHeight - 160, width, 160);
+  ctx.fillRect(0, imgHeight - 115, width, 115);
   ctx.restore();
 
-  // Top floating pills inside image area
-  const tierPillGrad = ctx.createLinearGradient(width - 340, 42, width - 42, 42);
+  // Top floating pills inside stage area (Row 1 + Row 2 synergy pill)
+  const tierPillGrad = ctx.createLinearGradient(width - 340, 32, width - 42, 32);
   tierPillGrad.addColorStop(0, palette.pillGradStart);
   tierPillGrad.addColorStop(1, palette.pillGradEnd);
 
@@ -358,25 +589,25 @@ export async function renderDaltoCardPng(
     drawPill(
       ctx,
       42,
-      42,
-      56,
+      32,
+      50,
       `${todayStory.todayElementEmoji} ${todayStory.todayDateShort} · ${todayStory.todayElementNameKo}의 날`,
       "rgba(255,255,255,0.92)",
       "#4b3880",
-      `800 25px ${SANS_FONT}`,
-      24,
+      `800 23px ${SANS_FONT}`,
+      22,
       "#ffffff"
     );
     drawPill(
       ctx,
       0,
-      42,
-      56,
+      32,
+      50,
       `🍀 ${todayStory.score}점 · ${variant.tier}`,
       tierPillGrad,
       "#ffffff",
-      `900 25px ${SANS_FONT}`,
-      24,
+      `900 23px ${SANS_FONT}`,
+      22,
       undefined,
       width - 42
     );
@@ -384,29 +615,59 @@ export async function renderDaltoCardPng(
     drawPill(
       ctx,
       42,
-      42,
-      56,
+      32,
+      50,
       `${nature.stemEmoji} ${nature.stemShortName} · ${variant.code}`,
       "rgba(255,255,255,0.92)",
       "#4b3880",
-      `800 24px ${SANS_FONT}`,
-      22,
+      `800 22px ${SANS_FONT}`,
+      20,
       "#ffffff"
     );
     drawPill(
       ctx,
       0,
-      42,
-      56,
+      32,
+      50,
       `${variant.tier} · ${variant.title}`,
       tierPillGrad,
       "#ffffff",
-      `800 24px ${SANS_FONT}`,
-      22,
+      `800 22px ${SANS_FONT}`,
+      20,
       undefined,
       width - 42
     );
   }
+
+  // Row 2: Centered synergy aura Pill badge
+  ctx.save();
+  const pillFont = `800 22px ${SANS_FONT}`;
+  ctx.font = pillFont;
+  const synergyLabel = truncateSingleLine(
+    ctx,
+    `✨ ${visuals.pillText}`,
+    width - 140
+  );
+  const pillTw = Math.ceil(ctx.measureText(synergyLabel).width);
+  const pillW = pillTw + 46;
+  const pillX = Math.round((width - pillW) / 2);
+  const pillY = 94;
+  fillRoundedBox(
+    ctx,
+    pillX,
+    pillY,
+    pillW,
+    46,
+    23,
+    visuals.synergyMeta.pillAccentBg,
+    visuals.synergyMeta.pillAccentBorder,
+    2
+  );
+  ctx.fillStyle = "#36275c";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(synergyLabel, width / 2, pillY + 24);
+  ctx.restore();
 
   // Lower panel background + crisp divider
   const panelGrad = ctx.createLinearGradient(0, imgHeight, 0, height);
