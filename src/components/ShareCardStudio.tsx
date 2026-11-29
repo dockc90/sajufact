@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { renderDaltoCardPng } from "@/lib/card-canvas-renderer";
 import { OhaengSajuCard } from "@/components/OhaengSajuCard";
-import { resolveElementVisuals } from "@/lib/elementVisuals";
+import { resolveStemVisual } from "@/lib/elementVisuals";
 import {
   CARD_VARIANTS,
   getTotalCollectedVariantCount,
@@ -204,18 +204,7 @@ export function ShareCardStudio({
       report.weakestElement
     );
   const todayStory = buildTodayCardStory(report, todayData);
-  const todayVisuals = resolveElementVisuals({
-    dayMasterHanja: report.dayMasterHanja,
-    elements: report.elements,
-    todayGanZhiHanja: todayData.todayGanZhiHanja,
-    kind: "today",
-  });
-  const sajuVisuals = resolveElementVisuals({
-    dayMasterHanja: report.dayMasterHanja,
-    elements: report.elements,
-    todayGanZhiHanja: todayData.todayGanZhiHanja,
-    kind: "saju",
-  });
+  const stemVisual = resolveStemVisual(report.dayMasterHanja);
 
   const todayDateKey = getTodayKstDateKey();
   const todaySlotKey = `today_${todayDateKey}_${report.id}`;
@@ -236,18 +225,22 @@ export function ShareCardStudio({
     collectedIds: [defaultSajuVariant.id],
     rollCount: 0,
   });
+  const [useStemSceneToday, setUseStemSceneToday] = useState<boolean>(true);
+  const [useStemSceneSaju, setUseStemSceneSaju] = useState<boolean>(true);
   const [totalCollected, setTotalCollected] = useState<number>(1);
 
   useEffect(() => {
     queueMicrotask(() => {
-      setTodaySlotState(
-        loadCardSlotState(
-          todaySlotKey,
-          todayStory.scoreTier,
-          `${report.id}|${todayStory.score}`
-        )
+      const loadedToday = loadCardSlotState(
+        todaySlotKey,
+        todayStory.scoreTier,
+        `${report.id}|${todayStory.score}`
       );
-      setSajuSlotState(loadCardSlotState(sajuSlotKey, cardTier, report.id));
+      const loadedSaju = loadCardSlotState(sajuSlotKey, cardTier, report.id);
+      setTodaySlotState(loadedToday);
+      setSajuSlotState(loadedSaju);
+      setUseStemSceneToday(loadedToday.rollCount === 0);
+      setUseStemSceneSaju(loadedSaju.rollCount === 0);
       setTotalCollected(getTotalCollectedVariantCount());
     });
   }, [
@@ -284,6 +277,17 @@ export function ShareCardStudio({
   const dayPillar =
     report.pillars.find((p) => p.label === "일주") ?? report.pillars[1];
 
+  const activeUseStemScene =
+    effectiveKind === "today" ? useStemSceneToday : useStemSceneSaju;
+
+  const handleSelectStemScene = () => {
+    if (effectiveKind === "today") {
+      setUseStemSceneToday(true);
+    } else {
+      setUseStemSceneSaju(true);
+    }
+  };
+
   const handleSelectCollectedVariant = (variantId: string) => {
     const slotKey = effectiveKind === "today" ? todaySlotKey : sajuSlotKey;
     const nextState: CardSlotState = {
@@ -293,8 +297,10 @@ export function ShareCardStudio({
     saveCardSlotState(slotKey, nextState);
     if (effectiveKind === "today") {
       setTodaySlotState(nextState);
+      setUseStemSceneToday(false);
     } else {
       setSajuSlotState(nextState);
+      setUseStemSceneSaju(false);
     }
     onCollectionChange?.();
   };
@@ -337,8 +343,10 @@ export function ShareCardStudio({
       saveCardSlotState(slotKey, nextState);
       if (effectiveKind === "today") {
         setTodaySlotState(nextState);
+        setUseStemSceneToday(false);
       } else {
         setSajuSlotState(nextState);
+        setUseStemSceneSaju(false);
       }
       setTotalCollected(getTotalCollectedVariantCount());
       setIsRolling(false);
@@ -365,10 +373,14 @@ export function ShareCardStudio({
 
     const currentVariant =
       effectiveKind === "today" ? todayVariant : sajuVariant;
+    const isStemScene = activeUseStemScene;
+    const chosenImageSrc = isStemScene
+      ? stemVisual.bgImage
+      : currentVariant.image;
     const fileName =
       effectiveKind === "today"
-        ? `daltosaju_${report.input.name}_today_${currentVariant.code.toLowerCase()}_${targetRatio.replace(":", "x")}.png`
-        : `daltosaju_${report.input.name}_${currentVariant.code.toLowerCase()}_${targetRatio.replace(":", "x")}.png`;
+        ? `daltosaju_${report.input.name}_today_${isStemScene ? stemVisual.themeKey : currentVariant.code.toLowerCase()}_${targetRatio.replace(":", "x")}.png`
+        : `daltosaju_${report.input.name}_${isStemScene ? stemVisual.themeKey : currentVariant.code.toLowerCase()}_${targetRatio.replace(":", "x")}.png`;
 
     try {
       const rendered = await renderDaltoCardPng({
@@ -378,6 +390,8 @@ export function ShareCardStudio({
         report,
         liveToday: todayData,
         fileName,
+        imageSrc: chosenImageSrc,
+        isStemScene,
       });
 
       const title =
@@ -531,9 +545,9 @@ export function ShareCardStudio({
           <div className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fef3c7] via-[#fff5eb] to-[#f3e8ff] text-[#2b2242] shadow-lg">
             <div className="relative h-56 overflow-hidden">
               <img
-                src={todayVariant.image}
-                alt={`오늘의 행운카드 ${todayVariant.tier} 티어`}
-                className="w-full h-full object-cover object-[50%_22%] blur-[2.5px] opacity-90"
+                src={stemVisual.bgImage}
+                alt={`${stemVisual.themeLabel}(${stemVisual.stemLabelKo}) 오늘의 행운카드`}
+                className="w-full h-full object-cover object-[50%_58%] blur-[2.5px] opacity-90"
               />
               <div className="absolute inset-0 bg-gradient-to-b from-amber-950/25 via-violet-950/35 to-[#fff8fc]/90 flex flex-col items-center justify-center p-4 text-center">
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-[10.5px] font-extrabold text-amber-800 mb-1.5 shadow">
@@ -568,17 +582,25 @@ export function ShareCardStudio({
                 ratio === "9:16" ? "max-w-[324px]" : "max-w-[340px]"
               } rounded-[28px] bg-gradient-to-br ${todayTierTheme.bg} text-[#2b2242] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
             >
-              {/* 상단 3중 레이어 (10천간 자연 배경 + 상생 오라/파티클 + 달토끼 & 필 배지) */}
+              {/* 상단 풀블리드 나의 오행 배경 일러스트 */}
               <OhaengSajuCard
-                visuals={todayVisuals}
-                mascotImage={todayVariant.image}
-                mascotAlt={`오늘의 행운지수 ${todayStory.score}점 ${todayVariant.title}`}
-                ratio={ratio}
+                imageSrc={
+                  useStemSceneToday ? stemVisual.bgImage : todayVariant.image
+                }
+                imageAlt={
+                  useStemSceneToday
+                    ? `${stemVisual.themeLabel}(${stemVisual.stemLabelKo}) 배경 속 달토끼`
+                    : `오늘의 행운지수 ${todayStory.score}점 ${todayVariant.title}`
+                }
+                fallbackGradient={stemVisual.fallbackGradient}
                 fadeColorClass={todayTierTheme.fadeColor}
+                objectPositionClass={
+                  useStemSceneToday ? "object-[50%_58%]" : "object-[50%_20%]"
+                }
                 heightClassName={
                   ratio === "9:16"
-                    ? "h-[256px] sm:h-[276px]"
-                    : "h-[196px] sm:h-[214px]"
+                    ? "h-[248px] sm:h-[272px]"
+                    : "h-[190px] sm:h-[210px]"
                 }
                 topLeftBadge={
                   <span className="inline-flex items-center gap-1 bg-white/90 backdrop-blur-sm border border-white rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-[#4b3880] shadow-xs whitespace-nowrap">
@@ -592,6 +614,14 @@ export function ShareCardStudio({
                   >
                     🍀 {todayStory.score}점 · {todayVariant.tier}
                   </span>
+                }
+                bottomLeftBadge={
+                  useStemSceneToday ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/88 backdrop-blur-sm border border-white px-2.5 py-0.5 text-[9.5px] font-extrabold text-[#36275c] shadow-xs whitespace-nowrap">
+                      {stemVisual.emoji} 나의 오행 · {stemVisual.themeLabel}(
+                      {stemVisual.stemLabelKo})
+                    </span>
+                  ) : undefined
                 }
               />
 
@@ -719,9 +749,9 @@ export function ShareCardStudio({
         <div className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fce7f3] via-[#fff2ea] to-[#f4ecff] text-[#2b2242] shadow-lg">
           <div className="relative h-56 overflow-hidden">
             <img
-              src={sajuVariant.image}
-              alt={`${sajuVariant.tier} 티어 달토 사주 카드`}
-              className="w-full h-full object-cover object-[50%_22%] blur-[2.5px] opacity-90"
+              src={stemVisual.bgImage}
+              alt={`${stemVisual.themeLabel}(${stemVisual.stemLabelKo}) 달토 사주 카드`}
+              className="w-full h-full object-cover object-[50%_58%] blur-[2.5px] opacity-90"
             />
             <div className="absolute inset-0 bg-gradient-to-b from-violet-950/25 via-violet-950/35 to-[#fff8fc]/90 flex flex-col items-center justify-center p-4 text-center">
               <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-[10.5px] font-extrabold text-violet-700 mb-1.5 shadow">
@@ -756,21 +786,31 @@ export function ShareCardStudio({
                 ratio === "9:16" ? "max-w-[324px]" : "max-w-[340px]"
               } rounded-[28px] bg-gradient-to-br ${tierTheme.bg} text-[#2b2242] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
             >
-              {/* 1) 상단 3중 레이어 (10천간 자연 배경 + 보완 오라/파티클 + 달토끼 & 필 배지) */}
+              {/* 1) 상단 풀블리드 나의 오행 배경 일러스트 */}
               <OhaengSajuCard
-                visuals={sajuVisuals}
-                mascotImage={sajuVariant.image}
-                mascotAlt={`${sajuVariant.tier} 티어 ${sajuVariant.title}`}
-                ratio={ratio}
+                imageSrc={
+                  useStemSceneSaju ? stemVisual.bgImage : sajuVariant.image
+                }
+                imageAlt={
+                  useStemSceneSaju
+                    ? `${stemVisual.themeLabel}(${stemVisual.stemLabelKo}) 배경 속 달토끼`
+                    : `${sajuVariant.tier} 티어 ${sajuVariant.title}`
+                }
+                fallbackGradient={stemVisual.fallbackGradient}
                 fadeColorClass={tierTheme.fadeColor}
+                objectPositionClass={
+                  useStemSceneSaju ? "object-[50%_58%]" : "object-[50%_20%]"
+                }
                 heightClassName={
                   ratio === "9:16"
-                    ? "h-[244px] sm:h-[264px]"
-                    : "h-[186px] sm:h-[204px]"
+                    ? "h-[232px] sm:h-[256px]"
+                    : "h-[176px] sm:h-[196px]"
                 }
                 topLeftBadge={
                   <span className="inline-flex items-center gap-1 bg-white/88 backdrop-blur-sm border border-white rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-[#4b3880] shadow-xs whitespace-nowrap">
-                    {nature.stemEmoji} {nature.stemShortName} · {sajuVariant.code}
+                    {useStemSceneSaju
+                      ? `${stemVisual.emoji} ${stemVisual.themeLabel}(${stemVisual.stemLabelKo})`
+                      : `${nature.stemEmoji} ${nature.stemShortName} · ${sajuVariant.code}`}
                   </span>
                 }
                 topRightBadge={
@@ -1014,12 +1054,35 @@ export function ShareCardStudio({
                   수집한 카드 ({collectedVariants.length}종) · 눌러서 PNG 저장 교체
                 </span>
                 <span className="text-violet-700 font-extrabold">
-                  현재: {activeVariant.code}
+                  현재: {activeUseStemScene ? stemVisual.themeLabel : activeVariant.code}
                 </span>
               </div>
               <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <button
+                  type="button"
+                  onClick={handleSelectStemScene}
+                  className={`shrink-0 w-[68px] rounded-xl overflow-hidden border-2 bg-white text-left transition ${
+                    activeUseStemScene
+                      ? "border-[#5c489b] ring-2 ring-violet-200 shadow-xs"
+                      : "border-white/90 hover:border-violet-300 opacity-85 hover:opacity-100"
+                  }`}
+                >
+                  <div className="relative h-14 w-full overflow-hidden">
+                    <img
+                      src={stemVisual.bgImage}
+                      alt={stemVisual.themeLabel}
+                      className="w-full h-full object-cover object-[50%_58%]"
+                    />
+                    <span className="absolute top-1 left-1 rounded-full bg-emerald-900/80 text-emerald-100 px-1.5 py-0 text-[8.5px] font-black leading-tight">
+                      내 오행
+                    </span>
+                  </div>
+                  <p className="px-1 py-1 text-[9px] font-bold text-slate-700 truncate">
+                    {stemVisual.themeLabel}
+                  </p>
+                </button>
                 {collectedVariants.map((v) => {
-                  const isActive = v.id === activeVariant.id;
+                  const isActive = !activeUseStemScene && v.id === activeVariant.id;
                   return (
                     <button
                       key={v.id}
