@@ -1,8 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { toPng } from "html-to-image";
-import { Camera, Check, Dices, Download, Lock, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  Camera,
+  Check,
+  Dices,
+  Download,
+  Lock,
+  Share2,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { renderDaltoCardPng } from "@/lib/card-canvas-renderer";
 import {
   CARD_VARIANTS,
   getTotalCollectedVariantCount,
@@ -39,6 +48,14 @@ interface ShareCardStudioProps {
 
 type CardKind = "today" | "saju";
 type CardRatio = "9:16" | "4:5";
+
+interface SavePreviewState {
+  dataUrl: string;
+  file: File;
+  fileName: string;
+  ratio: CardRatio;
+  title: string;
+}
 
 export interface TierCardTheme {
   key: CardTierKey;
@@ -131,6 +148,19 @@ function getTodayKstDateKey(): string {
   )}-${String(kst.getUTCDate()).padStart(2, "0")}`;
 }
 
+function isMobileOrSafari(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  const isIOS =
+    /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.maxTouchPoints > 1 && /MacIntel/i.test(navigator.platform || ""));
+  const isAndroidOrInApp =
+    /Android|KAKAOTALK|Instagram|NAVER|Line|FBAN|FBAV/i.test(ua);
+  const isSafari =
+    /Safari/i.test(ua) && !/Chrome|CriOS|Edg|OPR|Whale/i.test(ua);
+  return isIOS || isAndroidOrInApp || isSafari;
+}
+
 export function ShareCardStudio({
   report,
   liveToday,
@@ -146,13 +176,14 @@ export function ShareCardStudio({
   onRedrawCard,
   onOpenChargeModal,
 }: ShareCardStudioProps) {
-  const cardRef = useRef<HTMLDivElement>(null);
   const [cardKind, setCardKind] = useState<CardKind>("today");
   const [ratio, setRatio] = useState<CardRatio>("9:16");
   const [downloading, setDownloading] = useState<CardRatio | null>(null);
   const [savedToast, setSavedToast] = useState<string | null>(null);
   const [isRolling, setIsRolling] = useState(false);
   const [pullBanner, setPullBanner] = useState<string | null>(null);
+  const [savePreview, setSavePreview] = useState<SavePreviewState | null>(null);
+  const [shareHint, setShareHint] = useState<string | null>(null);
 
   const effectiveKind: CardKind =
     mode === "today" ? "today" : mode === "saju" ? "saju" : cardKind;
@@ -176,8 +207,10 @@ export function ShareCardStudio({
   const todaySlotKey = `today_${todayDateKey}_${report.id}`;
   const sajuSlotKey = `saju_${report.id}`;
 
-  const defaultTodayVariant = getVariantsByTier(todayStory.scoreTier)[0] ?? CARD_VARIANTS[0];
-  const defaultSajuVariant = getVariantsByTier(cardTier)[0] ?? CARD_VARIANTS[0];
+  const defaultTodayVariant =
+    getVariantsByTier(todayStory.scoreTier)[0] ?? CARD_VARIANTS[0];
+  const defaultSajuVariant =
+    getVariantsByTier(cardTier)[0] ?? CARD_VARIANTS[0];
 
   const [todaySlotState, setTodaySlotState] = useState<CardSlotState>({
     activeVariantId: defaultTodayVariant.id,
@@ -302,54 +335,92 @@ export function ShareCardStudio({
     }, 850);
   };
 
+  const triggerFileDownload = (dataUrl: string, fileName: string) => {
+    const link = document.createElement("a");
+    link.download = fileName;
+    link.href = dataUrl;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
   const handleDownload = async (targetRatio: CardRatio) => {
     setRatio(targetRatio);
     setDownloading(targetRatio);
+    setShareHint(null);
 
-    await new Promise((r) => setTimeout(r, 140));
-
-    if (!cardRef.current) {
-      setDownloading(null);
-      return;
-    }
-
+    const currentVariant =
+      effectiveKind === "today" ? todayVariant : sajuVariant;
     const fileName =
       effectiveKind === "today"
-        ? `daltosaju_${report.input.name}_today_${todayVariant.code.toLowerCase()}_${targetRatio.replace(":", "x")}.png`
-        : `daltosaju_${report.input.name}_${sajuVariant.code.toLowerCase()}_${targetRatio.replace(":", "x")}.png`;
+        ? `daltosaju_${report.input.name}_today_${currentVariant.code.toLowerCase()}_${targetRatio.replace(":", "x")}.png`
+        : `daltosaju_${report.input.name}_${currentVariant.code.toLowerCase()}_${targetRatio.replace(":", "x")}.png`;
 
     try {
-      let dataUrl: string;
-      try {
-        dataUrl = await toPng(cardRef.current, {
-          cacheBust: true,
-          pixelRatio: 2,
-        });
-      } catch {
-        dataUrl = await toPng(cardRef.current, {
-          cacheBust: true,
-          pixelRatio: 2,
-          skipFonts: true,
-        });
-      }
+      const rendered = await renderDaltoCardPng({
+        kind: effectiveKind,
+        ratio: targetRatio,
+        variant: currentVariant,
+        report,
+        liveToday: todayData,
+        fileName,
+      });
 
-      const link = document.createElement("a");
-      link.download = fileName;
-      link.href = dataUrl;
-      link.click();
-
-      setSavedToast(
+      const title =
         effectiveKind === "today"
-          ? `${targetRatio} 오늘의 행운카드 [${todayVariant.code}]가 고화질 PNG로 저장되었습니다!`
-          : `${targetRatio} ${sajuVariant.tier} 티어 사주 카드 [${sajuVariant.code}]가 고화질 PNG로 저장되었습니다!`
-      );
-      setTimeout(() => setSavedToast(null), 3000);
+          ? `${report.input.name}님 오늘의 행운카드 (${currentVariant.code})`
+          : `${report.input.name}님 ${currentVariant.tier} 달토 사주 카드 (${currentVariant.code})`;
+
+      if (isMobileOrSafari()) {
+        setSavePreview({
+          dataUrl: rendered.dataUrl,
+          file: rendered.file,
+          fileName: rendered.fileName,
+          ratio: targetRatio,
+          title,
+        });
+      } else {
+        triggerFileDownload(rendered.dataUrl, rendered.fileName);
+        setSavedToast(
+          effectiveKind === "today"
+            ? `${targetRatio} 오늘의 행운카드 [${currentVariant.code}]가 고화질 PNG(1080px)로 저장되었습니다!`
+            : `${targetRatio} ${currentVariant.tier} 티어 사주 카드 [${currentVariant.code}]가 고화질 PNG(1080px)로 저장되었습니다!`
+        );
+        setTimeout(() => setSavedToast(null), 3200);
+      }
     } catch {
       setSavedToast("이미지 생성 중 잠시 오류가 발생했습니다. 다시 시도해 주세요.");
-      setTimeout(() => setSavedToast(null), 3000);
+      setTimeout(() => setSavedToast(null), 3200);
     } finally {
       setDownloading(null);
     }
+  };
+
+  const handleShareToGallery = async () => {
+    if (!savePreview) return;
+    try {
+      const nav = navigator as Navigator & {
+        canShare?: (data: ShareData) => boolean;
+      };
+      if (
+        typeof nav.share === "function" &&
+        (!nav.canShare || nav.canShare({ files: [savePreview.file] }))
+      ) {
+        await nav.share({
+          files: [savePreview.file],
+          title: savePreview.title,
+        });
+        setShareHint("공유 시트에서 '이미지 저장'을 누르면 사진첩에 저장돼요!");
+        return;
+      }
+    } catch (err) {
+      if ((err as { name?: string })?.name === "AbortError") {
+        return;
+      }
+    }
+    setShareHint(
+      "현재 브라우저에서는 위 카드 이미지를 길게 눌러 '사진에 저장'을 선택해 주세요!"
+    );
   };
 
   const isCurrentCardUnlocked =
@@ -440,7 +511,7 @@ export function ShareCardStudio({
         </button>
       </div>
 
-      {/* 카드 프리뷰 / PNG 저장 캡처 영역 */}
+      {/* 카드 프리뷰 / 저장 영역 */}
       {effectiveKind === "today" ? (
         isTodayCardLocked ? (
           <div className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fef3c7] via-[#fff5eb] to-[#f3e8ff] text-[#2b2242] shadow-lg">
@@ -479,19 +550,22 @@ export function ShareCardStudio({
         <>
           <div className="flex justify-center">
             <div
-              ref={cardRef}
-              className={`${
-                ratio === "9:16" ? "w-[324px] h-[576px]" : "w-[340px] h-[425px]"
+              className={`w-full ${
+                ratio === "9:16" ? "max-w-[324px]" : "max-w-[340px]"
               } rounded-[28px] bg-gradient-to-br ${todayTierTheme.bg} text-[#2b2242] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
             >
-              {/* 상단 풀블리드 달토 일러스트 */}
-              <div className="relative flex-1 min-h-0 overflow-hidden">
+              {/* 상단 풀블리드 달토 일러스트 (고정 비율로 아이폰에서도 항상 선명하게 확보) */}
+              <div
+                className={`relative w-full overflow-hidden shrink-0 ${
+                  ratio === "9:16" ? "h-[248px] sm:h-[272px]" : "h-[190px] sm:h-[210px]"
+                }`}
+              >
                 <img
                   src={todayVariant.image}
                   alt={`오늘의 행운지수 ${todayStory.score}점 ${todayVariant.title}`}
                   className="w-full h-full object-cover object-[50%_20%]"
                 />
-                {/* 상단 배지: 오늘 날짜·오행 + 티어·에디션 */}
+                {/* 상단 배지 */}
                 <div className="absolute inset-x-0 top-0 px-3 pt-3 flex items-center justify-between gap-2 pointer-events-none">
                   <span className="inline-flex items-center gap-1 bg-white/90 backdrop-blur-sm border border-white rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-[#4b3880] shadow-xs whitespace-nowrap">
                     {todayStory.todayElementEmoji} {todayStory.todayDateShort} · {todayStory.todayElementNameKo}의 날
@@ -509,13 +583,15 @@ export function ShareCardStudio({
 
               {/* 하단 오늘의 일진 스토리텔링 & 체크/주의 패널 */}
               <div
-                className={`shrink-0 px-3.5 py-2 space-y-1.5 border-t border-white/90 ${todayTierTheme.panelBg}`}
+                className={`shrink-0 px-3.5 py-2.5 space-y-1.5 border-t border-white/90 ${todayTierTheme.panelBg}`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className={`text-[10px] font-extrabold ${todayTierTheme.accentText}`}>
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <span
+                    className={`text-[10px] font-extrabold truncate ${todayTierTheme.accentText}`}
+                  >
                     {report.input.name} · {nature.stemEmoji} {todayStory.myShortName}
                   </span>
-                  <span className="text-[9.5px] font-extrabold text-slate-600 whitespace-nowrap">
+                  <span className="text-[9.5px] font-extrabold text-slate-600 whitespace-nowrap shrink-0">
                     {todayVariant.code} · {todayVariant.title}
                   </span>
                 </div>
@@ -540,25 +616,25 @@ export function ShareCardStudio({
 
                 {/* 오늘 체크할 내용 / 주의할 내용 2칸 */}
                 <div className="grid grid-cols-2 gap-1.5 text-left">
-                  <div className="rounded-xl px-2.5 py-1.5 bg-[#eefbf5] border border-emerald-200/70">
+                  <div className="rounded-xl px-2.5 py-1.5 bg-[#eefbf5] border border-emerald-200/70 min-w-0">
                     <span className="text-[8px] font-extrabold text-emerald-700 block">
                       ✅ 오늘 체크
                     </span>
                     <span
                       className={`font-bold text-slate-800 leading-snug break-keep block ${
-                        ratio === "9:16" ? "text-[9px]" : "text-[8px] line-clamp-2"
+                        ratio === "9:16" ? "text-[9px]" : "text-[8.5px]"
                       }`}
                     >
                       {todayStory.checkText}
                     </span>
                   </div>
-                  <div className="rounded-xl px-2.5 py-1.5 bg-[#fff3f5] border border-rose-200/70">
+                  <div className="rounded-xl px-2.5 py-1.5 bg-[#fff3f5] border border-rose-200/70 min-w-0">
                     <span className="text-[8px] font-extrabold text-rose-700 block">
                       ⚠️ 오늘 주의
                     </span>
                     <span
                       className={`font-bold text-slate-800 leading-snug break-keep block ${
-                        ratio === "9:16" ? "text-[9px]" : "text-[8px] line-clamp-2"
+                        ratio === "9:16" ? "text-[9px]" : "text-[8.5px]"
                       }`}
                     >
                       {todayStory.cautionText}
@@ -568,19 +644,21 @@ export function ShareCardStudio({
 
                 {/* 9:16 스토리 전용 행운 방위·골든타임 바 */}
                 {ratio === "9:16" && (
-                  <div className="rounded-xl bg-white/88 border border-violet-100/80 px-2.5 py-1 text-[8.5px] font-bold text-slate-700 flex items-center justify-between gap-2">
+                  <div className="rounded-xl bg-white/88 border border-violet-100/80 px-2.5 py-1 text-[8.5px] font-bold text-slate-700 flex items-center justify-between gap-2 min-w-0">
                     <span className="truncate">⏰ {todayData.luckyTime}</span>
-                    <span className="shrink-0 text-violet-700">🧭 {todayData.luckyDirection}</span>
+                    <span className="shrink-0 text-violet-700 whitespace-nowrap">
+                      🧭 {todayData.luckyDirection}
+                    </span>
                   </div>
                 )}
 
                 {/* 하단 워터마크 */}
-                <div className="flex items-center justify-between gap-2 pt-0.5 text-[9.5px] text-[#55447a]">
-                  <span className="flex items-center gap-1 font-bold break-keep leading-tight">
+                <div className="flex items-center justify-between gap-2 pt-0.5 text-[9.5px] text-[#55447a] min-w-0">
+                  <span className="flex items-center gap-1 font-bold truncate leading-tight">
                     <Sparkles className="w-2.5 h-2.5 text-orange-500 shrink-0" />
                     #행운{todayStory.score}점 #{todayStory.todayElementTag}
                   </span>
-                  <span className="font-serif text-[11px] font-black tracking-[0.12em] shrink-0">
+                  <span className="font-serif text-[10.5px] font-black tracking-[0.1em] shrink-0 whitespace-nowrap">
                     🐇 daltosaju.com
                   </span>
                 </div>
@@ -605,20 +683,20 @@ export function ShareCardStudio({
             <button
               type="button"
               disabled={downloading !== null || isRolling}
-              onClick={() => handleDownload("9:16")}
+              onClick={() => void handleDownload("9:16")}
               className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#5c489b] to-[#c96a8b] hover:brightness-105 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60"
             >
               <Download className="w-3.5 h-3.5" />
-              {downloading === "9:16" ? "저장 중..." : "9:16 스토리 PNG 저장"}
+              {downloading === "9:16" ? "생성 중..." : "9:16 스토리 PNG 저장"}
             </button>
             <button
               type="button"
               disabled={downloading !== null || isRolling}
-              onClick={() => handleDownload("4:5")}
+              onClick={() => void handleDownload("4:5")}
               className="py-3 px-3 rounded-2xl bg-white hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition disabled:opacity-60"
             >
               <Download className="w-3.5 h-3.5" />
-              {downloading === "4:5" ? "저장 중..." : "4:5 피드 PNG 저장"}
+              {downloading === "4:5" ? "생성 중..." : "4:5 피드 PNG 저장"}
             </button>
           </div>
         </>
@@ -660,13 +738,16 @@ export function ShareCardStudio({
         <>
           <div className="flex justify-center">
             <div
-              ref={cardRef}
-              className={`${
-                ratio === "9:16" ? "w-[324px] h-[576px]" : "w-[340px] h-[425px]"
+              className={`w-full ${
+                ratio === "9:16" ? "max-w-[324px]" : "max-w-[340px]"
               } rounded-[28px] bg-gradient-to-br ${tierTheme.bg} text-[#2b2242] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
             >
               {/* 1) 상단 풀블리드 티어 전용 달토 일러스트 */}
-              <div className="relative flex-1 min-h-0 overflow-hidden">
+              <div
+                className={`relative w-full overflow-hidden shrink-0 ${
+                  ratio === "9:16" ? "h-[232px] sm:h-[256px]" : "h-[176px] sm:h-[196px]"
+                }`}
+              >
                 <img
                   src={sajuVariant.image}
                   alt={`${sajuVariant.tier} 티어 ${sajuVariant.title}`}
@@ -685,29 +766,26 @@ export function ShareCardStudio({
                       : `TIER: ${sajuVariant.tier} · ${sajuVariant.title}`}
                   </span>
                 </div>
-                {/* 하단 패널과 자연스럽게 이어지는 파스텔 페이드 */}
                 <div
                   className={`absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t ${tierTheme.fadeColor} to-transparent pointer-events-none`}
                 />
               </div>
 
-              {/* 2) 하단 4대 인간 욕구(재물·건강·연애·개운) & 오행 지수 패널 */}
+              {/* 2) 하단 4대 인간 욕구 & 오행 지수 패널 */}
               <div
                 className={`shrink-0 ${
-                  ratio === "9:16" ? "px-3.5 py-2 space-y-1.5" : "px-3 py-1.5 space-y-1"
+                  ratio === "9:16" ? "px-3.5 py-2.5 space-y-1.5" : "px-3 py-2 space-y-1"
                 } border-t border-white/90 ${tierTheme.panelBg}`}
               >
-                {/* 이름 + 일주 + 주된 기운 */}
-                <div className="flex items-center justify-between gap-2">
-                  <span className={`text-[10px] font-extrabold ${tierTheme.accentText}`}>
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <span className={`text-[10px] font-extrabold truncate ${tierTheme.accentText}`}>
                     {report.input.name} · {dayPillar.hangul}({dayPillar.hanja})일주
                   </span>
-                  <span className="text-[9px] font-bold text-slate-600 whitespace-nowrap">
+                  <span className="text-[9px] font-bold text-slate-600 whitespace-nowrap shrink-0">
                     {sajuVariant.title}
                   </span>
                 </div>
 
-                {/* 본질 타이틀 + 핵심 욕구 요약 */}
                 <div
                   className={`rounded-2xl bg-white/92 border border-white text-center shadow-2xs ${
                     ratio === "9:16" ? "px-3 py-1.5" : "px-2.5 py-1"
@@ -715,7 +793,7 @@ export function ShareCardStudio({
                 >
                   <h4
                     className={`font-serif font-black leading-snug break-keep text-balance text-[#2b2242] ${
-                      ratio === "9:16" ? "text-[11.5px]" : "text-[10px]"
+                      ratio === "9:16" ? "text-[11.5px]" : "text-[10.5px]"
                     }`}
                   >
                     “{nature.cardHeadline}”
@@ -724,17 +802,16 @@ export function ShareCardStudio({
                     className={`text-slate-700 font-medium break-keep mt-0.5 ${
                       ratio === "9:16"
                         ? "text-[8.5px] leading-[1.34]"
-                        : "text-[7.25px] leading-[1.24]"
+                        : "text-[8px] leading-[1.28]"
                     }`}
                   >
                     {nature.cardDesireSummary}
                   </p>
                 </div>
 
-                {/* 4대 인간 욕구 그리드 */}
                 <div className="grid grid-cols-2 gap-1 text-left">
                   <div
-                    className={`rounded-xl px-2 bg-[#fff9eb] border border-amber-200/75 ${
+                    className={`rounded-xl px-2 bg-[#fff9eb] border border-amber-200/75 min-w-0 ${
                       ratio === "9:16" ? "py-1.5" : "py-1"
                     }`}
                   >
@@ -743,14 +820,14 @@ export function ShareCardStudio({
                     </span>
                     <span
                       className={`font-bold text-slate-900 leading-tight break-keep block ${
-                        ratio === "9:16" ? "text-[8.5px]" : "text-[7.5px]"
+                        ratio === "9:16" ? "text-[8.5px]" : "text-[8px]"
                       }`}
                     >
                       {nature.desireWealth}
                     </span>
                   </div>
                   <div
-                    className={`rounded-xl px-2 bg-[#eefbf5] border border-emerald-200/75 ${
+                    className={`rounded-xl px-2 bg-[#eefbf5] border border-emerald-200/75 min-w-0 ${
                       ratio === "9:16" ? "py-1.5" : "py-1"
                     }`}
                   >
@@ -759,14 +836,14 @@ export function ShareCardStudio({
                     </span>
                     <span
                       className={`font-bold text-slate-900 leading-tight break-keep block ${
-                        ratio === "9:16" ? "text-[8.5px]" : "text-[7.5px]"
+                        ratio === "9:16" ? "text-[8.5px]" : "text-[8px]"
                       }`}
                     >
                       {nature.desireHealth}
                     </span>
                   </div>
                   <div
-                    className={`rounded-xl px-2 bg-[#fff3f7] border border-pink-200/75 ${
+                    className={`rounded-xl px-2 bg-[#fff3f7] border border-pink-200/75 min-w-0 ${
                       ratio === "9:16" ? "py-1.5" : "py-1"
                     }`}
                   >
@@ -775,14 +852,14 @@ export function ShareCardStudio({
                     </span>
                     <span
                       className={`font-bold text-slate-900 leading-tight break-keep block ${
-                        ratio === "9:16" ? "text-[8.5px]" : "text-[7.5px]"
+                        ratio === "9:16" ? "text-[8.5px]" : "text-[8px]"
                       }`}
                     >
                       {nature.desireLove}
                     </span>
                   </div>
                   <div
-                    className={`rounded-xl px-2 bg-[#f5f3ff] border border-violet-200/75 ${
+                    className={`rounded-xl px-2 bg-[#f5f3ff] border border-violet-200/75 min-w-0 ${
                       ratio === "9:16" ? "py-1.5" : "py-1"
                     }`}
                   >
@@ -791,7 +868,7 @@ export function ShareCardStudio({
                     </span>
                     <span
                       className={`font-bold text-slate-900 leading-tight break-keep block ${
-                        ratio === "9:16" ? "text-[8.5px]" : "text-[7.5px]"
+                        ratio === "9:16" ? "text-[8.5px]" : "text-[8px]"
                       }`}
                     >
                       {nature.desireCarry}
@@ -799,7 +876,7 @@ export function ShareCardStudio({
                   </div>
                 </div>
 
-                {/* 5원소 오행 지수 표기 (9:16 · 4:5 공통) */}
+                {/* 5원소 오행 지수 표기 */}
                 <div className="grid grid-cols-5 gap-1">
                   {report.elements.map((el) => (
                     <div
@@ -818,13 +895,12 @@ export function ShareCardStudio({
                   ))}
                 </div>
 
-                {/* 하단 워터마크 */}
-                <div className="flex items-center justify-between gap-2 pt-0.5 text-[9px] text-[#55447a]">
-                  <span className="flex items-center gap-1 font-bold break-keep leading-tight">
+                <div className="flex items-center justify-between gap-2 pt-0.5 text-[9px] text-[#55447a] min-w-0">
+                  <span className="flex items-center gap-1 font-bold truncate leading-tight">
                     <Sparkles className="w-2.5 h-2.5 text-orange-500 shrink-0" />
                     #재물·건강·연애 #{nature.stemShortName}
                   </span>
-                  <span className="font-serif text-[10.5px] font-black tracking-[0.12em] shrink-0">
+                  <span className="font-serif text-[10.5px] font-black tracking-[0.1em] shrink-0 whitespace-nowrap">
                     🐇 daltosaju.com
                   </span>
                 </div>
@@ -849,26 +925,26 @@ export function ShareCardStudio({
             <button
               type="button"
               disabled={downloading !== null || isRolling}
-              onClick={() => handleDownload("9:16")}
+              onClick={() => void handleDownload("9:16")}
               className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#5c489b] to-[#c96a8b] hover:brightness-105 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60"
             >
               <Download className="w-3.5 h-3.5" />
-              {downloading === "9:16" ? "저장 중..." : "9:16 스토리 PNG 저장"}
+              {downloading === "9:16" ? "생성 중..." : "9:16 스토리 PNG 저장"}
             </button>
             <button
               type="button"
               disabled={downloading !== null || isRolling}
-              onClick={() => handleDownload("4:5")}
+              onClick={() => void handleDownload("4:5")}
               className="py-3 px-3 rounded-2xl bg-white hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition disabled:opacity-60"
             >
               <Download className="w-3.5 h-3.5" />
-              {downloading === "4:5" ? "저장 중..." : "4:5 피드 PNG 저장"}
+              {downloading === "4:5" ? "생성 중..." : "4:5 피드 PNG 저장"}
             </button>
           </div>
         </>
       )}
 
-      {/* 달토 카드 다시 뽑기 & 수집 도감 패널 (열람 완료 상태일 때 표시) */}
+      {/* 달토 카드 다시 뽑기 & 수집 도감 패널 */}
       {isCurrentCardUnlocked && (
         <div className="rounded-2xl bg-gradient-to-b from-[#fff8f0] via-[#fdf4fc] to-[#f8f3ff] border border-violet-200/80 p-3.5 space-y-2.5 text-left">
           <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -918,7 +994,6 @@ export function ShareCardStudio({
             등장 확률 · 👑 SSR 10% · 💎 SR 20% · 🎀 S 35% · 🌙 A 35% (수집한 카드는 사라지지 않아요!)
           </p>
 
-          {/* 수집한 카드 썸네일 스트립 */}
           {collectedVariants.length > 0 && (
             <div className="space-y-1.5 pt-0.5">
               <div className="flex items-center justify-between text-[10.5px] font-bold text-slate-600">
@@ -970,6 +1045,82 @@ export function ShareCardStudio({
           <Check className="w-3.5 h-3.5 shrink-0" />
           {savedToast}
         </p>
+      )}
+
+      {/* iPhone / Safari 사진첩 저장 미리보기 모달 */}
+      {savePreview && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-[#1b1334]/65 backdrop-blur-sm p-0 sm:p-4"
+        >
+          <div className="w-full max-w-[430px] rounded-t-[32px] sm:rounded-[32px] bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-[#fff9f3] border border-white/90 shadow-[0_24px_60px_rgba(42,29,79,0.3)] p-5 space-y-3.5 max-h-[92vh] overflow-y-auto text-left">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h4 className="font-serif text-base font-black text-[#2b2242]">
+                  ✨ 고화질 카드 저장 ({savePreview.ratio})
+                </h4>
+                <p className="text-[11px] font-bold text-slate-500 truncate">
+                  {savePreview.title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSavePreview(null)}
+                aria-label="저장 창 닫기"
+                className="w-8 h-8 rounded-full glass-pill hover:bg-white flex items-center justify-center text-[#4c3787] shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-violet-50/90 border border-violet-200/80 px-3.5 py-2.5 space-y-1">
+              <p className="text-[11.5px] font-black text-[#4c3787]">
+                📲 아이폰 · 사파리 사진첩 저장 안내
+              </p>
+              <p className="text-[11px] text-slate-700 leading-snug break-keep">
+                아래 <strong>&lsquo;사진첩에 바로 저장&rsquo;</strong> 버튼을 눌러{" "}
+                <strong>&lsquo;이미지 저장&rsquo;</strong>을 선택하거나,{" "}
+                <strong>아래 카드 이미지를 길게 눌러 &lsquo;사진에 저장&rsquo;</strong>하세요!
+              </p>
+            </div>
+
+            <div className="flex justify-center bg-[#1b1334]/5 rounded-2xl p-2 border border-white">
+              <img
+                src={savePreview.dataUrl}
+                alt="저장용 달토 카드"
+                className="max-h-[46vh] w-auto mx-auto rounded-2xl shadow-xl border-2 border-white select-auto"
+              />
+            </div>
+
+            {shareHint && (
+              <p className="text-[11px] font-extrabold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-center break-keep">
+                {shareHint}
+              </p>
+            )}
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => void handleShareToGallery()}
+                className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-lg transition flex items-center justify-center gap-2"
+              >
+                <Share2 className="w-4 h-4 shrink-0" />
+                <span>📤 사진첩에 바로 저장 (공유 시트)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  triggerFileDownload(savePreview.dataUrl, savePreview.fileName)
+                }
+                className="w-full py-2.5 px-4 rounded-2xl bg-white hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-xs font-extrabold transition flex items-center justify-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>💾 파일로 다운로드</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   );

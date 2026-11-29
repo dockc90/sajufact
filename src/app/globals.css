@@ -10,6 +10,8 @@
   body {
     word-break: keep-all;
     overflow-wrap: break-word;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 
   h1,
