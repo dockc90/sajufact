@@ -397,7 +397,7 @@ export async function renderDaltoCardPng(
     ctx.fillStyle = "#64748b";
     ctx.textBaseline = "top";
     ctx.fillText(
-      `${todayStory.todayDateShort} · ${report.input.name}님의 오늘 운세`,
+      `${todayStory.todayDateShort} · 오늘의 운세`,
       width / 2,
       pillY + (is916 ? 72 : 66)
     );
@@ -452,7 +452,7 @@ export async function renderDaltoCardPng(
     ctx.fillText(
       truncateSingleLine(
         ctx,
-        `${report.input.name} · ${stemVisual.emoji} ${stemVisual.themeLabel}(${stemVisual.stemLabelKo})`,
+        `${stemVisual.emoji} ${stemVisual.themeLabel}(${stemVisual.stemLabelKo})`,
         contentW
       ),
       width / 2,

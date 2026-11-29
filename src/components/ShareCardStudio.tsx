@@ -614,7 +614,7 @@ export function ShareCardStudio({
                     {todayRank.emoji} {todayRank.titleKo} · {todayStory.score}점
                   </span>
                   <span className="text-[10px] font-bold text-slate-500">
-                    {todayStory.todayDateShort} · {report.input.name}
+                    {todayStory.todayDateShort}
                   </span>
                 </div>
 
@@ -748,7 +748,7 @@ export function ShareCardStudio({
                 }`}
               >
                 <p className={`text-[10.5px] font-extrabold ${tierTheme.accentText}`}>
-                  {report.input.name} · {stemVisual.emoji} {stemVisual.themeLabel}({stemVisual.stemLabelKo})
+                  {stemVisual.emoji} {stemVisual.themeLabel}({stemVisual.stemLabelKo})
                 </p>
 
                 <h4
