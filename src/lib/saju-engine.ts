@@ -1129,8 +1129,12 @@ export function calculateTodayFortune(
   const isHarmony = HARMONY_PAIRS.has(pair);
 
   const dailySeed = hashSeed(`${cleanName}|${input.birthDate}|${today.dateKey}|${today.ganZhiHanja}`);
-  const branchBonus = isHarmony ? 9 : isClash ? -8 : 2;
-  const score = Math.min(97, Math.max(48, 72 + tenGod.biasScore + branchBonus + ((dailySeed % 9) - 4)));
+  const branchBonus = isHarmony ? 14 : isClash ? -20 : 0;
+  const dailyJitter = (dailySeed % 41) - 20;
+  const score = Math.min(
+    100,
+    Math.max(1, Math.round(56 + tenGod.biasScore * 2 + branchBonus + dailyJitter))
+  );
 
   const branchTag = isHarmony ? "일지 합(合)" : isClash ? "일지 충(沖)" : "안정 흐름";
   const relationBadge = `${tenGod.badge} · ${branchTag}`;

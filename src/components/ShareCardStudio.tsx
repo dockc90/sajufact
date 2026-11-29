@@ -14,6 +14,7 @@ import {
 import { renderDaltoCardPng } from "@/lib/card-canvas-renderer";
 import { OhaengSajuCard } from "@/components/OhaengSajuCard";
 import { resolveStemVisual } from "@/lib/elementVisuals";
+import { getLuckyRankByScore } from "@/lib/luckyRanks";
 import {
   CARD_VARIANTS,
   getTotalCollectedVariantCount,
@@ -134,14 +135,6 @@ export function resolveCardTier(tierBadge?: string): CardTierKey {
   return "S";
 }
 
-const ELEMENT_CHIP_STYLES: Record<ElementKey, string> = {
-  wood: "bg-[#eaf9f0] border-[#a7e6c0] text-[#11643b]",
-  fire: "bg-[#fff0ee] border-[#ffc1b8] text-[#9b271c]",
-  earth: "bg-[#fff7e5] border-[#f4d794] text-[#7c5009]",
-  metal: "bg-[#eff5ff] border-[#bed6fb] text-[#1f4287]",
-  water: "bg-[#f3efff] border-[#cfc1fb] text-[#4c2889]",
-};
-
 function getTodayKstDateKey(): string {
   const kst = new Date(Date.now() + 9 * 3600000);
   return `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(
@@ -205,6 +198,8 @@ export function ShareCardStudio({
     );
   const todayStory = buildTodayCardStory(report, todayData);
   const stemVisual = resolveStemVisual(report.dayMasterHanja);
+  const todayRank = getLuckyRankByScore(todayStory.score);
+  const cleanSajuHeadline = nature.cardHeadline.replace(/\s*팔자$/u, "");
 
   const todayDateKey = getTodayKstDateKey();
   const todaySlotKey = `today_${todayDateKey}_${report.id}`;
@@ -375,11 +370,13 @@ export function ShareCardStudio({
       effectiveKind === "today" ? todayVariant : sajuVariant;
     const isStemScene = activeUseStemScene;
     const chosenImageSrc = isStemScene
-      ? stemVisual.bgImage
+      ? effectiveKind === "today"
+        ? todayRank.image
+        : stemVisual.bgImage
       : currentVariant.image;
     const fileName =
       effectiveKind === "today"
-        ? `daltosaju_${report.input.name}_today_${isStemScene ? stemVisual.themeKey : currentVariant.code.toLowerCase()}_${targetRatio.replace(":", "x")}.png`
+        ? `daltosaju_${report.input.name}_today_${isStemScene ? todayRank.id : currentVariant.code.toLowerCase()}_${targetRatio.replace(":", "x")}.png`
         : `daltosaju_${report.input.name}_${isStemScene ? stemVisual.themeKey : currentVariant.code.toLowerCase()}_${targetRatio.replace(":", "x")}.png`;
 
     try {
@@ -545,9 +542,9 @@ export function ShareCardStudio({
           <div className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fef3c7] via-[#fff5eb] to-[#f3e8ff] text-[#2b2242] shadow-lg">
             <div className="relative h-56 overflow-hidden">
               <img
-                src={stemVisual.bgImage}
-                alt={`${stemVisual.themeLabel}(${stemVisual.stemLabelKo}) 오늘의 행운카드`}
-                className="w-full h-full object-cover object-[50%_58%] blur-[2.5px] opacity-90"
+                src={todayRank.image}
+                alt={`${todayRank.titleKo} 오늘의 행운카드`}
+                className="w-full h-full object-cover object-[50%_52%] blur-[2.5px] opacity-90"
               />
               <div className="absolute inset-0 bg-gradient-to-b from-amber-950/25 via-violet-950/35 to-[#fff8fc]/90 flex flex-col items-center justify-center p-4 text-center">
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-[10.5px] font-extrabold text-amber-800 mb-1.5 shadow">
@@ -555,13 +552,13 @@ export function ShareCardStudio({
                   오늘의 행운카드 · 🥕 당근 1개
                 </span>
                 <p className="font-serif text-sm font-black text-white drop-shadow">
-                  🍀 {todayStory.todayDateShort} · 행운지수 {todayStory.score}점 ({todayStory.scoreTier})
+                  {todayRank.emoji} {todayStory.todayDateShort} · 오늘의 등급: {todayRank.titleKo} ({todayStory.score}점)
                 </p>
               </div>
             </div>
             <div className="p-3.5 bg-white/92 backdrop-blur-sm border-t border-white text-center space-y-2.5">
               <p className="text-xs text-slate-600 font-semibold break-keep">
-                ✨ 티어별 16종 랜덤 일러스트 · 열람 후 당근 1개로 다시 뽑기 가능
+                ✨ 20단계 조선 신분 달토 일러스트 · 열람 후 당근 1개로 티어 카드 뽑기 가능
               </p>
               <button
                 type="button"
@@ -582,127 +579,63 @@ export function ShareCardStudio({
                 ratio === "9:16" ? "max-w-[324px]" : "max-w-[340px]"
               } rounded-[28px] bg-gradient-to-br ${todayTierTheme.bg} text-[#2b2242] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
             >
-              {/* 상단 풀블리드 나의 오행 배경 일러스트 */}
+              {/* 상단 풀블리드 오늘의 신분 등급 달토 일러스트 (배지/텍스트 오버레이 없음) */}
               <OhaengSajuCard
                 imageSrc={
-                  useStemSceneToday ? stemVisual.bgImage : todayVariant.image
+                  useStemSceneToday ? todayRank.image : todayVariant.image
                 }
                 imageAlt={
                   useStemSceneToday
-                    ? `${stemVisual.themeLabel}(${stemVisual.stemLabelKo}) 배경 속 달토끼`
+                    ? `${todayRank.titleKo} (${todayStory.score}점) 달토 일러스트`
                     : `오늘의 행운지수 ${todayStory.score}점 ${todayVariant.title}`
                 }
                 fallbackGradient={stemVisual.fallbackGradient}
                 fadeColorClass={todayTierTheme.fadeColor}
                 objectPositionClass={
-                  useStemSceneToday ? "object-[50%_58%]" : "object-[50%_20%]"
+                  useStemSceneToday ? "object-[50%_52%]" : "object-[50%_20%]"
                 }
                 heightClassName={
                   ratio === "9:16"
-                    ? "h-[248px] sm:h-[272px]"
-                    : "h-[190px] sm:h-[210px]"
-                }
-                topLeftBadge={
-                  <span className="inline-flex items-center gap-1 bg-white/90 backdrop-blur-sm border border-white rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-[#4b3880] shadow-xs whitespace-nowrap">
-                    {todayStory.todayElementEmoji} {todayStory.todayDateShort} ·{" "}
-                    {todayStory.todayElementNameKo}의 날
-                  </span>
-                }
-                topRightBadge={
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-black whitespace-nowrap shadow-xs ${todayTierTheme.accentPill}`}
-                  >
-                    🍀 {todayStory.score}점 · {todayVariant.tier}
-                  </span>
-                }
-                bottomLeftBadge={
-                  useStemSceneToday ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-white/88 backdrop-blur-sm border border-white px-2.5 py-0.5 text-[9.5px] font-extrabold text-[#36275c] shadow-xs whitespace-nowrap">
-                      {stemVisual.emoji} 나의 오행 · {stemVisual.themeLabel}(
-                      {stemVisual.stemLabelKo})
-                    </span>
-                  ) : undefined
+                    ? "h-[304px] sm:h-[328px]"
+                    : "h-[238px] sm:h-[258px]"
                 }
               />
 
-              {/* 하단 오늘의 일진 스토리텔링 & 체크/주의 패널 */}
+              {/* 하단 미니멀 핵심 분위기 설명 */}
               <div
-                className={`shrink-0 px-3.5 py-2.5 space-y-1.5 border-t border-white/90 ${todayTierTheme.panelBg}`}
+                className={`shrink-0 px-4 text-center border-t border-white/90 ${todayTierTheme.panelBg} ${
+                  ratio === "9:16" ? "py-4 space-y-2.5" : "py-3 space-y-2"
+                }`}
               >
-                <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center justify-center gap-2 flex-wrap">
                   <span
-                    className={`text-[10px] font-extrabold truncate ${todayTierTheme.accentText}`}
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-black shadow-2xs ${todayRank.pillBg}`}
                   >
-                    {report.input.name} · {nature.stemEmoji} {todayStory.myShortName}
+                    {todayRank.emoji} {todayRank.titleKo} · {todayStory.score}점
                   </span>
-                  <span className="text-[9.5px] font-extrabold text-slate-600 whitespace-nowrap shrink-0">
-                    {todayVariant.code} · {todayVariant.title}
+                  <span className="text-[10px] font-bold text-slate-500">
+                    {todayStory.todayDateShort} · {report.input.name}
                   </span>
                 </div>
 
-                {/* 스토리텔링 메인 박스 */}
-                <div className="rounded-2xl bg-white/92 border border-white px-3 py-2 text-center shadow-2xs">
-                  <h4
-                    className={`font-serif font-black leading-snug break-keep text-balance text-[#2b2242] ${
-                      ratio === "9:16" ? "text-[12px]" : "text-[11px]"
-                    }`}
-                  >
-                    “{todayStory.cardTitle}”
-                  </h4>
-                  <p
-                    className={`text-slate-600 font-medium leading-snug break-keep text-balance mt-1 ${
-                      ratio === "9:16" ? "text-[9.5px]" : "text-[8.5px]"
-                    }`}
-                  >
-                    {todayStory.storyBody}
-                  </p>
-                </div>
+                <h4
+                  className={`font-serif font-black leading-snug break-keep text-balance text-[#2b2242] ${
+                    ratio === "9:16" ? "text-[14.5px]" : "text-[13px]"
+                  }`}
+                >
+                  “{todayRank.moodHeadline}”
+                </h4>
 
-                {/* 오늘 체크할 내용 / 주의할 내용 2칸 */}
-                <div className="grid grid-cols-2 gap-1.5 text-left">
-                  <div className="rounded-xl px-2.5 py-1.5 bg-[#eefbf5] border border-emerald-200/70 min-w-0">
-                    <span className="text-[8px] font-extrabold text-emerald-700 block">
-                      ✅ 오늘 체크
-                    </span>
-                    <span
-                      className={`font-bold text-slate-800 leading-snug break-keep block ${
-                        ratio === "9:16" ? "text-[9px]" : "text-[8.5px]"
-                      }`}
-                    >
-                      {todayStory.checkText}
-                    </span>
-                  </div>
-                  <div className="rounded-xl px-2.5 py-1.5 bg-[#fff3f5] border border-rose-200/70 min-w-0">
-                    <span className="text-[8px] font-extrabold text-rose-700 block">
-                      ⚠️ 오늘 주의
-                    </span>
-                    <span
-                      className={`font-bold text-slate-800 leading-snug break-keep block ${
-                        ratio === "9:16" ? "text-[9px]" : "text-[8.5px]"
-                      }`}
-                    >
-                      {todayStory.cautionText}
-                    </span>
-                  </div>
-                </div>
+                <p
+                  className={`text-slate-600 font-medium leading-relaxed break-keep text-balance ${
+                    ratio === "9:16" ? "text-[11px]" : "text-[10px]"
+                  }`}
+                >
+                  {todayRank.moodDesc}
+                </p>
 
-                {/* 9:16 스토리 전용 행운 방위·골든타임 바 */}
-                {ratio === "9:16" && (
-                  <div className="rounded-xl bg-white/88 border border-violet-100/80 px-2.5 py-1 text-[8.5px] font-bold text-slate-700 flex items-center justify-between gap-2 min-w-0">
-                    <span className="truncate">⏰ {todayData.luckyTime}</span>
-                    <span className="shrink-0 text-violet-700 whitespace-nowrap">
-                      🧭 {todayData.luckyDirection}
-                    </span>
-                  </div>
-                )}
-
-                {/* 하단 워터마크 */}
-                <div className="flex items-center justify-between gap-2 pt-0.5 text-[9.5px] text-[#55447a] min-w-0">
-                  <span className="flex items-center gap-1 font-bold truncate leading-tight">
-                    <Sparkles className="w-2.5 h-2.5 text-orange-500 shrink-0" />
-                    #행운{todayStory.score}점 #{todayStory.todayElementTag}
-                  </span>
-                  <span className="font-serif text-[10.5px] font-black tracking-[0.1em] shrink-0 whitespace-nowrap">
+                <div className="pt-1 flex justify-center">
+                  <span className="font-serif text-[10.5px] font-black tracking-[0.12em] text-[#55447a]">
                     🐇 daltosaju.com
                   </span>
                 </div>
@@ -786,14 +719,14 @@ export function ShareCardStudio({
                 ratio === "9:16" ? "max-w-[324px]" : "max-w-[340px]"
               } rounded-[28px] bg-gradient-to-br ${tierTheme.bg} text-[#2b2242] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
             >
-              {/* 1) 상단 풀블리드 나의 오행 배경 일러스트 */}
+              {/* 1) 상단 풀블리드 나의 오행 대표 일러스트 (상단 배지·텍스트박스 없음) */}
               <OhaengSajuCard
                 imageSrc={
                   useStemSceneSaju ? stemVisual.bgImage : sajuVariant.image
                 }
                 imageAlt={
                   useStemSceneSaju
-                    ? `${stemVisual.themeLabel}(${stemVisual.stemLabelKo}) 배경 속 달토끼`
+                    ? `${stemVisual.themeLabel}(${stemVisual.stemLabelKo}) 달토 일러스트`
                     : `${sajuVariant.tier} 티어 ${sajuVariant.title}`
                 }
                 fallbackGradient={stemVisual.fallbackGradient}
@@ -803,157 +736,39 @@ export function ShareCardStudio({
                 }
                 heightClassName={
                   ratio === "9:16"
-                    ? "h-[232px] sm:h-[256px]"
-                    : "h-[176px] sm:h-[196px]"
-                }
-                topLeftBadge={
-                  <span className="inline-flex items-center gap-1 bg-white/88 backdrop-blur-sm border border-white rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-[#4b3880] shadow-xs whitespace-nowrap">
-                    {useStemSceneSaju
-                      ? `${stemVisual.emoji} ${stemVisual.themeLabel}(${stemVisual.stemLabelKo})`
-                      : `${nature.stemEmoji} ${nature.stemShortName} · ${sajuVariant.code}`}
-                  </span>
-                }
-                topRightBadge={
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[9.5px] font-extrabold whitespace-nowrap shadow-xs ${tierTheme.accentPill}`}
-                  >
-                    {sajuVariant.tier === cardTier
-                      ? report.tierBadge
-                      : `TIER: ${sajuVariant.tier} · ${sajuVariant.title}`}
-                  </span>
+                    ? "h-[304px] sm:h-[328px]"
+                    : "h-[238px] sm:h-[258px]"
                 }
               />
 
-              {/* 2) 하단 4대 인간 욕구 & 오행 지수 패널 */}
+              {/* 2) 하단 미니멀 사주 핵심 분위기 설명 */}
               <div
-                className={`shrink-0 ${
-                  ratio === "9:16" ? "px-3.5 py-2.5 space-y-1.5" : "px-3 py-2 space-y-1"
-                } border-t border-white/90 ${tierTheme.panelBg}`}
+                className={`shrink-0 px-4 text-center border-t border-white/90 ${tierTheme.panelBg} ${
+                  ratio === "9:16" ? "py-4 space-y-2.5" : "py-3 space-y-2"
+                }`}
               >
-                <div className="flex items-center justify-between gap-2 min-w-0">
-                  <span className={`text-[10px] font-extrabold truncate ${tierTheme.accentText}`}>
-                    {report.input.name} · {dayPillar.hangul}({dayPillar.hanja})일주
-                  </span>
-                  <span className="text-[9px] font-bold text-slate-600 whitespace-nowrap shrink-0">
-                    {sajuVariant.title}
-                  </span>
-                </div>
+                <p className={`text-[10.5px] font-extrabold ${tierTheme.accentText}`}>
+                  {report.input.name} · {stemVisual.emoji} {stemVisual.themeLabel}({stemVisual.stemLabelKo})
+                </p>
 
-                <div
-                  className={`rounded-2xl bg-white/92 border border-white text-center shadow-2xs ${
-                    ratio === "9:16" ? "px-3 py-1.5" : "px-2.5 py-1"
+                <h4
+                  className={`font-serif font-black leading-snug break-keep text-balance text-[#2b2242] ${
+                    ratio === "9:16" ? "text-[14.5px]" : "text-[13px]"
                   }`}
                 >
-                  <h4
-                    className={`font-serif font-black leading-snug break-keep text-balance text-[#2b2242] ${
-                      ratio === "9:16" ? "text-[11.5px]" : "text-[10.5px]"
-                    }`}
-                  >
-                    “{nature.cardHeadline}”
-                  </h4>
-                  <p
-                    className={`text-slate-700 font-medium break-keep mt-0.5 ${
-                      ratio === "9:16"
-                        ? "text-[8.5px] leading-[1.34]"
-                        : "text-[8px] leading-[1.28]"
-                    }`}
-                  >
-                    {nature.cardDesireSummary}
-                  </p>
-                </div>
+                  “{cleanSajuHeadline}”
+                </h4>
 
-                <div className="grid grid-cols-2 gap-1 text-left">
-                  <div
-                    className={`rounded-xl px-2 bg-[#fff9eb] border border-amber-200/75 min-w-0 ${
-                      ratio === "9:16" ? "py-1.5" : "py-1"
-                    }`}
-                  >
-                    <span className="text-[7.5px] font-extrabold text-amber-700 block">
-                      💰 재물·돈
-                    </span>
-                    <span
-                      className={`font-bold text-slate-900 leading-tight break-keep block ${
-                        ratio === "9:16" ? "text-[8.5px]" : "text-[8px]"
-                      }`}
-                    >
-                      {nature.desireWealth}
-                    </span>
-                  </div>
-                  <div
-                    className={`rounded-xl px-2 bg-[#eefbf5] border border-emerald-200/75 min-w-0 ${
-                      ratio === "9:16" ? "py-1.5" : "py-1"
-                    }`}
-                  >
-                    <span className="text-[7.5px] font-extrabold text-emerald-700 block">
-                      🩺 건강·체질
-                    </span>
-                    <span
-                      className={`font-bold text-slate-900 leading-tight break-keep block ${
-                        ratio === "9:16" ? "text-[8.5px]" : "text-[8px]"
-                      }`}
-                    >
-                      {nature.desireHealth}
-                    </span>
-                  </div>
-                  <div
-                    className={`rounded-xl px-2 bg-[#fff3f7] border border-pink-200/75 min-w-0 ${
-                      ratio === "9:16" ? "py-1.5" : "py-1"
-                    }`}
-                  >
-                    <span className="text-[7.5px] font-extrabold text-rose-700 block">
-                      💘 연애·귀인
-                    </span>
-                    <span
-                      className={`font-bold text-slate-900 leading-tight break-keep block ${
-                        ratio === "9:16" ? "text-[8.5px]" : "text-[8px]"
-                      }`}
-                    >
-                      {nature.desireLove}
-                    </span>
-                  </div>
-                  <div
-                    className={`rounded-xl px-2 bg-[#f5f3ff] border border-violet-200/75 min-w-0 ${
-                      ratio === "9:16" ? "py-1.5" : "py-1"
-                    }`}
-                  >
-                    <span className="text-[7.5px] font-extrabold text-violet-700 block">
-                      🍀 개운 처방
-                    </span>
-                    <span
-                      className={`font-bold text-slate-900 leading-tight break-keep block ${
-                        ratio === "9:16" ? "text-[8.5px]" : "text-[8px]"
-                      }`}
-                    >
-                      {nature.desireCarry}
-                    </span>
-                  </div>
-                </div>
+                <p
+                  className={`text-slate-600 font-medium leading-relaxed break-keep text-balance ${
+                    ratio === "9:16" ? "text-[11px]" : "text-[10px]"
+                  }`}
+                >
+                  {nature.metaphorDesc}
+                </p>
 
-                {/* 5원소 오행 지수 표기 */}
-                <div className="grid grid-cols-5 gap-1">
-                  {report.elements.map((el) => (
-                    <div
-                      key={el.key}
-                      className={`rounded-lg border px-1 text-center ${
-                        ratio === "9:16" ? "py-1" : "py-0.5"
-                      } ${ELEMENT_CHIP_STYLES[el.key]}`}
-                    >
-                      <span className="block text-[7.5px] font-bold leading-tight">
-                        {el.nameKo}({el.hanja})
-                      </span>
-                      <span className="block text-[9px] font-black leading-tight">
-                        {el.percentage}%
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-0.5 text-[9px] text-[#55447a] min-w-0">
-                  <span className="flex items-center gap-1 font-bold truncate leading-tight">
-                    <Sparkles className="w-2.5 h-2.5 text-orange-500 shrink-0" />
-                    #재물·건강·연애 #{nature.stemShortName}
-                  </span>
-                  <span className="font-serif text-[10.5px] font-black tracking-[0.1em] shrink-0 whitespace-nowrap">
+                <div className="pt-1 flex justify-center">
+                  <span className="font-serif text-[10.5px] font-black tracking-[0.12em] text-[#55447a]">
                     🐇 daltosaju.com
                   </span>
                 </div>
@@ -1054,7 +869,12 @@ export function ShareCardStudio({
                   수집한 카드 ({collectedVariants.length}종) · 눌러서 PNG 저장 교체
                 </span>
                 <span className="text-violet-700 font-extrabold">
-                  현재: {activeUseStemScene ? stemVisual.themeLabel : activeVariant.code}
+                  현재:{" "}
+                  {activeUseStemScene
+                    ? effectiveKind === "today"
+                      ? `${todayRank.titleKo}`
+                      : stemVisual.themeLabel
+                    : activeVariant.code}
                 </span>
               </div>
               <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
@@ -1069,16 +889,26 @@ export function ShareCardStudio({
                 >
                   <div className="relative h-14 w-full overflow-hidden">
                     <img
-                      src={stemVisual.bgImage}
-                      alt={stemVisual.themeLabel}
-                      className="w-full h-full object-cover object-[50%_58%]"
+                      src={
+                        effectiveKind === "today"
+                          ? todayRank.image
+                          : stemVisual.bgImage
+                      }
+                      alt={
+                        effectiveKind === "today"
+                          ? todayRank.titleKo
+                          : stemVisual.themeLabel
+                      }
+                      className="w-full h-full object-cover object-[50%_54%]"
                     />
                     <span className="absolute top-1 left-1 rounded-full bg-emerald-900/80 text-emerald-100 px-1.5 py-0 text-[8.5px] font-black leading-tight">
-                      내 오행
+                      {effectiveKind === "today" ? "오늘 신분" : "내 오행"}
                     </span>
                   </div>
                   <p className="px-1 py-1 text-[9px] font-bold text-slate-700 truncate">
-                    {stemVisual.themeLabel}
+                    {effectiveKind === "today"
+                      ? todayRank.titleKo
+                      : stemVisual.themeLabel}
                   </p>
                 </button>
                 {collectedVariants.map((v) => {

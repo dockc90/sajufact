@@ -1,7 +1,8 @@
 import type { CardTierKey, CardVariant } from "@/lib/card-collection";
 import { resolveStemVisual } from "@/lib/elementVisuals";
+import { getLuckyRankByScore } from "@/lib/luckyRanks";
 import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
-import type { ElementKey, SajuReport, TodayFortuneReport } from "@/lib/saju-types";
+import type { SajuReport, TodayFortuneReport } from "@/lib/saju-types";
 
 export interface RenderDaltoCardParams {
   kind: "today" | "saju";
@@ -70,17 +71,6 @@ const TIER_PALETTE: Record<CardTierKey, TierCanvasPalette> = {
     pillGradEnd: "#8b5cf6",
     accentText: "#3730a3",
   },
-};
-
-const EL_CANVAS_COLORS: Record<
-  ElementKey,
-  { bg: string; border: string; text: string }
-> = {
-  wood: { bg: "#eaf9f0", border: "#a7e6c0", text: "#11643b" },
-  fire: { bg: "#fff0ee", border: "#ffc1b8", text: "#9b271c" },
-  earth: { bg: "#fff7e5", border: "#f4d794", text: "#7c5009" },
-  metal: { bg: "#eff5ff", border: "#bed6fb", text: "#1f4287" },
-  water: { bg: "#f3efff", border: "#cfc1fb", text: "#4c2889" },
 };
 
 const SANS_FONT =
@@ -318,9 +308,9 @@ export async function renderDaltoCardPng(
   const palette = TIER_PALETTE[variant.tier];
   const nature = buildNatureStory(report);
   const todayStory = buildTodayCardStory(report, liveToday);
-  const dayPillar =
-    report.pillars.find((p) => p.label === "일주") ?? report.pillars[1];
   const stemVisual = resolveStemVisual(report.dayMasterHanja);
+  const todayRank = getLuckyRankByScore(todayStory.score);
+  const cleanSajuHeadline = nature.cardHeadline.replace(/\s*팔자$/u, "");
 
   // Outer card background
   const bgGrad = ctx.createLinearGradient(0, 0, width, height);
@@ -329,17 +319,12 @@ export async function renderDaltoCardPng(
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, width, height);
 
-  const imgHeight =
-    kind === "today"
-      ? ratio === "9:16"
-        ? 980
-        : 620
-      : ratio === "9:16"
-      ? 870
-      : 540;
+  const is916 = ratio === "9:16";
+  const imgHeight = is916 ? 1320 : 860;
 
-  // Load and draw full-bleed scenic Dalto hero illustration
-  const heroSrc = imageSrc || stemVisual.bgImage;
+  // Load and draw clean full-bleed hero illustration (NO top pills / overlay boxes)
+  const heroSrc =
+    imageSrc || (kind === "today" ? todayRank.image : stemVisual.bgImage);
   const heroImg = await loadImageElement(heroSrc);
   ctx.save();
   ctx.beginPath();
@@ -352,7 +337,7 @@ export async function renderDaltoCardPng(
     0,
     width,
     imgHeight,
-    isStemScene ? 0.58 : ratio === "4:5" ? 0.34 : 0.22
+    isStemScene ? 0.54 : 0.25
   );
 
   // Soft bottom fade blend into panel
@@ -363,82 +348,7 @@ export async function renderDaltoCardPng(
   ctx.fillRect(0, imgHeight - 135, width, 135);
   ctx.restore();
 
-  // Top floating pills inside image area
-  const tierPillGrad = ctx.createLinearGradient(width - 340, 36, width - 42, 36);
-  tierPillGrad.addColorStop(0, palette.pillGradStart);
-  tierPillGrad.addColorStop(1, palette.pillGradEnd);
-
-  if (kind === "today") {
-    drawPill(
-      ctx,
-      42,
-      36,
-      54,
-      `${todayStory.todayElementEmoji} ${todayStory.todayDateShort} · ${todayStory.todayElementNameKo}의 날`,
-      "rgba(255,255,255,0.92)",
-      "#4b3880",
-      `800 24px ${SANS_FONT}`,
-      22,
-      "#ffffff"
-    );
-    drawPill(
-      ctx,
-      0,
-      36,
-      54,
-      `🍀 ${todayStory.score}점 · ${variant.tier}`,
-      tierPillGrad,
-      "#ffffff",
-      `900 24px ${SANS_FONT}`,
-      22,
-      undefined,
-      width - 42
-    );
-    if (isStemScene) {
-      drawPill(
-        ctx,
-        42,
-        imgHeight - 72,
-        44,
-        `${stemVisual.emoji} 나의 오행 · ${stemVisual.themeLabel}(${stemVisual.stemLabelKo})`,
-        "rgba(255,255,255,0.90)",
-        "#36275c",
-        `800 21px ${SANS_FONT}`,
-        20,
-        "#ffffff"
-      );
-    }
-  } else {
-    drawPill(
-      ctx,
-      42,
-      36,
-      54,
-      isStemScene
-        ? `${stemVisual.emoji} ${stemVisual.themeLabel}(${stemVisual.stemLabelKo})`
-        : `${nature.stemEmoji} ${nature.stemShortName} · ${variant.code}`,
-      "rgba(255,255,255,0.92)",
-      "#4b3880",
-      `800 23px ${SANS_FONT}`,
-      22,
-      "#ffffff"
-    );
-    drawPill(
-      ctx,
-      0,
-      36,
-      54,
-      `${variant.tier} · ${variant.title}`,
-      tierPillGrad,
-      "#ffffff",
-      `800 23px ${SANS_FONT}`,
-      22,
-      undefined,
-      width - 42
-    );
-  }
-
-  // Lower panel background + crisp divider
+  // Lower minimalist typography panel
   const panelGrad = ctx.createLinearGradient(0, imgHeight, 0, height);
   panelGrad.addColorStop(0, palette.panelTop);
   panelGrad.addColorStop(1, palette.panelBottom);
@@ -448,374 +358,143 @@ export async function renderDaltoCardPng(
   ctx.fillStyle = "rgba(255,255,255,0.95)";
   ctx.fillRect(0, imgHeight, width, 4);
 
-  const padX = 48;
-  const contentW = width - padX * 2; // 984
+  const padX = 72;
+  const contentW = width - padX * 2;
 
   if (kind === "today") {
-    const is916 = ratio === "9:16";
-    // 1) Meta Row
-    const metaY = imgHeight + (is916 ? 26 : 22);
-    ctx.save();
-    ctx.font = `800 27px ${SANS_FONT}`;
-    ctx.fillStyle = palette.accentText;
-    ctx.textBaseline = "top";
-    ctx.textAlign = "left";
-    ctx.fillText(
-      truncateSingleLine(
-        ctx,
-        `${report.input.name} · ${nature.stemEmoji} ${todayStory.myShortName}`,
-        480
-      ),
-      padX,
-      metaY
+    // 1) Centered rank pill + date/name subtitle
+    const rankPillText = `${todayRank.emoji} ${todayRank.titleKo} · ${todayStory.score}점`;
+    const tierPillGrad = ctx.createLinearGradient(
+      width / 2 - 180,
+      imgHeight + 38,
+      width / 2 + 180,
+      imgHeight + 38
     );
-    ctx.fillStyle = "#475569";
-    ctx.textAlign = "right";
+    tierPillGrad.addColorStop(0, palette.pillGradStart);
+    tierPillGrad.addColorStop(1, palette.pillGradEnd);
+
+    ctx.save();
+    const pillFont = `900 ${is916 ? 26 : 24}px ${SANS_FONT}`;
+    ctx.font = pillFont;
+    const tw = Math.ceil(ctx.measureText(rankPillText).width);
+    const pillW = tw + 52;
+    const pillY = imgHeight + (is916 ? 44 : 30);
+    fillRoundedBox(
+      ctx,
+      Math.round((width - pillW) / 2),
+      pillY,
+      pillW,
+      54,
+      27,
+      tierPillGrad
+    );
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(rankPillText, width / 2, pillY + 28);
+
+    ctx.font = `700 ${is916 ? 24 : 21}px ${SANS_FONT}`;
+    ctx.fillStyle = "#64748b";
+    ctx.textBaseline = "top";
     ctx.fillText(
-      truncateSingleLine(ctx, `${variant.code} · ${variant.title}`, 480),
-      width - padX,
-      metaY
+      `${todayStory.todayDateShort} · ${report.input.name}님의 오늘 운세`,
+      width / 2,
+      pillY + (is916 ? 72 : 66)
     );
     ctx.restore();
 
-    // 2) Story box
-    const storyY = metaY + (is916 ? 48 : 42);
-    const storyH = is916 ? 252 : 196;
-    fillRoundedBox(
-      ctx,
-      padX,
-      storyY,
-      contentW,
-      storyH,
-      30,
-      "rgba(255,255,255,0.95)",
-      "rgba(255,255,255,1)",
-      3
-    );
-
+    // 2) Core headline & concise atmosphere description
+    const headlineY = imgHeight + (is916 ? 174 : 142);
     ctx.save();
     ctx.fillStyle = "#2b2242";
-    ctx.font = `900 ${is916 ? 35 : 30}px ${SERIF_FONT}`;
-    const titleUsedH = drawWrappedText(
+    ctx.font = `900 ${is916 ? 44 : 38}px ${SERIF_FONT}`;
+    const usedH = drawWrappedText(
       ctx,
-      `“${todayStory.cardTitle}”`,
+      `“${todayRank.moodHeadline}”`,
       width / 2,
-      storyY + (is916 ? 24 : 18),
-      contentW - 64,
-      is916 ? 46 : 38,
+      headlineY,
+      contentW,
+      is916 ? 58 : 48,
       2,
       "center"
     );
+
     ctx.fillStyle = "#475569";
-    ctx.font = `600 ${is916 ? 25 : 21}px ${SANS_FONT}`;
+    ctx.font = `500 ${is916 ? 29 : 25}px ${SANS_FONT}`;
     drawWrappedText(
       ctx,
-      todayStory.storyBody,
+      todayRank.moodDesc,
       width / 2,
-      storyY + (is916 ? 34 : 24) + titleUsedH,
-      contentW - 72,
-      is916 ? 36 : 29,
+      headlineY + usedH + (is916 ? 28 : 20),
+      contentW - 24,
+      is916 ? 46 : 38,
       3,
       "center"
     );
     ctx.restore();
 
-    // 3) Check / Caution grid
-    const gridY = storyY + storyH + (is916 ? 22 : 16);
-    const boxGap = 24;
-    const boxW = (contentW - boxGap) / 2;
-    const boxH = is916 ? 330 : 254;
-
-    fillRoundedBox(
-      ctx,
-      padX,
-      gridY,
-      boxW,
-      boxH,
-      28,
-      "#eefbf5",
-      "#a7f3d0",
-      3
-    );
-    fillRoundedBox(
-      ctx,
-      padX + boxW + boxGap,
-      gridY,
-      boxW,
-      boxH,
-      28,
-      "#fff3f5",
-      "#fecdd3",
-      3
-    );
-
-    ctx.save();
-    ctx.textBaseline = "top";
-    ctx.textAlign = "left";
-    ctx.font = `800 24px ${SANS_FONT}`;
-    ctx.fillStyle = "#047857";
-    ctx.fillText("✅ 오늘 체크", padX + 28, gridY + 26);
-
-    ctx.fillStyle = "#be123c";
-    ctx.fillText("⚠️ 오늘 주의", padX + boxW + boxGap + 28, gridY + 26);
-
-    ctx.fillStyle = "#1e293b";
-    ctx.font = `700 ${is916 ? 25 : 23}px ${SANS_FONT}`;
-    drawWrappedText(
-      ctx,
-      todayStory.checkText,
-      padX + 28,
-      gridY + 72,
-      boxW - 56,
-      is916 ? 37 : 33,
-      5,
-      "left"
-    );
-    drawWrappedText(
-      ctx,
-      todayStory.cautionText,
-      padX + boxW + boxGap + 28,
-      gridY + 72,
-      boxW - 56,
-      is916 ? 37 : 33,
-      5,
-      "left"
-    );
-    ctx.restore();
-
-    // 4) 9:16 Lucky Time & Direction bar
-    if (is916) {
-      const barY = gridY + boxH + 24;
-      const barH = 82;
-      fillRoundedBox(
-        ctx,
-        padX,
-        barY,
-        contentW,
-        barH,
-        24,
-        "rgba(255,255,255,0.92)",
-        "#ede9fe",
-        2
-      );
-      ctx.save();
-      ctx.font = `800 25px ${SANS_FONT}`;
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = "#334155";
-      ctx.textAlign = "left";
-      ctx.fillText(
-        truncateSingleLine(ctx, `⏰ ${liveToday.luckyTime}`, 510),
-        padX + 28,
-        barY + barH / 2 + 1
-      );
-      ctx.fillStyle = "#6d28d9";
-      ctx.textAlign = "right";
-      ctx.fillText(
-        truncateSingleLine(ctx, `🧭 ${liveToday.luckyDirection}`, 400),
-        width - padX - 28,
-        barY + barH / 2 + 1
-      );
-      ctx.restore();
-    }
-
-    // 5) Watermark footer
-    const footY = height - (is916 ? 78 : 66);
+    // 3) Minimal brand footer
     ctx.save();
     ctx.textBaseline = "middle";
-    ctx.font = `800 25px ${SANS_FONT}`;
-    ctx.fillStyle = "#55447a";
-    ctx.textAlign = "left";
-    ctx.fillText(
-      truncateSingleLine(
-        ctx,
-        `✨ #행운${todayStory.score}점 #${todayStory.todayElementTag}`,
-        620
-      ),
-      padX,
-      footY
-    );
-    ctx.font = `900 29px ${SERIF_FONT}`;
-    ctx.fillStyle = "#3b2c63";
-    ctx.textAlign = "right";
-    ctx.fillText("🐇 daltosaju.com", width - padX, footY);
+    ctx.font = `900 28px ${SERIF_FONT}`;
+    ctx.fillStyle = "#4b3880";
+    ctx.textAlign = "center";
+    ctx.fillText("🐇 daltosaju.com", width / 2, height - (is916 ? 60 : 48));
     ctx.restore();
   } else {
-    // SAJU MODE
-    const is916 = ratio === "9:16";
-    // 1) Meta Row
-    const metaY = imgHeight + (is916 ? 24 : 20);
+    // SAJU MODE (Minimalist 10-stem artwork + concise essence)
+    const subY = imgHeight + (is916 ? 56 : 40);
     ctx.save();
-    ctx.font = `800 ${is916 ? 27 : 25}px ${SANS_FONT}`;
+    ctx.font = `800 ${is916 ? 26 : 23}px ${SANS_FONT}`;
     ctx.fillStyle = palette.accentText;
     ctx.textBaseline = "top";
-    ctx.textAlign = "left";
+    ctx.textAlign = "center";
     ctx.fillText(
       truncateSingleLine(
         ctx,
-        `${report.input.name} · ${dayPillar.hangul}(${dayPillar.hanja})일주`,
-        540
+        `${report.input.name} · ${stemVisual.emoji} ${stemVisual.themeLabel}(${stemVisual.stemLabelKo})`,
+        contentW
       ),
-      padX,
-      metaY
-    );
-    ctx.fillStyle = "#475569";
-    ctx.textAlign = "right";
-    ctx.fillText(
-      truncateSingleLine(ctx, variant.title, 420),
-      width - padX,
-      metaY
+      width / 2,
+      subY
     );
     ctx.restore();
 
-    // 2) Summary box
-    const sumY = metaY + (is916 ? 48 : 40);
-    const sumH = is916 ? 220 : 168;
-    fillRoundedBox(
-      ctx,
-      padX,
-      sumY,
-      contentW,
-      sumH,
-      30,
-      "rgba(255,255,255,0.95)",
-      "#ffffff",
-      3
-    );
-
+    const headlineY = subY + (is916 ? 60 : 48);
     ctx.save();
     ctx.fillStyle = "#2b2242";
-    ctx.font = `900 ${is916 ? 33 : 27}px ${SERIF_FONT}`;
-    const headUsedH = drawWrappedText(
+    ctx.font = `900 ${is916 ? 44 : 38}px ${SERIF_FONT}`;
+    const usedH = drawWrappedText(
       ctx,
-      `“${nature.cardHeadline}”`,
+      `“${cleanSajuHeadline}”`,
       width / 2,
-      sumY + (is916 ? 22 : 16),
-      contentW - 60,
-      is916 ? 42 : 34,
+      headlineY,
+      contentW,
+      is916 ? 58 : 48,
       2,
       "center"
     );
-    ctx.fillStyle = "#334155";
-    ctx.font = `600 ${is916 ? 23 : 19}px ${SANS_FONT}`;
+
+    ctx.fillStyle = "#475569";
+    ctx.font = `500 ${is916 ? 29 : 25}px ${SANS_FONT}`;
     drawWrappedText(
       ctx,
-      nature.cardDesireSummary,
+      nature.metaphorDesc,
       width / 2,
-      sumY + (is916 ? 30 : 22) + headUsedH,
-      contentW - 70,
-      is916 ? 32 : 26,
-      2,
+      headlineY + usedH + (is916 ? 30 : 22),
+      contentW - 24,
+      is916 ? 46 : 38,
+      3,
       "center"
     );
     ctx.restore();
 
-    // 3) 2x2 Desire Grid
-    const gridY = sumY + sumH + (is916 ? 20 : 14);
-    const boxGap = 18;
-    const boxW = (contentW - boxGap) / 2;
-    const boxH = is916 ? 190 : 138;
-
-    const desires = [
-      {
-        title: "💰 재물·돈",
-        text: nature.desireWealth,
-        bg: "#fff9eb",
-        border: "#fde68a",
-        titleColor: "#b45309",
-      },
-      {
-        title: "🩺 건강·체질",
-        text: nature.desireHealth,
-        bg: "#eefbf5",
-        border: "#a7f3d0",
-        titleColor: "#047857",
-      },
-      {
-        title: "💘 연애·귀인",
-        text: nature.desireLove,
-        bg: "#fff3f7",
-        border: "#fbcfe8",
-        titleColor: "#be123c",
-      },
-      {
-        title: "🍀 개운 처방",
-        text: nature.desireCarry,
-        bg: "#f5f3ff",
-        border: "#ddd6fe",
-        titleColor: "#6d28d9",
-      },
-    ];
-
-    desires.forEach((item, idx) => {
-      const col = idx % 2;
-      const row = Math.floor(idx / 2);
-      const bx = padX + col * (boxW + boxGap);
-      const by = gridY + row * (boxH + boxGap);
-      fillRoundedBox(ctx, bx, by, boxW, boxH, 24, item.bg, item.border, 2);
-
-      ctx.save();
-      ctx.textBaseline = "top";
-      ctx.textAlign = "left";
-      ctx.font = `800 ${is916 ? 22 : 19}px ${SANS_FONT}`;
-      ctx.fillStyle = item.titleColor;
-      ctx.fillText(item.title, bx + 24, by + (is916 ? 20 : 16));
-
-      ctx.fillStyle = "#0f172a";
-      ctx.font = `700 ${is916 ? 24 : 20}px ${SANS_FONT}`;
-      drawWrappedText(
-        ctx,
-        item.text,
-        bx + 24,
-        by + (is916 ? 56 : 44),
-        boxW - 48,
-        is916 ? 33 : 27,
-        3,
-        "left"
-      );
-      ctx.restore();
-    });
-
-    // 4) 5-Elements Strip
-    const elGridY = gridY + boxH * 2 + boxGap + (is916 ? 22 : 14);
-    const elGap = 14;
-    const elW = (contentW - elGap * 4) / 5;
-    const elH = is916 ? 142 : 108;
-
-    report.elements.forEach((el, idx) => {
-      const ex = padX + idx * (elW + elGap);
-      const style = EL_CANVAS_COLORS[el.key];
-      fillRoundedBox(ctx, ex, elGridY, elW, elH, 20, style.bg, style.border, 2);
-      ctx.save();
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = style.text;
-      ctx.font = `700 ${is916 ? 21 : 18}px ${SANS_FONT}`;
-      ctx.fillText(
-        `${el.nameKo}(${el.hanja})`,
-        ex + elW / 2,
-        elGridY + elH * 0.34
-      );
-      ctx.font = `900 ${is916 ? 29 : 25}px ${SANS_FONT}`;
-      ctx.fillText(`${el.percentage}%`, ex + elW / 2, elGridY + elH * 0.68);
-      ctx.restore();
-    });
-
-    // 5) Watermark footer
-    const footY = height - (is916 ? 76 : 62);
     ctx.save();
     ctx.textBaseline = "middle";
-    ctx.font = `800 24px ${SANS_FONT}`;
-    ctx.fillStyle = "#55447a";
-    ctx.textAlign = "left";
-    ctx.fillText(
-      truncateSingleLine(ctx, `✨ #재물·건강·연애 #${nature.stemShortName}`, 620),
-      padX,
-      footY
-    );
-    ctx.font = `900 29px ${SERIF_FONT}`;
-    ctx.fillStyle = "#3b2c63";
-    ctx.textAlign = "right";
-    ctx.fillText("🐇 daltosaju.com", width - padX, footY);
+    ctx.font = `900 28px ${SERIF_FONT}`;
+    ctx.fillStyle = "#4b3880";
+    ctx.textAlign = "center";
+    ctx.fillText("🐇 daltosaju.com", width / 2, height - (is916 ? 60 : 48));
     ctx.restore();
   }
 

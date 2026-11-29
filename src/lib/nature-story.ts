@@ -73,7 +73,7 @@ const STEM_NATURE_MAP: Record<string, StemNatureMeta> = {
     emoji: "🌳",
     objectName: "하늘로 뻗는 커다란 소나무",
     shortName: "큰 소나무",
-    headline: "하늘로 곧게 뻗는 거대한 소나무 팔자",
+    headline: "하늘로 곧게 뻗는 거대한 소나무",
     metaphorDesc:
       "굽히기보다 곧게 위로 자라나며 주변의 그늘이 되어주는 우직한 거목의 기운을 타고났어요.",
     strengthNote:
@@ -85,7 +85,7 @@ const STEM_NATURE_MAP: Record<string, StemNatureMeta> = {
     emoji: "🌿",
     objectName: "바람에도 꺾이지 않는 유연한 들꽃",
     shortName: "들꽃·덩굴",
-    headline: "어디서든 뿌리내리는 유연한 들꽃 팔자",
+    headline: "어디서든 뿌리내리는 유연한 들꽃",
     metaphorDesc:
       "부드럽고 섬세해 보이지만 바위 틈에서도 기어이 꽃을 피워내는 끈질긴 생명력의 기운이에요.",
     strengthNote:
@@ -97,7 +97,7 @@ const STEM_NATURE_MAP: Record<string, StemNatureMeta> = {
     emoji: "☀️",
     objectName: "세상을 환하게 비추는 뜨거운 태양",
     shortName: "뜨거운 태양",
-    headline: "어디서나 빛나는 뜨거운 태양 팔자",
+    headline: "어디서나 빛나는 뜨거운 태양",
     metaphorDesc:
       "존재 자체만으로 주변을 밝히고 사람들의 시선과 활력을 끌어당기는 커다란 태양의 기운이에요.",
     strengthNote:
@@ -109,7 +109,7 @@ const STEM_NATURE_MAP: Record<string, StemNatureMeta> = {
     emoji: "🕯️",
     objectName: "어둠을 밝히는 은은한 촛불",
     shortName: "은은한 촛불",
-    headline: "밤을 지키는 섬세한 촛불 팔자",
+    headline: "밤을 지키는 섬세한 촛불",
     metaphorDesc:
       "요란하진 않지만 한 사람과 한 분야를 깊이 비추며 따뜻한 온기를 전하는 등불의 기운이에요.",
     strengthNote:
@@ -121,7 +121,7 @@ const STEM_NATURE_MAP: Record<string, StemNatureMeta> = {
     emoji: "⛰️",
     objectName: "흔들림 없이 묵직한 거대한 태산",
     shortName: "웅장한 태산",
-    headline: "태풍에도 꿈쩍 않는 거대한 산 팔자",
+    headline: "태풍에도 꿈쩍 않는 거대한 산",
     metaphorDesc:
       "넓은 품으로 사람과 재물을 모으고 어떤 변수에도 중심을 잡아주는 든든한 큰 산의 기운이에요.",
     strengthNote:
@@ -133,7 +133,7 @@ const STEM_NATURE_MAP: Record<string, StemNatureMeta> = {
     emoji: "🌾",
     objectName: "만물을 키워내는 비옥한 대지",
     shortName: "비옥한 대지",
-    headline: "씨앗을 열매로 키우는 비옥한 정원 팔자",
+    headline: "씨앗을 열매로 키우는 비옥한 정원",
     metaphorDesc:
       "겉으로 튀지 않지만 실속을 챙기며 차곡차곡 결실을 길러내는 따뜻한 논밭과 정원의 기운이에요.",
     strengthNote:
@@ -145,7 +145,7 @@ const STEM_NATURE_MAP: Record<string, StemNatureMeta> = {
     emoji: "⚔️",
     objectName: "단단하게 제련된 원석과 강철",
     shortName: "단단한 강철",
-    headline: "결단으로 판을 가르는 단단한 강철 팔자",
+    headline: "결단으로 판을 가르는 단단한 강철",
     metaphorDesc:
       "불필요한 것을 단칼에 쳐내고 본질만 남기는 강인한 금속과 바위 원석의 기운을 타고났어요.",
     strengthNote:
@@ -157,7 +157,7 @@ const STEM_NATURE_MAP: Record<string, StemNatureMeta> = {
     emoji: "💎",
     objectName: "빛을 받아 반짝이는 영롱한 보석",
     shortName: "영롱한 보석",
-    headline: "섬세하게 빛나는 영롱한 보석 팔자",
+    headline: "섬세하게 빛나는 영롱한 보석",
     metaphorDesc:
       "1mm의 흠집도 허용하지 않는 높은 안목과 고유의 아름다움을 지닌 세공된 보석의 기운이에요.",
     strengthNote:
@@ -169,7 +169,7 @@ const STEM_NATURE_MAP: Record<string, StemNatureMeta> = {
     emoji: "🌊",
     objectName: "끝없이 흐르는 드넓은 바다",
     shortName: "드넓은 바다",
-    headline: "세상을 품고 흐르는 드넓은 바다 팔자",
+    headline: "세상을 품고 흐르는 드넓은 바다",
     metaphorDesc:
       "어디에도 갇히지 않고 새로운 정보와 기회를 받아들이며 거침없이 흐르는 큰 물의 기운이에요.",
     strengthNote:
@@ -181,7 +181,7 @@ const STEM_NATURE_MAP: Record<string, StemNatureMeta> = {
     emoji: "💧",
     objectName: "대지를 적시는 맑은 봄비와 이슬",
     shortName: "맑은 봄비",
-    headline: "조용히 스며들어 살리는 맑은 봄비 팔자",
+    headline: "조용히 스며들어 살리는 맑은 봄비",
     metaphorDesc:
       "보이지 않는 곳에서 사람의 마음을 읽고 메마른 상황을 촉촉하게 풀어주는 지혜로운 물의 기운이에요.",
     strengthNote:
