@@ -1351,6 +1351,13 @@ export default function HomePage() {
             );
           }}
           onOpenArchive={() => setArchiveOpen(true)}
+          onOpenNewCompat={() => {
+            setPartnerName("");
+            setPartnerBirthDate("");
+            setPartnerRelation("연인");
+            setCompatError(null);
+            setCompatSheetOpen(true);
+          }}
           onResetHome={() => {
             setPhase("home");
             window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1592,27 +1599,28 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => handleOpenChat()}
-              className="text-left rounded-2xl p-4 bg-gradient-to-r from-[#5c489b] to-[#c96a8b] text-white shadow-md hover:brightness-105 transition flex items-center justify-between gap-3"
+              className="text-left glass-card rounded-2xl p-4 border border-rose-200/80 hover:border-rose-300 hover:shadow-md transition flex items-center justify-between gap-3"
             >
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-black text-white">
+                  <span className="text-base">💬</span>
+                  <span className="rounded-full bg-rose-100 text-rose-800 px-2 py-0.5 text-[10px] font-black">
                     무료 수다권 {wallet.freeChatTickets}/1
                   </span>
                   {countdownLabel && (
-                    <span className="text-[10px] font-bold text-amber-200">
+                    <span className="text-[10px] font-bold text-rose-600">
                       {countdownLabel}
                     </span>
                   )}
                 </div>
-                <p className="text-sm font-black text-white">
-                  💬 달토 1:1 상담실
+                <p className="text-sm font-black text-slate-900">
+                  달토 1:1 상담실
                 </p>
-                <p className="text-[11px] text-white/85 leading-snug break-keep">
+                <p className="text-[11px] text-slate-500 leading-snug break-keep">
                   매일 밤 11시 무료 수다권 1장(수다 3회) 충전
                 </p>
               </div>
-              <MessageCircleHeart className="w-6 h-6 text-amber-200 shrink-0" />
+              <ArrowRight className="w-4 h-4 text-rose-600 shrink-0" />
             </button>
           </section>
 
@@ -1661,7 +1669,7 @@ export default function HomePage() {
                   달토 정밀 사주 리포트
                 </h2>
                 <p className="text-xs text-slate-500">
-                  모든 리포트 앞부분 30% 무료 확인 · 🥕 당근으로 전체 해제 시 전용 사주 카드(9:16·4:5)와 궁합 점수가 함께 열려요
+                  모든 리포트 앞부분 30% 무료 확인 · 990원 사주 해제 시 전용 사주 카드(9:16·4:5)도 함께 열려요
                 </p>
               </div>
               <div className="flex items-center gap-1 bg-white/90 border border-violet-100 p-1 rounded-xl">
@@ -1735,237 +1743,6 @@ export default function HomePage() {
                 </motion.button>
               ))}
             </div>
-
-            {/* 궁합 상대방 입력 모달 (너와 나의 오행 궁합 선택 시 오픈) */}
-            {compatSheetOpen && (
-              <div
-                className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4"
-                onClick={() => {
-                  setCompatSheetOpen(false);
-                  setCompatError(null);
-                }}
-              >
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.96, y: 8 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  onClick={(e) => e.stopPropagation()}
-                  className="w-full max-w-md rounded-3xl bg-white border-2 border-pink-200 p-5 shadow-2xl space-y-4 text-left"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-1">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 text-pink-800 px-2.5 py-0.5 text-[10.5px] font-black">
-                        💕 너와 나의 오행 궁합
-                      </span>
-                      <h3 className="font-serif text-base sm:text-lg font-black text-[#2b2242]">
-                        궁합을 볼 상대방을 알려주세요
-                      </h3>
-                      <p className="text-[11px] text-slate-500 break-keep">
-                        상대방 정보 입력은 무료 · 입력한 상대와의 궁합 30%를 바로 미리볼 수 있어요
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCompatSheetOpen(false);
-                        setCompatError(null);
-                      }}
-                      aria-label="닫기"
-                      className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {savedProfiles.filter((p) => p.id !== activeProfile?.id).length >
-                    0 && (
-                    <div className="space-y-1.5">
-                      <span className="text-[11px] font-extrabold text-pink-700 block">
-                        ⚡ 저장된 프로필에서 바로 선택
-                      </span>
-                      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                        {savedProfiles
-                          .filter((p) => p.id !== activeProfile?.id)
-                          .map((p) => (
-                            <button
-                              key={p.id}
-                              type="button"
-                              onClick={() => {
-                                setPartnerName(p.name);
-                                setPartnerBirthDate(p.birthDate);
-                                const mappedRel =
-                                  p.relation === "배우자" || p.relation === "연인"
-                                    ? "연인"
-                                    : p.relation === "연인/썸"
-                                    ? "썸·짝사랑"
-                                    : p.relation === "직장동료"
-                                    ? "직장·동료"
-                                    : p.relation === "부모" ||
-                                      p.relation === "자녀" ||
-                                      p.relation === "가족"
-                                    ? "가족"
-                                    : p.relation === "친구"
-                                    ? "친구"
-                                    : "연인";
-                                setPartnerRelation(mappedRel);
-                                setCompatError(null);
-                              }}
-                              className="shrink-0 rounded-full bg-pink-50 border border-pink-200 hover:bg-pink-500 hover:text-white px-2.5 py-1 text-[11px] font-bold text-pink-800 transition"
-                            >
-                              {p.name} ({p.relation})
-                            </button>
-                          ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="space-y-3">
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-extrabold text-slate-700 block">
-                        상대방 이름
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="예: 김민수"
-                        value={partnerName}
-                        onChange={(e) => {
-                          setPartnerName(e.target.value);
-                          setCompatError(null);
-                        }}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-pink-200 focus:bg-white focus:border-pink-400 outline-none text-xs font-semibold"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-extrabold text-slate-700 block">
-                        상대방 생년월일 (양력 8자리)
-                      </label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={10}
-                        placeholder="예: 1995-08-20"
-                        value={partnerBirthDate}
-                        onChange={(e) => {
-                          const digits = e.target.value
-                            .replace(/\D/g, "")
-                            .slice(0, 8);
-                          const formatted =
-                            digits.length <= 4
-                              ? digits
-                              : digits.length <= 6
-                              ? `${digits.slice(0, 4)}-${digits.slice(4)}`
-                              : `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
-                          setPartnerBirthDate(formatted);
-                          setCompatError(null);
-                        }}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-pink-200 focus:bg-white focus:border-pink-400 outline-none text-xs font-semibold"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-[11px] font-extrabold text-slate-700 block">
-                        나와의 관계
-                      </label>
-                      {(() => {
-                        const familySubs = [
-                          { id: "배우자", label: "💍 배우자" },
-                          { id: "아빠", label: "👨 아빠" },
-                          { id: "엄마", label: "👩 엄마" },
-                          { id: "형제", label: "👦 형제" },
-                          { id: "자매", label: "👧 자매" },
-                          { id: "자녀", label: "👶 자녀" },
-                        ];
-                        const isFamilyGroup =
-                          partnerRelation === "가족" ||
-                          familySubs.some((f) => f.id === partnerRelation);
-                        return (
-                          <div className="space-y-2">
-                            <div className="grid grid-cols-3 gap-1.5">
-                              {[
-                                { id: "연인", label: "💕 연인" },
-                                { id: "썸·짝사랑", label: "💓 썸·짝사랑" },
-                                { id: "친구", label: "👯 친구" },
-                                { id: "가족", label: "🏠 가족" },
-                                { id: "직장·동료", label: "💼 직장·동료" },
-                                { id: "비즈니스", label: "🤝 비즈니스" },
-                              ].map((rel) => {
-                                const selected =
-                                  rel.id === "가족"
-                                    ? isFamilyGroup
-                                    : partnerRelation === rel.id;
-                                return (
-                                  <button
-                                    key={rel.id}
-                                    type="button"
-                                    onClick={() =>
-                                      setPartnerRelation(
-                                        rel.id === "가족"
-                                          ? isFamilyGroup
-                                            ? partnerRelation
-                                            : "배우자"
-                                          : rel.id
-                                      )
-                                    }
-                                    className={`py-2 px-2 rounded-xl text-[11px] font-extrabold border transition whitespace-nowrap ${
-                                      selected
-                                        ? "bg-gradient-to-r from-rose-500 to-pink-500 text-white border-transparent shadow-xs"
-                                        : "bg-pink-50/60 text-slate-700 border-pink-100 hover:bg-pink-100/70"
-                                    }`}
-                                  >
-                                    {rel.label}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                            {isFamilyGroup && (
-                              <div className="rounded-2xl bg-pink-50/75 border border-pink-100 p-2.5 space-y-1.5">
-                                <span className="text-[10.5px] font-extrabold text-pink-700 block">
-                                  가족 세부 관계 선택
-                                </span>
-                                <div className="grid grid-cols-3 gap-1.5">
-                                  {familySubs.map((sub) => {
-                                    const subSelected =
-                                      partnerRelation === sub.id;
-                                    return (
-                                      <button
-                                        key={sub.id}
-                                        type="button"
-                                        onClick={() => setPartnerRelation(sub.id)}
-                                        className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition whitespace-nowrap ${
-                                          subSelected
-                                            ? "bg-rose-500 text-white border-transparent shadow-2xs"
-                                            : "bg-white text-slate-700 border-pink-100 hover:border-pink-300"
-                                        }`}
-                                      >
-                                        {sub.label}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  </div>
-
-                  {compatError && (
-                    <p className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-[11px] font-bold text-rose-700">
-                      ⚠️ {compatError}
-                    </p>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => void runAnalysis("compatibility")}
-                    className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
-                  >
-                    💕 30% 무료 궁합 미리보기 →
-                  </button>
-                </motion.div>
-              </div>
-            )}
           </section>
             </>
           )}
@@ -2297,6 +2074,235 @@ export default function HomePage() {
         </div>
       )}
 
+      {/* 궁합 상대방 입력 모달 (홈 & 궁합 결과 화면 모두에서 오픈 가능) */}
+      {compatSheetOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => {
+            setCompatSheetOpen(false);
+            setCompatError(null);
+          }}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl bg-white border-2 border-pink-200 p-5 shadow-2xl space-y-4 text-left"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 text-pink-800 px-2.5 py-0.5 text-[10.5px] font-black">
+                  💕 너와 나의 오행 궁합
+                </span>
+                <h3 className="font-serif text-base sm:text-lg font-black text-[#2b2242]">
+                  궁합을 볼 상대방을 알려주세요
+                </h3>
+                <p className="text-[11px] text-slate-500 break-keep">
+                  상대방 정보 입력은 무료 · 입력한 상대와의 궁합 30%를 바로 미리볼 수 있어요
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCompatSheetOpen(false);
+                  setCompatError(null);
+                }}
+                aria-label="닫기"
+                className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {savedProfiles.filter((p) => p.id !== activeProfile?.id).length > 0 && (
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-extrabold text-pink-700 block">
+                  ⚡ 저장된 프로필에서 바로 선택
+                </span>
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  {savedProfiles
+                    .filter((p) => p.id !== activeProfile?.id)
+                    .map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setPartnerName(p.name);
+                          setPartnerBirthDate(p.birthDate);
+                          const mappedRel =
+                            p.relation === "배우자" || p.relation === "연인"
+                              ? "연인"
+                              : p.relation === "연인/썸"
+                              ? "썸·짝사랑"
+                              : p.relation === "직장동료"
+                              ? "직장·동료"
+                              : p.relation === "부모" ||
+                                p.relation === "자녀" ||
+                                p.relation === "가족"
+                              ? "가족"
+                              : p.relation === "친구"
+                              ? "친구"
+                              : "연인";
+                          setPartnerRelation(mappedRel);
+                          setCompatError(null);
+                        }}
+                        className="shrink-0 rounded-full bg-pink-50 border border-pink-200 hover:bg-pink-500 hover:text-white px-2.5 py-1 text-[11px] font-bold text-pink-800 transition"
+                      >
+                        {p.name} ({p.relation})
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <label className="text-[11px] font-extrabold text-slate-700 block">
+                  상대방 이름
+                </label>
+                <input
+                  type="text"
+                  placeholder="예: 김민수"
+                  value={partnerName}
+                  onChange={(e) => {
+                    setPartnerName(e.target.value);
+                    setCompatError(null);
+                  }}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-pink-200 focus:bg-white focus:border-pink-400 outline-none text-xs font-semibold"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-extrabold text-slate-700 block">
+                  상대방 생년월일 (양력 8자리)
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={10}
+                  placeholder="예: 1995-08-20"
+                  value={partnerBirthDate}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                    const formatted =
+                      digits.length <= 4
+                        ? digits
+                        : digits.length <= 6
+                        ? `${digits.slice(0, 4)}-${digits.slice(4)}`
+                        : `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+                    setPartnerBirthDate(formatted);
+                    setCompatError(null);
+                  }}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-pink-200 focus:bg-white focus:border-pink-400 outline-none text-xs font-semibold"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-extrabold text-slate-700 block">
+                  나와의 관계
+                </label>
+                {(() => {
+                  const familySubs = [
+                    { id: "배우자", label: "💍 배우자" },
+                    { id: "아빠", label: "👨 아빠" },
+                    { id: "엄마", label: "👩 엄마" },
+                    { id: "형제", label: "👦 형제" },
+                    { id: "자매", label: "👧 자매" },
+                    { id: "자녀", label: "👶 자녀" },
+                  ];
+                  const isFamilyGroup =
+                    partnerRelation === "가족" ||
+                    familySubs.some((f) => f.id === partnerRelation);
+                  return (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {[
+                          { id: "연인", label: "💕 연인" },
+                          { id: "썸·짝사랑", label: "💓 썸·짝사랑" },
+                          { id: "친구", label: "👯 친구" },
+                          { id: "가족", label: "🏠 가족" },
+                          { id: "직장·동료", label: "💼 직장·동료" },
+                          { id: "비즈니스", label: "🤝 비즈니스" },
+                        ].map((rel) => {
+                          const selected =
+                            rel.id === "가족"
+                              ? isFamilyGroup
+                              : partnerRelation === rel.id;
+                          return (
+                            <button
+                              key={rel.id}
+                              type="button"
+                              onClick={() =>
+                                setPartnerRelation(
+                                  rel.id === "가족"
+                                    ? isFamilyGroup
+                                      ? partnerRelation
+                                      : "배우자"
+                                    : rel.id
+                                )
+                              }
+                              className={`py-2 px-2 rounded-xl text-[11px] font-extrabold border transition whitespace-nowrap ${
+                                selected
+                                  ? "bg-gradient-to-r from-rose-500 to-pink-500 text-white border-transparent shadow-xs"
+                                  : "bg-pink-50/60 text-slate-700 border-pink-100 hover:bg-pink-100/70"
+                              }`}
+                            >
+                              {rel.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {isFamilyGroup && (
+                        <div className="rounded-2xl bg-pink-50/75 border border-pink-100 p-2.5 space-y-1.5">
+                          <span className="text-[10.5px] font-extrabold text-pink-700 block">
+                            가족 세부 관계 선택
+                          </span>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {familySubs.map((sub) => {
+                              const subSelected = partnerRelation === sub.id;
+                              return (
+                                <button
+                                  key={sub.id}
+                                  type="button"
+                                  onClick={() => setPartnerRelation(sub.id)}
+                                  className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition whitespace-nowrap ${
+                                    subSelected
+                                      ? "bg-rose-500 text-white border-transparent shadow-2xs"
+                                      : "bg-white text-slate-700 border-pink-100 hover:border-pink-300"
+                                  }`}
+                                >
+                                  {sub.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+
+            {compatError && (
+              <p className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-[11px] font-bold text-rose-700">
+                ⚠️ {compatError}
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void runAnalysis("compatibility")}
+              className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
+            >
+              {partnerName.trim()
+                ? `💕 ${partnerName.trim()}님과의 궁합 알아보기 →`
+                : "💕 궁합 알아보기 →"}
+            </button>
+          </motion.div>
+        </div>
+      )}
+
       <ProfileManagerModal
         open={profileModalOpen}
         session={accountSession}
@@ -2499,6 +2505,7 @@ export default function HomePage() {
         freeChatTickets={wallet.freeChatTickets}
         followUpCredits={wallet.chatFollowUpCredits ?? 0}
         initialContext={chatContext}
+        activeReport={chatContext ? report : null}
         onClose={() => setChatOpen(false)}
         onConsumeForChat={handleConsumeForChat}
         onRefundForChat={handleRefundForChat}

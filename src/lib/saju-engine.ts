@@ -1508,6 +1508,15 @@ export function buildCompatibilityReport(
 
   const userElKo = `${ELEMENT_META[dominantEl].nameKo}(${ELEMENT_META[dominantEl].hanja})`;
   const partnerElKo = `${ELEMENT_META[partnerCalc.dominantElement].nameKo}(${ELEMENT_META[partnerCalc.dominantElement].hanja})`;
+  const partnerWeakKo = ELEMENT_META[partnerCalc.weakestElement].nameKo;
+  const partnerNatureLabel: Record<ElementKey, string> = {
+    wood: "성장형 나무 사주",
+    fire: "열정 넘치는 불꽃 사주",
+    earth: "든든한 대지 사주",
+    metal: "단단한 보석 사주",
+    water: "지혜로운 물결 사주",
+  };
+  const partnerSummary = `${partnerWeakKo}기운 채우면 매력 터지는 ${partnerNatureLabel[partnerCalc.dominantElement]}`;
 
   const isWorkOrBiz = relationLabel === "직장·동료" || relationLabel === "비즈니스";
   const isFriend = relationLabel === "친구";
@@ -1648,6 +1657,7 @@ export function buildCompatibilityReport(
     relationLabel,
     userElementKo: userElKo,
     partnerElementKo: partnerElKo,
+    partnerSummary,
     score,
     gradeLabel,
     headline,

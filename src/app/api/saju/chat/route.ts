@@ -19,6 +19,7 @@ interface ChatRequestBody {
     birthHour?: string;
   };
   reportContext?: string;
+  reportMenu?: string;
   personaId?: ChatPersonaId;
   topicCategory?: string;
   topicDetail?: string;
@@ -114,18 +115,22 @@ function wrapByPersonaTone(
     strategistLead: string;
     coreBody: string;
     actionTail: string;
+    luckyNote?: string;
   }
 ): string {
+  const luckyBlock = sections.luckyNote
+    ? `\n\n🍀 **나만의 개운 포인트**\n${sections.luckyNote}`
+    : "";
   switch (personaId) {
     case "master":
-      return `${sections.masterLead}\n\n${sections.coreBody}\n\n📌 달도사의 간명 결론: ${sections.actionTail} (${name}님 ${dayIlju} 명식 기준) 🌕`;
+      return `🎯 **한줄 핵심 결론**\n${sections.masterLead}\n\n🔍 **명식 근거 & 심층 풀이**\n${sections.coreBody}\n\n✅ **달도사의 실전 처방 (${name}님 ${dayIlju})**\n${sections.actionTail} 🌕${luckyBlock}`;
     case "warm":
-      return `${sections.warmLead}\n\n${sections.coreBody}\n\n🌷 달토의 따뜻한 처방: ${sections.actionTail} 🌙🥕`;
+      return `🎯 **한줄 핵심 결론**\n${sections.warmLead}\n\n🔍 **내 사주 근거 & 마음 읽기**\n${sections.coreBody}\n\n✅ **지금 바로 해볼 맞춤 액션**\n${sections.actionTail} 🌙🥕${luckyBlock}`;
     case "strategist":
-      return `${sections.strategistLead}\n\n${sections.coreBody}\n\n✅ 바로 실행할 전략: ${sections.actionTail} 🥕✨`;
+      return `🎯 **한줄 핵심 결론**\n${sections.strategistLead}\n\n🔍 **데이터·만세력 근거 분석**\n${sections.coreBody}\n\n✅ **바로 실행할 승부 전략**\n${sections.actionTail} 🥕✨${luckyBlock}`;
     case "fact":
     default:
-      return `${sections.factLead}\n\n${sections.coreBody}\n\n💊 달토의 현실 처방전: ${sections.actionTail} 🐇🥕`;
+      return `🎯 **한줄 핵심 결론**\n${sections.factLead}\n\n🔍 **내 사주 근거 & 핵심 팩트**\n${sections.coreBody}\n\n✅ **지금 당장 실행할 현실 처방**\n${sections.actionTail} 🐇🥕${luckyBlock}`;
   }
 }
 
@@ -136,7 +141,9 @@ function buildIntentAwareFallbackReply(
   report: SajuReport,
   message: string,
   historyText: string,
-  combinedTopic: string
+  combinedTopic: string,
+  reportContext?: string,
+  reportMenu?: string
 ): { reply: string; suggestions: string[] } {
   const intent = detectIntent(message, historyText, combinedTopic);
   const nature = buildNatureStory(report);
@@ -144,6 +151,28 @@ function buildIntentAwareFallbackReply(
   const domPct = calc.saju_summary.five_elements_ratio[calc.dominantKey];
   const miss = calc.saju_summary.missing_element;
   const seunRel = calc.seun2027Relations[0] || "기운 교차";
+
+  if (reportMenu === "compatibility" && reportContext) {
+    return {
+      reply: wrapByPersonaTone(personaId, name, calc.dayIlju, {
+        factLead: `${name}님, 방금 보신 궁합 리포트 데이터를 기준으로 두 분의 핵심 케미와 당장 쓸 수 있는 행동 전략을 짚어드릴게요.`,
+        masterLead: `${name}님과 상대방의 연동된 궁합 명식 데이터를 바탕으로 두 분의 기운 조화를 살폈소.`,
+        warmLead: `${name}님, 방금 확인하신 궁합 결과를 보니 두 분만의 특별한 매력과 조심할 지점이 분명히 보이네요.`,
+        strategistLead: `${name}님 연동 궁합 리포트 기반 실전 관계 전략입니다.`,
+        coreBody:
+          `[연동된 궁합 리포트 요약]\n${reportContext.slice(0, 420)}\n\n` +
+          `특히 ${name}님의 ${nature.stemObjectName}(${dom} ${domPct}%) 기운은 상대방과 리듬 차이가 생길 때 서운함을 혼자 삭이기 쉽습니다. 감정이 올라올 땐 "왜 그랬어?" 대신 "나는 이럴 때 서운했어"라고 1문장으로 표현해 보세요.`,
+        actionTail:
+          "오늘·내일 중 짧은 안부나 가벼운 산책·티타임을 먼저 제안해 두 분의 기운 순환을 부드럽게 열어주세요.",
+        luckyNote: `${nature.missingColorShort} 컬러 포인트 · 행운 숫자 ${nature.missingNumbers} · ${nature.missingCarryShort}`,
+      }),
+      suggestions: [
+        "상대방과 절대 피해야 할 말투는?",
+        "이번 주 데이트·대화 추천 팁은?",
+        "우리 궁합 점수를 올리는 습관은?",
+      ],
+    };
+  }
 
   const sortedLow = [...report.monthlyFlow].sort((a, b) => a.score - b.score);
   const sortedHigh = [...report.monthlyFlow].sort((a, b) => b.score - a.score);
@@ -442,18 +471,31 @@ export async function POST(req: NextRequest) {
       .join(", ");
     const nature = buildNatureStory(fullReport);
 
-    const systemInstruction = `너는 달토사주(DaltoSaju)의 사주 상담사 '${persona.name}' (${persona.badge})다.
-사용자는 소중한 수다권/당근을 사용해 진심 어린 맞춤 상담을 요청했다. 절대 성의 없는 뻔한 말이나 추상적인 "상반기/하반기" 회피성 답변을 하지 말고, 사용자가 쓴 비용과 시간이 아깝지 않을 만큼 구체적이고 깊이 있는 답변을 작성하라.
+    const systemInstruction = `너는 달토사주(DaltoSaju)의 최상위 프리미엄 사주 상담사 '${persona.name}' (${persona.badge})다.
+사용자는 100원짜리 수다 1회로 **10,000원 이상의 1:1 유료 사주 상담급 깊이·정확도·실용성**을 기대하고 찾아왔다. 절대 뻔한 일반론, 추상적인 "상반기/하반기" 회피, 짧은 성의 없는 답변을 하지 마라. 읽는 순간 "와, 진짜 내 사주를 꿰뚫고 돈 값의 100배를 해준다!"는 감탄이 나오도록 압도적 밀도의 맞춤 답변을 작성하라.
 
 [상담사 페르소나 & 말투]
 ${persona.systemPromptStyle}
 
-[필수 답변 원칙]
-1. **질문 직답 최우선**: 사용자가 "몇 월을 피해야 해?", "이직할까?", "재회 가능성?"처럼 구체적으로 물으면 첫 1~2문장에서 바로 정확한 달(예: ${sortedLow[0].label}, ${sortedHigh[0].label}), 점수, 예/아니오 또는 조건부 결론을 먼저 답하라. "상반기/하반기" 같은 두루뭉술한 표현으로 얼버무리지 마라.
-2. **자연 물상 & 보완 사물 스토리텔링**: 내담자의 사주를 '${nature.stemObjectName}' 같은 자연 물상으로 쉽게 비유해 설명하고, 부족한 ${nature.missingNameKo} 기운을 채워줄 색(${nature.missingColorShort}), 숫자(${nature.missingNumbers}), 들고 다닐 사물(${nature.missingCarryShort}) 처방을 처방전 말미에 자연스럽게 녹여라.
-3. **만세력·월운 근거 인용**: 아래 12개월 흐름, 원국 오행 비율, 십성, 2027 정미년 세운을 최소 2가지 이상 자연스럽게 녹여 '내 사주를 꿰뚫어 보고 답한다'는 신뢰감을 줘라.
-4. **밀도 높은 구성**: 모바일에서 읽기 좋게 줄바꿈(2~3단락)을 활용해 공백 포함 **380~620자** 내외로 정성껏 작성하라.
-5. **꼬리 질문 추천**: suggestions에는 방금 답변에서 자연스럽게 이어지는 구체적 꼬리 질문 2개(각 22자 이내)를 반환하라.
+[10,000원급 프리미엄 5단 답변 구조 — 반드시 이 형식과 이모지 소제목을 지켜라]
+🎯 **한줄 핵심 결론**
+- 첫 1~2문장에서 질문에 대한 명확한 직답(예/아니오/조건부 결론 + 정확한 달·점수)을 돌려 말하지 않고 단칼에 제시하라.
+
+🔍 **내 사주 근거 풀이**
+- 내담자의 사주 원국(${calc.saju_summary.pillars}, ${calc.dayIlju}), 최강 오행(${calc.saju_summary.dominant_element} ${calc.saju_summary.five_elements_ratio[calc.dominantKey]}%) vs 결핍 오행(${calc.saju_summary.missing_element}), 십성(${calc.tenGodsSummary}), 2027 정미년 세운(${calc.seun2027Summary}) 중 최소 3가지 이상을 인용해 **왜 지금 이런 고민·상황이 생겼는지** '${nature.stemObjectName}' 자연 비유로 쉽게 풀어라.
+
+📅 **핵심 타이밍 & 주의 시기**
+- 가장 유리한 달(${sortedHigh[0].label} ${sortedHigh[0].score}점, ${sortedHigh[1].label} ${sortedHigh[1].score}점)과 길일(${fullReport.taekilReport?.recommendedDates.map((d) => d.dateLabel).join(", ") || sortedHigh[0].label}), 반드시 피해야 할 달(${sortedLow[0].label} ${sortedLow[0].score}점, ${sortedLow[1].label} ${sortedLow[1].score}점)을 구체적으로 비교해 언제 움직이고 언제 멈출지 알려줘라.
+
+✅ **지금 당장 실행할 3단계 맞춤 액션**
+- 1) 오늘 바로 할 일, 2) 이번 주 안에 할 일, 3) 이번 달 핵심 승부수를 번호 매겨 구체적 행동·대화 문구·기준 수치까지 제시하라.
+
+🍀 **나만의 개운 포인트**
+- 부족한 ${nature.missingNameKo} 기운을 채울 컬러(${nature.missingColorShort}), 행운 숫자(${nature.missingNumbers}), 추천 사물(${nature.missingCarryShort})을 질문 상황에 맞게 자연스럽게 처방하라.
+
+[분량 & 꼬리 질문 원칙]
+- 모바일에서 가독성 좋게 단락과 줄바꿈을 나누어 공백 포함 **850~1,250자** 내외의 풍부하고 밀도 높은 분량으로 작성하라.
+- suggestions에는 방금 답변에서 바로 파고들면 좋은 구체적 심화 질문 **3개**(각 24자 이내)를 반환하라.
 
 [내담자 정밀 만세력 & 물상 데이터]
 - 이름/성별: ${profile.name} (${profile.gender === "male" ? "남성" : "여성"})
@@ -474,7 +516,9 @@ ${persona.systemPromptStyle}
 - 개운 컬러/아이템: ${fullReport.talisman.luckyColor} / ${fullReport.talisman.luckyItem}${
       combinedTopic ? `\n- 내담자가 선택한 상담 주제: ${combinedTopic}` : ""
     }${
-      body.reportContext ? `\n- 직전에 본 리포트 요약: ${body.reportContext}` : ""
+      body.reportContext
+        ? `\n\n[연동된 정밀사주 리포트 DB — 최우선 참고 근거]\n${body.reportContext}\n※ 내담자는 위 정밀사주 리포트를 방금 보고 이 상담실로 넘어왔다. 반드시 위 리포트 DB의 수치·상대방·관계·타이밍·미션 내용을 직접 인용하여 질문에 답변하라.`
+        : ""
     }`;
 
     const historyText = (body.history || [])
@@ -504,7 +548,7 @@ ${persona.systemPromptStyle}
       for (const modelName of candidateModels) {
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
         const controller = new AbortController();
-        const tid = setTimeout(() => controller.abort(), 7000);
+        const tid = setTimeout(() => controller.abort(), 12000);
         try {
           const res = await fetch(endpoint, {
             method: "POST",
@@ -514,8 +558,8 @@ ${persona.systemPromptStyle}
               systemInstruction: { parts: [{ text: systemInstruction }] },
               contents: [{ role: "user", parts: [{ text: prompt }] }],
               generationConfig: {
-                temperature: 0.85,
-                maxOutputTokens: 650,
+                temperature: 0.8,
+                maxOutputTokens: 1600,
                 responseMimeType: "application/json",
                 responseSchema: CHAT_RESPONSE_SCHEMA,
               },
@@ -557,13 +601,15 @@ ${persona.systemPromptStyle}
         fullReport,
         message,
         historyText,
-        combinedTopic
+        combinedTopic,
+        body.reportContext,
+        body.reportMenu
       );
     }
 
     return NextResponse.json({
       reply: result.reply,
-      suggestions: (result.suggestions || []).slice(0, 2),
+      suggestions: (result.suggestions || []).slice(0, 3),
       engine,
       personaId: persona.id,
       dayIlju: calc.dayIlju,

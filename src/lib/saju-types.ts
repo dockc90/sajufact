@@ -108,6 +108,7 @@ export interface CompatibilityReport {
   relationLabel?: string;
   userElementKo?: string;
   partnerElementKo?: string;
+  partnerSummary?: string;
   score: number;
   gradeLabel: string;
   headline: string;

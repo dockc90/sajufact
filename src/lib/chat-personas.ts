@@ -40,7 +40,7 @@ export const CHAT_PERSONAS: ChatPersonaConfig[] = [
     tagline: "빈말 없이 팩트만, 현실 처방까지 한 방에",
     description:
       "아닌 건 아니라고 시원하게 짚어주고, 오늘 당장 바꿀 현실 행동 1가지를 건네는 달토끼 상담사예요.",
-    avatar: "/mascot/dalto-party.jpg",
+    avatar: "/images/ranks/rank-05-inspector.webp",
     accentGradient: "from-[#f43f5e] via-[#ec4899] to-[#f97316]",
     pillClass: "bg-rose-100 text-rose-700 border-rose-200",
     systemPromptStyle:
@@ -60,7 +60,7 @@ export const CHAT_PERSONAS: ChatPersonaConfig[] = [
     tagline: "깊이 있는 35년 명리 내공과 대운·세운 해석",
     description:
       "일주·십성·오행 생극제화와 대운 흐름을 차분하고 묵직하게 짚어주는 정통 명리 대가예요.",
-    avatar: "/mascot/dalto-mortar.jpg",
+    avatar: "/images/ranks/rank-03-prime.webp",
     accentGradient: "from-[#4c3787] via-[#6d4cb3] to-[#b45309]",
     pillClass: "bg-violet-100 text-violet-800 border-violet-200",
     systemPromptStyle:
@@ -80,7 +80,7 @@ export const CHAT_PERSONAS: ChatPersonaConfig[] = [
     tagline: "지친 마음을 다독이고 부드럽게 풀어주는 밤 상담",
     description:
       "지금 흔들리는 마음을 먼저 알아주고, 무리하지 않는 선에서 나답게 회복하는 방향을 알려줘요.",
-    avatar: "/mascot/dalto-basic.jpg",
+    avatar: "/images/ranks/rank-10-doctor.webp",
     accentGradient: "from-[#a855f7] via-[#ec4899] to-[#fb7185]",
     pillClass: "bg-pink-100 text-pink-700 border-pink-200",
     systemPromptStyle:
@@ -100,7 +100,7 @@ export const CHAT_PERSONAS: ChatPersonaConfig[] = [
     tagline: "타이밍·행동 지침·Do & Don't 딱 정해주는 코치",
     description:
       "감상적인 말보다 '언제 움직이고, 무엇을 피해야 하는지' 구체적인 실행 전략을 짜주는 달토예요.",
-    avatar: "/mascot/dalto-rabbit.jpg",
+    avatar: "/images/ranks/rank-04-general.webp",
     accentGradient: "from-[#059669] via-[#10b981] to-[#f59e0b]",
     pillClass: "bg-emerald-100 text-emerald-700 border-emerald-200",
     systemPromptStyle:

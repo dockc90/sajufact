@@ -53,6 +53,7 @@ interface ResultViewProps {
   onOpenChat?: (contextText?: string) => void;
   onPaidPlanChange?: (plan: PaymentPlan, phone?: string) => void;
   onOpenArchive?: () => void;
+  onOpenNewCompat?: () => void;
   onResetHome: () => void;
 }
 
@@ -86,6 +87,7 @@ export function ResultView({
   onOpenChat,
   onPaidPlanChange,
   onOpenArchive,
+  onOpenNewCompat,
   onResetHome,
 }: ResultViewProps) {
   const [report, setReport] = useState<SajuReport>(initialReport);
@@ -217,7 +219,11 @@ export function ResultView({
         report,
       }),
     }).catch(() => {});
-    showToast(`🥕 당근 ${coinCost}개로 전체 리포트 & 달토 사주 카드가 열렸습니다!`);
+    showToast(
+      report.input.menu === "lifetime"
+        ? `🥕 당근 ${coinCost}개로 전체 리포트 & 달토 사주 카드가 열렸습니다!`
+        : `🥕 당근 ${coinCost}개로 전체 정밀 리포트가 열렸습니다!`
+    );
   };
 
   const handlePaymentComplete = (
@@ -398,62 +404,106 @@ export function ResultView({
         <div className="lg:col-span-7 space-y-4">
           {/* ① 상단 히어로 요약 카드 */}
           <section className="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-full bg-slate-900 text-amber-200 text-[11px] font-extrabold whitespace-nowrap">
-                {activeTab === "flow"
-                  ? "📈 2027 12개월 운세 흐름"
-                  : `${activeMenuMeta.emoji} ${activeMenuMeta.title}`}
-              </span>
-              {paidPlan ? (
-                <span
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold whitespace-nowrap ${theme.badgeBg}`}
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="px-2.5 py-0.5 rounded-full bg-slate-900 text-amber-200 text-[11px] font-extrabold whitespace-nowrap">
+                  {activeTab === "flow"
+                    ? "📈 2027 12개월 운세 흐름"
+                    : `${activeMenuMeta.emoji} ${activeMenuMeta.title}`}
+                </span>
+                {paidPlan ? (
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold whitespace-nowrap ${theme.badgeBg}`}
+                  >
+                    ✨ 전체 해제 완료
+                  </span>
+                ) : activeTab === "flow" ? (
+                  <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-extrabold whitespace-nowrap">
+                    ✨ 흐름 무료 · 상세 부분유료
+                  </span>
+                ) : report.input.menu === "today" ? (
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold whitespace-nowrap">
+                    ☀️ 무료 오늘 운세
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[11px] font-extrabold whitespace-nowrap">
+                    ✨ 핵심 30% 무료 미리보기
+                  </span>
+                )}
+              </div>
+              {report.input.menu === "compatibility" && onOpenNewCompat && (
+                <button
+                  type="button"
+                  onClick={onOpenNewCompat}
+                  className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-105 text-white px-3 py-1 text-[11px] font-extrabold shadow-xs transition whitespace-nowrap"
                 >
-                  ✨ 전체 해제 완료
-                </span>
-              ) : activeTab === "flow" ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-extrabold whitespace-nowrap">
-                  ✨ 흐름 무료 · 상세 부분유료
-                </span>
-              ) : report.input.menu === "today" ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold whitespace-nowrap">
-                  ☀️ 무료 오늘 운세
-                </span>
-              ) : (
-                <span className="px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[11px] font-extrabold whitespace-nowrap">
-                  ✨ 핵심 30% 무료 미리보기
-                </span>
+                  💕 다른 상대 궁합 보기 · 🥕 1
+                </button>
               )}
             </div>
 
-            <div className="text-left space-y-1.5">
-              <div className="space-y-0.5">
-                <p className="text-xs font-bold text-slate-500">
-                  {report.input.name}님 ·{" "}
-                  {paidPlan ? (
-                    <span className="text-violet-700 font-extrabold">
-                      {nature.stemEmoji} {nature.stemShortName} ({report.dayMasterHangul}
-                      {report.dayBranchHangul ?? ""}일주 · {theme.nameKo}{" "}
-                      {nature.dominantPct}%)
-                    </span>
-                  ) : (
-                    <span className="text-violet-700 font-extrabold">
-                      {nature.stemEmoji} {nature.stemShortName} 기운
-                    </span>
-                  )}
-                </p>
-                {report.compatibility && (
+            <div className="text-left space-y-2">
+              {report.compatibility ? (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="rounded-2xl bg-violet-50/75 border border-violet-100 px-3 py-2 space-y-0.5">
+                      <p className="text-xs font-bold text-slate-600">
+                        {report.input.name}님 ·{" "}
+                        {paidPlan ? (
+                          <span className="text-violet-700 font-extrabold">
+                            {nature.stemEmoji} {nature.stemShortName} ({report.dayMasterHangul}
+                            {report.dayBranchHangul ?? ""}일주)
+                          </span>
+                        ) : (
+                          <span className="text-violet-700 font-extrabold">
+                            {nature.stemEmoji} {nature.stemShortName} 기운
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-[11.5px] font-semibold text-slate-700 leading-snug break-keep">
+                        “{shortSummaryFact}”
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-rose-50/75 border border-rose-100 px-3 py-2 space-y-0.5">
+                      <p className="text-xs font-bold text-slate-600">
+                        {report.compatibility.partnerName}님(
+                        {report.compatibility.relationLabel ?? "상대방"}) ·{" "}
+                        <span className="text-rose-600 font-extrabold">
+                          {report.compatibility.partnerElementKo ?? "오행"} 기운
+                        </span>
+                      </p>
+                      {report.compatibility.partnerSummary && (
+                        <p className="text-[11.5px] font-semibold text-slate-700 leading-snug break-keep">
+                          “{report.compatibility.partnerSummary}”
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <h1 className="font-serif text-lg sm:text-xl font-black text-slate-900 leading-snug break-keep text-balance pt-0.5">
+                    “{report.compatibility.gradeLabel}”
+                  </h1>
+                </>
+              ) : (
+                <>
                   <p className="text-xs font-bold text-slate-500">
-                    {report.compatibility.partnerName}님(
-                    {report.compatibility.relationLabel ?? "상대방"}) ·{" "}
-                    <span className="text-rose-600 font-extrabold">
-                      {report.compatibility.partnerElementKo ?? "오행"} 기운
-                    </span>
+                    {report.input.name}님 ·{" "}
+                    {paidPlan ? (
+                      <span className="text-violet-700 font-extrabold">
+                        {nature.stemEmoji} {nature.stemShortName} ({report.dayMasterHangul}
+                        {report.dayBranchHangul ?? ""}일주 · {theme.nameKo}{" "}
+                        {nature.dominantPct}%)
+                      </span>
+                    ) : (
+                      <span className="text-violet-700 font-extrabold">
+                        {nature.stemEmoji} {nature.stemShortName} 기운
+                      </span>
+                    )}
                   </p>
-                )}
-              </div>
-              <h1 className="font-serif text-lg sm:text-xl font-black text-slate-900 leading-snug break-keep text-balance">
-                “{shortSummaryFact}”
-              </h1>
+                  <h1 className="font-serif text-lg sm:text-xl font-black text-slate-900 leading-snug break-keep text-balance">
+                    “{shortSummaryFact}”
+                  </h1>
+                </>
+              )}
               <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed break-keep">
                 {safeSubHook}
               </p>
@@ -467,7 +517,11 @@ export function ResultView({
               >
                 <span className="text-[11px] font-bold text-[#4c3787] flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 text-violet-600 shrink-0" />
-                  <span>전체 풀이 · 전용 사주 카드 한 번에 열기</span>
+                  <span>
+                    {report.input.menu === "lifetime"
+                      ? "전체 풀이 · 전용 사주 카드 한 번에 열기"
+                      : "나머지 70% 전체 정밀 풀이 한 번에 열기"}
+                  </span>
                 </span>
                 <span className="text-[10.5px] font-black text-orange-600 shrink-0 whitespace-nowrap">
                   🥕 {coinCost}개로 열기 →
@@ -592,6 +646,26 @@ export function ResultView({
                           {nature.missingCarryShort}와 숫자 {nature.missingNumbers} 루틴으로 미리 채워 두세요.
                         </p>
                       </div>
+
+                      <div className="rounded-2xl bg-white/95 border border-violet-100 p-4 space-y-2.5 text-xs">
+                        <p className="font-extrabold text-slate-900">
+                          🧭 황금 대운({report.daeunReport.goldenAge}) 대비 3단계 심층 전략
+                        </p>
+                        <div className="space-y-2 text-slate-700 leading-relaxed break-keep">
+                          <div className="rounded-xl bg-slate-50 p-3 space-y-0.5">
+                            <p className="font-extrabold text-violet-800">1단계 · 지금 당장 다질 기반</p>
+                            <p>{report.input.name}님의 핵심 무기인 {nature.dominantNameKo}({nature.dominantPct}%) 기운을 살려, 내 이름 석 자로 설명할 수 있는 대표 실적 1가지를 문서·포트폴리오로 남기세요.</p>
+                          </div>
+                          <div className="rounded-xl bg-slate-50 p-3 space-y-0.5">
+                            <p className="font-extrabold text-emerald-800">2단계 · 황금기 직전 포지션 선점</p>
+                            <p>대운이 바뀌는 교운기에는 환경 변화가 크게 찾아옵니다. {report.windfallTiming.moneyRoute} 쪽으로 인맥과 기회를 먼저 열어두면 상승 폭이 2배로 커집니다.</p>
+                          </div>
+                          <div className="rounded-xl bg-rose-50/80 p-3 space-y-0.5">
+                            <p className="font-extrabold text-rose-800">3단계 · 대운 상승기에 꼭 피할 함정</p>
+                            <p>{report.criticalMistake2027.title} — 운이 좋을수록 과속·무리한 확장을 경계하고, 현금 흐름과 건강 루틴을 함께 지켜야 전성기가 10년 내내 이어집니다.</p>
+                          </div>
+                        </div>
+                      </div>
                     </section>
                   )}
 
@@ -629,6 +703,27 @@ export function ResultView({
                           2026년엔 새 판을 위한 기반·포트폴리오를 정리하고, {report.windfallTiming.bestMonth} 피크에{" "}
                           <strong className="text-slate-900">{report.windfallTiming.moneyRoute}</strong> 승부수를 던진 뒤 2028년 수확기에 수익을 장기 자산으로 잠그는 3단 흐름이 가장 승률이 높습니다.
                         </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                        <div className="rounded-2xl bg-white/95 border border-emerald-100 p-3.5 space-y-1">
+                          <span className="font-extrabold text-emerald-700 block">💰 3년 재물 핵심</span>
+                          <p className="text-slate-700 leading-relaxed break-keep">
+                            단기 투기보다 <strong className="text-slate-900">{report.windfallTiming.moneyRoute}</strong>에서 안정적 수익이 터집니다. 피크 월({report.windfallTiming.bestMonth})에 단가·조건을 과감히 협상하세요.
+                          </p>
+                        </div>
+                        <div className="rounded-2xl bg-white/95 border border-indigo-100 p-3.5 space-y-1">
+                          <span className="font-extrabold text-indigo-700 block">💼 커리어·이직 포인트</span>
+                          <p className="text-slate-700 leading-relaxed break-keep">
+                            {nature.stemShortName} 기운이 강해 주도권을 쥘수록 성과가 납니다. 3년 안에 ‘대체 불가능한 나만의 전문 영역’을 1개 확정하세요.
+                          </p>
+                        </div>
+                        <div className="rounded-2xl bg-white/95 border border-rose-100 p-3.5 space-y-1">
+                          <span className="font-extrabold text-rose-700 block">🤝 귀인·인간관계</span>
+                          <p className="text-slate-700 leading-relaxed break-keep">
+                            부족한 {nature.missingNameKo} 기운을 채워주는 차분한 실무형 인연이 3년 흐름의 핵심 귀인이 됩니다.
+                          </p>
+                        </div>
                       </div>
                     </section>
                   )}
@@ -671,6 +766,17 @@ export function ResultView({
                           길일 당일에는 {nature.missingColorShort} 컬러 포인트나 {nature.missingCarryShort}을 몸에 지니고, 가장 좋은 시간({liveToday.luckyTime})에 첫 메일·계약·고백 메시지를 보내면 운의 체결력이 배가됩니다.
                         </p>
                       </div>
+
+                      <div className="rounded-2xl bg-white/95 border border-emerald-100 p-4 space-y-2 text-xs">
+                        <p className="font-extrabold text-slate-900">
+                          ⏰ 목적별 길일 실전 활용 가이드
+                        </p>
+                        <ul className="space-y-1.5 text-slate-700 leading-relaxed break-keep">
+                          <li>• <strong className="text-emerald-800">계약·이직·협상:</strong> 서명·이력서 제출은 오전에 초안을 정리하고 {liveToday.luckyTime}에 최종 발송하면 유리한 조건을 이끌어냅니다.</li>
+                          <li>• <strong className="text-rose-700">고백·만남·연락:</strong> {liveToday.luckyDirection} 방향의 밝은 공간이나 산책 코스에서 먼저 가볍게 말을 꺼내면 호감도가 높아집니다.</li>
+                          <li>• <strong className="text-indigo-700">금전·결제·큰 지출:</strong> 피할 날에는 계약금 이체를 하루 미루고, 길일에 맞춰 결제·청약을 진행하는 것이 안전합니다.</li>
+                        </ul>
+                      </div>
                     </section>
                   )}
 
@@ -697,6 +803,26 @@ export function ResultView({
                         <p className="text-slate-700 leading-relaxed break-keep">
                           내 원국에 부족한 <strong className="text-slate-900">{nature.missingNameKo}</strong> 기운을 지닌 차분하고 배려 깊은 타입과 만날 때 긴장이 풀려요. 데이트 땐 {nature.missingColorShort} 계열 아이템으로 인상을 부드럽게 만들어 보세요.
                         </p>
+                      </div>
+
+                      <div className="rounded-2xl bg-white/95 border border-pink-100 p-4 space-y-2.5 text-xs">
+                        <p className="font-extrabold text-slate-900">
+                          💞 상황별 연애 심층 가이드 (솔로 · 썸 · 연애 중)
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-slate-700 leading-relaxed break-keep">
+                          <div className="rounded-xl bg-pink-50/70 p-3 space-y-0.5">
+                            <span className="font-extrabold text-rose-700 block">🌱 솔로 · 새 인연</span>
+                            <p>소개팅보다 취미·스터디·지인 모임처럼 자연스럽게 대화하는 자리에서 {nature.stemShortName} 매력이 가장 돋보입니다.</p>
+                          </div>
+                          <div className="rounded-xl bg-violet-50/70 p-3 space-y-0.5">
+                            <span className="font-extrabold text-violet-700 block">💓 썸 · 짝사랑</span>
+                            <p>밀당보다 솔직한 호감 표현이 승률이 높아요. {report.loveReport.goldenTiming}에 먼저 가벼운 약속을 제안해 보세요.</p>
+                          </div>
+                          <div className="rounded-xl bg-amber-50/70 p-3 space-y-0.5">
+                            <span className="font-extrabold text-amber-800 block">💑 연애 중 · 장기</span>
+                            <p>서운함을 혼자 삭이지 말고 짧게라도 바로 표현해야 오해가 쌓이지 않습니다. 주 1회 둘만의 산책 데이트가 특효약이에요.</p>
+                          </div>
+                        </div>
                       </div>
                     </section>
                   )}
@@ -765,6 +891,17 @@ export function ResultView({
                           ))}
                         </ul>
                       </div>
+
+                      <div className="rounded-2xl bg-sky-50/75 border border-sky-200/80 p-4 space-y-2 text-xs">
+                        <p className="font-extrabold text-sky-900">
+                          🧠 {report.input.name}님 맞춤 D-30 · D-7 · D-1 멘탈 &amp; 집중 전략
+                        </p>
+                        <ul className="space-y-1.5 text-slate-700 leading-relaxed break-keep">
+                          <li>• <strong className="text-sky-800">D-30 (약점 압축):</strong> 새 문제집을 늘리기보다 틀린 문제 20%를 반복 회독할 때 {nature.dominantNameKo} 기운의 암기 효율이 극대화됩니다.</li>
+                          <li>• <strong className="text-indigo-800">D-7 (컨디션 고정):</strong> 취침·기상 시간을 시험 시간표에 맞추고, {nature.missingColorShort} 톤 필기구·노트로 심리적 안정감을 높이세요.</li>
+                          <li>• <strong className="text-emerald-800">D-1 (실전 마인드):</strong> 밤샘 암기 대신 7시간 숙면을 챙기고, 시험장에서는 쉬운 문제부터 빠르게 풀어 초반 리듬을 잡으세요.</li>
+                        </ul>
+                      </div>
                     </section>
                   )}
 
@@ -816,6 +953,32 @@ export function ResultView({
                             <li>2) [{report.windfallTiming.bestMonth}] 먼저 연락·협상안을 던져 유리한 조건 선점하기</li>
                             <li>3) [수익 잠금] 들어온 목돈·보너스의 30%는 즉시 별도 예·적금 계좌로 분리하기</li>
                           </ul>
+                        </div>
+                      </section>
+
+                      <section className="glass-card rounded-3xl p-5 space-y-3 text-left">
+                        <h3 className="font-serif text-base font-black text-slate-900">
+                          💎 2027년 재물 · 커리어 · 귀인 심층 풀이
+                        </h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                          <div className="rounded-2xl bg-white/95 border border-emerald-100 p-3.5 space-y-1">
+                            <span className="font-extrabold text-emerald-700 block">💵 돈이 모이는 통로</span>
+                            <p className="text-slate-700 leading-relaxed break-keep">
+                              {report.coreFactReport.moneyLeakHabit} 올해는 <strong className="text-slate-900">{report.windfallTiming.moneyRoute}</strong>에 집중하고, 고정비만 10% 줄여도 체감 수익이 크게 달라집니다.
+                            </p>
+                          </div>
+                          <div className="rounded-2xl bg-white/95 border border-violet-100 p-3.5 space-y-1">
+                            <span className="font-extrabold text-violet-700 block">🚀 올해 커리어 승부수</span>
+                            <p className="text-slate-700 leading-relaxed break-keep">
+                              {nature.stemShortName} 기운이 강해 남의 방식을 따르기보다 직접 기획·제안할 때 평가가 오릅니다. {report.windfallTiming.bestMonth} 전후로 주도권을 잡으세요.
+                            </p>
+                          </div>
+                          <div className="rounded-2xl bg-white/95 border border-rose-100 p-3.5 space-y-1">
+                            <span className="font-extrabold text-rose-700 block">🤝 귀인 &amp; 주의할 사람</span>
+                            <p className="text-slate-700 leading-relaxed break-keep">
+                              부족한 {nature.missingNameKo} 기운을 채워주는 차분한 조력자가 올해의 귀인입니다. 반대로 말만 앞서고 근거가 없는 제안은 단호히 거절하세요.
+                            </p>
+                          </div>
                         </div>
                       </section>
                     </div>
@@ -870,6 +1033,17 @@ export function ResultView({
                           <p>{report.coreFactReport.toxicRelationWarning}</p>
                           <p className="text-xs font-bold text-indigo-900 bg-indigo-50/90 rounded-xl px-3 py-2 border border-indigo-200/70">
                             🤝 나를 키우는 귀인: 내게 부족한 {nature.missingNameKo} 기운처럼 {nature.missingColorShort} 분위기·차분한 실행력을 지닌 실무형 인연이 가장 잘 맞아요.
+                          </p>
+                        </div>
+                        <div className="p-3.5 rounded-2xl bg-white/85 border border-white space-y-1.5">
+                          <p className="text-xs font-extrabold text-slate-900">
+                            4. 평생 돈이 모이는 직업·재물 그릇 &amp; 개운 루틴
+                          </p>
+                          <p>
+                            {report.input.name}님은 <strong className="text-slate-900">{report.windfallTiming.moneyRoute}</strong> 영역에서 재물 그릇이 가장 크게 열립니다. 내 사주에 부족한 <strong className="text-slate-900">{nature.missingNameKo}({nature.missingPct}%)</strong> 기운을 일상에서 채우면 성과가 오래 유지됩니다.
+                          </p>
+                          <p className="text-xs font-bold text-emerald-900 bg-emerald-50/90 rounded-xl px-3 py-2 border border-emerald-200/70">
+                            🍀 평생 개운 루틴: {nature.missingColorShort} 컬러 포인트 · 행운 숫자 {nature.missingNumbers} · {nature.missingCarryShort} 가까이 두기
                           </p>
                         </div>
                       </div>
@@ -1048,6 +1222,15 @@ export function ResultView({
                         </p>
                         <div className="rounded-xl bg-white/90 border border-pink-200 p-3 text-xs font-bold text-rose-900 leading-relaxed break-keep">
                           💘 핵심 솔루션: {report.compatibility.solutionTip}
+                        </div>
+                        <div className="rounded-2xl bg-violet-50/80 border border-violet-100 p-3.5 space-y-1.5 text-xs">
+                          <p className="font-extrabold text-violet-900">
+                            💬 {report.compatibility.partnerName}님과 바로 써먹는 대화 치트키
+                          </p>
+                          <ul className="space-y-1 text-slate-700 leading-relaxed break-keep">
+                            <li>• <strong className="text-rose-700">호감도 급상승 한마디:</strong> {report.compatibility.partnerElementKo ?? "상대방"} 기운은 결과보다 과정을 알아줄 때 마음이 열립니다. &ldquo;네가 신경 써준 거 다 알아, 고마워&rdquo;라고 구체적으로 말해보세요.</li>
+                            <li>• <strong className="text-violet-700">가장 빠른 화해 시그널:</strong> 어색해졌을 땐 긴 변명보다 상대가 좋아하는 간식·음료를 건네며 &ldquo;우리 잠깐 바람 쐴까?&rdquo;라고 먼저 손을 내미는 게 가장 효과적입니다.</li>
+                          </ul>
                         </div>
                       </div>
                     </section>
@@ -1453,7 +1636,9 @@ export function ResultView({
                         앞부분 30% 무료 미리보기 · 나머지 70% 잠금
                       </span>
                       <p className="text-xs sm:text-sm font-black text-slate-900 break-keep">
-                        뒤에 이어지는 전체 핵심 풀이·12개월 운세·전용 사주 카드까지 바로 보시겠어요?
+                        {report.input.menu === "lifetime"
+                          ? "뒤에 이어지는 전체 핵심 풀이·전용 사주 카드까지 바로 보시겠어요?"
+                          : "뒤에 이어지는 나머지 70% 전체 정밀 풀이를 바로 보시겠어요?"}
                       </p>
                       <button
                         type="button"
@@ -2221,7 +2406,7 @@ export function ResultView({
 
         {/* 우측 스티키 컬럼 */}
         <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
-          {activeTab !== "today" && activeTab !== "flow" && (
+          {activeTab === "deep" && report.input.menu === "lifetime" && (
             <div>
               <ShareCardStudio
                 mode="saju"

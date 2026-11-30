@@ -22,6 +22,7 @@ import {
 import type {
   ChatMessage,
   ChatPersonaId,
+  SajuReport,
   WalletProfile,
 } from "@/lib/saju-types";
 
@@ -41,6 +42,7 @@ interface SajuChatDrawerProps {
   freeChatTickets?: number;
   followUpCredits?: number;
   initialContext?: string;
+  activeReport?: SajuReport | null;
   onClose: () => void;
   onConsumeForChat: () => ChatConsumptionReceipt | null;
   onRefundForChat?: (receipt: ChatConsumptionReceipt) => void;
@@ -66,7 +68,7 @@ function createChatMessage(
   };
 }
 
-function renderFormattedContent(text: string) {
+function renderInlineBold(text: string) {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
   return parts.map((part, idx) => {
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
@@ -78,6 +80,192 @@ function renderFormattedContent(text: string) {
     }
     return <span key={idx}>{part}</span>;
   });
+}
+
+function renderFormattedContent(text: string) {
+  const lines = text.split("\n");
+  const isSectionHeader = (line: string) =>
+    /^(🎯|🔍|📅|✅|🍀|📌|💊|🌷)\s*/.test(line.trim());
+
+  return lines.map((line, lineIdx) => {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      return <span key={lineIdx} className="block h-1.5" />;
+    }
+    if (isSectionHeader(trimmed)) {
+      return (
+        <span
+          key={lineIdx}
+          className="block mt-2.5 first:mt-0 text-[12.5px] font-black text-[#3b2870]"
+        >
+          {renderInlineBold(line)}
+        </span>
+      );
+    }
+    return (
+      <span key={lineIdx} className="block">
+        {renderInlineBold(line)}
+      </span>
+    );
+  });
+}
+
+const REPORT_MENU_LABEL: Record<string, string> = {
+  lifetime: "990원 평생 사주",
+  newyear2027: "2027 신년운세",
+  love: "연애·도화살 운세",
+  compatibility: "너와 나의 오행 궁합",
+  daeun: "인생 10년 대운",
+  yeonun: "2026~2028 3년 흐름",
+  taekil: "계약·이직·고백 길일",
+  exam: "시험·합격운",
+  today: "오늘 일진 · 행운카드",
+};
+
+function buildReportDbSummary(report: SajuReport): string {
+  const menuLabel = REPORT_MENU_LABEL[report.input.menu] ?? report.input.menu;
+  const lines: string[] = [
+    `[리포트 종류] ${menuLabel}`,
+    `[내담자] ${report.input.name} (${report.dayMasterHangul}${report.dayBranchHangul ?? ""}일주 / 최강: ${report.dominantElement}, 결핍: ${report.weakestElement})`,
+    `[핵심 한줄] ${report.oneLineFact}`,
+    `[2027 주의] ${report.criticalMistake2027.dangerMonth} - ${report.criticalMistake2027.title} (${report.criticalMistake2027.actionRule})`,
+    `[2027 횡재] ${report.windfallTiming.bestMonth} - ${report.windfallTiming.moneyRoute}`,
+  ];
+
+  if (report.compatibility) {
+    const c = report.compatibility;
+    lines.push(
+      `[궁합 대상] ${c.partnerName} (${c.relationLabel ?? "상대방"}) / 오행: ${c.userElementKo ?? ""} × ${c.partnerElementKo ?? ""} / 궁합점수: ${c.score}점 (${c.gradeLabel})`,
+      `[궁합 헤드라인] ${c.headline}`,
+      `[에너지 역학] ${c.dynamicRole}`,
+      `[갈등 주의] ${c.conflictPoint}`,
+      `[솔루션] ${c.solutionTip}`
+    );
+    if (c.todayCompat) {
+      lines.push(
+        `[오늘 궁합] ${c.todayCompat.dateLabel} ${c.todayCompat.score}점 (${c.todayCompat.keyword}) - ${c.todayCompat.tip}`
+      );
+    }
+    if (c.tomorrowCompat) {
+      lines.push(
+        `[내일 궁합] ${c.tomorrowCompat.dateLabel} ${c.tomorrowCompat.score}점 (${c.tomorrowCompat.keyword}) - ${c.tomorrowCompat.tip}`
+      );
+    }
+    if (c.actionMissions?.length) {
+      lines.push(
+        `[추천 행동 미션] ${c.actionMissions.map((m) => `${m.title}: ${m.action}`).join(" / ")}`
+      );
+    }
+  } else if (report.input.menu === "love" && report.loveReport) {
+    lines.push(
+      `[연애 패턴] ${report.loveReport.patternTitle}`,
+      `[끌림 포인트] ${report.loveReport.attractionTrigger}`,
+      `[도화 타이밍] ${report.loveReport.goldenTiming}`,
+      `[연애 처방] ${report.loveReport.lovePrescription}`
+    );
+  } else if (report.input.menu === "daeun" && report.daeunReport) {
+    lines.push(
+      `[대운 황금기] ${report.daeunReport.goldenAge} - ${report.daeunReport.headline}`,
+      `[10년 대운] ${report.daeunReport.decades.map((d) => `${d.ageRange} ${d.ganZhi}(${d.score}점)`).join(", ")}`
+    );
+  } else if (report.input.menu === "yeonun" && report.yeonunReport) {
+    lines.push(
+      `[3년 연운] ${report.yeonunReport.headline} / ${report.yeonunReport.years.map((y) => `${y.year}년(${y.score}점·${y.badge})`).join(", ")}`
+    );
+  } else if (report.input.menu === "taekil" && report.taekilReport) {
+    lines.push(
+      `[추천 길일] ${report.taekilReport.recommendedDates.map((d) => `${d.dateLabel}(${d.purpose})`).join(", ")}`,
+      `[피할 날] ${report.taekilReport.avoidDatesNote}`
+    );
+  } else if (report.input.menu === "exam" && report.examReport) {
+    lines.push(
+      `[합격 지수] ${report.examReport.passScore}점 (${report.examReport.passGradeLabel})`,
+      `[합격 피크] ${report.examReport.bestExamMonths}`,
+      `[주의 함정] ${report.examReport.cautionTrap}`
+    );
+  } else if (report.input.menu === "lifetime") {
+    lines.push(
+      `[본성] ${report.coreFactReport.temperament}`,
+      `[소비 습관] ${report.coreFactReport.moneyLeakHabit}`,
+      `[상극 주의] ${report.coreFactReport.toxicRelationWarning}`
+    );
+  } else if (report.input.menu === "today" && report.todayReport) {
+    lines.push(
+      `[오늘 일진] ${report.todayReport.score}점 - ${report.todayReport.headline} (행운시간: ${report.todayReport.luckyTime}, 피할 행동: ${report.todayReport.avoidAction})`
+    );
+  }
+
+  return lines.join("\n");
+}
+
+function buildReportSuggestions(report: SajuReport): string[] {
+  if (report.compatibility) {
+    const p = report.compatibility.partnerName;
+    return [
+      `${p}님과 오늘·내일 잘 지내는 팁은?`,
+      `${p}님과 절대 피해야 할 말투·행동은?`,
+      `${p}님 마음을 여는 핵심 대화법은?`,
+      `우리 관계가 더 좋아지려면 뭘 바꿀까?`,
+    ];
+  }
+  switch (report.input.menu) {
+    case "love":
+      return [
+        "내 도화 타이밍에 인연 만나는 법은?",
+        "연애할 때 자꾸 반복되는 내 약점은?",
+        "나와 잘 맞는 상대 성향이 궁금해",
+        "지금 썸/연애에서 먼저 할 행동은?",
+      ];
+    case "daeun":
+      return [
+        "황금 대운 오기 전에 뭘 준비할까?",
+        "대운 바뀌는 시기에 피해야 할 선택은?",
+        "내 평생 가장 큰 재물 기회는 언제야?",
+        "10년 대운에서 커리어 방향 잡는 법은?",
+      ];
+    case "yeonun":
+      return [
+        "2026~2028년 중 승부수 던질 해는?",
+        "3년 흐름에서 이직·사업 타이밍은?",
+        "손실 피하려면 어느 시기를 조심할까?",
+        "3개년 재물 모으는 핵심 전략은?",
+      ];
+    case "taekil":
+      return [
+        "추천 길일 중에 가장 좋은 날 하나만!",
+        "피해야 할 날에 일정이 겹치면 어떡해?",
+        "계약·이직 당일 운 올리는 행동은?",
+        "고백·중요 연락하기 좋은 시간대는?",
+      ];
+    case "exam":
+      return [
+        "합격 확률 높이는 나만의 공부 루틴은?",
+        "시험 직전 멘탈 흔들릴 때 대처법은?",
+        "시험 당일 가장 조심해야 할 실수는?",
+        "내 사주에 잘 맞는 시험 과목·직렬은?",
+      ];
+    case "lifetime":
+      return [
+        "내 사주에서 돈 새는 구멍 막는 법은?",
+        "나를 도와주는 귀인은 어떤 사람이야?",
+        "내 타고난 무기를 직업에 쓰는 법은?",
+        "평생 조심해야 할 인간관계 유형은?",
+      ];
+    case "today":
+      return [
+        "오늘 하루 가장 조심해야 할 순간은?",
+        "오늘 행운 시간대에 뭘 하면 좋을까?",
+        "오늘 금전·소비에서 주의할 점은?",
+        "오늘 대인관계·연락 운은 어때?",
+      ];
+    default:
+      return [
+        "2027년에 가장 조심할 달과 이유는?",
+        "2027년 돈·기회가 터지는 달은?",
+        "올해 내 사주에서 꼭 바꿀 습관 1개는?",
+        "올해 나를 돕는 귀인 특징이 궁금해",
+      ];
+  }
 }
 
 function getStorageKey(walletId: string, personaId: ChatPersonaId): string {
@@ -118,6 +306,7 @@ export function SajuChatDrawer({
   freeChatTickets = 0,
   followUpCredits = 0,
   initialContext,
+  activeReport = null,
   onClose,
   onConsumeForChat,
   onRefundForChat,
@@ -282,7 +471,10 @@ export function SajuChatDrawer({
             content: m.content,
           })),
           profile,
-          reportContext: initialContext,
+          reportContext: activeReport
+            ? buildReportDbSummary(activeReport)
+            : initialContext,
+          reportMenu: activeReport?.input.menu,
           personaId: targetPersonaId,
           topicCategory: overrides?.topicCategory ?? activeCategory.label,
           topicDetail: overrides?.topicDetail ?? selectedSubTopics.join(", "),
@@ -530,9 +722,15 @@ export function SajuChatDrawer({
         {/* STEP 1: 수다 상담사 모델 선택 */}
         {step === "select-model" && (
           <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-left">
+            {activeReport && (
+              <div className="rounded-2xl bg-gradient-to-r from-violet-50 to-rose-50 border border-violet-200 px-3.5 py-2.5 text-[11.5px] font-bold text-[#3b2870] break-keep">
+                📎 <span className="font-black">{REPORT_MENU_LABEL[activeReport.input.menu] ?? "정밀사주"}</span> 결과가 상담실 DB에 연동되었어요. 상담사를 고르면 바로 맞춤 질문으로 이어집니다!
+              </div>
+            )}
+
             <div className="space-y-1">
               <span className="inline-flex items-center gap-1 rounded-full bg-white border border-violet-200 px-2.5 py-0.5 text-[10px] font-extrabold text-violet-700">
-                STEP 1 / 2 · 상담 스타일 선택
+                {activeReport ? "상담사 선택 → 바로 질문" : "STEP 1 / 2 · 상담 스타일 선택"}
               </span>
               <h4 className="font-serif text-base sm:text-lg font-black text-slate-900 break-keep text-balance">
                 오늘 어떤 달토 상담사에게 물어볼까요?
@@ -555,7 +753,31 @@ export function SajuChatDrawer({
                     onClick={() => {
                       setSelectedPersonaId(persona.id);
                       setIntakeStepIdx(0);
-                      setStep("select-topic");
+                      if (activeReport) {
+                        const menuTitle =
+                          REPORT_MENU_LABEL[activeReport.input.menu] ?? "정밀사주";
+                        const saved = loadPersonaMessages(walletId, persona.id);
+                        const base =
+                          saved.length > 0
+                            ? saved
+                            : [
+                                createChatMessage(
+                                  "assistant",
+                                  persona.welcomeTemplate(profile.name, profile.birthDate)
+                                ),
+                              ];
+                        const reportIntro = createChatMessage(
+                          "assistant",
+                          `📎 **${menuTitle}** 결과 데이터를 모두 불러왔어요!\n\n“${activeReport.oneLineFact}”\n\n아래 **결과 맞춤 추천 질문**을 누르시거나, 궁금한 점을 자유롭게 입력해 주세요.`,
+                          buildReportSuggestions(activeReport)
+                        );
+                        const next = [...base, reportIntro];
+                        setMessages(next);
+                        persistMessages(persona.id, next);
+                        setStep("chat");
+                      } else {
+                        setStep("select-topic");
+                      }
                     }}
                     className={`rounded-3xl p-4 bg-white/95 border-2 text-left transition shadow-xs hover:shadow-md flex flex-col justify-between gap-3 ${
                       isSelected
@@ -691,7 +913,7 @@ export function SajuChatDrawer({
                       어떤 큰 주제가 가장 궁금하신가요?
                     </h4>
                     <p className="text-xs text-slate-500">
-                      선택하시면 바로 다음 질문으로 넘어가요.
+                      주제를 선택한 뒤 아래 &lsquo;다음 질문&rsquo; 버튼을 눌러주세요.
                     </p>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
@@ -705,7 +927,6 @@ export function SajuChatDrawer({
                             setSelectedCategoryId(cat.id);
                             setSelectedSubTopics([]);
                             setIntakeAnswers({});
-                            setIntakeStepIdx(1);
                           }}
                           className={`rounded-2xl p-3 border text-left transition space-y-1 ${
                             active
@@ -800,11 +1021,6 @@ export function SajuChatDrawer({
                               ...prev,
                               [currentIntakeQuestion.id]: opt,
                             }));
-                            setTimeout(() => {
-                              setIntakeStepIdx((prev) =>
-                                Math.min(prev + 1, totalWizardSteps - 1)
-                              );
-                            }, 160);
                           }}
                           className={`rounded-2xl px-3.5 py-3 text-xs font-extrabold border text-left transition break-keep ${
                             selected
@@ -860,6 +1076,16 @@ export function SajuChatDrawer({
 
             {/* 하단 위자드 내비게이션 버튼 */}
             <div className="space-y-2 pt-1 shrink-0">
+              {intakeStepIdx === 0 && (
+                <button
+                  type="button"
+                  onClick={() => setIntakeStepIdx(1)}
+                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#5c489b] to-[#c96a8b] hover:brightness-105 text-white text-xs font-black shadow-sm transition"
+                >
+                  다음 질문 →
+                </button>
+              )}
+
               {intakeStepIdx > 0 && intakeStepIdx < totalWizardSteps - 1 && (
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -946,6 +1172,17 @@ export function SajuChatDrawer({
         {/* STEP 3: 실시간 사주 수다 채팅 */}
         {step === "chat" && (
           <>
+            {activeReport && (
+              <div className="bg-violet-50/95 border-b border-violet-100 px-4 py-1.5 text-[11px] font-bold text-[#4c3787] flex items-center gap-1.5 shrink-0">
+                <span>📎 연동된 사주 DB:</span>
+                <span className="font-black truncate">
+                  {REPORT_MENU_LABEL[activeReport.input.menu] ?? "정밀사주"}
+                  {activeReport.compatibility
+                    ? ` (${activeReport.compatibility.partnerName}님 · ${activeReport.compatibility.relationLabel ?? "상대방"})`
+                    : ""}
+                </span>
+              </div>
+            )}
             {/* 메시지 리스트 */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
               {messages.map((msg) => {
