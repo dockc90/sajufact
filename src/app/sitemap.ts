@@ -9,9 +9,21 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
       url: baseUrl,
-      lastModified: "2026-11-27",
+      lastModified: "2026-12-01",
       changeFrequency: "daily",
       priority: 1,
+    },
+    {
+      url: `${baseUrl}/terms`,
+      lastModified: "2026-12-01",
+      changeFrequency: "monthly",
+      priority: 0.3,
+    },
+    {
+      url: `${baseUrl}/privacy`,
+      lastModified: "2026-12-01",
+      changeFrequency: "monthly",
+      priority: 0.3,
     },
   ];
 }

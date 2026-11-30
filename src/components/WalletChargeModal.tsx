@@ -106,16 +106,29 @@ export function WalletChargeModal({
         win.PortOne &&
         !portoneStoreId?.includes("sajufact-prod-001")
       ) {
+        const paymentId = `sf-carrot-${Date.now()}`;
         const res = await win.PortOne.requestPayment({
           storeId: portoneStoreId,
           channelKey: portoneChannelKey,
-          paymentId: `sf-carrot-${Date.now()}`,
+          paymentId,
           orderName: `달토사주 ${selectedPack.name}`,
           totalAmount: selectedPack.price,
           currency: "KRW",
           payMethod: "EASY_PAY",
         });
         if (res?.code) {
+          setIsProcessing(false);
+          return;
+        }
+        const verifyRes = await fetch("/api/payments/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            paymentId,
+            expectedAmount: selectedPack.price,
+          }),
+        });
+        if (!verifyRes.ok) {
           setIsProcessing(false);
           return;
         }

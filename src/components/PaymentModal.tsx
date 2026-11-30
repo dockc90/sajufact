@@ -69,10 +69,11 @@ export function PaymentModal({
         win.PortOne &&
         !portoneStoreId?.includes("sajufact-prod-001")
       ) {
+        const paymentId = `sf-${Date.now()}`;
         const res = await win.PortOne.requestPayment({
           storeId: portoneStoreId,
           channelKey: portoneChannelKey,
-          paymentId: `sf-${Date.now()}`,
+          paymentId,
           orderName: isUpgradeFromSingle
             ? "달토사주 올인원 업그레이드 (차액 결제)"
             : resolvedPlan === "allinone"
@@ -83,6 +84,15 @@ export function PaymentModal({
           payMethod: "EASY_PAY",
         });
         if (res?.code) {
+          setIsProcessing(false);
+          return;
+        }
+        const verifyRes = await fetch("/api/payments/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ paymentId, expectedAmount: amount }),
+        });
+        if (!verifyRes.ok) {
           setIsProcessing(false);
           return;
         }

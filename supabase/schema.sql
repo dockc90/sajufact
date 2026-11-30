@@ -40,18 +40,12 @@ create index if not exists idx_saju_payments_report_id
   on public.saju_payments (report_id);
 
 -- 3. Row Level Security (RLS)
+-- 모든 테이블은 RLS 활성화 상태로 유지하고, Next.js 서버 API가 SUPABASE_SERVICE_ROLE_KEY로만 접근합니다.
 alter table public.saju_reports enable row level security;
 alter table public.saju_payments enable row level security;
 
-create policy "Allow anon read reports"
-  on public.saju_reports for select
-  to anon, authenticated
-  using (true);
-
-create policy "Allow anon upsert reports"
-  on public.saju_reports for insert
-  to anon, authenticated
-  with check (true);
+drop policy if exists "Allow anon read reports" on public.saju_reports;
+drop policy if exists "Allow anon upsert reports" on public.saju_reports;
 
 create table if not exists public.saju_wallets (
   wallet_id text primary key,
