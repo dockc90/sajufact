@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { buildNatureStory } from "@/lib/nature-story";
 import { generateSajuReport } from "@/lib/saju-engine";
 import { calculateDetailedSaju } from "@/lib/sajuCalculator";
@@ -59,15 +59,22 @@ export async function POST(req: NextRequest) {
       menu: body.menu || "newyear2027",
       partnerName: body.partnerName?.slice(0, 20),
       partnerBirthDate: body.partnerBirthDate,
+      partnerBirthHour: body.partnerBirthHour || "unknown",
       partnerGender: body.partnerGender,
       partnerRelation: body.partnerRelation?.slice(0, 20),
     };
+
+    const supabaseConfigured = Boolean(
+      process.env.NEXT_PUBLIC_SUPABASE_URL &&
+        (process.env.SUPABASE_SERVICE_ROLE_KEY ||
+          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
+    );
 
     // 1단계: 만세력 0원 계산 + 캐시 조회
     const baseReport = generateSajuReport(input);
     const cachedReport = REPORT_CACHE.get(baseReport.id);
     if (cachedReport) {
-      return NextResponse.json({ report: cachedReport, savedToDb: true });
+      return NextResponse.json({ report: cachedReport, savedToDb: supabaseConfigured });
     }
 
     // 무료 오늘 일진 진입은 즉시 응답 (Gemini 네트워크 대기 제거)
@@ -77,8 +84,8 @@ export async function POST(req: NextRequest) {
         if (firstKey) REPORT_CACHE.delete(firstKey);
       }
       REPORT_CACHE.set(baseReport.id, baseReport);
-      void saveReportToSupabase(baseReport, input);
-      return NextResponse.json({ report: baseReport, savedToDb: true });
+      after(() => saveReportToSupabase(baseReport, input));
+      return NextResponse.json({ report: baseReport, savedToDb: supabaseConfigured });
     }
 
     const detailedCalc = calculateDetailedSaju({
@@ -89,6 +96,7 @@ export async function POST(req: NextRequest) {
       birthTime: input.birthHour,
       partnerName: input.partnerName,
       partnerBirthDate: input.partnerBirthDate,
+      partnerBirthTime: input.partnerBirthHour,
       partnerGender: input.partnerGender,
     });
 
@@ -247,9 +255,9 @@ export async function POST(req: NextRequest) {
     REPORT_CACHE.set(baseReport.id, baseReport);
 
     // 3단계: Supabase DB 비동기 백그라운드 저장 (응답 지연 방지)
-    void saveReportToSupabase(baseReport, input);
+    after(() => saveReportToSupabase(baseReport, input));
 
-    return NextResponse.json({ report: baseReport, savedToDb: true });
+    return NextResponse.json({ report: baseReport, savedToDb: supabaseConfigured });
   } catch {
     return NextResponse.json(
       { error: "사주 분석 중 오류가 발생했습니다. 입력값을 확인해 주세요." },

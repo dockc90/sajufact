@@ -120,14 +120,6 @@ export function resolveCardTier(tierBadge?: string): CardTierKey {
   return "S";
 }
 
-function getTodayKstDateKey(): string {
-  const kst = new Date(Date.now() + 9 * 3600000);
-  return `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(
-    2,
-    "0"
-  )}-${String(kst.getUTCDate()).padStart(2, "0")}`;
-}
-
 function isMobileOrSafari(): boolean {
   if (typeof navigator === "undefined") return false;
   const ua = navigator.userAgent || "";

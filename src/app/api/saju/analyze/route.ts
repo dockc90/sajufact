@@ -22,6 +22,8 @@ interface SajuAnalyzeRequestBody {
   mode?: AnalyzeMode;
   partnerName?: string;
   partnerBirthDate?: string;
+  partnerBirthTime?: string;
+  partnerBirthHour?: string;
   partnerGender?: "female" | "male";
 }
 
@@ -471,6 +473,7 @@ export async function POST(req: NextRequest) {
       birthTime,
       partnerName: body.partnerName,
       partnerBirthDate: body.partnerBirthDate,
+      partnerBirthTime: body.partnerBirthTime ?? body.partnerBirthHour ?? "unknown",
       partnerGender: body.partnerGender,
     });
 

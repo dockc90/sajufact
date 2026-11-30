@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import {
   Activity,
@@ -24,6 +24,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import {
+  BIRTH_HOUR_OPTIONS,
   ELEMENT_THEMES,
   MENU_ITEMS,
   buildCompatibilityReport,
@@ -31,7 +32,7 @@ import {
   toShortCardFact,
 } from "@/lib/saju-engine";
 import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
-import type { MenuCategory, PaymentPlan, SajuReport } from "@/lib/saju-types";
+import type { PaymentPlan, SajuReport } from "@/lib/saju-types";
 import { upsertLocalArchive } from "./ArchiveModal";
 import { PaymentModal } from "./PaymentModal";
 import { ShareCardStudio } from "./ShareCardStudio";
@@ -91,22 +92,15 @@ export function ResultView({
   onResetHome,
 }: ResultViewProps) {
   const [report, setReport] = useState<SajuReport>(initialReport);
-  const [paidPlan, setPaidPlan] = useState<PaymentPlan | null>(initialPaidPlan);
-  const [todayCardUnlocked, setTodayCardUnlocked] = useState<boolean>(
-    Boolean(initialTodayCardUnlocked)
-  );
+  const [localPaidPlan, setLocalPaidPlan] = useState<PaymentPlan | null>(null);
+  const paidPlan = localPaidPlan ?? initialPaidPlan;
+  const [localTodayCardUnlocked, setLocalTodayCardUnlocked] = useState<boolean>(false);
+  const todayCardUnlocked =
+    localTodayCardUnlocked || Boolean(initialTodayCardUnlocked);
   const [keeperPhone, setKeeperPhone] = useState<string>(initialPhone);
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [modalInitialPlan, setModalInitialPlan] = useState<PaymentPlan>("allinone");
   const [collectionSyncKey, setCollectionSyncKey] = useState(0);
-
-  useEffect(() => {
-    setPaidPlan(initialPaidPlan);
-  }, [initialPaidPlan]);
-
-  useEffect(() => {
-    setTodayCardUnlocked(Boolean(initialTodayCardUnlocked));
-  }, [initialTodayCardUnlocked]);
 
   const getInitialSubTab = (): DeepSubTab => {
     switch (initialReport.input.menu) {
@@ -139,6 +133,7 @@ export function ResultView({
 
   const [extraPartnerName, setExtraPartnerName] = useState("");
   const [extraPartnerBirth, setExtraPartnerBirth] = useState("1995-08-20");
+  const [extraPartnerBirthHour, setExtraPartnerBirthHour] = useState("unknown");
 
   const theme = ELEMENT_THEMES[report.dominantElement];
   const nature = buildNatureStory(report);
@@ -185,7 +180,7 @@ export function ResultView({
       onOpenChargeModal?.();
       return;
     }
-    setTodayCardUnlocked(true);
+    setLocalTodayCardUnlocked(true);
     onTodayCardUnlocked?.(report.id);
     upsertLocalArchive(report, paidPlan, keeperPhone || undefined);
     showToast(
@@ -206,7 +201,7 @@ export function ResultView({
       onOpenChargeModal?.();
       return;
     }
-    setPaidPlan("allinone");
+    setLocalPaidPlan("allinone");
     onPaidPlanChange?.("allinone", keeperPhone || undefined);
     upsertLocalArchive(report, "allinone", keeperPhone || undefined);
     void fetch("/api/reports", {
@@ -232,7 +227,7 @@ export function ResultView({
     paidAmount?: 990 | 1910 | 2900,
     payMethod?: "kakao" | "toss" | "naver" | "card"
   ) => {
-    setPaidPlan(plan);
+    setLocalPaidPlan(plan);
     if (phone) setKeeperPhone(phone);
     setPayModalOpen(false);
     onPaidPlanChange?.(plan, phone);
@@ -311,7 +306,7 @@ export function ResultView({
       onOpenChargeModal?.();
       return;
     }
-    const compatKey = `compat-${report.id}-${cleanPartner}-${extraPartnerBirth}`;
+    const compatKey = `compat-${report.id}-${cleanPartner}-${extraPartnerBirth}${extraPartnerBirthHour !== "unknown" ? `-${extraPartnerBirthHour}` : ""}`;
     if (onUnlockWithCoins) {
       const ok = onUnlockWithCoins(compatKey, 1);
       if (!ok) {
@@ -324,7 +319,10 @@ export function ResultView({
       report.input.birthDate,
       cleanPartner,
       extraPartnerBirth,
-      report.dominantElement
+      report.dominantElement,
+      "연인",
+      new Date(),
+      extraPartnerBirthHour
     );
     const nextReport = { ...report, compatibility: compat };
     setReport(nextReport);
@@ -337,10 +335,7 @@ export function ResultView({
     report.monthlyFlow.find((m) => m.month === selectedMonth) ??
     report.monthlyFlow[3];
   const rawShortFact = toShortCardFact(report.oneLineFact, 56);
-  const shortSummaryFact =
-    !paidPlan && report.input.menu === "compatibility"
-      ? rawShortFact.replace(/\d+점/g, "??점")
-      : rawShortFact;
+  const shortSummaryFact = rawShortFact;
   const dayPillarLabel = `${report.dayMasterHangul}${report.dayBranchHangul ?? ""}(${report.dayMasterHanja}${report.dayBranchHanja ?? ""})`;
   const safeSubHook =
     !paidPlan && report.input.menu !== "today"
@@ -348,18 +343,6 @@ export function ResultView({
       : report.subHook;
   const primarySubTab = getInitialSubTab();
   const isPrimarySubTab = deepSubTab === primarySubTab;
-  const previewSnippet =
-    report.input.menu === "daeun" && report.daeunReport
-      ? report.daeunReport.headline
-      : report.input.menu === "yeonun" && report.yeonunReport
-      ? report.yeonunReport.headline
-      : report.input.menu === "taekil" && report.taekilReport
-      ? report.taekilReport.headline
-      : report.input.menu === "exam" && report.examReport
-      ? report.examReport.headline
-      : report.input.menu === "love" && report.loveReport
-      ? report.loveReport.patternTitle
-      : report.criticalMistake2027.detail.slice(0, 75) + "…";
 
   return (
     <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4 lg:pt-7 pb-16 space-y-4">
@@ -547,15 +530,9 @@ export function ResultView({
                       {report.compatibility.gradeLabel}
                     </span>
                   </div>
-                  {paidPlan ? (
-                    <span className="text-2xl font-black text-rose-600 shrink-0">
-                      {report.compatibility.score}점
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-rose-100 border border-rose-200 px-2.5 py-1 text-xs font-black text-rose-700 shrink-0">
-                      🔒 ??점
-                    </span>
-                  )}
+                  <span className="text-2xl font-black text-rose-600 shrink-0">
+                    {report.compatibility.score}점
+                  </span>
                 </div>
               )}
 
@@ -1128,7 +1105,7 @@ export function ResultView({
                           </h3>
                         </div>
                         <span className="text-xl font-black text-rose-600 shrink-0">
-                          {paidPlan ? `${report.compatibility.score}점` : "🔒 ??점"}
+                          {report.compatibility.score}점
                         </span>
                       </div>
 
@@ -1608,6 +1585,17 @@ export function ResultView({
                                 className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold"
                               />
                             </div>
+                            <select
+                              value={extraPartnerBirthHour}
+                              onChange={(e) => setExtraPartnerBirthHour(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold"
+                            >
+                              {BIRTH_HOUR_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  상대방 출생시간: {opt.label}
+                                </option>
+                              ))}
+                            </select>
                             <button
                               type="button"
                               onClick={handleRunCompatWithCoins}

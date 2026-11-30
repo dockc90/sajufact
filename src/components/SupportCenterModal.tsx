@@ -310,7 +310,6 @@ export function SupportCenterModal({
         label.includes(q) || menuTitle.includes(q) || dateStr.includes(q)
       );
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recentReports, reportQuery]);
 
   if (!open) return null;

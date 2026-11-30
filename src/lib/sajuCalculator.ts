@@ -24,6 +24,7 @@ export interface SajuCalcInput {
   birthTime: string; // "unknown" | "0".."23" | "HH:mm"
   partnerName?: string;
   partnerBirthDate?: string;
+  partnerBirthTime?: string;
   partnerGender?: "female" | "male";
 }
 
@@ -406,7 +407,7 @@ export function calculateDetailedSaju(input: SajuCalcInput): DetailedSajuResult 
     const pCalc = computeEightChar(
       input.partnerBirthDate,
       "solar",
-      "unknown"
+      input.partnerBirthTime || "unknown"
     );
     const pYearGz = pCalc.ec.getYear();
     const pMonthGz = pCalc.ec.getMonth();

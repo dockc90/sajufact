@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
@@ -12,16 +13,15 @@ import {
   Home,
   Menu,
   MessageCircle,
-  MessageCircleHeart,
   Plus,
   Sparkles,
   Ticket,
   UserRound,
-  Users,
   X,
 } from "lucide-react";
 import {
   BENCHMARK_REVIEWS,
+  BIRTH_HOUR_OPTIONS,
   generateSajuReport,
   getKst23ResetCycleKey,
   getNext23KstCountdown,
@@ -38,13 +38,11 @@ import type {
   WalletState,
 } from "@/lib/saju-types";
 import { AuraBackground } from "@/components/AuraBackground";
-import { AnalyzingView } from "@/components/AnalyzingView";
 import {
   ArchiveModal,
   loadLocalArchive,
   upsertLocalArchive,
 } from "@/components/ArchiveModal";
-import { FortuneCatcherModal } from "@/components/FortuneCatcherModal";
 import {
   ProfileManagerModal,
   createProfileId,
@@ -55,15 +53,47 @@ import {
   REDEEMED_COUPONS_STORAGE_KEY,
   appendPaymentHistory,
 } from "@/components/MyPageDrawer";
-import { ResultView } from "@/components/ResultView";
-import {
-  SajuChatDrawer,
-  type ChatConsumptionReceipt,
-} from "@/components/SajuChatDrawer";
-import { SocialLoginModal } from "@/components/SocialLoginModal";
-import { SupportCenterModal } from "@/components/SupportCenterModal";
-import { TarotModal } from "@/components/TarotModal";
-import { WalletChargeModal } from "@/components/WalletChargeModal";
+import type { ChatConsumptionReceipt } from "@/components/SajuChatDrawer";
+
+const AnalyzingView = dynamic(
+  () => import("@/components/AnalyzingView").then((m) => m.AnalyzingView),
+  { ssr: false }
+);
+const FortuneCatcherModal = dynamic(
+  () =>
+    import("@/components/FortuneCatcherModal").then(
+      (m) => m.FortuneCatcherModal
+    ),
+  { ssr: false }
+);
+const ResultView = dynamic(
+  () => import("@/components/ResultView").then((m) => m.ResultView),
+  { ssr: false }
+);
+const SajuChatDrawer = dynamic(
+  () => import("@/components/SajuChatDrawer").then((m) => m.SajuChatDrawer),
+  { ssr: false }
+);
+const SocialLoginModal = dynamic(
+  () => import("@/components/SocialLoginModal").then((m) => m.SocialLoginModal),
+  { ssr: false }
+);
+const SupportCenterModal = dynamic(
+  () =>
+    import("@/components/SupportCenterModal").then(
+      (m) => m.SupportCenterModal
+    ),
+  { ssr: false }
+);
+const TarotModal = dynamic(
+  () => import("@/components/TarotModal").then((m) => m.TarotModal),
+  { ssr: false }
+);
+const WalletChargeModal = dynamic(
+  () =>
+    import("@/components/WalletChargeModal").then((m) => m.WalletChargeModal),
+  { ssr: false }
+);
 
 type ScreenPhase = "home" | "analyzing" | "result";
 
@@ -222,6 +252,7 @@ export default function HomePage() {
   const [compatSheetOpen, setCompatSheetOpen] = useState(false);
   const [partnerName, setPartnerName] = useState("");
   const [partnerBirthDate, setPartnerBirthDate] = useState("");
+  const [partnerBirthHour, setPartnerBirthHour] = useState("unknown");
   const [partnerRelation, setPartnerRelation] = useState<string>("연인");
   const [compatError, setCompatError] = useState<string | null>(null);
   const [inviterBanner, setInviterBanner] = useState<{
@@ -750,6 +781,8 @@ export default function HomePage() {
         menu === "compatibility" ? effectivePartnerName : undefined,
       partnerBirthDate:
         menu === "compatibility" ? effectivePartnerBirth : undefined,
+      partnerBirthHour:
+        menu === "compatibility" ? partnerBirthHour || "unknown" : undefined,
       partnerRelation:
         menu === "compatibility" ? partnerRelation || "연인" : undefined,
     };
@@ -1354,6 +1387,7 @@ export default function HomePage() {
           onOpenNewCompat={() => {
             setPartnerName("");
             setPartnerBirthDate("");
+            setPartnerBirthHour("unknown");
             setPartnerRelation("연인");
             setCompatError(null);
             setCompatSheetOpen(true);
@@ -2129,6 +2163,7 @@ export default function HomePage() {
                         onClick={() => {
                           setPartnerName(p.name);
                           setPartnerBirthDate(p.birthDate);
+                          setPartnerBirthHour(p.birthHour || "unknown");
                           const mappedRel =
                             p.relation === "배우자" || p.relation === "연인"
                               ? "연인"
@@ -2195,6 +2230,26 @@ export default function HomePage() {
                   }}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-pink-200 focus:bg-white focus:border-pink-400 outline-none text-xs font-semibold"
                 />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11px] font-extrabold text-slate-700 block">
+                  상대방 출생시간 (알고 있다면 선택 · 선택사항)
+                </label>
+                <select
+                  value={partnerBirthHour}
+                  onChange={(e) => {
+                    setPartnerBirthHour(e.target.value);
+                    setCompatError(null);
+                  }}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-pink-200 focus:bg-white focus:border-pink-400 outline-none text-xs font-semibold"
+                >
+                  {BIRTH_HOUR_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="space-y-1.5">
@@ -2409,63 +2464,69 @@ export default function HomePage() {
         onOpenArchive={() => setArchiveOpen(true)}
       />
 
-      <SocialLoginModal
-        open={socialLoginOpen}
-        onClose={() => setSocialLoginOpen(false)}
-        onSelectProvider={(provider, label) => {
-          const nextSession: AccountSession = {
-            loggedIn: true,
-            provider,
-            label,
-            accountKey: `${provider}_user`,
-          };
-          setAccountSession(nextSession);
-          try {
-            localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(nextSession));
-          } catch {}
-          setSocialLoginOpen(false);
+      {socialLoginOpen && (
+        <SocialLoginModal
+          open={socialLoginOpen}
+          onClose={() => setSocialLoginOpen(false)}
+          onSelectProvider={(provider, label) => {
+            const nextSession: AccountSession = {
+              loggedIn: true,
+              provider,
+              label,
+              accountKey: `${provider}_user`,
+            };
+            setAccountSession(nextSession);
+            try {
+              localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(nextSession));
+            } catch {}
+            setSocialLoginOpen(false);
 
-          if (savedProfiles.length === 0) {
-            setProfileInitialForm(true);
-            setProfileModalOpen(true);
-          } else {
-            const currentProf =
-              savedProfiles.find((p) => p.id === activeProfileId) ??
-              savedProfiles[0];
-            if (currentProf) {
-              runPendingWithProfile(currentProf);
+            if (savedProfiles.length === 0) {
+              setProfileInitialForm(true);
+              setProfileModalOpen(true);
+            } else {
+              const currentProf =
+                savedProfiles.find((p) => p.id === activeProfileId) ??
+                savedProfiles[0];
+              if (currentProf) {
+                runPendingWithProfile(currentProf);
+              }
             }
-          }
-        }}
-      />
+          }}
+        />
+      )}
 
-      <FortuneCatcherModal
-        open={catcherModalOpen}
-        profile={activeProfile}
-        initialDraw={currentProfileDraw}
-        onClose={() => setCatcherModalOpen(false)}
-        onDrawComplete={(draw) => {
-          setDailyDraw(draw);
-          try {
-            localStorage.setItem(DAILY_DRAW_STORAGE_KEY, JSON.stringify(draw));
-          } catch {}
-        }}
-        onViewMore={() => {
-          setCatcherModalOpen(false);
-          if (activeProfile) {
-            void runAnalysis("today", activeProfile);
-          }
-        }}
-      />
+      {catcherModalOpen && (
+        <FortuneCatcherModal
+          open={catcherModalOpen}
+          profile={activeProfile}
+          initialDraw={currentProfileDraw}
+          onClose={() => setCatcherModalOpen(false)}
+          onDrawComplete={(draw) => {
+            setDailyDraw(draw);
+            try {
+              localStorage.setItem(DAILY_DRAW_STORAGE_KEY, JSON.stringify(draw));
+            } catch {}
+          }}
+          onViewMore={() => {
+            setCatcherModalOpen(false);
+            if (activeProfile) {
+              void runAnalysis("today", activeProfile);
+            }
+          }}
+        />
+      )}
 
-      <TarotModal
-        open={tarotOpen}
-        onClose={() => setTarotOpen(false)}
-        onConvertToSaju={() => {
-          setTarotOpen(false);
-          void runAnalysis("newyear2027");
-        }}
-      />
+      {tarotOpen && (
+        <TarotModal
+          open={tarotOpen}
+          onClose={() => setTarotOpen(false)}
+          onConvertToSaju={() => {
+            setTarotOpen(false);
+            void runAnalysis("newyear2027");
+          }}
+        />
+      )}
 
       <ArchiveModal
         open={archiveOpen}
@@ -2491,57 +2552,61 @@ export default function HomePage() {
         }}
       />
 
-      <SajuChatDrawer
-        open={chatOpen}
-        walletId={wallet.walletId}
-        profile={{
-          name: activeProfile?.name || wallet.profile.name || "회원",
-          gender: activeProfile?.gender || wallet.profile.gender,
-          birthDate: activeProfile?.birthDate || wallet.profile.birthDate,
-          calendarType: activeProfile?.calendarType || wallet.profile.calendarType,
-          birthHour: activeProfile?.birthHour || wallet.profile.birthHour,
-        }}
-        coins={wallet.coins}
-        freeChatTickets={wallet.freeChatTickets}
-        followUpCredits={wallet.chatFollowUpCredits ?? 0}
-        initialContext={chatContext}
-        activeReport={chatContext ? report : null}
-        onClose={() => setChatOpen(false)}
-        onConsumeForChat={handleConsumeForChat}
-        onRefundForChat={handleRefundForChat}
-        onOpenChargeModal={() => setChargeOpen(true)}
-      />
+      {chatOpen && (
+        <SajuChatDrawer
+          open={chatOpen}
+          walletId={wallet.walletId}
+          profile={{
+            name: activeProfile?.name || wallet.profile.name || "회원",
+            gender: activeProfile?.gender || wallet.profile.gender,
+            birthDate: activeProfile?.birthDate || wallet.profile.birthDate,
+            calendarType: activeProfile?.calendarType || wallet.profile.calendarType,
+            birthHour: activeProfile?.birthHour || wallet.profile.birthHour,
+          }}
+          coins={wallet.coins}
+          freeChatTickets={wallet.freeChatTickets}
+          followUpCredits={wallet.chatFollowUpCredits ?? 0}
+          initialContext={chatContext}
+          activeReport={chatContext ? report : null}
+          onClose={() => setChatOpen(false)}
+          onConsumeForChat={handleConsumeForChat}
+          onRefundForChat={handleRefundForChat}
+          onOpenChargeModal={() => setChargeOpen(true)}
+        />
+      )}
 
-      <WalletChargeModal
-        open={chargeOpen}
-        currentCoins={wallet.coins}
-        onClose={() => setChargeOpen(false)}
-        onChargeComplete={(addedCoins, packId) => {
-          updateWallet((prev) => ({
-            ...prev,
-            coins: prev.coins + addedCoins,
-          }));
-          const packLabelMap: Record<string, { name: string; price: string }> = {
-            pack_1: { name: "맛보기 달토 (1당근)", price: "990원" },
-            pack_3: { name: "초보 달토 (3당근)", price: "2,970원" },
-            pack_5: { name: "단골 달토 (5당근)", price: "4,950원" },
-            pack_10: { name: "애착 달토 (10+2당근)", price: "9,900원" },
-          };
-          const meta = packLabelMap[packId] ?? {
-            name: `당근 ${addedCoins}개 충전`,
-            price: `${(addedCoins * 990).toLocaleString()}원`,
-          };
-          appendPaymentHistory({
-            id: `pay-${Date.now()}`,
-            kind: "charge",
-            title: meta.name,
-            amountText: `+🥕 ${addedCoins}개`,
-            detail: meta.price,
-            createdAt: new Date().toLocaleString("ko-KR"),
-          });
-          setChargeOpen(false);
-        }}
-      />
+      {chargeOpen && (
+        <WalletChargeModal
+          open={chargeOpen}
+          currentCoins={wallet.coins}
+          onClose={() => setChargeOpen(false)}
+          onChargeComplete={(addedCoins, packId) => {
+            updateWallet((prev) => ({
+              ...prev,
+              coins: prev.coins + addedCoins,
+            }));
+            const packLabelMap: Record<string, { name: string; price: string }> = {
+              pack_1: { name: "맛보기 달토 (1당근)", price: "990원" },
+              pack_3: { name: "초보 달토 (3당근)", price: "2,970원" },
+              pack_5: { name: "단골 달토 (5당근)", price: "4,950원" },
+              pack_10: { name: "애착 달토 (10+2당근)", price: "9,900원" },
+            };
+            const meta = packLabelMap[packId] ?? {
+              name: `당근 ${addedCoins}개 충전`,
+              price: `${(addedCoins * 990).toLocaleString()}원`,
+            };
+            appendPaymentHistory({
+              id: `pay-${Date.now()}`,
+              kind: "charge",
+              title: meta.name,
+              amountText: `+🥕 ${addedCoins}개`,
+              detail: meta.price,
+              createdAt: new Date().toLocaleString("ko-KR"),
+            });
+            setChargeOpen(false);
+          }}
+        />
+      )}
 
       {policyModal && (
         <div
@@ -2603,12 +2668,14 @@ export default function HomePage() {
         </div>
       )}
 
-      <SupportCenterModal
-        open={supportOpen}
-        walletCoins={wallet.coins}
-        unlockedReportIds={wallet.unlockedReportIds}
-        onClose={() => setSupportOpen(false)}
-      />
+      {supportOpen && (
+        <SupportCenterModal
+          open={supportOpen}
+          walletCoins={wallet.coins}
+          unlockedReportIds={wallet.unlockedReportIds}
+          onClose={() => setSupportOpen(false)}
+        />
+      )}
 
       <MyPageDrawer
         open={menuOpen}

@@ -263,8 +263,7 @@ function pickWeightedTier(weights: Record<CardTierKey, number>): CardTierKey {
 
 export function rollRedrawVariant(
   currentVariantId: string,
-  rollCount: number,
-  _baseTier: CardTierKey
+  rollCount: number
 ): { variant: CardVariant; isPityBoost: boolean } {
   const nextRoll = rollCount + 1;
   const isPityBoost = nextRoll % 5 === 0;

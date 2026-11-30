@@ -1476,22 +1476,26 @@ export function buildCompatibilityReport(
   partnerBirth: string,
   dominantEl: ElementKey,
   partnerRelation = "연인",
-  targetDate = new Date()
+  targetDate = new Date(),
+  partnerBirthHour = "unknown"
 ): CompatibilityReport {
   const partnerCleanName = partnerName.trim() || "상대방";
   const relationLabel = partnerRelation.trim() || "연인";
+  const normalizedPartnerHour = partnerBirthHour || "unknown";
   const partnerInput: SajuInput = {
     name: partnerCleanName,
     gender: "male",
     birthDate: partnerBirth || "1995-08-20",
     calendarType: "solar",
-    birthHour: "unknown",
+    birthHour: normalizedPartnerHour,
     worry: "love",
     menu: "compatibility",
   };
   const partnerCalc = calculatePillars(partnerInput);
+  const hourSeedPart =
+    normalizedPartnerHour !== "unknown" ? `-${normalizedPartnerHour}` : "";
   const seed = hashSeed(
-    `${userBirth}-${partnerBirth}-${userName}-${partnerCleanName}-${relationLabel}`
+    `${userBirth}-${partnerBirth}-${userName}-${partnerCleanName}-${relationLabel}${hourSeedPart}`
   );
 
   const pairKey = `${dominantEl}-${partnerCalc.dominantElement}`;
@@ -1654,6 +1658,8 @@ export function buildCompatibilityReport(
   return {
     partnerName: partnerCleanName,
     partnerBirthDate: partnerBirth || undefined,
+    partnerBirthHour:
+      normalizedPartnerHour !== "unknown" ? normalizedPartnerHour : undefined,
     relationLabel,
     userElementKo: userElKo,
     partnerElementKo: partnerElKo,
@@ -1675,7 +1681,7 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
   const calc = calculatePillars(input);
   const partnerSeedPart =
     input.menu === "compatibility" || input.partnerBirthDate
-      ? `|${(input.partnerName || "").trim()}|${input.partnerBirthDate || ""}|${(input.partnerRelation || "").trim()}`
+      ? `|${(input.partnerName || "").trim()}|${input.partnerBirthDate || ""}|${(input.partnerRelation || "").trim()}${input.partnerBirthHour && input.partnerBirthHour !== "unknown" ? `|${input.partnerBirthHour}` : ""}`
       : "";
   const seed = hashSeed(
     `${cleanName}|${input.birthDate}|${input.birthHour}|${input.calendarType}|${input.worry}|${input.menu}|${calc.dayMasterHanja}${calc.dayBranchHanja}${partnerSeedPart}`
@@ -1822,7 +1828,8 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
           input.partnerBirthDate || "1995-08-20",
           calc.dominantElement,
           input.partnerRelation || "연인",
-          targetDate
+          targetDate,
+          input.partnerBirthHour || "unknown"
         )
       : undefined;
 

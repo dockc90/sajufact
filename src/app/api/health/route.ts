@@ -1,10 +1,17 @@
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
+
+const fallbackDomain =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "https://daltosaju.vercel.app");
 
 export async function GET() {
+  await connection();
   return NextResponse.json({
     ok: true,
     service: "sajufact",
-    domain: process.env.NEXT_PUBLIC_SITE_URL || "https://sajufact.kr",
+    domain: fallbackDomain,
     region: process.env.VERCEL_REGION || "local",
     env: {
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),

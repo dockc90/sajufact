@@ -246,33 +246,6 @@ function drawWrappedText(
   return lines.length * lineHeight;
 }
 
-function drawPill(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  h: number,
-  text: string,
-  fill: string | CanvasGradient,
-  textColor: string,
-  font: string,
-  padX = 24,
-  border?: string,
-  alignRightAtX?: number
-): number {
-  ctx.save();
-  ctx.font = font;
-  const tw = Math.ceil(ctx.measureText(text).width);
-  const w = tw + padX * 2;
-  const drawX = alignRightAtX !== undefined ? alignRightAtX - w : x;
-  fillRoundedBox(ctx, drawX, y, w, h, h / 2, fill, border, 2);
-  ctx.fillStyle = textColor;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, drawX + w / 2, y + h / 2 + 1);
-  ctx.restore();
-  return w;
-}
-
 export async function renderDaltoCardPng(
   params: RenderDaltoCardParams
 ): Promise<RenderedCardResult> {
