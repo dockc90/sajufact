@@ -77,8 +77,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ report: cachedReport, savedToDb: supabaseConfigured });
     }
 
-    // 무료 오늘 일진 진입은 즉시 응답 (Gemini 네트워크 대기 제거)
-    if (input.menu === "today") {
+    // 무료 오늘 일진 및 정밀 궁합은 만세력 엔진 즉시 응답 (Gemini 네트워크 대기 제거)
+    if (input.menu === "today" || input.menu === "compatibility") {
       if (REPORT_CACHE.size > 150) {
         const firstKey = REPORT_CACHE.keys().next().value;
         if (firstKey) REPORT_CACHE.delete(firstKey);

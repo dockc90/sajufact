@@ -53,12 +53,9 @@ import {
   REDEEMED_COUPONS_STORAGE_KEY,
   appendPaymentHistory,
 } from "@/components/MyPageDrawer";
+import { AnalyzingView } from "@/components/AnalyzingView";
 import type { ChatConsumptionReceipt } from "@/components/SajuChatDrawer";
 
-const AnalyzingView = dynamic(
-  () => import("@/components/AnalyzingView").then((m) => m.AnalyzingView),
-  { ssr: false }
-);
 const FortuneCatcherModal = dynamic(
   () =>
     import("@/components/FortuneCatcherModal").then(
@@ -250,6 +247,7 @@ export default function HomePage() {
 
   // 궁합 스캔 상대방 정보
   const [compatSheetOpen, setCompatSheetOpen] = useState(false);
+  const [analyzingMenu, setAnalyzingMenu] = useState<MenuCategory | null>(null);
   const [partnerName, setPartnerName] = useState("");
   const [partnerBirthDate, setPartnerBirthDate] = useState("");
   const [partnerBirthHour, setPartnerBirthHour] = useState("unknown");
@@ -814,9 +812,13 @@ export default function HomePage() {
       forcedPaidUnlock = true;
     }
 
+    setCompatSheetOpen(false);
+    setAnalyzingMenu(menu);
     setPhase("analyzing");
+    window.scrollTo({ top: 0, behavior: "auto" });
 
-    const minDelayPromise = new Promise((resolve) => setTimeout(resolve, 3000));
+    const minDelayMs = menu === "compatibility" ? 1350 : 2000;
+    const minDelayPromise = new Promise((resolve) => setTimeout(resolve, minDelayMs));
     const analyzeController = new AbortController();
     const analyzeTimer = setTimeout(() => analyzeController.abort(), 6500);
     const apiPromise = fetch("/api/analyze", {
@@ -1334,7 +1336,15 @@ export default function HomePage() {
       )}
 
       {phase === "analyzing" && (
-        <AnalyzingView userName={activeProfile?.name || "당신"} />
+        <AnalyzingView
+          userName={activeProfile?.name || "당신"}
+          partnerName={
+            analyzingMenu === "compatibility"
+              ? partnerName.trim() || inviterBanner?.name || "상대방"
+              : undefined
+          }
+          fastMode={analyzingMenu === "compatibility"}
+        />
       )}
 
       {phase === "result" && report && (
