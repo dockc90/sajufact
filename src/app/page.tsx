@@ -172,7 +172,7 @@ const HOME_FAQ_ITEMS = [
   },
   {
     q: "무료로 볼 수 있는 건 무엇인가요?",
-    a: "오늘의 일진(오늘 운세 총평·오행 흐름)과 오늘의 직감 타로는 완전 무료로 이용할 수 있어요. 모든 정밀 사주 리포트와 내 사주 카드도 앞부분 20%를 무료로 미리 확인해 보실 수 있으며, 달토 1:1 상담실에서는 매일 밤 11시마다 무료 수다권 1장(수다 3회)이 자동 충전됩니다.",
+    a: "오늘의 일진(오늘 운세 총평·오행 흐름)과 오늘의 직감 타로는 완전 무료로 이용할 수 있어요. 모든 정밀 사주 리포트와 내 사주 카드도 앞부분 30%를 무료로 미리 확인해 보실 수 있으며, 달토 1:1 상담실에서는 매일 밤 11시마다 무료 수다권 1장(수다 3회)이 자동 충전됩니다.",
   },
   {
     q: "달토 1:1 상담실 수다권과 당근 차감은 어떻게 되나요?",
@@ -731,7 +731,7 @@ export default function HomePage() {
     const coinCost = catalogMeta?.coinCost ?? 1;
     const previewReport = generateSajuReport(payload);
     // 유료 리포트는 실제로 당근/결제로 잠금 해제된 unlockedReportIds가 있을 때만 열린 상태로 복원
-    // 미해제 상태에서도 차단 팝업 없이 모든 기능을 앞부분 20% 무료 미리보기 + 나머지 80% 블러로 바로 열람
+    // 미해제 상태에서도 차단 팝업 없이 모든 기능을 앞부분 30% 무료 미리보기 + 나머지 70% 블러로 바로 열람
     const currentWallet = walletRef.current;
     const alreadyUnlocked = Boolean(
       isPaidMenu && currentWallet.unlockedReportIds.includes(previewReport.id)
@@ -1512,7 +1512,7 @@ export default function HomePage() {
                   💬 달토 1:1 상담실
                 </p>
                 <p className="text-[11px] text-white/85 leading-snug break-keep">
-                  매일 밤 11시 무료 수다권 1장(수다 3회) 충전 · 🥕 1 = 수다 9회
+                  매일 밤 11시 무료 수다권 1장(수다 3회) 충전
                 </p>
               </div>
               <MessageCircleHeart className="w-6 h-6 text-amber-200 shrink-0" />
@@ -1537,7 +1537,7 @@ export default function HomePage() {
                   달토 정밀 사주 리포트
                 </h2>
                 <p className="text-xs text-slate-500">
-                  모든 리포트 앞부분 20% 무료 확인 · 🥕 당근으로 전체 해제 시 전용 사주 카드(9:16·4:5)와 궁합 점수가 함께 열려요
+                  모든 리포트 앞부분 30% 무료 확인 · 🥕 당근으로 전체 해제 시 전용 사주 카드(9:16·4:5)와 궁합 점수가 함께 열려요
                 </p>
               </div>
               <div className="flex items-center gap-1 bg-white/90 border border-violet-100 p-1 rounded-xl">
@@ -1600,18 +1600,9 @@ export default function HomePage() {
                   </div>
                   <div className="px-0.5 space-y-1 flex-1 flex flex-col justify-between">
                     <div className="space-y-1">
-                      <div className="flex items-start justify-between gap-1.5">
-                        <h3 className="text-[14px] sm:text-base font-black text-slate-900 leading-snug break-keep">
-                          {item.title}
-                        </h3>
-                        <span className="shrink-0 rounded-full bg-orange-50 border border-orange-200 text-orange-700 px-2 py-0.5 text-[10.5px] font-black whitespace-nowrap">
-                          🥕 {item.coinCost}
-                          <span className="hidden sm:inline">
-                            {" "}
-                            · {(item.coinCost * 990).toLocaleString()}원
-                          </span>
-                        </span>
-                      </div>
+                      <h3 className="text-[14px] sm:text-base font-black text-slate-900 leading-snug break-keep">
+                        {item.title}
+                      </h3>
                       <p className="text-[11.5px] sm:text-xs text-slate-600 leading-snug break-keep">
                         {item.subtitle}
                       </p>

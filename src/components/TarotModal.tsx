@@ -170,7 +170,7 @@ export function TarotModal({ open, onClose, onConvertToSaju }: TarotModalProps) 
                   }}
                   className="flex-1 py-3 px-4 rounded-2xl bg-slate-900 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 hover:bg-slate-800 shadow-lg break-keep"
                 >
-                  2027 내 사주 원국 스캔 (20% 무료)
+                  2027 내 사주 원국 스캔 (30% 무료)
                   <ArrowRight className="w-4 h-4 shrink-0" />
                 </button>
               </div>

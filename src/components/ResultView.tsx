@@ -436,7 +436,7 @@ export function ResultView({
                   </span>
                 ) : (
                   <span className="px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[11px] font-extrabold whitespace-nowrap">
-                    ✨ 앞부분 20% 무료 미리보기
+                    ✨ 앞부분 30% 무료 미리보기
                   </span>
                 )}
               </div>
@@ -601,7 +601,7 @@ export function ResultView({
           {/* ③ 탭별 콘텐츠 영역 */}
           {activeTab === "deep" && (
             <div className="space-y-4">
-              {/* 세부 서브탭 — 부분무료에서도 모든 탭의 앞부분 20%를 직접 확인 가능 */}
+              {/* 세부 서브탭 — 부분무료에서도 모든 탭의 앞부분 30%를 직접 확인 가능 */}
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
                   {[
@@ -645,12 +645,12 @@ export function ResultView({
                   ))}
                 </div>
 
-                {/* 실제 전체 콘텐츠 렌더링 — 미해제 시 상단 ~20%는 선명하게, 아래 ~80%는 블러 처리 */}
+                {/* 실제 전체 콘텐츠 렌더링 — 미해제 시 상단 ~30%는 선명하게, 아래 ~70%는 블러 처리 */}
                 <div
                   className={
                     !paidPlan
                       ? `relative rounded-3xl overflow-hidden min-h-[340px] ${
-                          isPrimarySubTab ? "max-h-[460px]" : "max-h-[380px]"
+                          isPrimarySubTab ? "max-h-[520px]" : "max-h-[420px]"
                         }`
                       : "space-y-3"
                   }
@@ -1464,14 +1464,14 @@ export function ResultView({
                   <div
                     className={`absolute inset-x-0 bottom-0 z-10 flex flex-col justify-end p-4 sm:p-5 bg-gradient-to-b ${
                       isPrimarySubTab
-                        ? "top-[112px] from-white/5 via-white/75 to-[#fdfaff]/95 backdrop-blur-[7px]"
-                        : "top-[44px] from-white/40 via-white/85 to-[#fdfaff]/95 backdrop-blur-[9px]"
+                        ? "top-[160px] from-white/5 via-white/75 to-[#fdfaff]/95 backdrop-blur-[7px]"
+                        : "top-[84px] from-white/40 via-white/85 to-[#fdfaff]/95 backdrop-blur-[9px]"
                     }`}
                   >
                     <div className="rounded-2xl bg-white/95 border border-violet-200/90 p-4 shadow-xl text-center space-y-2.5 max-w-md mx-auto w-full">
                       <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10px] font-extrabold">
                         <Lock className="w-3 h-3" />
-                        앞부분 20% 무료 미리보기 · 나머지 80% 잠금
+                        앞부분 30% 무료 미리보기 · 나머지 70% 잠금
                       </span>
                       <p className="text-xs sm:text-sm font-black text-slate-900 break-keep">
                         뒤에 이어지는 전체 핵심 풀이·12개월 운세·맞춤 부적까지 바로 보시겠어요?
@@ -1482,7 +1482,7 @@ export function ResultView({
                         className="w-full py-3 rounded-xl bg-gradient-to-r from-[#5b469c] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
                       >
                         {walletCoins >= coinCost
-                          ? `🥕 당근 ${coinCost}개로 나머지 80% 전체 열기`
+                          ? `🥕 당근 ${coinCost}개로 나머지 70% 전체 열기`
                           : `🥕 당근 충전하고 전체 열기 (${coinCost}개 필요)`}
                       </button>
                     </div>
@@ -1923,11 +1923,11 @@ export function ResultView({
                   </section>
               </div>
               {!paidPlan && (
-                <div className="absolute inset-x-0 top-[148px] bottom-0 z-10 flex flex-col justify-end p-4 sm:p-5 bg-gradient-to-b from-white/5 via-white/80 to-[#fdfaff]/95 backdrop-blur-[7px]">
+                <div className="absolute inset-x-0 top-[190px] bottom-0 z-10 flex flex-col justify-end p-4 sm:p-5 bg-gradient-to-b from-white/5 via-white/80 to-[#fdfaff]/95 backdrop-blur-[7px]">
                   <div className="rounded-2xl bg-white/95 border border-violet-200/90 p-4 shadow-xl text-center space-y-2.5 max-w-md mx-auto w-full">
                     <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10px] font-extrabold">
                       <Lock className="w-3 h-3" />
-                      앞부분 20% 무료 미리보기 · 나머지 80% 잠금
+                      앞부분 30% 무료 미리보기 · 나머지 70% 잠금
                     </span>
                     <p className="text-xs sm:text-sm font-black text-slate-900 break-keep">
                       사주 원국 4기둥 · 오행 균형 · 부족 오행 개운 처방까지 전체 열기
@@ -1938,7 +1938,7 @@ export function ResultView({
                       className="w-full py-3 rounded-xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
                     >
                       {walletCoins >= coinCost
-                        ? `🥕 당근 ${coinCost}개로 나머지 80% 전체 열기`
+                        ? `🥕 당근 ${coinCost}개로 나머지 70% 전체 열기`
                         : `🥕 당근 충전하고 전체 열기 (${coinCost}개 필요)`}
                     </button>
                   </div>
