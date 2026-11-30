@@ -68,6 +68,7 @@ import { WalletChargeModal } from "@/components/WalletChargeModal";
 type ScreenPhase = "home" | "analyzing" | "result";
 
 const WALLET_STORAGE_KEY = "sajufact_wallet_v1";
+const PAYWALL_SCHEMA_VERSION = 2;
 const PROFILES_STORAGE_KEY = "sajufact_saved_profiles_v1";
 const ACTIVE_PROFILE_STORAGE_KEY = "sajufact_active_profile_id_v1";
 const SESSION_STORAGE_KEY = "sajufact_account_session_v1";
@@ -241,6 +242,7 @@ export default function HomePage() {
     chatFollowUpCredits: 0,
     lastFreeResetKey: "",
     unlockedReportIds: [],
+    paywallVersion: PAYWALL_SCHEMA_VERSION,
   });
   const walletRef = useRef<WalletState>(wallet);
   const [countdownLabel, setCountdownLabel] = useState("");
@@ -486,19 +488,32 @@ export default function HomePage() {
           const parsed = JSON.parse(rawWallet) as WalletState;
           if (parsed?.profile) {
             const needsReset = parsed.lastFreeResetKey !== cycleKey;
+            const needsPaywallMigration =
+              parsed.paywallVersion !== PAYWALL_SCHEMA_VERSION;
             const loadedWallet: WalletState = {
               ...parsed,
               freeChatTickets: needsReset
                 ? Math.max(1, parsed.freeChatTickets ?? 0)
                 : (parsed.freeChatTickets ?? 0),
               lastFreeResetKey: cycleKey,
+              unlockedReportIds: needsPaywallMigration
+                ? []
+                : (parsed.unlockedReportIds ?? []),
+              paywallVersion: PAYWALL_SCHEMA_VERSION,
             };
             walletRef.current = loadedWallet;
             setWallet(loadedWallet);
-            if (needsReset) {
+            if (needsReset || needsPaywallMigration) {
               try {
                 localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify(loadedWallet));
               } catch {}
+            }
+            if (needsPaywallMigration) {
+              void fetch("/api/wallet", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(loadedWallet),
+              }).catch(() => {});
             }
           }
         } else {
@@ -506,6 +521,7 @@ export default function HomePage() {
             ...prev,
             freeChatTickets: 1,
             lastFreeResetKey: cycleKey,
+            paywallVersion: PAYWALL_SCHEMA_VERSION,
           }));
         }
       } catch {
@@ -562,7 +578,11 @@ export default function HomePage() {
         try {
           const rw = localStorage.getItem(WALLET_STORAGE_KEY);
           if (rw) {
-            readUnlockedIds = (JSON.parse(rw) as WalletState).unlockedReportIds ?? [];
+            const parsedWallet = JSON.parse(rw) as WalletState;
+            readUnlockedIds =
+              parsedWallet.paywallVersion === PAYWALL_SCHEMA_VERSION
+                ? (parsedWallet.unlockedReportIds ?? [])
+                : [];
           }
         } catch {}
 
@@ -1007,6 +1027,7 @@ export default function HomePage() {
       chatFollowUpCredits: 0,
       lastFreeResetKey: cycleKey,
       unlockedReportIds: [],
+      paywallVersion: PAYWALL_SCHEMA_VERSION,
     };
     try {
       [
@@ -1049,6 +1070,17 @@ export default function HomePage() {
           new Set([...prev.unlockedReportIds, reportId])
         ),
       };
+    });
+    const isTodayCard = reportId.startsWith("today_card_");
+    appendPaymentHistory({
+      id: `pay-${Date.now()}`,
+      kind: "redraw",
+      title: isTodayCard ? "오늘의 행운카드 열기" : "정밀 사주 리포트 열기",
+      amountText: `-🥕 ${coinCost}개`,
+      detail: isTodayCard
+        ? "오늘의 신분 토끼 카드 잠금 해제"
+        : "전체 풀이 · 사주 카드 잠금 해제",
+      createdAt: new Date().toLocaleString("ko-KR"),
     });
     return true;
   };
@@ -1248,19 +1280,8 @@ export default function HomePage() {
           key={report.id}
           initialReport={report}
           initialPaidPlan={paidPlan}
-          initialTodayCardUnlocked={Boolean(
-            report.input.menu === "today"
-              ? wallet.unlockedReportIds.some(
-                  (k) =>
-                    k === `today_card_${getTodayKstDateKey()}_${report.id}` ||
-                    k === `today_card_${report.id}`
-                )
-              : paidPlan ||
-                  wallet.unlockedReportIds.some(
-                    (k) =>
-                      k === `today_card_${getTodayKstDateKey()}_${report.id}` ||
-                      k === `today_card_${report.id}`
-                  )
+          initialTodayCardUnlocked={wallet.unlockedReportIds.includes(
+            `today_card_${getTodayKstDateKey()}_${report.id}`
           )}
           initialTab={resultInitialTab}
           initialPhone={keeperPhone}
@@ -1312,31 +1333,8 @@ export default function HomePage() {
         <div className="max-w-4xl mx-auto w-full px-4 sm:px-6 pt-5 pb-28 space-y-6 relative">
           {/* ① 심플 다이어트 첫 홈 히어로 + 한 줄 2카드(오늘의 행운카드 · 내 사주 카드) 예시 */}
           <section className="moonlight-atelier-bg rounded-[32px] p-5 sm:p-7 text-white shadow-[0_24px_60px_rgba(32,20,68,0.28)] border border-violet-300/20 overflow-hidden space-y-5">
-            {/* 상단 헤더 & 프로필 전환 */}
+            {/* 상단 헤더 */}
             <div className="space-y-2 text-center sm:text-left">
-              <div className="flex items-center justify-center sm:justify-between flex-wrap gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/12 border border-white/20 px-3 py-1 text-[10.5px] font-extrabold text-amber-200">
-                  ✨ 달토 사주 · 오늘 운세
-                </span>
-                {activeProfile && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPendingAction(null);
-                      setProfileInitialForm(false);
-                      setProfileModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full bg-white/95 hover:bg-white px-2.5 py-1 text-[10.5px] font-extrabold text-[#2a1d4f] transition"
-                  >
-                    <span>
-                      🐇 {activeProfile.name} (
-                      {activeProfile.customRelation || activeProfile.relation})
-                    </span>
-                    <span className="text-violet-600">전환</span>
-                  </button>
-                )}
-              </div>
-
               <h1 className="font-serif text-[22px] sm:text-3xl font-black leading-tight text-white tracking-tight break-keep">
                 내 사주와 오늘 운세를{" "}
                 <span className="text-amber-200">한 장의 달토 카드로</span>
@@ -1466,7 +1464,7 @@ export default function HomePage() {
                   오늘 일진 · 행운카드
                 </p>
                 <p className="text-[11px] text-slate-500 leading-snug break-keep">
-                  오늘 일진 100% 무료 · 오늘의 행운카드 🥕 1
+                  오늘 기운·시간대별 흐름과 신분 토끼 카드
                 </p>
               </div>
               <ArrowRight className="w-4 h-4 text-amber-600 shrink-0" />
@@ -2129,10 +2127,8 @@ export default function HomePage() {
               : wallet.unlockedReportIds.includes(selectedReport.id);
           const isTodayCardOnly =
             !isFullUnlocked &&
-            wallet.unlockedReportIds.some(
-              (k) =>
-                k === `today_card_${selectedReport.id}` ||
-                (k.startsWith("today_card_") && k.endsWith(`_${selectedReport.id}`))
+            wallet.unlockedReportIds.includes(
+              `today_card_${getTodayKstDateKey()}_${selectedReport.id}`
             );
           setReport(selectedReport);
           setPaidPlan(isFullUnlocked ? "allinone" : null);

@@ -110,7 +110,7 @@ export function ResultView({
   const [report, setReport] = useState<SajuReport>(initialReport);
   const [paidPlan, setPaidPlan] = useState<PaymentPlan | null>(initialPaidPlan);
   const [todayCardUnlocked, setTodayCardUnlocked] = useState<boolean>(
-    Boolean(initialPaidPlan || initialTodayCardUnlocked)
+    Boolean(initialTodayCardUnlocked)
   );
   const [keeperPhone, setKeeperPhone] = useState<string>(initialPhone);
   const [payModalOpen, setPayModalOpen] = useState(false);
@@ -119,15 +119,10 @@ export function ResultView({
 
   useEffect(() => {
     setPaidPlan(initialPaidPlan);
-    if (initialPaidPlan) {
-      setTodayCardUnlocked(true);
-    }
   }, [initialPaidPlan]);
 
   useEffect(() => {
-    if (initialTodayCardUnlocked) {
-      setTodayCardUnlocked(true);
-    }
+    setTodayCardUnlocked(Boolean(initialTodayCardUnlocked));
   }, [initialTodayCardUnlocked]);
 
   const getInitialSubTab = (): DeepSubTab => {
@@ -231,7 +226,6 @@ export function ResultView({
       return;
     }
     setPaidPlan("allinone");
-    setTodayCardUnlocked(true);
     onPaidPlanChange?.("allinone", keeperPhone || undefined);
     upsertLocalArchive(report, "allinone", keeperPhone || undefined);
     void fetch("/api/reports", {
@@ -560,7 +554,7 @@ export function ResultView({
                       🐇 달토에게 이 결과로 수다 질문하기
                     </p>
                     <p className="text-[10.5px] text-slate-600 leading-snug break-keep">
-                      매일 무료 수다권 1장(수다 3회) · 다 쓰면 당근 1개 = 수다 9회
+                      매일 밤 11시 무료 3회 충전 · 추가 9회 교환
                     </p>
                   </div>
                 </div>
@@ -655,7 +649,7 @@ export function ResultView({
                 <div
                   className={
                     !paidPlan
-                      ? `relative rounded-3xl overflow-hidden ${
+                      ? `relative rounded-3xl overflow-hidden min-h-[340px] ${
                           isPrimarySubTab ? "max-h-[460px]" : "max-h-[380px]"
                         }`
                       : "space-y-3"
@@ -1523,10 +1517,7 @@ export function ResultView({
               </div>
 
               {(() => {
-                const isTodayCardUnlocked =
-                  report.input.menu === "today"
-                    ? Boolean(todayCardUnlocked)
-                    : Boolean(paidPlan || todayCardUnlocked);
+                const isTodayCardUnlocked = Boolean(todayCardUnlocked);
                 const allSignals = [
                   { title: "재물", item: liveToday.signals.wealth },
                   { title: "연애·대인", item: liveToday.signals.love },
@@ -1962,7 +1953,7 @@ export function ResultView({
                 mode="saju"
                 report={report}
                 liveToday={liveToday}
-                isTodayCardLocked={!paidPlan && !todayCardUnlocked}
+                isTodayCardLocked={!todayCardUnlocked}
                 isSajuCardLocked={!paidPlan}
                 walletCoins={walletCoins}
                 coinCost={coinCost}

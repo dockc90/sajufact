@@ -185,6 +185,7 @@ export interface WalletState {
   chatFollowUpCredits?: number; // 잔여 수다 횟수 (무료 수다권 1장 = 총 3회, 당근 1개 = 총 9회)
   lastFreeResetKey: string;
   unlockedReportIds: string[];
+  paywallVersion?: number;
 }
 
 export type ProfileRelation =

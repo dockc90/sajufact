@@ -290,13 +290,17 @@ export function ShareCardStudio({
           </span>
           <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
             {effectiveKind === "today"
-              ? `${todayStory.todayDateShort} · ${todayRank.titleKo}`
+              ? isTodayCardLocked
+                ? `${todayStory.todayDateShort} · 잠금됨`
+                : `${todayStory.todayDateShort} · ${todayRank.titleKo}`
               : `${nature.stemEmoji} ${nature.stemShortName} · ${theme.nameKo} 기운`}
           </span>
         </div>
         <h3 className="font-serif text-base sm:text-lg font-black text-slate-900 leading-snug break-keep">
           {effectiveKind === "today"
-            ? `오늘의 행운카드 · ${todayRank.emoji} ${todayRank.titleKo} (${todayStory.score}점)`
+            ? isTodayCardLocked
+              ? "오늘의 신분 토끼 카드"
+              : `오늘의 행운카드 · ${todayRank.emoji} ${todayRank.titleKo} (${todayStory.score}점)`
             : `나의 사주 카드 · ${stemVisual.themeLabel}(${stemVisual.stemLabelKo})`}
         </h3>
       </div>
@@ -364,16 +368,16 @@ export function ShareCardStudio({
             <div className="relative h-56 overflow-hidden">
               <img
                 src={todayRank.image}
-                alt={`${todayRank.titleKo} 오늘의 행운카드`}
-                className="w-full h-full object-cover object-[50%_52%] blur-[2.5px] opacity-90"
+                alt="오늘의 행운카드 잠금 미리보기"
+                className="w-full h-full object-cover object-[50%_52%] blur-[16px] scale-110 opacity-85"
               />
               <div className="absolute inset-0 bg-gradient-to-b from-amber-950/25 via-violet-950/35 to-[#fff8fc]/90 flex flex-col items-center justify-center p-4 text-center">
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-[10.5px] font-extrabold text-amber-800 mb-1.5 shadow">
                   <Lock className="w-3 h-3" />
-                  오늘의 행운카드 · 🥕 당근 1개
+                  🥕 당근 1개로 열기
                 </span>
                 <p className="font-serif text-sm font-black text-white drop-shadow">
-                  {todayRank.emoji} {todayStory.todayDateShort} · 오늘의 등급: {todayRank.titleKo} ({todayStory.score}점)
+                  {todayStory.todayDateShort} · 오늘의 신분 토끼 카드가 도착했어요
                 </p>
               </div>
             </div>
@@ -485,7 +489,7 @@ export function ShareCardStudio({
             <img
               src={stemVisual.bgImage}
               alt={`${stemVisual.themeLabel}(${stemVisual.stemLabelKo}) 달토 사주 카드`}
-              className="w-full h-full object-cover object-[50%_58%] blur-[2.5px] opacity-90"
+              className="w-full h-full object-cover object-[50%_58%] blur-[14px] scale-110 opacity-85"
             />
             <div className="absolute inset-0 bg-gradient-to-b from-violet-950/25 via-violet-950/35 to-[#fff8fc]/90 flex flex-col items-center justify-center p-4 text-center">
               <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-[10.5px] font-extrabold text-violet-700 mb-1.5 shadow">
