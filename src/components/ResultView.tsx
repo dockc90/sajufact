@@ -32,29 +32,10 @@ import {
 } from "@/lib/saju-engine";
 import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
 import type { MenuCategory, PaymentPlan, SajuReport } from "@/lib/saju-types";
-
-const MENU_COVER_IMAGE: Record<MenuCategory, string> = {
-  lifetime: "/mascot/dalto-basic-v2.jpg",
-  newyear2027: "/mascot/dalto-newyear2027-v2.jpg",
-  love: "/mascot/dalto-love-v2.jpg",
-  compatibility: "/mascot/dalto-compat-v2.jpg",
-  daeun: "/mascot/dalto-daeun-v2.jpg",
-  yeonun: "/mascot/dalto-yeonun-v2.jpg",
-  taekil: "/mascot/dalto-taekil-v2.jpg",
-  exam: "/mascot/dalto-exam-v2.jpg",
-  today: "/mascot/dalto-basic.jpg",
-  wealth: "/mascot/dalto-basic.jpg",
-  health: "/mascot/dalto-basic.jpg",
-  tarot: "/mascot/dalto-basic.jpg",
-};
 import { upsertLocalArchive } from "./ArchiveModal";
 import { PaymentModal } from "./PaymentModal";
 import { ShareCardStudio } from "./ShareCardStudio";
-import {
-  FiveElementRadarSvg,
-  TalismanSealSvg,
-  VermilionSealSvg,
-} from "./OrientalArtSvg";
+import { FiveElementRadarSvg, TalismanSealSvg } from "./OrientalArtSvg";
 
 interface ResultViewProps {
   initialReport: SajuReport;
@@ -75,7 +56,7 @@ interface ResultViewProps {
   onResetHome: () => void;
 }
 
-type MainTab = "deep" | "today" | "core" | "card";
+type MainTab = "deep" | "today" | "core" | "card" | "flow";
 type DeepSubTab =
   | "risk"
   | "temperament"
@@ -148,9 +129,8 @@ export function ResultView({
     }
   };
 
-  const [activeTab, setActiveTab] = useState<MainTab>(
-    initialTab ?? (initialReport.input.menu === "today" ? "today" : "deep")
-  );
+  const activeTab: MainTab =
+    initialTab ?? (report.input.menu === "today" ? "today" : "deep");
   const [deepSubTab, setDeepSubTab] = useState<DeepSubTab>(getInitialSubTab);
   const [selectedMonth, setSelectedMonth] = useState<number>(4);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -163,7 +143,6 @@ export function ResultView({
   const activeMenuMeta =
     MENU_ITEMS.find((m) => m.id === report.input.menu) ?? MENU_ITEMS[1];
   const coinCost = Math.max(1, activeMenuMeta.coinCost || 1);
-  const menuImage = MENU_COVER_IMAGE[report.input.menu] ?? "/mascot/dalto-basic.jpg";
 
   const liveToday =
     report.todayReport ??
@@ -386,7 +365,7 @@ export function ResultView({
           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full glass-pill text-xs font-bold text-slate-700 hover:bg-white transition whitespace-nowrap"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          홈 대시보드
+          홈으로
         </button>
         <div className="flex items-center gap-2">
           {onOpenArchive && (
@@ -418,82 +397,69 @@ export function ResultView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
         <div className="lg:col-span-7 space-y-4">
           {/* ① 상단 히어로 요약 카드 */}
-          <section className="glass-card rounded-3xl p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="px-2.5 py-0.5 rounded-full bg-slate-900 text-amber-200 text-[11px] font-extrabold whitespace-nowrap">
-                  {activeMenuMeta.emoji} {activeMenuMeta.title}
+          <section className="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="px-2.5 py-0.5 rounded-full bg-slate-900 text-amber-200 text-[11px] font-extrabold whitespace-nowrap">
+                {activeTab === "flow"
+                  ? "📈 2027 12개월 운세 흐름"
+                  : `${activeMenuMeta.emoji} ${activeMenuMeta.title}`}
+              </span>
+              {paidPlan ? (
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold whitespace-nowrap ${theme.badgeBg}`}
+                >
+                  ✨ 전체 해제 완료
                 </span>
-                {paidPlan ? (
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold whitespace-nowrap ${theme.badgeBg}`}
-                  >
-                    ✨ 소장 중 · {report.tierBadge}
-                  </span>
-                ) : report.input.menu === "today" ? (
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold whitespace-nowrap">
-                    ☀️ 무료 일진 리딩
-                  </span>
-                ) : (
-                  <span className="px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[11px] font-extrabold whitespace-nowrap">
-                    ✨ 앞부분 30% 무료 미리보기
-                  </span>
-                )}
-              </div>
-              <VermilionSealSvg label="사주印" className="w-7 h-7 shrink-0" />
+              ) : activeTab === "flow" ? (
+                <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-extrabold whitespace-nowrap">
+                  ✨ 흐름 무료 · 상세 부분유료
+                </span>
+              ) : report.input.menu === "today" ? (
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold whitespace-nowrap">
+                  ☀️ 무료 오늘 운세
+                </span>
+              ) : (
+                <span className="px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[11px] font-extrabold whitespace-nowrap">
+                  ✨ 핵심 30% 무료 미리보기
+                </span>
+              )}
             </div>
 
-            <div className="flex items-center gap-3.5">
-              <div className="relative aspect-[3/4] w-16 sm:w-20 rounded-2xl overflow-hidden border-2 border-orange-200/90 shrink-0 shadow-md bg-[#fdf6f0]">
-                <img
-                  src={menuImage}
-                  alt={activeMenuMeta.title}
-                  className="w-full h-full object-cover object-top"
-                />
-                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-r from-[#5c489b]/90 to-[#d96b8a]/90 text-[9px] font-bold text-white py-0.5 text-center">
-                  🐇 달토
-                </span>
-              </div>
-
-              <div className="min-w-0 flex-1 text-left space-y-1">
-                <p className="text-[11px] font-bold text-slate-500">
-                  {report.input.name} ·{" "}
+            <div className="text-left space-y-1.5">
+              <div className="space-y-0.5">
+                <p className="text-xs font-bold text-slate-500">
+                  {report.input.name}님 ·{" "}
                   {paidPlan ? (
-                    <>
-                      {report.dayMasterHangul}
-                      {report.dayBranchHangul ?? ""}(
-                      {report.dayMasterHanja}
-                      {report.dayBranchHanja ?? ""})일주 ·{" "}
-                      <span className="text-violet-700 font-extrabold">
-                        {nature.stemEmoji} {nature.stemShortName} ({theme.nameKo} {nature.dominantPct}%)
-                      </span>
-                    </>
+                    <span className="text-violet-700 font-extrabold">
+                      {nature.stemEmoji} {nature.stemShortName} ({report.dayMasterHangul}
+                      {report.dayBranchHangul ?? ""}일주 · {theme.nameKo}{" "}
+                      {nature.dominantPct}%)
+                    </span>
                   ) : (
                     <span className="text-violet-700 font-extrabold">
-                      {nature.stemEmoji} {nature.stemShortName} · 오행 비율·원국 4기둥은 정밀 리포트 전용
+                      {nature.stemEmoji} {nature.stemShortName} 기운
                     </span>
                   )}
                 </p>
-                <h1 className="font-serif text-base sm:text-xl font-black text-slate-900 leading-snug break-keep text-balance">
-                  “{shortSummaryFact}”
-                </h1>
-                <p className="text-xs text-slate-600 leading-relaxed break-keep">
-                  {safeSubHook}
-                </p>
+                {report.compatibility && (
+                  <p className="text-xs font-bold text-slate-500">
+                    {report.compatibility.partnerName}님(
+                    {report.compatibility.relationLabel ?? "상대방"}) ·{" "}
+                    <span className="text-rose-600 font-extrabold">
+                      {report.compatibility.partnerElementKo ?? "오행"} 기운
+                    </span>
+                  </p>
+                )}
               </div>
+              <h1 className="font-serif text-lg sm:text-xl font-black text-slate-900 leading-snug break-keep text-balance">
+                “{shortSummaryFact}”
+              </h1>
+              <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed break-keep">
+                {safeSubHook}
+              </p>
             </div>
 
-            {paidPlan ? (
-              <div className="rounded-2xl bg-white/85 border border-violet-100/90 px-3.5 py-2.5 text-left flex items-center justify-between gap-2 flex-wrap">
-                <div className="text-[11px] text-slate-700 font-semibold leading-snug break-keep">
-                  <span className="font-extrabold text-[#4c3787]">
-                    {nature.missingEmoji} 부족한 {nature.missingShortKo} 보완:
-                  </span>{" "}
-                  {nature.missingColorShort} · 숫자 {nature.missingNumbers} ·{" "}
-                  <strong className="text-slate-900">{nature.missingCarryShort}</strong>
-                </div>
-              </div>
-            ) : (
+            {!paidPlan && report.input.menu !== "today" && activeTab !== "flow" && (
               <button
                 type="button"
                 onClick={handleUnlockByCoins}
@@ -501,12 +467,10 @@ export function ResultView({
               >
                 <span className="text-[11px] font-bold text-[#4c3787] flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 text-violet-600 shrink-0" />
-                  <span>
-                    만세력 4기둥 · 오행 비율 &amp; 부족한 기운 보완 처방 (당근 {coinCost}개로 해제)
-                  </span>
+                  <span>전체 풀이 · 전용 사주 카드 한 번에 열기</span>
                 </span>
-                <span className="text-[10.5px] font-black text-orange-600 shrink-0">
-                  열기 →
+                <span className="text-[10.5px] font-black text-orange-600 shrink-0 whitespace-nowrap">
+                  🥕 {coinCost}개로 열기 →
                 </span>
               </button>
             )}
@@ -515,10 +479,17 @@ export function ResultView({
               report.compatibility && (
                 <div className="rounded-2xl bg-gradient-to-r from-pink-50 to-rose-50 border border-pink-200 px-3.5 py-2.5 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="text-[11px] font-extrabold text-pink-700 block">
-                      💕 {report.input.name} × {report.compatibility.partnerName} 궁합
-                    </span>
-                    <span className="text-xs font-bold text-slate-700 leading-snug break-keep block">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[11px] font-extrabold text-pink-700">
+                        💕 {report.input.name} × {report.compatibility.partnerName} 궁합
+                      </span>
+                      {report.compatibility.relationLabel && (
+                        <span className="rounded-full bg-white/90 border border-pink-200 px-2 py-0.5 text-[10px] font-extrabold text-rose-700">
+                          {report.compatibility.relationLabel}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-xs font-bold text-slate-700 leading-snug break-keep block mt-0.5">
                       {report.compatibility.gradeLabel}
                     </span>
                   </div>
@@ -543,108 +514,29 @@ export function ResultView({
                 }
                 className="w-full rounded-2xl bg-gradient-to-r from-[#fff3e8] via-[#fdf0f6] to-[#f4eeff] border border-orange-200/80 px-3.5 py-2.5 flex items-center justify-between gap-2 hover:brightness-98 transition"
               >
-                <div className="flex items-center gap-2 min-w-0 text-left">
-                  <img
-                    src={menuImage}
-                    alt={activeMenuMeta.title}
-                    className="w-8 h-8 rounded-2xl object-cover border border-orange-300 shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-xs font-extrabold text-slate-900 leading-snug break-keep">
-                      🐇 달토에게 이 결과로 수다 질문하기
-                    </p>
-                    <p className="text-[10.5px] text-slate-600 leading-snug break-keep">
-                      매일 밤 11시 무료 3회 충전 · 추가 9회 교환
-                    </p>
-                  </div>
+                <div className="min-w-0 text-left">
+                  <p className="text-xs font-extrabold text-slate-900 leading-snug break-keep">
+                    💬 이 결과로 달토에게 1:1 질문하기
+                  </p>
+                  <p className="text-[10.5px] text-slate-600 leading-snug break-keep">
+                    {freeChatTickets > 0
+                      ? "무료 수다권으로 궁금한 점을 바로 물어볼 수 있어요"
+                      : "궁금한 점을 달토에게 바로 물어보세요"}
+                  </p>
                 </div>
                 <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 text-white px-2.5 py-1 text-[10px] font-extrabold whitespace-nowrap">
                   {freeChatTickets > 0
                     ? `🎫 무료 수다권 ${freeChatTickets}장`
-                    : "🥕 1 = 수다 9회"}
+                    : "질문하기 →"}
                 </span>
               </button>
             )}
           </section>
 
-          {/* ② 메인 4탭 바 */}
-          <div className="sticky top-[58px] z-20 rounded-2xl bg-white/85 backdrop-blur-xl border border-violet-100 p-1.5 shadow-sm grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-            {(
-              [
-                { id: "deep", label: paidPlan ? "🎯 핵심 풀이" : "🔒 핵심 풀이" },
-                { id: "today", label: "☀️ 오늘 일진 · 행운카드" },
-                { id: "core", label: paidPlan ? "🧭 사주·오행" : "🔒 사주·오행" },
-                {
-                  id: "card",
-                  label: paidPlan ? "✨ 사주 카드" : "🔒 사주 카드",
-                },
-              ] as const
-            ).map((tab) => {
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition whitespace-nowrap ${
-                    active
-                      ? "bg-gradient-to-r from-[#5b469c] to-[#d96b8a] text-white shadow-sm"
-                      : "text-slate-600 hover:bg-violet-50"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
           {/* ③ 탭별 콘텐츠 영역 */}
           {activeTab === "deep" && (
             <div className="space-y-4">
-              {/* 세부 서브탭 — 부분무료에서도 모든 탭의 앞부분 30%를 직접 확인 가능 */}
               <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
-                  {[
-                    ...(report.input.menu === "daeun"
-                      ? [{ id: "daeun" as const, label: "🌌 10년 대운" }]
-                      : []),
-                    ...(report.input.menu === "yeonun"
-                      ? [{ id: "yeonun" as const, label: "📆 3년 연운" }]
-                      : []),
-                    ...(report.input.menu === "taekil"
-                      ? [{ id: "taekil" as const, label: "🗓️ 대박 길일" }]
-                      : []),
-                    ...(report.input.menu === "exam"
-                      ? [{ id: "exam" as const, label: "🎓 시험·합격운" }]
-                      : []),
-                    ...(report.input.menu === "love"
-                      ? [{ id: "love" as const, label: "💘 연애운" }]
-                      : []),
-                    { id: "risk" as const, label: "⚠️ 주의·횡재" },
-                    { id: "temperament" as const, label: "⚡ 본성·관계" },
-                    { id: "health" as const, label: "🩺 체질·건강" },
-                    ...(report.compatibility
-                      ? [{ id: "compat" as const, label: "💕 궁합 상세" }]
-                      : []),
-                    { id: "flow" as const, label: "📈 12개월 운세" },
-                    { id: "talisman" as const, label: "🧿 맞춤 개운·부적" },
-                  ].map((sub) => (
-                    <button
-                      key={sub.id}
-                      type="button"
-                      onClick={() => setDeepSubTab(sub.id)}
-                      className={`rounded-full px-3 py-1.5 text-xs font-bold border transition whitespace-nowrap ${
-                        deepSubTab === sub.id
-                          ? "bg-gradient-to-r from-[#5b469c] to-[#d96b8a] text-white border-transparent shadow-xs"
-                          : "bg-white/80 text-slate-700 border-violet-100 hover:bg-white"
-                      }`}
-                    >
-                      {!paidPlan && sub.id !== primarySubTab ? "🔒 " : ""}
-                      {sub.label}
-                    </button>
-                  ))}
-                </div>
-
                 {/* 실제 전체 콘텐츠 렌더링 — 미해제 시 상단 ~30%는 선명하게, 아래 ~70%는 블러 처리 */}
                 <div
                   className={
@@ -1039,37 +931,124 @@ export function ResultView({
                   )}
 
                   {deepSubTab === "compat" && report.compatibility && (
-                    <section className="glass-card rounded-3xl p-5 border-l-4 border-l-pink-500 space-y-3 text-left">
-                      <div className="flex items-center justify-between">
-                        <h3 className="font-serif text-base font-black text-slate-900 flex items-center gap-1.5">
-                          <Heart className="w-4 h-4 text-rose-500" />
-                          {report.input.name} × {report.compatibility.partnerName} 정밀 궁합
-                        </h3>
-                        <span className="text-xl font-black text-rose-600">
+                    <section className="glass-card rounded-3xl p-5 border-l-4 border-l-pink-500 space-y-4 text-left">
+                      <div className="flex items-start justify-between gap-2 flex-wrap">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {report.compatibility.relationLabel && (
+                              <span className="rounded-full bg-pink-100 text-pink-800 px-2.5 py-0.5 text-[10.5px] font-black">
+                                {report.compatibility.relationLabel} 궁합
+                              </span>
+                            )}
+                            {report.compatibility.userElementKo &&
+                              report.compatibility.partnerElementKo && (
+                                <span className="rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10.5px] font-extrabold">
+                                  {report.compatibility.userElementKo} ×{" "}
+                                  {report.compatibility.partnerElementKo}
+                                </span>
+                              )}
+                          </div>
+                          <h3 className="font-serif text-base sm:text-lg font-black text-slate-900 flex items-center gap-1.5">
+                            <Heart className="w-4 h-4 text-rose-500 shrink-0" />
+                            {report.input.name} × {report.compatibility.partnerName} 정밀 궁합
+                          </h3>
+                        </div>
+                        <span className="text-xl font-black text-rose-600 shrink-0">
                           {paidPlan ? `${report.compatibility.score}점` : "🔒 ??점"}
                         </span>
                       </div>
-                      <p className="text-xs font-bold text-slate-900 bg-rose-50/80 p-3 rounded-xl leading-relaxed">
+
+                      <p className="text-xs sm:text-[13px] font-bold text-slate-900 bg-rose-50/80 p-3.5 rounded-2xl leading-relaxed break-keep">
                         {report.compatibility.headline}
                       </p>
-                      <p className="text-[13px] text-slate-700 leading-relaxed">
-                        <strong>⚡ 에너지 역학:</strong> {report.compatibility.dynamicRole}
-                      </p>
-                      <p className="text-[13px] text-slate-700 leading-relaxed">
-                        <strong>💣 갈등 지뢰밭:</strong> {report.compatibility.conflictPoint}
-                      </p>
-                      <div className="rounded-xl bg-white/90 border border-pink-200 p-3 text-xs font-bold text-rose-900 leading-relaxed">
-                        💘 솔루션: {report.compatibility.solutionTip}
-                      </div>
-                      <div className="rounded-2xl bg-pink-50/80 border border-pink-200/80 p-3.5 space-y-1.5 text-xs">
-                        <p className="font-extrabold text-rose-800">
-                          ✨ 두 사람 관계 시너지 3포인트
+
+                      {(report.compatibility.todayCompat ||
+                        report.compatibility.tomorrowCompat) && (
+                        <div className="space-y-2">
+                          <p className="text-xs font-extrabold text-slate-800">
+                            📅 오늘 · 내일 두 사람의 궁합 흐름
+                          </p>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {report.compatibility.todayCompat && (
+                              <div className="rounded-2xl bg-gradient-to-br from-amber-50/90 to-rose-50/70 border border-amber-200/80 p-3.5 space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[11px] font-black text-amber-800">
+                                    ☀️ 오늘 · {report.compatibility.todayCompat.dateLabel}
+                                  </span>
+                                  <span className="text-sm font-black text-rose-600">
+                                    {report.compatibility.todayCompat.score}점
+                                  </span>
+                                </div>
+                                <p className="text-xs font-extrabold text-slate-900">
+                                  {report.compatibility.todayCompat.keyword}
+                                </p>
+                                <p className="text-[11.5px] text-slate-700 leading-relaxed break-keep">
+                                  {report.compatibility.todayCompat.tip}
+                                </p>
+                              </div>
+                            )}
+                            {report.compatibility.tomorrowCompat && (
+                              <div className="rounded-2xl bg-gradient-to-br from-violet-50/90 to-pink-50/70 border border-violet-200/80 p-3.5 space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[11px] font-black text-violet-800">
+                                    🌙 내일 · {report.compatibility.tomorrowCompat.dateLabel}
+                                  </span>
+                                  <span className="text-sm font-black text-violet-700">
+                                    {paidPlan
+                                      ? `${report.compatibility.tomorrowCompat.score}점`
+                                      : "🔒 ??점"}
+                                  </span>
+                                </div>
+                                <p className="text-xs font-extrabold text-slate-900">
+                                  {report.compatibility.tomorrowCompat.keyword}
+                                </p>
+                                <p className="text-[11.5px] text-slate-700 leading-relaxed break-keep">
+                                  {report.compatibility.tomorrowCompat.tip}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {report.compatibility.actionMissions &&
+                        report.compatibility.actionMissions.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="text-xs font-extrabold text-rose-800">
+                              🎯 {report.compatibility.partnerName}님과 꼭 해보세요! (이유 + 추천 행동)
+                            </p>
+                            <div className="space-y-2">
+                              {report.compatibility.actionMissions.map((m) => (
+                                <div
+                                  key={m.title}
+                                  className="rounded-2xl bg-white/95 border border-pink-200/80 p-3.5 space-y-1.5"
+                                >
+                                  <p className="text-xs font-black text-slate-900">
+                                    {m.title}
+                                  </p>
+                                  <p className="text-[11.5px] text-slate-600 leading-relaxed break-keep">
+                                    <strong className="text-violet-700">왜 좋을까?</strong>{" "}
+                                    {m.reason}
+                                  </p>
+                                  <p className="text-[11.5px] font-semibold text-rose-900 bg-pink-50/80 rounded-xl px-2.5 py-1.5 leading-relaxed break-keep">
+                                    💡 이렇게 해보세요: {m.action}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                      <div className="space-y-2 pt-1">
+                        <p className="text-[13px] text-slate-700 leading-relaxed break-keep">
+                          <strong>⚡ 에너지 역학:</strong> {report.compatibility.dynamicRole}
                         </p>
-                        <ul className="space-y-1 text-slate-700 leading-snug break-keep">
-                          <li>• 대화 팁: 감정이 상했을 땐 &ldquo;네가 ~해서&rdquo; 대신 &ldquo;내가 ~할 때 서운했어&rdquo;로 1문장 전달하기</li>
-                          <li>• 데이트·협업: {nature.missingColorShort} 톤 공간이나 자연·산책 코스에서 대화가 가장 잘 풀림</li>
-                          <li>• 오래 가는 규칙: 서로 혼자만의 충전 시간 주 1회 보장하기</li>
-                        </ul>
+                        <p className="text-[13px] text-slate-700 leading-relaxed break-keep">
+                          <strong>💣 갈등 주의 포인트:</strong> {report.compatibility.conflictPoint}
+                        </p>
+                        <div className="rounded-xl bg-white/90 border border-pink-200 p-3 text-xs font-bold text-rose-900 leading-relaxed break-keep">
+                          💘 핵심 솔루션: {report.compatibility.solutionTip}
+                        </div>
                       </div>
                     </section>
                   )}
@@ -1474,7 +1453,7 @@ export function ResultView({
                         앞부분 30% 무료 미리보기 · 나머지 70% 잠금
                       </span>
                       <p className="text-xs sm:text-sm font-black text-slate-900 break-keep">
-                        뒤에 이어지는 전체 핵심 풀이·12개월 운세·맞춤 부적까지 바로 보시겠어요?
+                        뒤에 이어지는 전체 핵심 풀이·12개월 운세·전용 사주 카드까지 바로 보시겠어요?
                       </p>
                       <button
                         type="button"
@@ -1491,6 +1470,278 @@ export function ResultView({
               </div>
             </div>
             </div>
+          )}
+
+          {activeTab === "flow" && (
+            (() => {
+              const bestMonthObj = [...report.monthlyFlow].sort(
+                (a, b) => b.score - a.score
+              )[0];
+              const worstMonthObj = [...report.monthlyFlow].sort(
+                (a, b) => a.score - b.score
+              )[0];
+              const firstHalfAvg = Math.round(
+                report.monthlyFlow
+                  .slice(0, 6)
+                  .reduce((sum, m) => sum + m.score, 0) / 6
+              );
+              const secondHalfAvg = Math.round(
+                report.monthlyFlow
+                  .slice(6)
+                  .reduce((sum, m) => sum + m.score, 0) / 6
+              );
+              const quarters = [
+                {
+                  q: "1분기 (1~3월)",
+                  months: report.monthlyFlow.slice(0, 3),
+                  focus: "기반 점검 · 불필요한 지출·관계 정리기",
+                },
+                {
+                  q: "2분기 (4~6월)",
+                  months: report.monthlyFlow.slice(3, 6),
+                  focus: "변동성 방어 후 반등 기회 포착기",
+                },
+                {
+                  q: "3분기 (7~9월)",
+                  months: report.monthlyFlow.slice(6, 9),
+                  focus: "핵심 수익·인연 횡재수 집중 구간",
+                },
+                {
+                  q: "4분기 (10~12월)",
+                  months: report.monthlyFlow.slice(9, 12),
+                  focus: "성과 결실 수확 및 자산 굳히기",
+                },
+              ];
+              const selectedActionRule =
+                activeMonthObj.score >= 82
+                  ? "적극 확장 구간: 미뤄둔 협상·이직 지원·단가 인상과 새로운 제안을 과감히 실행하기 좋습니다."
+                  : activeMonthObj.score <= 60
+                  ? "리스크 방어 구간: 큰 금액 계약·동업·감정적 충돌을 피하고 현금 보유 및 체력 관리에 집중하세요."
+                  : "내실 다지기 구간: 무리한 베팅보다 기존 업무 완성도를 높이고 다음 상승 월을 준비하기 좋습니다.";
+
+              return (
+                <div className="space-y-4">
+                  {/* 무료 영역: 연간 요약 3카드 + 12개월 운세 흐름 막대 차트 */}
+                  <div className="grid grid-cols-3 gap-2 text-left">
+                    <div className="rounded-2xl bg-emerald-50/90 border border-emerald-200/80 p-3 space-y-0.5">
+                      <span className="text-[10px] font-extrabold text-emerald-700 block">
+                        🚀 최고 상승 월
+                      </span>
+                      <strong className="text-sm font-black text-slate-900 block">
+                        {bestMonthObj.label} ({bestMonthObj.score}점)
+                      </strong>
+                      <span className="text-[10px] text-emerald-800 font-semibold block truncate">
+                        {bestMonthObj.tag}
+                      </span>
+                    </div>
+                    <div className="rounded-2xl bg-rose-50/90 border border-rose-200/80 p-3 space-y-0.5">
+                      <span className="text-[10px] font-extrabold text-rose-700 block">
+                        ⚠️ 최대 주의 월
+                      </span>
+                      <strong className="text-sm font-black text-slate-900 block">
+                        {worstMonthObj.label} ({worstMonthObj.score}점)
+                      </strong>
+                      <span className="text-[10px] text-rose-800 font-semibold block truncate">
+                        {worstMonthObj.tag}
+                      </span>
+                    </div>
+                    <div className="rounded-2xl bg-violet-50/90 border border-violet-200/80 p-3 space-y-0.5">
+                      <span className="text-[10px] font-extrabold text-violet-700 block">
+                        📊 상·하반기 흐름
+                      </span>
+                      <strong className="text-sm font-black text-slate-900 block">
+                        {firstHalfAvg} → {secondHalfAvg}점
+                      </strong>
+                      <span className="text-[10px] text-violet-800 font-semibold block">
+                        {secondHalfAvg >= firstHalfAvg
+                          ? "하반기 상승세"
+                          : "상반기 강세"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <section className="glass-card rounded-3xl p-5 space-y-3 text-left">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <h3 className="font-serif text-base font-black text-slate-900 flex items-center gap-1.5">
+                        <TrendingUp className="w-4 h-4 text-indigo-600" />
+                        2027년 12개월 운세 흐름
+                      </h3>
+                      <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[10px] font-black">
+                        무료 공개 · 월을 눌러 확인
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-12 gap-1.5 items-end h-28 pt-3 pb-1 px-1 bg-white/60 rounded-2xl border border-white">
+                      {report.monthlyFlow.map((m) => {
+                        const isSelected = m.month === selectedMonth;
+                        const barColor =
+                          m.score >= 85
+                            ? "bg-emerald-500"
+                            : m.score <= 55
+                            ? "bg-rose-500"
+                            : "bg-slate-800";
+                        return (
+                          <button
+                            key={m.month}
+                            type="button"
+                            onClick={() => setSelectedMonth(m.month)}
+                            className="flex flex-col items-center justify-end h-full"
+                          >
+                            <span className="text-[9px] font-bold text-slate-600 mb-0.5">
+                              {m.score}
+                            </span>
+                            <div
+                              style={{ height: `${Math.max(18, m.score * 0.72)}%` }}
+                              className={`w-full rounded-t-md transition-all ${barColor} ${
+                                isSelected ? "ring-2 ring-amber-400" : "opacity-80"
+                              }`}
+                            />
+                            <span className="text-[10px] mt-1 font-bold text-slate-700">
+                              {m.month}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  {/* 부분유료 영역: 월별 상세 브리핑 · 분기별 요약 · 전체 타임라인 */}
+                  <div
+                    className={
+                      !paidPlan
+                        ? "relative rounded-3xl overflow-hidden min-h-[300px] max-h-[380px]"
+                        : "space-y-4"
+                    }
+                  >
+                    <div
+                      aria-hidden={!paidPlan ? true : undefined}
+                      className={
+                        !paidPlan
+                          ? "space-y-4 select-none pointer-events-none"
+                          : "space-y-4"
+                      }
+                    >
+                      <div className="rounded-2xl bg-slate-900 text-white p-4 text-left space-y-2">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-extrabold text-amber-300">
+                            2027년 {activeMonthObj.label} · {activeMonthObj.tag}
+                          </span>
+                          <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-extrabold text-amber-200">
+                            {activeMonthObj.score}점
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-100 leading-relaxed">
+                          {activeMonthObj.note}
+                        </p>
+                        <p className="text-[11px] text-amber-200/95 bg-white/10 rounded-xl px-3 py-2 leading-relaxed">
+                          💡 <strong>실행 가이드:</strong> {selectedActionRule}
+                        </p>
+                      </div>
+
+                      <section className="glass-card rounded-3xl p-5 space-y-3 text-left">
+                        <h3 className="font-serif text-sm sm:text-base font-black text-slate-900">
+                          📆 2027년 분기별 핵심 흐름 요약
+                        </h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {quarters.map((qt) => {
+                            const avg = Math.round(
+                              qt.months.reduce((s, m) => s + m.score, 0) /
+                                qt.months.length
+                            );
+                            return (
+                              <div
+                                key={qt.q}
+                                className="rounded-2xl bg-white/85 border border-violet-100/80 p-3 space-y-1"
+                              >
+                                <div className="flex items-center justify-between text-xs">
+                                  <strong className="text-[#4c3787]">
+                                    {qt.q}
+                                  </strong>
+                                  <span className="rounded-full bg-violet-100 text-violet-800 px-2 py-0.5 text-[10px] font-black">
+                                    평균 {avg}점
+                                  </span>
+                                </div>
+                                <p className="text-[11.5px] text-slate-600 leading-snug break-keep">
+                                  {qt.focus}
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </section>
+
+                      <section className="glass-card rounded-3xl p-5 space-y-2.5 text-left">
+                        <h3 className="font-serif text-sm sm:text-base font-black text-slate-900">
+                          🗓️ 월별 상세 타임라인
+                        </h3>
+                        <div className="space-y-2">
+                          {report.monthlyFlow.map((m) => (
+                            <button
+                              key={m.month}
+                              type="button"
+                              onClick={() => setSelectedMonth(m.month)}
+                              className={`w-full text-left rounded-2xl p-3 border transition flex items-start justify-between gap-2.5 ${
+                                m.month === selectedMonth
+                                  ? "bg-violet-50/90 border-violet-300"
+                                  : "bg-white/80 border-slate-200/70 hover:bg-white"
+                              }`}
+                            >
+                              <div className="space-y-0.5 min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-xs font-black text-slate-900">
+                                    {m.label}
+                                  </span>
+                                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                                    {m.tag}
+                                  </span>
+                                </div>
+                                <p className="text-[11.5px] text-slate-600 leading-snug break-keep">
+                                  {m.note}
+                                </p>
+                              </div>
+                              <span
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-black ${
+                                  m.score >= 85
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : m.score <= 55
+                                    ? "bg-rose-100 text-rose-800"
+                                    : "bg-slate-100 text-slate-700"
+                                }`}
+                              >
+                                {m.score}점
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </section>
+                    </div>
+
+                    {!paidPlan && (
+                      <div className="absolute inset-x-0 bottom-0 top-[80px] z-10 flex flex-col justify-end p-4 sm:p-5 bg-gradient-to-b from-white/30 via-white/85 to-[#fdfaff]/95 backdrop-blur-[8px]">
+                        <div className="rounded-2xl bg-white/95 border border-indigo-200/90 p-4 shadow-xl text-center space-y-2.5 max-w-md mx-auto w-full">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 text-indigo-800 px-2.5 py-0.5 text-[10px] font-extrabold">
+                            <Lock className="w-3 h-3" />
+                            12개월 흐름 무료 · 월별 상세 풀이는 부분유료
+                          </span>
+                          <p className="text-xs sm:text-sm font-black text-slate-900 break-keep">
+                            월별 상세 조언 · 분기별 전략 · 전체 타임라인을 열어볼까요?
+                          </p>
+                          <button
+                            type="button"
+                            onClick={handleUnlockByCoins}
+                            className="w-full py-3 rounded-xl bg-gradient-to-r from-[#5b469c] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
+                          >
+                            {walletCoins >= coinCost
+                              ? `🥕 당근 ${coinCost}개로 월별 상세 풀이 전체 열기`
+                              : `🥕 당근 충전하고 상세 풀이 열기 (${coinCost}개 필요)`}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()
           )}
 
           {activeTab === "today" && (
@@ -1970,23 +2221,25 @@ export function ResultView({
 
         {/* 우측 스티키 컬럼 */}
         <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
-          <div className="hidden lg:block">
-            <ShareCardStudio
-              mode="saju"
-              report={report}
-              liveToday={liveToday}
-              isTodayCardLocked={!paidPlan && !todayCardUnlocked}
-              isSajuCardLocked={!paidPlan}
-              walletCoins={walletCoins}
-              coinCost={coinCost}
-              syncVersion={collectionSyncKey}
-              onCollectionChange={() => setCollectionSyncKey((v) => v + 1)}
-              onUnlockTodayCard={handleUnlockTodayCard}
-              onUnlockSajuCard={handleUnlockByCoins}
-              onRedrawCard={onRedrawCard}
-              onOpenChargeModal={onOpenChargeModal}
-            />
-          </div>
+          {activeTab !== "today" && activeTab !== "flow" && (
+            <div>
+              <ShareCardStudio
+                mode="saju"
+                report={report}
+                liveToday={liveToday}
+                isTodayCardLocked={!paidPlan && !todayCardUnlocked}
+                isSajuCardLocked={!paidPlan}
+                walletCoins={walletCoins}
+                coinCost={coinCost}
+                syncVersion={collectionSyncKey}
+                onCollectionChange={() => setCollectionSyncKey((v) => v + 1)}
+                onUnlockTodayCard={handleUnlockTodayCard}
+                onUnlockSajuCard={handleUnlockByCoins}
+                onRedrawCard={onRedrawCard}
+                onOpenChargeModal={onOpenChargeModal}
+              />
+            </div>
+          )}
 
           <section className="glass-card rounded-3xl p-4 sm:p-5 space-y-3 text-left">
             <div className="flex items-center gap-2">

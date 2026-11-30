@@ -113,7 +113,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     id: "compatibility",
     category: "love",
     title: "너와 나의 오행 궁합",
-    subtitle: "우리 기운은 상생일까 상극일까? 관계 역학 분석",
+    subtitle: "상대방·관계별 궁합 점수, 오늘·내일 케미 & 추천 행동",
     coinCost: 1,
     badge: "인기",
     image: "/mascot/dalto-compat-v2.jpg",
@@ -221,7 +221,9 @@ export default function HomePage() {
   // 궁합 스캔 상대방 정보
   const [compatSheetOpen, setCompatSheetOpen] = useState(false);
   const [partnerName, setPartnerName] = useState("");
-  const [partnerBirthDate, setPartnerBirthDate] = useState("1995-08-20");
+  const [partnerBirthDate, setPartnerBirthDate] = useState("");
+  const [partnerRelation, setPartnerRelation] = useState<string>("연인");
+  const [compatError, setCompatError] = useState<string | null>(null);
   const [inviterBanner, setInviterBanner] = useState<{
     name: string;
     birth: string;
@@ -246,6 +248,11 @@ export default function HomePage() {
   });
   const walletRef = useRef<WalletState>(wallet);
   const [countdownLabel, setCountdownLabel] = useState("");
+  const [homeTab, setHomeTab] = useState<"today" | "reports" | "faq">("today");
+  const selectHomeTab = (tab: "today" | "reports" | "faq") => {
+    setHomeTab(tab);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const [catalogFilter, setCatalogFilter] = useState<
     "all" | "basic" | "love" | "timing"
   >("all");
@@ -253,7 +260,7 @@ export default function HomePage() {
   const [report, setReport] = useState<SajuReport | null>(null);
   const [paidPlan, setPaidPlan] = useState<PaymentPlan | null>(null);
   const [resultInitialTab, setResultInitialTab] = useState<
-    "deep" | "today" | "core" | "card" | undefined
+    "deep" | "today" | "core" | "card" | "flow" | undefined
   >(undefined);
   const [keeperPhone, setKeeperPhone] = useState<string>("");
   const [tarotOpen, setTarotOpen] = useState(false);
@@ -572,6 +579,7 @@ export default function HomePage() {
         setPartnerName(inviter);
         setPartnerBirthDate(inviterBirth);
         setCompatSheetOpen(true);
+        setHomeTab("reports");
       } else if (savedId) {
         setIsRestoringUrl(true);
         let readUnlockedIds: string[] = [];
@@ -669,7 +677,11 @@ export default function HomePage() {
   const runAnalysis = async (
     menu: MenuCategory,
     overrideProfile?: SavedSajuProfile,
-    options?: { autoUnlockWithCoins?: boolean; previewOnly?: boolean }
+    options?: {
+      autoUnlockWithCoins?: boolean;
+      previewOnly?: boolean;
+      initialTab?: "deep" | "today" | "core" | "card" | "flow";
+    }
   ) => {
     if (menu === "tarot") {
       setTarotOpen(true);
@@ -688,9 +700,27 @@ export default function HomePage() {
       return;
     }
 
-    if (menu === "compatibility" && !compatSheetOpen && !inviterBanner) {
-      setCompatSheetOpen(true);
-      return;
+    const effectivePartnerName = partnerName.trim() || inviterBanner?.name || "";
+    const effectivePartnerBirth =
+      partnerBirthDate.trim() || inviterBanner?.birth || "";
+
+    if (menu === "compatibility") {
+      if (
+        !effectivePartnerName ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(effectivePartnerBirth)
+      ) {
+        if (compatSheetOpen) {
+          setCompatError(
+            "상대방 이름과 생년월일 8자리(예: 1995-08-20)를 정확히 입력해 주세요."
+          );
+        } else {
+          setCompatError(null);
+          setCompatSheetOpen(true);
+        }
+        setHomeTab("reports");
+        return;
+      }
+      setCompatError(null);
     }
 
     const worryByMenu: Record<MenuCategory, SajuInput["worry"]> = {
@@ -717,13 +747,11 @@ export default function HomePage() {
       worry: worryByMenu[menu],
       menu,
       partnerName:
-        menu === "compatibility"
-          ? partnerName.trim() || inviterBanner?.name || "그 사람"
-          : undefined,
+        menu === "compatibility" ? effectivePartnerName : undefined,
       partnerBirthDate:
-        menu === "compatibility"
-          ? partnerBirthDate || inviterBanner?.birth || "1995-08-20"
-          : undefined,
+        menu === "compatibility" ? effectivePartnerBirth : undefined,
+      partnerRelation:
+        menu === "compatibility" ? partnerRelation || "연인" : undefined,
     };
 
     const isPaidMenu = menu !== "today";
@@ -794,7 +822,7 @@ export default function HomePage() {
 
     setReport(computedReport);
     setPaidPlan(restoredPlan);
-    setResultInitialTab(undefined);
+    setResultInitialTab(options?.initialTab);
     setCompatSheetOpen(false);
     setPhase("result");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1107,6 +1135,7 @@ export default function HomePage() {
 
   const handleGoHome = () => {
     setPhase("home");
+    setHomeTab("today");
     setProfileModalOpen(false);
     setProfileInitialForm(false);
     setSocialLoginOpen(false);
@@ -1331,7 +1360,51 @@ export default function HomePage() {
 
       {phase === "home" && (
         <div className="max-w-4xl mx-auto w-full px-4 sm:px-6 pt-5 pb-28 space-y-6 relative">
-          {/* ① 심플 다이어트 첫 홈 히어로 + 한 줄 2카드(오늘의 행운카드 · 내 사주 카드) 예시 */}
+          {/* 홈 화면 3탭 네비게이션 */}
+          <div className="sticky top-[62px] z-30">
+            <div
+              role="tablist"
+              aria-label="홈 화면 탭"
+              className="grid grid-cols-3 gap-1 p-1.5 rounded-2xl bg-white/92 backdrop-blur-xl border border-violet-100/95 shadow-[0_6px_20px_rgba(42,29,79,0.08)]"
+            >
+              {(
+                [
+                  { id: "today", icon: "🌙", label: "오늘의 달토" },
+                  { id: "reports", icon: "🔮", label: "정밀 사주" },
+                  { id: "faq", icon: "💬", label: "자주 묻는 질문" },
+                ] as const
+              ).map((tab) => {
+                const isActive = homeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => selectHomeTab(tab.id)}
+                    className={`relative flex items-center justify-center gap-1 sm:gap-1.5 py-2.5 px-2 rounded-xl text-[11.5px] sm:text-xs font-extrabold transition whitespace-nowrap ${
+                      isActive
+                        ? "bg-gradient-to-r from-[#2a1d4f] to-[#5c489b] text-white shadow-sm"
+                        : "text-slate-600 hover:bg-violet-50/80 hover:text-violet-900"
+                    }`}
+                  >
+                    <span aria-hidden="true">{tab.icon}</span>
+                    <span>{tab.label}</span>
+                    {tab.id === "reports" && Boolean(inviterBanner) && !isActive && (
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"
+                        aria-label="새 궁합 요청"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {homeTab === "today" && (
+            <>
+              {/* ① 심플 다이어트 첫 홈 히어로 + 한 줄 2카드(오늘의 행운카드 · 내 사주 카드) 예시 */}
           <section className="moonlight-atelier-bg rounded-[32px] p-5 sm:p-7 text-white shadow-[0_24px_60px_rgba(32,20,68,0.28)] border border-violet-300/20 overflow-hidden space-y-5">
             {/* 상단 헤더 */}
             <div className="space-y-2 text-center sm:text-left">
@@ -1446,8 +1519,8 @@ export default function HomePage() {
             </div>
           </section>
 
-          {/* ② 매일 데일리 허브 (오늘 일진 · 행운카드 · 오늘의 타로 · 달토 1:1 상담실) */}
-          <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {/* ② 매일 데일리 허브 (오늘 일진 · 오늘의 타로 · 12개월 운세 흐름 · 달토 1:1 상담실) */}
+          <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => void runAnalysis("today")}
@@ -1494,6 +1567,30 @@ export default function HomePage() {
 
             <button
               type="button"
+              onClick={() =>
+                void runAnalysis("newyear2027", undefined, { initialTab: "flow" })
+              }
+              className="text-left glass-card rounded-2xl p-4 border border-indigo-200/80 hover:border-indigo-300 hover:shadow-md transition flex items-center justify-between gap-3"
+            >
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-base">📈</span>
+                  <span className="rounded-full bg-indigo-100 text-indigo-800 px-2 py-0.5 text-[10px] font-black">
+                    흐름 무료 · 상세 부분유료
+                  </span>
+                </div>
+                <p className="text-sm font-black text-slate-900">
+                  2027 12개월 운세 흐름
+                </p>
+                <p className="text-[11px] text-slate-500 leading-snug break-keep">
+                  월별 상승·주의 그래프 무료 확인 + 상세 풀이
+                </p>
+              </div>
+              <ArrowRight className="w-4 h-4 text-indigo-600 shrink-0" />
+            </button>
+
+            <button
+              type="button"
               onClick={() => handleOpenChat()}
               className="text-left rounded-2xl p-4 bg-gradient-to-r from-[#5c489b] to-[#c96a8b] text-white shadow-md hover:brightness-105 transition flex items-center justify-between gap-3"
             >
@@ -1519,7 +1616,34 @@ export default function HomePage() {
             </button>
           </section>
 
-          {/* ③ 달토 정밀 사주 리포트 카탈로그 (에디토리얼 가로형 카드 + 카테고리 필터) */}
+              {/* 정밀 사주 탭 연결 미니 브리지 배너 */}
+              <button
+                type="button"
+                onClick={() => selectHomeTab("reports")}
+                className="w-full text-left glass-card rounded-2xl p-4 border border-violet-200/80 bg-gradient-to-r from-violet-50/90 via-white to-rose-50/80 hover:border-violet-300 hover:shadow-md transition flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+              >
+                <div className="space-y-1 min-w-0">
+                  <span className="inline-block rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10px] font-black">
+                    🔮 정밀 사주 리포트
+                  </span>
+                  <p className="text-xs sm:text-sm font-black text-[#2b2242] break-keep">
+                    평생 사주 · 연애 · 재물 · 궁합까지 더 깊이 볼까요?
+                  </p>
+                  <p className="text-[11px] text-slate-500 break-keep">
+                    모든 리포트 앞부분 30%는 무료로 먼저 확인할 수 있어요
+                  </p>
+                </div>
+                <span className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#2a1d4f] text-white px-3.5 py-2 text-xs font-extrabold shrink-0">
+                  정밀 사주 보러가기
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+            </>
+          )}
+
+          {homeTab === "reports" && (
+            <>
+              {/* ③ 달토 정밀 사주 리포트 카탈로그 (에디토리얼 가로형 카드 + 카테고리 필터) */}
           <section className="space-y-3.5">
             {inviterBanner && (
               <div className="rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white px-4 py-3 flex items-center gap-2 text-xs font-bold shadow-sm">
@@ -1612,139 +1736,345 @@ export default function HomePage() {
               ))}
             </div>
 
-            {/* 궁합 상대방 입력 시트 (너와 나의 오행 궁합 선택 시 확장) */}
+            {/* 궁합 상대방 입력 모달 (너와 나의 오행 궁합 선택 시 오픈) */}
             {compatSheetOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="rounded-3xl bg-pink-50/95 border-2 border-pink-200 p-4 space-y-2.5 text-left"
+              <div
+                className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4"
+                onClick={() => {
+                  setCompatSheetOpen(false);
+                  setCompatError(null);
+                }}
               >
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-extrabold text-pink-800 flex items-center gap-1.5">
-                    <Users className="w-4 h-4" />
-                    상대방 정보를 입력하고 오행 궁합 스캔하기 (썸·연인·상사)
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setCompatSheetOpen(false)}
-                    className="text-[11px] font-bold text-slate-500"
-                  >
-                    닫기
-                  </button>
-                </div>
-                {savedProfiles.filter((p) => p.id !== activeProfile?.id).length >
-                  0 && (
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                    <span className="text-[10px] font-extrabold text-pink-700 shrink-0">
-                      ⚡ 저장된 사람:
-                    </span>
-                    {savedProfiles
-                      .filter((p) => p.id !== activeProfile?.id)
-                      .map((p) => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => {
-                            setPartnerName(p.name);
-                            setPartnerBirthDate(p.birthDate);
-                          }}
-                          className="shrink-0 rounded-full bg-white border border-pink-200 hover:bg-pink-500 hover:text-white px-2.5 py-0.5 text-[11px] font-bold text-pink-800 transition"
-                        >
-                          {p.name} ({p.relation})
-                        </button>
-                      ))}
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.96, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-md rounded-3xl bg-white border-2 border-pink-200 p-5 shadow-2xl space-y-4 text-left"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 text-pink-800 px-2.5 py-0.5 text-[10.5px] font-black">
+                        💕 너와 나의 오행 궁합
+                      </span>
+                      <h3 className="font-serif text-base sm:text-lg font-black text-[#2b2242]">
+                        궁합을 볼 상대방을 알려주세요
+                      </h3>
+                      <p className="text-[11px] text-slate-500 break-keep">
+                        상대방 정보 입력은 무료 · 입력한 상대와의 궁합 30%를 바로 미리볼 수 있어요
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCompatSheetOpen(false);
+                        setCompatError(null);
+                      }}
+                      aria-label="닫기"
+                      className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
                   </div>
-                )}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <input
-                    type="text"
-                    placeholder="상대방 이름"
-                    value={partnerName}
-                    onChange={(e) => setPartnerName(e.target.value)}
-                    className="px-3 py-2 rounded-xl bg-white border border-pink-200 text-xs font-semibold"
-                  />
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={10}
-                    placeholder="상대방 생년월일 (예: 1995-08-20)"
-                    value={partnerBirthDate}
-                    onChange={(e) => {
-                      const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
-                      const formatted =
-                        digits.length <= 4
-                          ? digits
-                          : digits.length <= 6
-                          ? `${digits.slice(0, 4)}-${digits.slice(4)}`
-                          : `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
-                      setPartnerBirthDate(formatted);
-                    }}
-                    className="px-3 py-2 rounded-xl bg-white border border-pink-200 text-xs font-semibold"
-                  />
+
+                  {savedProfiles.filter((p) => p.id !== activeProfile?.id).length >
+                    0 && (
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] font-extrabold text-pink-700 block">
+                        ⚡ 저장된 프로필에서 바로 선택
+                      </span>
+                      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                        {savedProfiles
+                          .filter((p) => p.id !== activeProfile?.id)
+                          .map((p) => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => {
+                                setPartnerName(p.name);
+                                setPartnerBirthDate(p.birthDate);
+                                const mappedRel =
+                                  p.relation === "배우자" || p.relation === "연인"
+                                    ? "연인"
+                                    : p.relation === "연인/썸"
+                                    ? "썸·짝사랑"
+                                    : p.relation === "직장동료"
+                                    ? "직장·동료"
+                                    : p.relation === "부모" ||
+                                      p.relation === "자녀" ||
+                                      p.relation === "가족"
+                                    ? "가족"
+                                    : p.relation === "친구"
+                                    ? "친구"
+                                    : "연인";
+                                setPartnerRelation(mappedRel);
+                                setCompatError(null);
+                              }}
+                              className="shrink-0 rounded-full bg-pink-50 border border-pink-200 hover:bg-pink-500 hover:text-white px-2.5 py-1 text-[11px] font-bold text-pink-800 transition"
+                            >
+                              {p.name} ({p.relation})
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-3">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-extrabold text-slate-700 block">
+                        상대방 이름
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="예: 김민수"
+                        value={partnerName}
+                        onChange={(e) => {
+                          setPartnerName(e.target.value);
+                          setCompatError(null);
+                        }}
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-pink-200 focus:bg-white focus:border-pink-400 outline-none text-xs font-semibold"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-extrabold text-slate-700 block">
+                        상대방 생년월일 (양력 8자리)
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={10}
+                        placeholder="예: 1995-08-20"
+                        value={partnerBirthDate}
+                        onChange={(e) => {
+                          const digits = e.target.value
+                            .replace(/\D/g, "")
+                            .slice(0, 8);
+                          const formatted =
+                            digits.length <= 4
+                              ? digits
+                              : digits.length <= 6
+                              ? `${digits.slice(0, 4)}-${digits.slice(4)}`
+                              : `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+                          setPartnerBirthDate(formatted);
+                          setCompatError(null);
+                        }}
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-pink-200 focus:bg-white focus:border-pink-400 outline-none text-xs font-semibold"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-extrabold text-slate-700 block">
+                        나와의 관계
+                      </label>
+                      {(() => {
+                        const familySubs = [
+                          { id: "배우자", label: "💍 배우자" },
+                          { id: "아빠", label: "👨 아빠" },
+                          { id: "엄마", label: "👩 엄마" },
+                          { id: "형제", label: "👦 형제" },
+                          { id: "자매", label: "👧 자매" },
+                          { id: "자녀", label: "👶 자녀" },
+                        ];
+                        const isFamilyGroup =
+                          partnerRelation === "가족" ||
+                          familySubs.some((f) => f.id === partnerRelation);
+                        return (
+                          <div className="space-y-2">
+                            <div className="grid grid-cols-3 gap-1.5">
+                              {[
+                                { id: "연인", label: "💕 연인" },
+                                { id: "썸·짝사랑", label: "💓 썸·짝사랑" },
+                                { id: "친구", label: "👯 친구" },
+                                { id: "가족", label: "🏠 가족" },
+                                { id: "직장·동료", label: "💼 직장·동료" },
+                                { id: "비즈니스", label: "🤝 비즈니스" },
+                              ].map((rel) => {
+                                const selected =
+                                  rel.id === "가족"
+                                    ? isFamilyGroup
+                                    : partnerRelation === rel.id;
+                                return (
+                                  <button
+                                    key={rel.id}
+                                    type="button"
+                                    onClick={() =>
+                                      setPartnerRelation(
+                                        rel.id === "가족"
+                                          ? isFamilyGroup
+                                            ? partnerRelation
+                                            : "배우자"
+                                          : rel.id
+                                      )
+                                    }
+                                    className={`py-2 px-2 rounded-xl text-[11px] font-extrabold border transition whitespace-nowrap ${
+                                      selected
+                                        ? "bg-gradient-to-r from-rose-500 to-pink-500 text-white border-transparent shadow-xs"
+                                        : "bg-pink-50/60 text-slate-700 border-pink-100 hover:bg-pink-100/70"
+                                    }`}
+                                  >
+                                    {rel.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {isFamilyGroup && (
+                              <div className="rounded-2xl bg-pink-50/75 border border-pink-100 p-2.5 space-y-1.5">
+                                <span className="text-[10.5px] font-extrabold text-pink-700 block">
+                                  가족 세부 관계 선택
+                                </span>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {familySubs.map((sub) => {
+                                    const subSelected =
+                                      partnerRelation === sub.id;
+                                    return (
+                                      <button
+                                        key={sub.id}
+                                        type="button"
+                                        onClick={() => setPartnerRelation(sub.id)}
+                                        className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition whitespace-nowrap ${
+                                          subSelected
+                                            ? "bg-rose-500 text-white border-transparent shadow-2xs"
+                                            : "bg-white text-slate-700 border-pink-100 hover:border-pink-300"
+                                        }`}
+                                      >
+                                        {sub.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  </div>
+
+                  {compatError && (
+                    <p className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-[11px] font-bold text-rose-700">
+                      ⚠️ {compatError}
+                    </p>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => void runAnalysis("compatibility")}
-                    className="py-2 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-105 text-white text-xs font-extrabold transition"
+                    className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
                   >
-                    궁합 부분무료 미리보기 →
+                    💕 30% 무료 궁합 미리보기 →
                   </button>
-                </div>
-              </motion.div>
+                </motion.div>
+              </div>
             )}
           </section>
+            </>
+          )}
 
-          {/* ④ 달토사주만의 3단계 오행 스토리텔링 */}
-          <section className="glass-card rounded-3xl p-4 sm:p-5 border border-white/95 space-y-3 text-left">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div>
-                <span className="text-[10px] font-extrabold tracking-widest text-violet-600 uppercase">
-                  HOW IT WORKS
-                </span>
-                <h2 className="font-serif text-sm sm:text-base font-black text-[#2b2242]">
-                  달토사주에서만 만나는 3단계 사주 경험
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => void runAnalysis("lifetime")}
-                className="text-xs font-extrabold text-violet-700 hover:underline"
-              >
-                내 사주 물상 바로 보기 →
-              </button>
+          {homeTab === "today" && (
+            <>
+              {/* ④ 달토사주 처음 이용자 30초 가이드 */}
+          <section className="glass-card rounded-3xl p-4 sm:p-5 border border-white/95 space-y-3.5 text-left">
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10.5px] font-black">
+                ✨ 처음 오셨나요? · 30초 이용 가이드
+              </span>
+              <h2 className="font-serif text-base sm:text-lg font-black text-[#2b2242]">
+                생년월일만 넣으면, 내 사주가 한눈에 보여요
+              </h2>
+              <p className="text-xs text-slate-600 leading-relaxed break-keep">
+                어려운 한자 몰라도 괜찮아요. 달토가 쉬운 자연 비유와 예쁜 카드로 풀어드릴게요.
+              </p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
                 {
-                  step: "01",
-                  title: "만세력 오행 정밀 스캔",
-                  desc: "생년월일시로 4기둥 한자·한글과 목·화·토·금·수 5원소 비율을 즉시 산출해요.",
+                  step: "STEP 1",
+                  icon: "🗓️",
+                  iconBg: "bg-violet-100",
+                  cardBorder: "border-violet-100/90",
+                  tag: "10초 입력",
+                  tagClass: "bg-violet-100 text-violet-800",
+                  title: "생년월일만 가볍게 입력",
+                  desc: "이름과 생일만 넣으면 달토가 복잡한 사주 팔자를 자동으로 계산해요. 태어난 시간은 몰라도 괜찮아요.",
+                  preview: "예) 1995.08.20 · 양력 · 시간 모름 OK",
+                  previewClass: "bg-violet-50/80 text-violet-900 border border-violet-100",
                 },
                 {
-                  step: "02",
-                  title: "자연 물상 & 보완 사물",
-                  desc: "내 일주가 어떤 자연(큰 소나무·태양 등)인지와 부족한 오행을 채울 색·숫자·사물을 알려드려요.",
+                  step: "STEP 2",
+                  icon: "🌿",
+                  iconBg: "bg-emerald-100",
+                  cardBorder: "border-emerald-100/90",
+                  tag: "30% 무료 확인",
+                  tagClass: "bg-emerald-100 text-emerald-800",
+                  title: "나를 닮은 자연 & 행운 포인트",
+                  desc: "어려운 용어 대신 ‘큰 소나무’, ‘따뜻한 태양’ 같은 자연 캐릭터와 내게 행운을 주는 색·숫자를 쉽게 알려드려요.",
+                  preview: "🌲 큰 소나무 · 🍀 행운색 그린 · 숫자 3, 8",
+                  previewClass: "bg-emerald-50/80 text-emerald-900 border border-emerald-100",
                 },
                 {
-                  step: "03",
-                  title: "9:16·4:5 달토 카드 소장",
-                  desc: "점수별 오늘의 행운카드와 오행 지수가 담긴 사주 카드를 PNG로 저장해 소장·공유하세요.",
+                  step: "STEP 3",
+                  icon: "🎴",
+                  iconBg: "bg-amber-100",
+                  cardBorder: "border-amber-100/90",
+                  tag: "저장 · 공유 · 상담",
+                  tagClass: "bg-amber-100 text-amber-800",
+                  title: "내 사주 카드 저장 & 1:1 질문",
+                  desc: "오늘의 행운카드와 사주 카드를 폰에 저장해 배경화면·카톡·SNS로 공유하고, 궁금한 점은 달토에게 바로 물어보세요.",
+                  preview: "📱 저장·SNS 공유 · 💌 친구 궁합 · 💬 무료 상담",
+                  previewClass: "bg-amber-50/80 text-amber-900 border border-amber-100",
                 },
               ].map((g) => (
                 <div
                   key={g.step}
-                  className="rounded-2xl bg-white/90 border border-violet-100/80 p-3.5 space-y-1"
+                  className={`flex flex-col justify-between gap-2.5 rounded-2xl bg-white/95 border ${g.cardBorder} p-3.5 sm:p-4 shadow-2xs`}
                 >
-                  <span className="inline-block rounded-full bg-violet-100 text-violet-800 px-2 py-0.5 text-[10px] font-black">
-                    STEP {g.step}
-                  </span>
-                  <h3 className="text-xs sm:text-sm font-black text-slate-900">
-                    {g.title}
-                  </h3>
-                  <p className="text-[11px] text-slate-600 leading-relaxed break-keep">
-                    {g.desc}
-                  </p>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`w-8 h-8 rounded-xl ${g.iconBg} flex items-center justify-center text-base shrink-0`}
+                        >
+                          {g.icon}
+                        </span>
+                        <span className="rounded-full bg-slate-100 text-slate-700 px-2 py-0.5 text-[10px] font-black">
+                          {g.step}
+                        </span>
+                      </div>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${g.tagClass}`}
+                      >
+                        {g.tag}
+                      </span>
+                    </div>
+                    <h3 className="text-xs sm:text-sm font-black text-slate-900">
+                      {g.title}
+                    </h3>
+                    <p className="text-[11.5px] text-slate-600 leading-relaxed break-keep">
+                      {g.desc}
+                    </p>
+                  </div>
+                  <div
+                    className={`rounded-xl px-2.5 py-1.5 text-[10.5px] font-bold ${g.previewClass}`}
+                  >
+                    {g.preview}
+                  </div>
                 </div>
               ))}
+            </div>
+
+            <div className="rounded-2xl bg-violet-50/80 border border-violet-100/90 px-3.5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+              <p className="text-[11px] sm:text-xs font-semibold text-slate-700 break-keep">
+                💡 모든 리포트 앞부분 30% 무료 · 오늘 운세와 타로는 바로 볼 수 있어요
+              </p>
+              <button
+                type="button"
+                onClick={() => void runAnalysis("lifetime")}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#5c489b] to-[#8b5cf6] hover:brightness-105 text-white px-4 py-2 text-xs font-extrabold shadow-xs transition shrink-0"
+              >
+                무료로 내 사주 시작하기
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
             </div>
           </section>
 
@@ -1790,8 +2120,12 @@ export default function HomePage() {
               </div>
             </div>
           </section>
+            </>
+          )}
 
-          {/* ⑥ 자주 묻는 질문 (FAQ 아코디언) */}
+          {homeTab === "faq" && (
+            <>
+              {/* ⑥ 자주 묻는 질문 (FAQ 아코디언) */}
           <section className="glass-card rounded-3xl p-4 sm:p-5 space-y-3 border border-white/95 text-left">
             <div className="flex items-center justify-between">
               <div>
@@ -1844,6 +2178,27 @@ export default function HomePage() {
               })}
             </div>
           </section>
+
+              <div className="rounded-2xl bg-violet-50/80 border border-violet-100/90 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-left">
+                <div className="space-y-0.5 min-w-0">
+                  <p className="text-xs sm:text-sm font-black text-[#2b2242]">
+                    찾으시는 답변이 없나요?
+                  </p>
+                  <p className="text-[11px] text-slate-600 break-keep">
+                    결제·이용 오류나 궁금한 점은 달토 고객센터로 편하게 문의해 주세요.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSupportOpen(true)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#5c489b] to-[#8b5cf6] hover:brightness-105 text-white px-4 py-2 text-xs font-extrabold shadow-xs transition shrink-0"
+                >
+                  1:1 문의하기
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </>
+          )}
 
           {/* 결제 심사용 사업자 정보 & 약관 푸터 */}
           <footer className="pt-5 pb-4 border-t border-violet-200/60 text-center text-[11px] text-slate-500 space-y-2.5">

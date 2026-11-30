@@ -60,6 +60,7 @@ export async function POST(req: NextRequest) {
       partnerName: body.partnerName?.slice(0, 20),
       partnerBirthDate: body.partnerBirthDate,
       partnerGender: body.partnerGender,
+      partnerRelation: body.partnerRelation?.slice(0, 20),
     };
 
     // 1단계: 만세력 0원 계산 + 캐시 조회

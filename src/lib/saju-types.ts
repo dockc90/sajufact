@@ -33,6 +33,7 @@ export interface SajuInput {
   partnerName?: string;
   partnerBirthDate?: string;
   partnerGender?: GenderType;
+  partnerRelation?: string;
 }
 
 export interface PillarInfo {
@@ -88,14 +89,34 @@ export interface LuckyTalisman {
   talismanMantra: string;
 }
 
+export interface CompatibilityDailyItem {
+  dateLabel: string;
+  score: number;
+  keyword: string;
+  tip: string;
+}
+
+export interface CompatibilityActionMission {
+  title: string;
+  reason: string;
+  action: string;
+}
+
 export interface CompatibilityReport {
   partnerName: string;
+  partnerBirthDate?: string;
+  relationLabel?: string;
+  userElementKo?: string;
+  partnerElementKo?: string;
   score: number;
   gradeLabel: string;
   headline: string;
   dynamicRole: string;
   conflictPoint: string;
   solutionTip: string;
+  actionMissions?: CompatibilityActionMission[];
+  todayCompat?: CompatibilityDailyItem;
+  tomorrowCompat?: CompatibilityDailyItem;
 }
 
 export interface TodaySignalItem {
