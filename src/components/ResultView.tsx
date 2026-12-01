@@ -375,7 +375,8 @@ export function ResultView({
             </div>
           )}
 
-          {activeTab === "card" && (
+          {(activeTab === "card" ||
+            (activeTab === "deep" && report.input.menu === "lifetime")) && (
             <div>
               <ShareCardStudio
                 mode="saju"
@@ -2370,26 +2371,6 @@ export function ResultView({
 
         {/* 우측 스티키 컬럼 */}
         <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
-          {activeTab === "deep" && report.input.menu === "lifetime" && (
-            <div>
-              <ShareCardStudio
-                mode="saju"
-                report={report}
-                liveToday={liveToday}
-                isTodayCardLocked={!paidPlan && !todayCardUnlocked}
-                isSajuCardLocked={!paidPlan}
-                walletCoins={walletCoins}
-                coinCost={coinCost}
-                syncVersion={collectionSyncKey}
-                onCollectionChange={() => setCollectionSyncKey((v) => v + 1)}
-                onUnlockTodayCard={handleUnlockTodayCard}
-                onUnlockSajuCard={handleUnlockByCoins}
-                onRedrawCard={onRedrawCard}
-                onOpenChargeModal={onOpenChargeModal}
-              />
-            </div>
-          )}
-
           <section className="glass-card rounded-3xl p-4 sm:p-5 text-left">
             <button
               type="button"
