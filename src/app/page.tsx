@@ -44,7 +44,9 @@ import {
 import { AuraBackground } from "@/components/AuraBackground";
 import {
   ArchiveModal,
+  clearGuestArchive,
   loadLocalArchive,
+  setArchiveAccountKey,
   upsertLocalArchive,
 } from "@/components/ArchiveModal";
 import {
@@ -248,6 +250,9 @@ export default function HomePage() {
   const [accountSession, setAccountSession] = useState<AccountSession | null>(
     null
   );
+  useEffect(() => {
+    setArchiveAccountKey(accountSession?.accountKey ?? null);
+  }, [accountSession]);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
 
@@ -1094,6 +1099,8 @@ export default function HomePage() {
 
   const handleLogout = () => {
     setAccountSession(null);
+    setArchiveAccountKey(null);
+    clearGuestArchive();
     setActiveProfileId(null);
     setSavedProfiles([]);
     setProfileModalOpen(false);
@@ -2527,6 +2534,7 @@ export default function HomePage() {
       )}
 
       <ArchiveModal
+        key={accountSession?.accountKey ?? "guest"}
         open={archiveOpen}
         currentReportId={report?.id}
         unlockedReportIds={wallet.unlockedReportIds}

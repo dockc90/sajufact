@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { X } from "lucide-react";
 import { signInWithSupabaseOAuth } from "@/lib/supabase-browser";
@@ -18,13 +18,33 @@ export function SocialLoginModal({
   const [loadingProvider, setLoadingProvider] = useState<
     "naver" | "kakao" | "google" | null
   >(null);
+  const [lastProvider, setLastProvider] = useState<
+    "naver" | "kakao" | "google" | null
+  >(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    try {
+      const saved = window.localStorage.getItem("sajufact_last_login_provider_v1");
+      if (saved === "naver" || saved === "kakao" || saved === "google") {
+        setLastProvider(saved);
+      }
+    } catch {
+      // ignore
+    }
+  }, [open]);
 
   if (!open) return null;
 
   const handleOAuth = async (provider: "naver" | "kakao" | "google") => {
     setErrorMsg(null);
     setLoadingProvider(provider);
+    try {
+      window.localStorage.setItem("sajufact_last_login_provider_v1", provider);
+    } catch {
+      // ignore
+    }
 
     if (provider === "naver") {
       window.location.href = "/api/auth/naver";
@@ -100,6 +120,11 @@ export function SocialLoginModal({
                 ? "네이버 로그인 이동 중..."
                 : "네이버로 시작하기"}
             </span>
+            {lastProvider === "naver" && (
+              <span className="ml-1 rounded-full bg-white/25 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                최근 로그인
+              </span>
+            )}
           </button>
 
           <button
@@ -114,6 +139,11 @@ export function SocialLoginModal({
                 ? "카카오 로그인 이동 중..."
                 : "카카오로 3초 시작하기"}
             </span>
+            {lastProvider === "kakao" && (
+              <span className="ml-1 rounded-full bg-[#191919]/15 px-2 py-0.5 text-[10px] font-extrabold text-[#191919]">
+                최근 로그인
+              </span>
+            )}
           </button>
 
           <button
@@ -128,6 +158,11 @@ export function SocialLoginModal({
                 ? "구글 로그인 이동 중..."
                 : "구글로 시작하기"}
             </span>
+            {lastProvider === "google" && (
+              <span className="ml-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-extrabold text-violet-700">
+                최근 로그인
+              </span>
+            )}
           </button>
         </div>
 

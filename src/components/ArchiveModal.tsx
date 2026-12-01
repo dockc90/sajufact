@@ -22,12 +22,33 @@ export interface SavedReportRecord {
   savedAt: string;
 }
 
-const STORAGE_KEY = "sajufact_reports_v1";
+const STORAGE_KEY_PREFIX = "sajufact_reports_v1";
+let currentArchiveAccountKey: string | null = null;
+
+export function setArchiveAccountKey(accountKey: string | null) {
+  currentArchiveAccountKey = accountKey;
+}
+
+export function clearGuestArchive() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(`${STORAGE_KEY_PREFIX}_guest`);
+    window.localStorage.removeItem(STORAGE_KEY_PREFIX);
+  } catch {
+    // ignore
+  }
+}
+
+function getArchiveStorageKey(): string {
+  return currentArchiveAccountKey
+    ? `${STORAGE_KEY_PREFIX}_${currentArchiveAccountKey}`
+    : `${STORAGE_KEY_PREFIX}_guest`;
+}
 
 export function loadLocalArchive(): SavedReportRecord[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(getArchiveStorageKey());
     if (!raw) return [];
     const map = JSON.parse(raw) as Record<
       string,
@@ -54,7 +75,8 @@ export function upsertLocalArchive(
 ) {
   if (typeof window === "undefined") return;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const key = getArchiveStorageKey();
+    const raw = window.localStorage.getItem(key);
     const map = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
     map[report.id] = {
       report,
@@ -63,7 +85,7 @@ export function upsertLocalArchive(
       keeperPhone,
       savedAt: new Date().toISOString(),
     };
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+    window.localStorage.setItem(getArchiveStorageKey(), JSON.stringify(map));
   } catch {
     // ignore storage quota errors
   }
@@ -72,11 +94,12 @@ export function upsertLocalArchive(
 export function removeFromLocalArchive(id: string) {
   if (typeof window === "undefined") return;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const key = getArchiveStorageKey();
+    const raw = window.localStorage.getItem(key);
     if (!raw) return;
     const map = JSON.parse(raw) as Record<string, unknown>;
     delete map[id];
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+    window.localStorage.setItem(getArchiveStorageKey(), JSON.stringify(map));
   } catch {
     // ignore
   }

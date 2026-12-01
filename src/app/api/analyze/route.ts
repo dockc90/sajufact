@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
         if (firstKey) REPORT_CACHE.delete(firstKey);
       }
       REPORT_CACHE.set(baseReport.id, baseReport);
-      after(() => saveReportToSupabase(baseReport, input));
+      // 미결제 분석 결과는 DB에 저장하지 않고 클라이언트(localStorage)에만 보관합니다.
       return NextResponse.json({ report: baseReport, savedToDb: supabaseConfigured });
     }
 
@@ -255,7 +255,7 @@ export async function POST(req: NextRequest) {
     REPORT_CACHE.set(baseReport.id, baseReport);
 
     // 3단계: Supabase DB 비동기 백그라운드 저장 (응답 지연 방지)
-    after(() => saveReportToSupabase(baseReport, input));
+    // 미결제 분석 결과는 DB에 저장하지 않고 클라이언트(localStorage)에만 보관합니다.
 
     return NextResponse.json({ report: baseReport, savedToDb: supabaseConfigured });
   } catch {
