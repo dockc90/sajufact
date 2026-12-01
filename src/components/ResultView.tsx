@@ -2369,7 +2369,7 @@ export function ResultView({
             className="glass-card group inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold text-[#5c489b] hover:text-[#3d2c70] hover:bg-white/90 transition-all shadow-sm hover:shadow active:scale-[0.98]"
           >
             <RotateCcw className="w-3.5 h-3.5 text-[#8b5cf6] transition-transform duration-300 group-hover:-rotate-45" />
-            <span>정밀사주 8종 보기</span>
+            <span>정밀 사주 8종 보기</span>
           </button>
         </div>
       </div>

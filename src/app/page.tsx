@@ -1463,7 +1463,10 @@ export default function HomePage() {
             `today_card_${getTodayKstDateKey()}_${report.id}`
           )}
           initialTab={resultInitialTab}
-          onGoDeepTab={() => setResultInitialTab("deep")}
+          onGoDeepTab={() => {
+            setReport(null);
+            setHomeTab("reports");
+          }}
           initialPhone={keeperPhone}
           isInvitedFriendMode={Boolean(inviterBanner)}
           walletCoins={wallet.coins}
