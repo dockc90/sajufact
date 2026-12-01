@@ -204,6 +204,26 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      if (!within7Days && body.content) {
+        const match = body.content.match(
+          /\[선택한 결제건\]\s*(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\./
+        );
+        if (match) {
+          const parsedDate = new Date(
+            Number(match[1]),
+            Number(match[2]) - 1,
+            Number(match[3])
+          );
+          if (!Number.isNaN(parsedDate.getTime())) {
+            const diffDays =
+              (Date.now() - parsedDate.getTime()) / (24 * 60 * 60 * 1000);
+            if (diffDays >= -1 && diffDays <= 7) {
+              within7Days = true;
+            }
+          }
+        }
+      }
+
       if (remainingCoins === 0) {
         refundReview = {
           eligible: false,
@@ -240,7 +260,13 @@ export async function POST(req: NextRequest) {
           : refundReview.eligible === false
             ? "청약철회 제한/기한경과 가능"
             : "수동 확인 필요";
-      autoReviewNote = `\n\n[약관 자동 검토: ${statusLabel}]\n${refundReview.reason}`;
+      const draftReply =
+        refundReview.eligible === true
+          ? "안녕하세요, 달토사주입니다. 요청하신 결제건(구매일로부터 7일 이내 및 미사용 잔여 당근 확인)에 대해 환불 접수가 완료되었습니다. 영업일 기준 2~3일 내 결제 수단으로 환불 처리될 예정입니다."
+          : refundReview.eligible === false
+            ? `안녕하세요, 달토사주입니다. 확인 결과 ${refundReview.reason} 추가 확인이 필요하신 경우 고객센터로 회신 부탁드립니다.`
+            : "안녕하세요, 달토사주입니다. 요청하신 환불 건은 담당자가 결제 내역 확인 후 영업일 기준 1~2일 내 순차적으로 안내해 드리겠습니다.";
+      autoReviewNote = `\n\n[약관 자동 검토: ${statusLabel}]\n${refundReview.reason}\n\n[답변 초안]\n${draftReply}`;
     }
 
     const payload = {

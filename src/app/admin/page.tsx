@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 type InquiryType = "error" | "feedback" | "review" | "refund";
-type AdminTab = "analytics" | "insights" | "inquiries";
+type AdminTab = "analytics" | "insights" | "inquiries" | "refunds";
 type PeriodDays = "1" | "3" | "7" | "15" | "30" | "all";
 type MarketingChannel = "reels" | "push" | "product";
 
@@ -217,6 +217,7 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>("analytics");
+  const [refundSubTab, setRefundSubTab] = useState<"refund" | "payments">("refund");
   const [periodDays, setPeriodDays] = useState<PeriodDays>("15");
   const [marketingChannel, setMarketingChannel] =
     useState<MarketingChannel>("reels");
@@ -589,7 +590,11 @@ export default function AdminPage() {
                   },
                   {
                     key: "inquiries",
-                    label: `📩 문의 · 리뷰 (${inquiries.length})`,
+                    label: `📩 문의 · 리뷰 (${inquiries.filter((i) => i.type !== "refund").length})`,
+                  },
+                  {
+                    key: "refunds",
+                    label: `💸 환불 · 결제 (${counts.refund})`,
                   },
                 ] as const
               ).map((t) => (
@@ -1154,7 +1159,6 @@ export default function AdminPage() {
                     { key: "error", label: `오류 문의 (${counts.error})` },
                     { key: "feedback", label: `피드백 (${counts.feedback})` },
                     { key: "review", label: `리뷰 남기기 (${counts.review})` },
-                    { key: "refund", label: `환불 요청 (${counts.refund})` },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -1459,6 +1463,148 @@ export default function AdminPage() {
             )}
           </>
         )}
+
+        {activeTab === "refunds" && (() => {
+          const refundItems = inquiries.filter((i) => i.type === "refund");
+          return (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-2">
+                {(
+                  [
+                    { key: "refund", label: `환불 요청 (${refundItems.length})` },
+                    { key: "payments", label: "결제 내역" },
+                  ] as const
+                ).map((sub) => (
+                  <button
+                    key={sub.key}
+                    type="button"
+                    onClick={() => setRefundSubTab(sub.key)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                      refundSubTab === sub.key
+                        ? "bg-slate-900 text-white"
+                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                ))}
+              </div>
+
+              {refundSubTab === "refund" ? (
+                refundItems.length === 0 ? (
+                  <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+                    접수된 환불 요청이 없습니다.
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {refundItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-md border px-2 py-0.5 text-xs font-semibold bg-sky-50 text-sky-700 border-sky-200">
+                              환불 요청
+                            </span>
+                            <span className="text-xs text-slate-500">
+                              {new Date(item.created_at).toLocaleString("ko-KR")}
+                            </span>
+                          </div>
+                          <div className="text-right text-xs text-slate-500 space-y-0.5">
+                            <div>{item.user_email || "비로그인"}</div>
+                            {item.contact && (
+                              <div className="font-semibold text-slate-700">
+                                연락처: {item.contact}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <h2 className="mt-2.5 text-base font-bold text-slate-900">
+                          {item.title}
+                        </h2>
+                        <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                          {item.content}
+                        </p>
+
+                        <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
+                          <select
+                            value={statusDrafts[item.id] || "접수 완료"}
+                            onChange={(e) =>
+                              setStatusDrafts((prev) => ({
+                                ...prev,
+                                [item.id]: e.target.value,
+                              }))
+                            }
+                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                          >
+                            {STATUS_OPTIONS.map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            value={replyDrafts[item.id] ?? ""}
+                            onChange={(e) =>
+                              setReplyDrafts((prev) => ({
+                                ...prev,
+                                [item.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="관리자 메모 또는 답변 입력..."
+                            className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingId === item.id}
+                            onClick={() => void handleSave(item.id)}
+                            className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                          >
+                            {savingId === item.id ? "저장 중..." : "저장"}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : (
+                <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    환불 요청 연동 결제 내역 ({refundItems.length}건)
+                  </h3>
+                  {refundItems.length === 0 ? (
+                    <p className="text-xs text-slate-500">
+                      표시할 결제 내역이 없습니다.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-slate-100">
+                      {refundItems.map((item) => (
+                        <div
+                          key={item.id}
+                          className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="space-y-0.5">
+                            <p className="font-bold text-slate-900">{item.title}</p>
+                            <p className="text-slate-500">
+                              {item.user_email || "비로그인"} ·{" "}
+                              {new Date(item.created_at).toLocaleString("ko-KR")}
+                            </p>
+                          </div>
+                          <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
+                            {item.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </main>
     </div>
   );
