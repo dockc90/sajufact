@@ -61,7 +61,8 @@ const PACKAGES: ChargePackage[] = [
   },
 ];
 
-const PAY_METHODS: Array<{ id: "kakao" | "toss" | "naver"; label: string; bg: string }> = [
+const PAY_METHODS: Array<{ id: "card" | "kakao" | "toss" | "naver"; label: string; bg: string }> = [
+  { id: "card", label: "신용카드", bg: "bg-[#5c489b] text-white" },
   { id: "kakao", label: "카카오페이", bg: "bg-[#FEE500] text-[#191919]" },
   { id: "toss", label: "토스페이", bg: "bg-[#0064FF] text-white" },
   { id: "naver", label: "네이버페이", bg: "bg-[#03C75A] text-white" },
@@ -81,7 +82,7 @@ export function WalletChargeModal({
   onChargeComplete,
 }: WalletChargeModalProps) {
   const [selectedPackId, setSelectedPackId] = useState<string>("pack_3");
-  const [payMethod, setPayMethod] = useState<"kakao" | "toss" | "naver">("kakao");
+  const [payMethod, setPayMethod] = useState<"card" | "kakao" | "toss" | "naver">("card");
   const [isProcessing, setIsProcessing] = useState(false);
 
   if (!open) return null;
@@ -101,20 +102,25 @@ export function WalletChargeModal({
           requestPayment: (params: Record<string, unknown>) => Promise<{ code?: string }>;
         };
       };
+      const activeChannelKey =
+        payMethod === "card"
+          ? process.env.NEXT_PUBLIC_PORTONE_INICIS_CHANNEL_KEY || portoneChannelKey
+          : portoneChannelKey;
       if (
-        isPortoneConfigured &&
+        portoneStoreId &&
+        activeChannelKey &&
         win.PortOne &&
         !portoneStoreId?.includes("sajufact-prod-001")
       ) {
         const paymentId = `sf-carrot-${Date.now()}`;
         const res = await win.PortOne.requestPayment({
           storeId: portoneStoreId,
-          channelKey: portoneChannelKey,
+          channelKey: activeChannelKey,
           paymentId,
           orderName: `달토사주 ${selectedPack.name}`,
           totalAmount: selectedPack.price,
           currency: "KRW",
-          payMethod: "EASY_PAY",
+          payMethod: payMethod === "card" ? "CARD" : "EASY_PAY",
         });
         if (res?.code) {
           setIsProcessing(false);
@@ -301,12 +307,12 @@ export function WalletChargeModal({
           })}
         </div>
 
-        {/* 간편결제 선택 */}
+        {/* 결제수단 선택 */}
         <div className="mb-4">
           <p className="text-xs font-bold text-slate-600 mb-2 text-left">
-            간편결제 선택
+            결제수단 선택
           </p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             {PAY_METHODS.map((m) => (
               <button
                 key={m.id}
