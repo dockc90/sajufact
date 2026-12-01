@@ -395,8 +395,8 @@ export function ResultView({
             </div>
           )}
 
-          {/* ① 상단 히어로 요약 카드 (행운카드 탭에서는 아래 오늘 운세 풀이가 바로 보이도록 생략) */}
-          {activeTab !== "today" && (
+          {/* ① 상단 히어로 요약 카드 (행운카드/사주카드 탭에서는 카드가 최상단에 바로 보이도록 생략) */}
+          {activeTab !== "today" && activeTab !== "card" && (
           <section className="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 flex-wrap">
