@@ -37,7 +37,10 @@ import type {
   WalletProfile,
   WalletState,
 } from "@/lib/saju-types";
-import { signOutSupabase } from "@/lib/supabase-browser";
+import {
+  signInWithSupabaseOAuth,
+  signOutSupabase,
+} from "@/lib/supabase-browser";
 import { AuraBackground } from "@/components/AuraBackground";
 import {
   ArchiveModal,
@@ -2413,17 +2416,14 @@ export default function HomePage() {
           setProfileInitialForm(false);
           setPendingAction(null);
         }}
-        onLogin={(provider, label) => {
-          const nextSession: AccountSession = {
-            loggedIn: true,
-            provider,
-            label: label || "달토 회원",
-            accountKey: `${provider}_user`,
-          };
-          setAccountSession(nextSession);
-          try {
-            localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(nextSession));
-          } catch {}
+        onLogin={async (provider) => {
+          if (provider === "naver") {
+            window.location.href = "/api/auth/naver";
+            return;
+          }
+          if (provider === "kakao" || provider === "google") {
+            await signInWithSupabaseOAuth(provider);
+          }
         }}
         onLogout={handleLogout}
         onSelectProfile={(prof) => {
