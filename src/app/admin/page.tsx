@@ -379,11 +379,62 @@ export default function AdminPage() {
     return {
       all: inquiries.length,
       error: inquiries.filter((i) => i.type === "error").length,
-      feedback: inquiries.filter((i) => i.type === "feedback").length,
-      review: inquiries.filter((i) => i.type === "review").length,
+      feedback: inquiries.filter(
+        (i) => i.type === "feedback" && i.status !== "확인 완료"
+      ).length,
+      review: inquiries.filter(
+        (i) => i.type === "review" && i.status !== "확인 완료"
+      ).length,
       refund: inquiries.filter((i) => i.type === "refund").length,
     };
   }, [inquiries]);
+
+  const handleConfirmInquiry = async (id: string) => {
+    setSavingId(id);
+    try {
+      const res = await fetch("/api/inquiries", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status: "확인 완료" }),
+      });
+      const data = (await res.json()) as { ok: boolean };
+      if (res.ok && data.ok) {
+        setInquiries((prev) =>
+          prev.map((item) =>
+            item.id === id ? { ...item, status: "확인 완료" } : item
+          )
+        );
+      }
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleConfirmAll = async (targetType: "feedback" | "review") => {
+    const targets = inquiries.filter(
+      (i) => i.type === targetType && i.status !== "확인 완료"
+    );
+    if (targets.length === 0) return;
+    setSavingId(`all-${targetType}`);
+    try {
+      await Promise.all(
+        targets.map((item) =>
+          fetch("/api/inquiries", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: item.id, status: "확인 완료" }),
+          })
+        )
+      );
+      setInquiries((prev) =>
+        prev.map((item) =>
+          item.type === targetType ? { ...item, status: "확인 완료" } : item
+        )
+      );
+    } finally {
+      setSavingId(null);
+    }
+  };
 
   const handleSave = async (id: string) => {
     setSavingId(id);
@@ -1121,6 +1172,19 @@ export default function AdminPage() {
                     {tab.label}
                   </button>
                 ))}
+                {(filterType === "feedback" || filterType === "review") &&
+                  counts[filterType] > 0 && (
+                    <button
+                      type="button"
+                      disabled={savingId === `all-${filterType}`}
+                      onClick={() => void handleConfirmAll(filterType)}
+                      className="ml-auto rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      {savingId === `all-${filterType}`
+                        ? "처리 중..."
+                        : `전체 확인 (${counts[filterType]})`}
+                    </button>
+                  )}
               </div>
               {filteredInquiries.length > 0 && (
                 <button
@@ -1217,7 +1281,24 @@ export default function AdminPage() {
                         </div>
                       )}
 
-                      {item.type !== "feedback" && item.type !== "review" && (
+                      {(item.type === "feedback" || item.type === "review") ? (
+                        <div className="mt-4 flex items-center justify-end border-t border-slate-100 pt-3">
+                          {item.status === "확인 완료" ? (
+                            <span className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+                              ✓ 확인 완료
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={savingId === item.id}
+                              onClick={() => void handleConfirmInquiry(item.id)}
+                              className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                            >
+                              {savingId === item.id ? "처리 중..." : "확인"}
+                            </button>
+                          )}
+                        </div>
+                      ) : (
                         <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
                         <select
                           value={statusDrafts[item.id] || "접수 완료"}
