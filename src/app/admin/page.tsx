@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 
 type InquiryType = "error" | "feedback" | "review" | "refund";
 
@@ -34,9 +33,12 @@ const STATUS_OPTIONS = ["접수 완료", "확인 중", "답변 완료"] as const
 
 export default function AdminPage() {
   const [loading, setLoading] = useState(true);
-  const [accessToken, setAccessToken] = useState<string | null>(null);
   const [isAuthorized, setIsAuthorized] = useState(false);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [loginId, setLoginId] = useState("");
+  const [loginPw, setLoginPw] = useState("");
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loggingIn, setLoggingIn] = useState(false);
+
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [inquiries, setInquiries] = useState<AdminInquiry[]>([]);
   const [filterType, setFilterType] = useState<"all" | InquiryType>("all");
@@ -45,22 +47,22 @@ export default function AdminPage() {
   const [statusDrafts, setStatusDrafts] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<string | null>(null);
 
-  const loadAdminInquiries = useCallback(async (token: string | null) => {
+  const loadAdminInquiries = useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const res = await fetch("/api/inquiries?admin=1", {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        cache: "no-store",
-      });
+      const res = await fetch("/api/inquiries?admin=1", { cache: "no-store" });
       const data = (await res.json()) as {
         ok: boolean;
         error?: string;
         inquiries?: AdminInquiry[];
       };
-      if (!res.ok || !data.ok) {
+      if (res.status === 403) {
         setIsAuthorized(false);
-        setErrorMsg(data.error || "관리자 권한이 필요합니다.");
+        setInquiries([]);
+      } else if (!res.ok || !data.ok) {
+        setIsAuthorized(true);
+        setErrorMsg(data.error || "문의 내역을 불러오지 못했습니다.");
         setInquiries([]);
       } else {
         setIsAuthorized(true);
@@ -76,7 +78,6 @@ export default function AdminPage() {
         setStatusDrafts(statuses);
       }
     } catch {
-      setIsAuthorized(false);
       setErrorMsg("네트워크 오류가 발생했습니다.");
     } finally {
       setLoading(false);
@@ -84,20 +85,38 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) {
-      void loadAdminInquiries(null);
-      return;
-    }
-
-    void supabase.auth.getSession().then(({ data }) => {
-      const session = data.session;
-      const token = session?.access_token ?? null;
-      setAccessToken(token);
-      setUserEmail(session?.user?.email ?? null);
-      void loadAdminInquiries(token);
-    });
+    void loadAdminInquiries();
   }, [loadAdminInquiries]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    setLoggingIn(true);
+    try {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: loginId, password: loginPw }),
+      });
+      const data = (await res.json()) as { ok: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setLoginError(data.error || "로그인에 실패했습니다.");
+      } else {
+        setLoginPw("");
+        await loadAdminInquiries();
+      }
+    } catch {
+      setLoginError("네트워크 오류가 발생했습니다.");
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/admin/login", { method: "DELETE" });
+    setIsAuthorized(false);
+    setInquiries([]);
+  };
 
   const filtered = useMemo(() => {
     if (filterType === "all") return inquiries;
@@ -119,10 +138,7 @@ export default function AdminPage() {
     try {
       const res = await fetch("/api/inquiries", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id,
           status: statusDrafts[id] || "접수 완료",
@@ -167,13 +183,22 @@ export default function AdminPage() {
           </div>
           <div className="flex items-center gap-2">
             {isAuthorized && (
-              <button
-                type="button"
-                onClick={() => void loadAdminInquiries(accessToken)}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                새로고침
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => void loadAdminInquiries()}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  새로고침
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                >
+                  로그아웃
+                </button>
+              </>
             )}
             <Link
               href="/"
@@ -197,33 +222,59 @@ export default function AdminPage() {
             불러오는 중입니다...
           </div>
         ) : !isAuthorized ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
-            <p className="text-base font-semibold text-slate-800">
-              관리자 로그인이 필요합니다
+          <form
+            onSubmit={handleLogin}
+            className="mx-auto max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+          >
+            <h2 className="text-base font-bold text-slate-900">
+              관리자 로그인
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              관리자 전용 아이디와 비밀번호를 입력해 주세요.
             </p>
-            <p className="mt-1.5 text-sm text-slate-500">
-              관리자 계정(dockc90@naver.com)으로 네이버 로그인을 다시 진행해 주세요.
-            </p>
-            {userEmail && (
-              <p className="mt-1 text-xs text-rose-600">
-                현재 로그인 계정: {userEmail}
-              </p>
+
+            {loginError && (
+              <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                {loginError}
+              </div>
             )}
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-              <a
-                href="/api/auth/naver"
-                className="inline-block rounded-xl bg-[#03C75A] px-4 py-2 text-sm font-semibold text-white hover:opacity-95"
+
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  아이디
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={loginId}
+                  onChange={(e) => setLoginId(e.target.value)}
+                  placeholder="관리자 아이디"
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  비밀번호
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={loginPw}
+                  onChange={(e) => setLoginPw(e.target.value)}
+                  placeholder="비밀번호"
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loggingIn}
+                className="w-full rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
               >
-                네이버로 관리자 로그인
-              </a>
-              <Link
-                href="/"
-                className="inline-block rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
-                홈으로 가기
-              </Link>
+                {loggingIn ? "확인 중..." : "로그인"}
+              </button>
             </div>
-          </div>
+          </form>
         ) : errorMsg ? (
           <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center">
             <p className="text-sm font-semibold text-rose-800">{errorMsg}</p>

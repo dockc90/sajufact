@@ -1,19 +1,17 @@
 import crypto from "crypto";
 
-const DEFAULT_ADMIN_EMAILS = ["dockc90@naver.com"];
 export const ADMIN_COOKIE_NAME = "sajufact_admin_token";
 
-export function getAdminEmails(): string[] {
-  const envAdmins = (process.env.ADMIN_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return Array.from(new Set([...DEFAULT_ADMIN_EMAILS, ...envAdmins]));
+export function getAdminCredentials(): { id: string; password: string } {
+  return {
+    id: (process.env.ADMIN_ID || "daltoadmin").trim(),
+    password: (process.env.ADMIN_PASSWORD || "dalto!2026").trim(),
+  };
 }
 
-export function isAdminEmail(email?: string | null): boolean {
-  if (!email) return false;
-  return getAdminEmails().includes(email.trim().toLowerCase());
+export function verifyAdminCredentials(id: string, password: string): boolean {
+  const creds = getAdminCredentials();
+  return id.trim() === creds.id && password === creds.password;
 }
 
 function getSigningSecret(): string {
@@ -24,10 +22,9 @@ function getSigningSecret(): string {
   );
 }
 
-export function createAdminCookieToken(email: string): string {
-  const normalized = email.trim().toLowerCase();
+export function createAdminCookieToken(adminId: string): string {
   const exp = Date.now() + 1000 * 60 * 60 * 24 * 30;
-  const payload = Buffer.from(JSON.stringify({ email: normalized, exp })).toString(
+  const payload = Buffer.from(JSON.stringify({ id: adminId, exp })).toString(
     "base64url"
   );
   const sig = crypto
@@ -37,10 +34,10 @@ export function createAdminCookieToken(email: string): string {
   return `${payload}.${sig}`;
 }
 
-export function verifyAdminCookieToken(token?: string | null): string | null {
-  if (!token || !token.includes(".")) return null;
+export function verifyAdminCookieToken(token?: string | null): boolean {
+  if (!token || !token.includes(".")) return false;
   const [payload, sig] = token.split(".");
-  if (!payload || !sig) return null;
+  if (!payload || !sig) return false;
 
   const expectedSig = crypto
     .createHmac("sha256", getSigningSecret())
@@ -50,13 +47,13 @@ export function verifyAdminCookieToken(token?: string | null): string | null {
   try {
     const a = Buffer.from(sig);
     const b = Buffer.from(expectedSig);
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
     const parsed = JSON.parse(
       Buffer.from(payload, "base64url").toString("utf8")
-    ) as { email?: string; exp?: number };
-    if (!parsed.email || !parsed.exp || Date.now() > parsed.exp) return null;
-    return isAdminEmail(parsed.email) ? parsed.email : null;
+    ) as { id?: string; exp?: number };
+    const { id } = getAdminCredentials();
+    return Boolean(parsed.id === id && parsed.exp && Date.now() <= parsed.exp);
   } catch {
-    return null;
+    return false;
   }
 }

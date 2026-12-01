@@ -1,9 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  ADMIN_COOKIE_NAME,
-  createAdminCookieToken,
-  isAdminEmail,
-} from "@/lib/admin-auth";
 
 export async function GET(req: NextRequest) {
   const origin = req.nextUrl.origin;
@@ -75,25 +70,14 @@ export async function GET(req: NextRequest) {
       profileData.response?.name ||
       profileData.response?.nickname ||
       "네이버 회원";
-    const email = profileData.response?.email?.trim().toLowerCase() || "";
 
     const callbackUrl = new URL("/auth/callback", origin);
     callbackUrl.searchParams.set("provider", "naver");
     callbackUrl.searchParams.set("uid", uid);
     callbackUrl.searchParams.set("name", displayName);
-    if (email) callbackUrl.searchParams.set("email", email);
 
     const res = NextResponse.redirect(callbackUrl.toString());
     res.cookies.delete("naver_oauth_state");
-    if (isAdminEmail(email)) {
-      res.cookies.set(ADMIN_COOKIE_NAME, createAdminCookieToken(email), {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: origin.startsWith("https://"),
-        maxAge: 60 * 60 * 24 * 30,
-        path: "/",
-      });
-    }
     return res;
   } catch {
     const errRes = NextResponse.redirect(

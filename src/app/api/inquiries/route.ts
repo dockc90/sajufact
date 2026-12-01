@@ -1,9 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  ADMIN_COOKIE_NAME,
-  isAdminEmail,
-  verifyAdminCookieToken,
-} from "@/lib/admin-auth";
+import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
 
 function getSupabaseConfig() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -39,16 +35,9 @@ async function getAuthUser(req: NextRequest) {
   }
 }
 
-async function getAdminEmailFromRequest(req: NextRequest): Promise<string | null> {
+function isAdminRequest(req: NextRequest): boolean {
   const cookieToken = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
-  const cookieEmail = verifyAdminCookieToken(cookieToken);
-  if (cookieEmail) return cookieEmail;
-
-  const authUser = await getAuthUser(req);
-  if (authUser?.email && isAdminEmail(authUser.email)) {
-    return authUser.email;
-  }
-  return null;
+  return verifyAdminCookieToken(cookieToken);
 }
 
 export async function GET(req: NextRequest) {
@@ -64,10 +53,9 @@ export async function GET(req: NextRequest) {
   const isAdminQuery = searchParams.get("admin") === "1";
 
   if (isAdminQuery) {
-    const adminEmail = await getAdminEmailFromRequest(req);
-    if (!adminEmail) {
+    if (!isAdminRequest(req)) {
       return NextResponse.json(
-        { ok: false, error: "관리자 권한이 필요합니다." },
+        { ok: false, error: "관리자 로그인이 필요합니다." },
         { status: 403 }
       );
     }
@@ -202,10 +190,9 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  const adminEmail = await getAdminEmailFromRequest(req);
-  if (!adminEmail) {
+  if (!isAdminRequest(req)) {
     return NextResponse.json(
-      { ok: false, error: "관리자 권한이 필요합니다." },
+      { ok: false, error: "관리자 로그인이 필요합니다." },
       { status: 403 }
     );
   }
