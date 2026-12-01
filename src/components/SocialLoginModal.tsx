@@ -209,9 +209,12 @@ export function SocialLoginModal({
               setShowIdLogin((prev) => !prev);
               setErrorMsg(null);
             }}
-            className="w-full py-2 text-xs font-semibold text-slate-500 hover:text-violet-700 transition underline underline-offset-4"
+            className="w-full py-3.5 px-4 rounded-2xl bg-violet-50/80 hover:bg-violet-100/80 border border-violet-200/80 text-violet-900 text-sm font-black flex items-center justify-center gap-2 shadow-2xs transition"
           >
-            {showIdLogin ? "간편 로그인만 보기" : "아이디 / 비밀번호로 로그인"}
+            <span className="text-base leading-none">🔑</span>
+            <span>
+              {showIdLogin ? "간편 로그인만 보기" : "아이디 / 비밀번호로 로그인"}
+            </span>
           </button>
 
           {showIdLogin && (
