@@ -277,7 +277,17 @@ export function SupportCenterModal({
       setInquiries(localList);
       const reports = loadLocalArchive();
       setRecentReports(reports);
-      const charges = loadPaymentHistory().filter((p) => p.kind === "charge");
+      const charges = loadPaymentHistory().filter(
+        (p) =>
+          p.kind === "charge" &&
+          !p.id.startsWith("rev-") &&
+          !p.title.includes("리뷰") &&
+          !p.title.includes("쿠폰") &&
+          !p.detail.includes("리뷰") &&
+          !p.detail.includes("쿠폰") &&
+          !p.detail.includes("무료") &&
+          !p.detail.includes("선물")
+      );
       setChargeHistory(charges);
       setSelectedRefundPaymentId(charges[0]?.id ?? null);
       setSelectedDetail(null);
