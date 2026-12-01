@@ -20,10 +20,13 @@ const siteOrigin =
   process.env.NEXT_PUBLIC_SITE_URL ||
   (process.env.VERCEL_PROJECT_PRODUCTION_URL
     ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : "https://daltosaju.vercel.app");
+    : "https://daltosaju.com");
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin),
+  verification: {
+    google: "Eo4gBPXnfVOkk2Yp5fm3wTxD0JPqHWcnKc2kGqyMTxA",
+  },
   title: "달토사주 | 990원 정밀 사주 · 달토 사주 카드",
   description:
     "오늘 일진 무료, 990원 사주, 2027 정미년 신년운세, 연애·궁합, 시험·합격운, 16종 티어별 달토 사주 카드까지 한 번에 확인하세요.",
@@ -31,21 +34,21 @@ export const metadata: Metadata = {
     type: "website",
     locale: "ko_KR",
     siteName: "달토사주",
-    title: "달토사주 · 990원 사주 & 달토 사주 카드",
-    description: "오늘 일진 무료 · 2027 신년운세 · 16종 달토 사주 카드 소장",
+    title: "990원 신년운세 · 달토사주",
+    description: "오늘 일진 무료로 확인해요",
     images: [
       {
         url: "/og/dalto-og-v2.jpg",
         width: 1200,
         height: 630,
-        alt: "달토사주 — 990원 사주 & 달토 사주 카드",
+        alt: "달토사주 — 990원 신년운세",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "달토사주 · 990원 사주 & 달토 사주 카드",
-    description: "오늘 일진 무료 · 2027 신년운세 · 16종 달토 사주 카드 소장",
+    title: "990원 신년운세 · 달토사주",
+    description: "오늘 일진 무료로 확인해요",
     images: ["/og/dalto-og-v2.jpg"],
   },
 };
