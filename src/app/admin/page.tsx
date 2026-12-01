@@ -235,6 +235,7 @@ export default function AdminPage() {
   >("all");
   const [worryQuery, setWorryQuery] = useState("");
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [copiedReviewId, setCopiedReviewId] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [statusDrafts, setStatusDrafts] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<string | null>(null);
@@ -1222,6 +1223,42 @@ export default function AdminPage() {
               </div>
             )}
 
+            {filterType === "review" && (() => {
+              const reviewItems = inquiries.filter((i) => i.type === "review");
+              const rated = reviewItems.filter((i) => typeof i.rating === "number");
+              const avgRating =
+                rated.length > 0
+                  ? (
+                      rated.reduce((sum, i) => sum + (i.rating ?? 0), 0) /
+                      rated.length
+                    ).toFixed(1)
+                  : "0.0";
+              const marketingCount = reviewItems.filter(
+                (i) => i.marketing_agreed
+              ).length;
+
+              return (
+                <div className="mb-4 rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50/90 via-orange-50/70 to-rose-50/70 p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-black text-slate-900">
+                      💬 달토사주 이용자 후기 구성용 요약
+                    </p>
+                    <p className="text-[11px] text-slate-600">
+                      마케팅 활용 동의된 후기를 복사해 메인 후기 카드에 바로 반영할 수 있어요.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs font-bold">
+                    <span className="rounded-full bg-amber-100 border border-amber-300 px-3 py-1 text-amber-900">
+                      ★ 만족도 {avgRating}/5.0
+                    </span>
+                    <span className="rounded-full bg-white border border-slate-200 px-3 py-1 text-slate-700">
+                      총 {reviewItems.length}건 · 동의 {marketingCount}건
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+
             {filteredInquiries.length === 0 ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
                 접수된 내역이 없습니다.
@@ -1282,21 +1319,79 @@ export default function AdminPage() {
                       )}
 
                       {(item.type === "feedback" || item.type === "review") ? (
-                        <div className="mt-4 flex items-center justify-end border-t border-slate-100 pt-3">
-                          {item.status === "확인 완료" ? (
-                            <span className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-                              ✓ 확인 완료
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={savingId === item.id}
-                              onClick={() => void handleConfirmInquiry(item.id)}
-                              className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                            >
-                              {savingId === item.id ? "처리 중..." : "확인"}
-                            </button>
+                        <div className="mt-4 space-y-3 border-t border-slate-100 pt-3">
+                          {item.type === "review" && (
+                            <div className="rounded-xl border border-violet-100 bg-gradient-to-b from-[#fdf6f0] to-[#fff9f3] p-3 space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs text-amber-500 font-bold">
+                                  {"★".repeat(item.rating ?? 5)}
+                                  {"☆".repeat(Math.max(0, 5 - (item.rating ?? 5)))}
+                                </span>
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${
+                                    item.marketing_agreed
+                                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                      : "bg-slate-100 text-slate-500 border-slate-200"
+                                  }`}
+                                >
+                                  {item.marketing_agreed
+                                    ? "마케팅 활용 동의"
+                                    : "마케팅 미동의"}
+                                </span>
+                              </div>
+                              <p className="text-xs font-bold text-slate-900">
+                                {item.user_email
+                                  ? `${item.user_email.split("@")[0].slice(0, 1)}** · 이용자`
+                                  : "달토사주 이용자"}
+                              </p>
+                              <p className="text-xs text-slate-700 leading-relaxed">
+                                “{item.content}”
+                              </p>
+                            </div>
                           )}
+                          <div className="flex items-center justify-end gap-2">
+                            {item.type === "review" && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const maskedAuthor = item.user_email
+                                    ? `${item.user_email.split("@")[0].slice(0, 1)}** · 이용자`
+                                    : "달토사주 이용자";
+                                  const snippet = JSON.stringify(
+                                    {
+                                      rating: item.rating ?? 5,
+                                      author: maskedAuthor,
+                                      text: item.content,
+                                    },
+                                    null,
+                                    2
+                                  );
+                                  void navigator.clipboard.writeText(snippet);
+                                  setCopiedReviewId(item.id);
+                                  setTimeout(() => setCopiedReviewId(null), 1800);
+                                }}
+                                className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-100"
+                              >
+                                {copiedReviewId === item.id
+                                  ? "✓ 복사됨"
+                                  : "후기 카드 복사"}
+                              </button>
+                            )}
+                            {item.status === "확인 완료" ? (
+                              <span className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+                                ✓ 확인 완료
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={savingId === item.id}
+                                onClick={() => void handleConfirmInquiry(item.id)}
+                                className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                              >
+                                {savingId === item.id ? "처리 중..." : "확인"}
+                              </button>
+                            )}
+                          </div>
                         </div>
                       ) : (
                         <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
