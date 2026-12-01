@@ -1105,8 +1105,27 @@ export default function HomePage() {
     setSavedProfiles([]);
     setProfileModalOpen(false);
     setProfileInitialForm(false);
+    const cycleKey = getKst23ResetCycleKey();
+    const freshGuestWallet: WalletState = {
+      walletId: "w_guest_1996-05-14_unknown",
+      profile: {
+        name: "",
+        gender: "female",
+        birthDate: "1996-05-14",
+        calendarType: "solar",
+        birthHour: "unknown",
+      },
+      coins: 0,
+      freeChatTickets: 1,
+      chatFollowUpCredits: 0,
+      lastFreeResetKey: cycleKey,
+      unlockedReportIds: [],
+      paywallVersion: PAYWALL_SCHEMA_VERSION,
+    };
+    setWallet(freshGuestWallet);
     void signOutSupabase();
     try {
+      localStorage.removeItem(WALLET_STORAGE_KEY);
       localStorage.removeItem(SESSION_STORAGE_KEY);
     } catch {}
     setMenuOpen(false);
