@@ -8,12 +8,13 @@ import { signInWithSupabaseOAuth } from "@/lib/supabase-browser";
 interface SocialLoginModalProps {
   open: boolean;
   onClose: () => void;
-  onSelectProvider?: (provider: "naver" | "kakao" | "google", label: string) => void;
+  onSelectProvider?: (provider: "naver" | "kakao" | "google" | "quick", label: string) => void;
 }
 
 export function SocialLoginModal({
   open,
   onClose,
+  onSelectProvider,
 }: SocialLoginModalProps) {
   const [loadingProvider, setLoadingProvider] = useState<
     "naver" | "kakao" | "google" | null
@@ -22,6 +23,10 @@ export function SocialLoginModal({
     "naver" | "kakao" | "google" | null
   >(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showIdLogin, setShowIdLogin] = useState(false);
+  const [loginId, setLoginId] = useState("");
+  const [loginPw, setLoginPw] = useState("");
+  const [idLoginLoading, setIdLoginLoading] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -57,6 +62,37 @@ export function SocialLoginModal({
       setErrorMsg(
         res.error || "소셜 로그인 연결에 실패했습니다. 잠시 후 다시 시도해 주세요."
       );
+    }
+  };
+
+  const handleIdLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!loginId.trim() || !loginPw) {
+      setErrorMsg("아이디와 비밀번호를 모두 입력해 주세요.");
+      return;
+    }
+    setErrorMsg(null);
+    setIdLoginLoading(true);
+    try {
+      const res = await fetch("/api/auth/test-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: loginId.trim(), password: loginPw }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        label?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setErrorMsg(data.error || "아이디 또는 비밀번호가 올바르지 않습니다.");
+        return;
+      }
+      onSelectProvider?.("quick", data.label || `테스트 계정 (${loginId.trim()})`);
+    } catch {
+      setErrorMsg("로그인 요청 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setIdLoginLoading(false);
     }
   };
 
@@ -164,6 +200,50 @@ export function SocialLoginModal({
               </span>
             )}
           </button>
+        </div>
+
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              setShowIdLogin((prev) => !prev);
+              setErrorMsg(null);
+            }}
+            className="w-full py-2 text-xs font-semibold text-slate-500 hover:text-violet-700 transition underline underline-offset-4"
+          >
+            {showIdLogin ? "간편 로그인만 보기" : "아이디 / 비밀번호로 로그인"}
+          </button>
+
+          {showIdLogin && (
+            <form
+              onSubmit={(e) => void handleIdLogin(e)}
+              className="mt-3 space-y-2.5 rounded-2xl bg-white/90 p-3.5 border border-violet-100 shadow-2xs"
+            >
+              <input
+                type="text"
+                value={loginId}
+                onChange={(e) => setLoginId(e.target.value)}
+                placeholder="아이디"
+                autoComplete="username"
+                className="w-full rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-violet-400 focus:outline-none"
+              />
+              <input
+                type="password"
+                value={loginPw}
+                onChange={(e) => setLoginPw(e.target.value)}
+                placeholder="비밀번호"
+                autoComplete="current-password"
+                className="w-full rounded-xl border border-violet-100 bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-violet-400 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={idLoginLoading}
+                className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 disabled:opacity-60 text-white text-sm font-black shadow-sm transition"
+              >
+                {idLoginLoading ? "로그인 중..." : "로그인"}
+              </button>
+            </form>
+          )}
         </div>
 
         <p className="text-[10.5px] text-slate-400 text-center">
