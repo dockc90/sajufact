@@ -41,7 +41,7 @@ export const metadata: Metadata = {
     description: "오늘 일진 무료로 확인해요",
     images: [
       {
-        url: "/og/dalto-og-v2.jpg",
+        url: "/og/dalto-og-v3.webp",
         width: 1200,
         height: 630,
         alt: "달토사주 — 990원 신년운세",
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "990원 신년운세 · 달토사주",
     description: "오늘 일진 무료로 확인해요",
-    images: ["/og/dalto-og-v2.jpg"],
+    images: ["/og/dalto-og-v3.webp"],
   },
 };
 
