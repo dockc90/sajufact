@@ -800,7 +800,9 @@ export function SupportCenterModal({
                           className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold ${
                             inq.status === "답변 완료"
                               ? "bg-slate-100 border-slate-300 text-slate-500"
-                              : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                              : inq.status === "접수 완료"
+                                ? "bg-rose-50 border-rose-200 text-rose-600"
+                                : "bg-emerald-50 border-emerald-200 text-emerald-700"
                           }`}
                         >
                           {inq.status}
@@ -1292,7 +1294,9 @@ export function SupportCenterModal({
                     className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold ${
                       selectedDetail.status === "답변 완료"
                         ? "bg-slate-100 border-slate-300 text-slate-500"
-                        : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                        : selectedDetail.status === "접수 완료"
+                          ? "bg-rose-50 border-rose-200 text-rose-600"
+                          : "bg-emerald-50 border-emerald-200 text-emerald-700"
                     }`}
                   >
                     {selectedDetail.status}
