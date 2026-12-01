@@ -1591,13 +1591,13 @@ export default function HomePage() {
                     void runAnalysis("today", activeProfile ?? undefined);
                   }
                 }}
-                className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#faf5ff] text-[#2b2242] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:scale-[1.01] transition"
+                className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#faf5ff] text-[#2b2242] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:-translate-y-0.5 hover:shadow-[0_18px_38px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition"
               >
-                <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden">
+                <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0]">
                   <img
                     src="/images/ranks/rank-01-king.webp"
                     alt="오늘의 행운카드 임금 등급 예시"
-                    className="w-full h-full object-cover object-[50%_42%] group-hover:scale-105 transition duration-300"
+                    className="w-full h-full object-cover object-[50%_42%]"
                   />
                   <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#fffaf0] to-transparent pointer-events-none" />
                 </div>
@@ -1625,13 +1625,13 @@ export default function HomePage() {
                     void runAnalysis("lifetime", activeProfile ?? undefined);
                   }
                 }}
-                className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#f5f3ff] text-[#2b2242] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:scale-[1.01] transition"
+                className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#f5f3ff] text-[#2b2242] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:-translate-y-0.5 hover:shadow-[0_18px_38px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition"
               >
-                <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden">
+                <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0]">
                   <img
                     src="/images/bg/wood-flower.webp"
                     alt="내 사주 카드 화초 정원 예시"
-                    className="w-full h-full object-cover object-[50%_58%] group-hover:scale-105 transition duration-300"
+                    className="w-full h-full object-cover object-[50%_58%]"
                   />
                   <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#fffaf0] to-transparent pointer-events-none" />
                 </div>
