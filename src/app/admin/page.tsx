@@ -120,6 +120,21 @@ const MENU_KR: Record<string, string> = {
   tarot: "타로",
 };
 
+const ELEMENT_KR: Record<string, string> = {
+  metal: "금(金)",
+  water: "수(水)",
+  wood: "목(木)",
+  fire: "화(火)",
+  earth: "토(土)",
+};
+
+const PLAN_KR: Record<string, string> = {
+  allinone: "올인원 패키지",
+  basic: "기본 플랜",
+  single: "단건 결제",
+  premium: "프리미엄 플랜",
+};
+
 const STATUS_OPTIONS = ["접수 완료", "확인 중", "답변 완료"] as const;
 
 function downloadCsv(filename: string, headers: string[], rows: string[][]) {
@@ -701,31 +716,26 @@ export default function AdminPage() {
 
             {/* Horizontally Scrollable Daily Trend + Hourly Distribution */}
             <div className="grid gap-4 lg:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">
                       일별 사주 리포트 & 신규 유저 추이
                     </h3>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      좌우로 스크롤해 전체 날짜를 확인하세요 (검정: 리포트 / 노랑: 신규 유저)
+                      좌우로 넘겨 확인하세요 (검정: 리포트 / 노랑: 신규 유저)
                     </p>
                   </div>
                 </div>
                 <div className="mt-4 overflow-x-auto pb-2">
-                  <div
-                    className="flex h-48 items-end gap-2"
-                    style={{
-                      minWidth: `${Math.max(360, analytics.charts.dailyTrend.length * 40)}px`,
-                    }}
-                  >
+                  <div className="flex h-48 w-max items-end gap-2">
                     {analytics.charts.dailyTrend.map((d) => {
                       const rH = d.reports > 0 ? Math.max(8, Math.round((d.reports / maxDaily) * 100)) : 2;
                       const uH = d.users > 0 ? Math.max(8, Math.round((d.users / maxDaily) * 100)) : 2;
                       return (
                         <div
                           key={d.date}
-                          className="flex flex-1 flex-col items-center gap-1"
+                          className="flex w-9 shrink-0 flex-col items-center gap-1"
                         >
                           <div className="flex h-36 w-full items-end justify-center gap-1">
                             <div className="flex h-full flex-col items-center justify-end">
@@ -761,14 +771,14 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">
                       시간대별 이용 집중도 (KST 00~23시)
                     </h3>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      좌우로 스크롤해 시간대별 건수를 확인하세요
+                      좌우로 넘겨 시간대별 건수를 확인하세요
                     </p>
                   </div>
                   {analytics.charts.peakHour && (
@@ -778,14 +788,14 @@ export default function AdminPage() {
                   )}
                 </div>
                 <div className="mt-4 overflow-x-auto pb-2">
-                  <div className="flex h-48 min-w-[660px] items-end gap-1.5">
+                  <div className="flex h-48 w-max items-end gap-1.5">
                     {analytics.charts.hourlyDistribution.map((h) => {
                       const pct = h.count > 0 ? Math.max(8, Math.round((h.count / maxHourly) * 100)) : 2;
                       const isPeak = h.hour === analytics.charts.peakHour;
                       return (
                         <div
                           key={h.hour}
-                          className="flex flex-1 flex-col items-center gap-1"
+                          className="flex w-7 shrink-0 flex-col items-center gap-1"
                         >
                           <div className="flex h-36 w-full flex-col items-center justify-end">
                             {h.count > 0 && (
@@ -847,12 +857,14 @@ export default function AdminPage() {
                 title="오행 분포 (콘텐츠 기획)"
                 subtitle="유저 사주 내 주요 오행 비중"
                 items={analytics.charts.elementBreakdown}
+                labelMap={ELEMENT_KR}
                 barColor="bg-emerald-600"
               />
               <BreakdownCard
                 title="유료 플랜 분포"
                 subtitle="결제 완료된 플랜별 비중"
                 items={analytics.charts.paidPlans}
+                labelMap={PLAN_KR}
                 barColor="bg-violet-600"
               />
             </div>
