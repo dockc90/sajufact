@@ -277,10 +277,10 @@ export function ProfileManagerModal({
       <motion.div
         initial={{ opacity: 0, y: 28, scale: 0.99 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="w-full max-w-[460px] rounded-t-[30px] sm:rounded-[30px] bg-[#fcfcfc] shadow-2xl border border-white max-h-[92vh] overflow-y-auto relative"
+        className="w-full max-w-[460px] rounded-t-[30px] sm:rounded-[30px] bg-[#fcfcfc] shadow-2xl border border-white max-h-[92dvh] flex flex-col overflow-hidden relative"
       >
         {/* 상단 바 */}
-        <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-md border-b border-slate-100 px-5 py-3.5 flex items-center justify-between gap-2">
+        <div className="shrink-0 z-10 bg-white/95 backdrop-blur-md border-b border-slate-100 px-5 py-3.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             {formOpen && profiles.length > 0 && (
               <button
@@ -320,7 +320,19 @@ export function ProfileManagerModal({
           </div>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div
+          className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-4"
+          onTouchMove={() => {
+            const active = document.activeElement;
+            if (
+              active instanceof HTMLInputElement ||
+              active instanceof HTMLTextAreaElement ||
+              active instanceof HTMLSelectElement
+            ) {
+              active.blur();
+            }
+          }}
+        >
           {pendingActionLabel && (
             <div className="rounded-2xl bg-gradient-to-r from-[#fff3e8] to-[#fdf0f6] border border-orange-200 px-3.5 py-2.5 text-xs font-extrabold text-[#5b3578] flex items-center gap-2 text-left">
               <Sparkles className="w-4 h-4 text-orange-500 shrink-0" />
