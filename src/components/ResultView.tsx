@@ -329,18 +329,6 @@ export function ResultView({
           <ArrowLeft className="w-3.5 h-3.5" />
           홈으로
         </button>
-        <div className="flex items-center gap-2">
-          {onOpenArchive && (
-            <button
-              type="button"
-              onClick={onOpenArchive}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/85 border border-slate-200 text-xs font-bold text-slate-700 hover:bg-white transition whitespace-nowrap"
-            >
-              <FolderOpen className="w-3.5 h-3.5 text-amber-600" />
-              내 보관함
-            </button>
-          )}
-        </div>
       </div>
 
       {/* 토스트 알림 */}
