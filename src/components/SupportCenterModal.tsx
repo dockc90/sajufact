@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { MENU_ITEMS } from "@/lib/saju-engine";
+import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 import { loadLocalArchive, type SavedReportRecord } from "./ArchiveModal";
 
 export type SupportInquiryType = "error" | "feedback" | "review" | "refund";
@@ -322,6 +323,33 @@ export function SupportCenterModal({
     saveInquiries(next);
     setView("hub");
     showToast(successNotice);
+
+    void (async () => {
+      try {
+        const supabase = getSupabaseBrowserClient();
+        const sessionRes = supabase ? await supabase.auth.getSession() : null;
+        const accessToken = sessionRes?.data?.session?.access_token;
+        await fetch("/api/inquiries", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
+          body: JSON.stringify({
+            type: rec.type,
+            title: rec.title,
+            content: rec.content,
+            rating: rec.rating,
+            marketingAgreed: rec.marketingAgreed,
+            contact: rec.contact,
+            selectedReportLabels: rec.selectedReportLabels,
+            images: rec.images,
+          }),
+        });
+      } catch {
+        // ignore network errors; localStorage already saved
+      }
+    })();
   };
 
   const handleSubmitError = () => {
