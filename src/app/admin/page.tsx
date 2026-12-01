@@ -35,6 +35,7 @@ const STATUS_OPTIONS = ["접수 완료", "확인 중", "답변 완료"] as const
 export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [isAuthorized, setIsAuthorized] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [inquiries, setInquiries] = useState<AdminInquiry[]>([]);
@@ -44,12 +45,12 @@ export default function AdminPage() {
   const [statusDrafts, setStatusDrafts] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<string | null>(null);
 
-  const loadAdminInquiries = useCallback(async (token: string) => {
+  const loadAdminInquiries = useCallback(async (token: string | null) => {
     setLoading(true);
     setErrorMsg(null);
     try {
       const res = await fetch("/api/inquiries?admin=1", {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
         cache: "no-store",
       });
       const data = (await res.json()) as {
@@ -58,9 +59,11 @@ export default function AdminPage() {
         inquiries?: AdminInquiry[];
       };
       if (!res.ok || !data.ok) {
-        setErrorMsg(data.error || "문의 내역을 불러오지 못했습니다.");
+        setIsAuthorized(false);
+        setErrorMsg(data.error || "관리자 권한이 필요합니다.");
         setInquiries([]);
       } else {
+        setIsAuthorized(true);
         const list = data.inquiries || [];
         setInquiries(list);
         const replies: Record<string, string> = {};
@@ -73,6 +76,7 @@ export default function AdminPage() {
         setStatusDrafts(statuses);
       }
     } catch {
+      setIsAuthorized(false);
       setErrorMsg("네트워크 오류가 발생했습니다.");
     } finally {
       setLoading(false);
@@ -82,20 +86,16 @@ export default function AdminPage() {
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
-      setErrorMsg("Supabase 설정을 확인할 수 없습니다.");
-      setLoading(false);
+      void loadAdminInquiries(null);
       return;
     }
 
     void supabase.auth.getSession().then(({ data }) => {
       const session = data.session;
-      if (!session) {
-        setLoading(false);
-        return;
-      }
-      setAccessToken(session.access_token);
-      setUserEmail(session.user.email ?? null);
-      void loadAdminInquiries(session.access_token);
+      const token = session?.access_token ?? null;
+      setAccessToken(token);
+      setUserEmail(session?.user?.email ?? null);
+      void loadAdminInquiries(token);
     });
   }, [loadAdminInquiries]);
 
@@ -115,14 +115,13 @@ export default function AdminPage() {
   }, [inquiries]);
 
   const handleSave = async (id: string) => {
-    if (!accessToken) return;
     setSavingId(id);
     try {
       const res = await fetch("/api/inquiries", {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
         body: JSON.stringify({
           id,
@@ -167,7 +166,7 @@ export default function AdminPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {accessToken && (
+            {isAuthorized && (
               <button
                 type="button"
                 onClick={() => void loadAdminInquiries(accessToken)}
@@ -197,29 +196,37 @@ export default function AdminPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
             불러오는 중입니다...
           </div>
-        ) : !accessToken ? (
+        ) : !isAuthorized ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
             <p className="text-base font-semibold text-slate-800">
               관리자 로그인이 필요합니다
             </p>
-            <p className="mt-1 text-sm text-slate-500">
-              홈 화면에서 관리자 계정(dockc90@naver.com)으로 로그인한 뒤 다시 접속해 주세요.
+            <p className="mt-1.5 text-sm text-slate-500">
+              관리자 계정(dockc90@naver.com)으로 네이버 로그인을 다시 진행해 주세요.
             </p>
-            <Link
-              href="/"
-              className="mt-4 inline-block rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white"
-            >
-              로그인하러 가기
-            </Link>
-          </div>
-        ) : errorMsg ? (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center">
-            <p className="text-sm font-semibold text-rose-800">{errorMsg}</p>
             {userEmail && (
               <p className="mt-1 text-xs text-rose-600">
                 현재 로그인 계정: {userEmail}
               </p>
             )}
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              <a
+                href="/api/auth/naver"
+                className="inline-block rounded-xl bg-[#03C75A] px-4 py-2 text-sm font-semibold text-white hover:opacity-95"
+              >
+                네이버로 관리자 로그인
+              </a>
+              <Link
+                href="/"
+                className="inline-block rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                홈으로 가기
+              </Link>
+            </div>
+          </div>
+        ) : errorMsg ? (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center">
+            <p className="text-sm font-semibold text-rose-800">{errorMsg}</p>
           </div>
         ) : (
           <>

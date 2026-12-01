@@ -1,14 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-
-const DEFAULT_ADMIN_EMAILS = ["dockc90@naver.com"];
-
-function getAdminEmails(): string[] {
-  const envAdmins = (process.env.ADMIN_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return Array.from(new Set([...DEFAULT_ADMIN_EMAILS, ...envAdmins]));
-}
+import {
+  ADMIN_COOKIE_NAME,
+  isAdminEmail,
+  verifyAdminCookieToken,
+} from "@/lib/admin-auth";
 
 function getSupabaseConfig() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -44,6 +39,18 @@ async function getAuthUser(req: NextRequest) {
   }
 }
 
+async function getAdminEmailFromRequest(req: NextRequest): Promise<string | null> {
+  const cookieToken = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
+  const cookieEmail = verifyAdminCookieToken(cookieToken);
+  if (cookieEmail) return cookieEmail;
+
+  const authUser = await getAuthUser(req);
+  if (authUser?.email && isAdminEmail(authUser.email)) {
+    return authUser.email;
+  }
+  return null;
+}
+
 export async function GET(req: NextRequest) {
   const { supabaseUrl, serviceKey } = getSupabaseConfig();
   if (!supabaseUrl || !serviceKey) {
@@ -55,11 +62,10 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const isAdminQuery = searchParams.get("admin") === "1";
-  const authUser = await getAuthUser(req);
 
   if (isAdminQuery) {
-    const email = authUser?.email?.toLowerCase() || "";
-    if (!authUser || !getAdminEmails().includes(email)) {
+    const adminEmail = await getAdminEmailFromRequest(req);
+    if (!adminEmail) {
       return NextResponse.json(
         { ok: false, error: "관리자 권한이 필요합니다." },
         { status: 403 }
@@ -88,6 +94,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: true, inquiries: rows });
   }
 
+  const authUser = await getAuthUser(req);
   if (!authUser?.id) {
     return NextResponse.json({ ok: true, inquiries: [] });
   }
@@ -195,9 +202,8 @@ export async function PATCH(req: NextRequest) {
     );
   }
 
-  const authUser = await getAuthUser(req);
-  const email = authUser?.email?.toLowerCase() || "";
-  if (!authUser || !getAdminEmails().includes(email)) {
+  const adminEmail = await getAdminEmailFromRequest(req);
+  if (!adminEmail) {
     return NextResponse.json(
       { ok: false, error: "관리자 권한이 필요합니다." },
       { status: 403 }
