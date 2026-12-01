@@ -215,28 +215,9 @@ export function ShareCardStudio({
         isStemScene: true,
       });
 
-      const title =
-        effectiveKind === "today"
-          ? `오늘의 행운카드 · ${todayRank.titleKo} (${todayStory.score}점)`
-          : `나의 사주 카드 · ${stemVisual.themeLabel}(${stemVisual.stemLabelKo})`;
-
-      if (isMobileOrSafari()) {
-        setSavePreview({
-          dataUrl: rendered.dataUrl,
-          file: rendered.file,
-          fileName: rendered.fileName,
-          ratio: targetRatio,
-          title,
-        });
-      } else {
-        triggerFileDownload(rendered.dataUrl, rendered.fileName);
-        setSavedToast(
-          effectiveKind === "today"
-            ? `${targetRatio} 오늘의 행운카드가 고화질 사진(1080px)으로 저장되었습니다!`
-            : `${targetRatio} 나의 사주 카드가 고화질 사진(1080px)으로 저장되었습니다!`
-        );
-        setTimeout(() => setSavedToast(null), 3200);
-      }
+      triggerFileDownload(rendered.dataUrl, rendered.fileName);
+      setSavedToast("갤러리에 저장했습니다.");
+      setTimeout(() => setSavedToast(null), 3200);
     } catch {
       setSavedToast("이미지 생성 중 잠시 오류가 발생했습니다. 다시 시도해 주세요.");
       setTimeout(() => setSavedToast(null), 3200);
