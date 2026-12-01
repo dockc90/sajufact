@@ -129,6 +129,12 @@ const ELEMENT_KR: Record<string, string> = {
 };
 
 const PLAN_KR: Record<string, string> = {
+  carrot_1: "당근 1개",
+  carrot_3: "당근 3개",
+  carrot_5: "당근 5개",
+  carrot_10: "당근 10개",
+  carrot_20: "당근 20개",
+  carrot_30: "당근 30개",
   allinone: "올인원 패키지",
   basic: "기본 플랜",
   single: "단건 결제",
@@ -861,8 +867,8 @@ export default function AdminPage() {
                 barColor="bg-emerald-600"
               />
               <BreakdownCard
-                title="유료 플랜 분포"
-                subtitle="결제 완료된 플랜별 비중"
+                title="결제 상품별 결제 건수"
+                subtitle="당근 1개 · 당근 3개 · 당근 10개 등 상품별 결제"
                 items={analytics.charts.paidPlans}
                 labelMap={PLAN_KR}
                 barColor="bg-violet-600"

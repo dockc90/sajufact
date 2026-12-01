@@ -455,6 +455,7 @@ export async function GET(req: NextRequest) {
   let totalRevenue = 0;
   let paidPaymentCount = 0;
   const payMethodCounts: Record<string, { count: number; amount: number }> = {};
+  const paymentProductCounts: Record<string, number> = {};
   for (const p of payments) {
     const amt = p.amount ?? 0;
     const isSuccess =
@@ -462,6 +463,8 @@ export async function GET(req: NextRequest) {
     if (isSuccess) {
       totalRevenue += amt;
       paidPaymentCount++;
+      const product = (p.plan || "기타 상품").trim();
+      paymentProductCounts[product] = (paymentProductCounts[product] || 0) + 1;
     }
     const method = p.pay_method || "기타";
     if (!payMethodCounts[method]) {
@@ -569,7 +572,7 @@ export async function GET(req: NextRequest) {
       ageBreakdown,
       elementBreakdown: sortRecord(elementCounts),
       carrotUsageByFeature,
-      paidPlans: sortRecord(paidPlanCounts),
+      paidPlans: sortRecord(paymentProductCounts),
       payMethods: Object.entries(payMethodCounts).map(([name, v]) => ({
         name,
         count: v.count,
