@@ -214,6 +214,7 @@ interface SupportCenterModalProps {
   walletCoins: number;
   unlockedReportIds: string[];
   onClose: () => void;
+  onReviewReward?: () => void;
 }
 
 export function SupportCenterModal({
@@ -221,8 +222,11 @@ export function SupportCenterModal({
   walletCoins,
   unlockedReportIds,
   onClose,
+  onReviewReward,
 }: SupportCenterModalProps) {
   const [view, setView] = useState<SupportView>("hub");
+  const [inquiryTab, setInquiryTab] = useState<SupportInquiryType>("error");
+  const [reviewRewardPopupOpen, setReviewRewardPopupOpen] = useState(false);
   const [inquiries, setInquiries] = useState<SupportInquiryRecord[]>([]);
   const [recentReports, setRecentReports] = useState<SavedReportRecord[]>([]);
   const [selectedDetail, setSelectedDetail] =
@@ -261,6 +265,8 @@ export function SupportCenterModal({
         )}-${String(kst.getUTCDate()).padStart(2, "0")}`
       );
       setView("hub");
+      setInquiryTab("error");
+      setReviewRewardPopupOpen(false);
       const localList = loadInquiries();
       setInquiries(localList);
       const reports = loadLocalArchive();
@@ -383,6 +389,14 @@ export function SupportCenterModal({
 
   if (!open) return null;
 
+  const unresolvedInquiryCount = inquiries.filter(
+    (i) =>
+      i.status !== "답변 완료" &&
+      i.status !== "해결 완료" &&
+      i.status !== "등록완료" &&
+      i.status !== "환불 완료" &&
+      i.status !== "처리 완료"
+  ).length;
   const errorInquiryCount = inquiries.filter((i) => i.type === "error").length;
 
   const appendInquiry = (rec: SupportInquiryRecord, successNotice: string) => {
@@ -486,7 +500,7 @@ export function SupportCenterModal({
         title: clean.length > 26 ? `${clean.slice(0, 26)}…` : clean,
         content: clean,
         createdAt: new Date().toISOString(),
-        status: "접수 완료",
+        status: "등록완료",
         images: feedbackImages,
       },
       "소중한 피드백이 달토 팀에 전달되었어요!"
@@ -505,7 +519,7 @@ export function SupportCenterModal({
         title: `별점 ${rating}점 리뷰`,
         content: clean || `별점 ${rating}점 / 5점으로 평가해 주셨습니다.`,
         createdAt: new Date().toISOString(),
-        status: "접수 완료",
+        status: "등록완료",
         rating,
         marketingAgreed,
       },
@@ -514,6 +528,18 @@ export function SupportCenterModal({
     setRating(5);
     setReviewText("");
     setMarketingAgreed(false);
+
+    try {
+      const rewardKey = "sajufact_review_reward_last_v1";
+      const lastRaw = window.localStorage.getItem(rewardKey);
+      const lastAt = lastRaw ? Number(lastRaw) : 0;
+      const oneWeekMs = 7 * 24 * 60 * 60 * 1000;
+      if (!lastAt || Number.isNaN(lastAt) || Date.now() - lastAt >= oneWeekMs) {
+        window.localStorage.setItem(rewardKey, String(Date.now()));
+        onReviewReward?.();
+        setReviewRewardPopupOpen(true);
+      }
+    } catch {}
   };
 
   const handleSubmitRefund = () => {
@@ -657,8 +683,36 @@ export function SupportCenterModal({
                 );
               })}
 
-              <div className="bg-gradient-to-r from-[#6c52a8] via-[#9857a8] to-[#df6c94] px-4 py-3 text-center text-white">
+              <div className="bg-gradient-to-r from-[#6c52a8] via-[#9857a8] to-[#df6c94] px-4 py-3 text-center text-white flex items-center justify-center gap-1.5">
                 <p className="text-sm font-black">내 문의 내역</p>
+                {unresolvedInquiryCount > 0 && (
+                  <span className="rounded-full bg-white/25 px-2 py-0.5 text-[11px] font-black text-white">
+                    {unresolvedInquiryCount}
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-4 gap-1 bg-violet-50/90 p-1.5 border-b border-violet-100/70">
+                {(
+                  [
+                    { id: "error", label: "오류문의" },
+                    { id: "feedback", label: "피드백" },
+                    { id: "review", label: "리뷰" },
+                    { id: "refund", label: "환불" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setInquiryTab(tab.id)}
+                    className={`py-1.5 rounded-xl text-[11px] font-black transition ${
+                      inquiryTab === tab.id
+                        ? "bg-white text-violet-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
               <div className="bg-white/90 px-4 py-2 text-center border-b border-violet-100/70">
                 <p className="text-[11px] text-slate-500">
@@ -666,15 +720,22 @@ export function SupportCenterModal({
                 </p>
               </div>
 
-              {inquiries.length === 0 ? (
-                <div className="py-14 px-4 text-center bg-white/60">
-                  <p className="text-xs font-semibold text-slate-400">
-                    아직 문의하신 내용이 없습니다.
-                  </p>
-                </div>
-              ) : (
+              {(() => {
+                const filteredInquiries = inquiries.filter(
+                  (inq) => inq.type === inquiryTab
+                );
+                if (filteredInquiries.length === 0) {
+                  return (
+                    <div className="py-14 px-4 text-center bg-white/60">
+                      <p className="text-xs font-semibold text-slate-400">
+                        아직 해당 내역이 없습니다.
+                      </p>
+                    </div>
+                  );
+                }
+                return (
                 <div className="divide-y divide-violet-100/70 bg-white">
-                  {inquiries.map((inq) => {
+                  {filteredInquiries.map((inq) => {
                     const meta = TYPE_META[inq.type];
                     return (
                       <button
@@ -708,7 +769,8 @@ export function SupportCenterModal({
                     );
                   })}
                 </div>
-              )}
+                );
+              })()}
             </div>
           )}
 
@@ -919,6 +981,9 @@ export function SupportCenterModal({
                 <p className="text-xs font-semibold text-slate-600">
                   여러분의 리뷰는 서비스 성장에 큰 힘이 됩니다.
                 </p>
+                <p className="text-[11.5px] font-black text-orange-600 pt-1">
+                  🥕 리뷰 작성 시 1주일마다 1회 당근 1개를 지급해 드려요!
+                </p>
               </div>
 
               <div className="px-4 pb-5 space-y-4 text-left">
@@ -1013,8 +1078,8 @@ export function SupportCenterModal({
                 <p className="text-xs sm:text-[13px] font-black text-slate-800">
                   당근 환불을 원하시나요?
                 </p>
-                <p className="text-xs font-semibold text-slate-600">
-                  미사용 잔여 당근은 결제일로부터 7일 이내 전액 환불 가능해요.
+                <p className="text-xs font-semibold text-slate-600 leading-relaxed break-keep">
+                  유료 재화(당근)는 구매일로부터 7일 이내 미사용 잔여 수량에 한해 전액 환불 가능하며, 이미 당근을 사용하여 열람한 디지털 콘텐츠는 청약철회가 제한됩니다.
                 </p>
               </div>
 
@@ -1192,6 +1257,35 @@ export function SupportCenterModal({
           )}
         </div>
       </motion.div>
+
+      {reviewRewardPopupOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+          onClick={() => setReviewRewardPopupOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[320px] rounded-3xl bg-white p-6 text-center shadow-2xl border border-amber-200 space-y-3"
+          >
+            <div className="text-3xl">🥕</div>
+            <h4 className="text-base font-black text-slate-900">
+              당근 1개가 지급되었어요!
+            </h4>
+            <p className="text-xs text-slate-600 leading-relaxed break-keep">
+              소중한 리뷰를 작성해 주셔서 감사해요.
+              <br />
+              결제내역 &gt; 충전 탭에서 확인하실 수 있어요.
+            </p>
+            <button
+              type="button"
+              onClick={() => setReviewRewardPopupOpen(false)}
+              className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-xs font-black text-white shadow-sm"
+            >
+              확인
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -163,11 +163,6 @@ export function WalletChargeModal({
         {/* 상단 달토 아틀리에 헤더 */}
         <div className="flex items-center justify-between gap-2 mb-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <img
-              src="/mascot/dalto-rabbit.jpg"
-              alt="달토끼 달토"
-              className="w-10 h-10 rounded-2xl object-cover border-2 border-white shadow-sm shrink-0"
-            />
             <div className="min-w-0 text-left">
               <h3 className="font-serif text-base sm:text-lg font-black text-[#2b2242] leading-snug">
                 달토의 당근 충전소
@@ -359,6 +354,17 @@ export function WalletChargeModal({
           <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
           당근을 충전해 사주 리포트를 열거나, 수다채팅에서 당근 1개를 수다 9회로 교환해 보세요!
         </p>
+
+        {/* PG 심사용 서비스 제공기간 및 교환·환불·취소 규정 */}
+        <div className="mt-3 rounded-2xl bg-slate-50/90 border border-slate-200/80 p-3 text-[10.5px] text-slate-500 leading-relaxed space-y-1 break-keep">
+          <p className="font-bold text-slate-700">서비스 제공기간 및 교환·환불·취소 안내</p>
+          <p>
+            • <span className="font-semibold text-slate-600">서비스 제공기간:</span> 결제 완료 즉시 당근이 충전되며, 충전된 당근으로 정밀 사주 및 수다 상담을 바로 이용할 수 있습니다.
+          </p>
+          <p>
+            • <span className="font-semibold text-slate-600">교환·환불·취소 규정:</span> 미사용 당근은 결제일로부터 7일 이내 고객센터(070-4519-8604) 또는 문의하기를 통해 전액 환불(결제 취소)이 가능합니다. 단, 당근을 사용하여 디지털 콘텐츠를 열람·이용한 이후에는 청약철회가 제한됩니다.
+          </p>
+        </div>
         <div className="hidden">
           <Check />
         </div>

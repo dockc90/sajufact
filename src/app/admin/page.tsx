@@ -1187,9 +1187,14 @@ export default function AdminPage() {
                             </span>
                           )}
                         </div>
-                        <span className="text-xs text-slate-500">
-                          {item.user_email || item.contact || "비로그인/이메일 없음"}
-                        </span>
+                        <div className="text-right text-xs text-slate-500 space-y-0.5">
+                          <div>{item.user_email || "비로그인"}</div>
+                          {item.contact && (
+                            <div className="font-semibold text-slate-700">
+                              연락처: {item.contact}
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       <h2 className="mt-2.5 text-base font-bold text-slate-900">
@@ -1212,7 +1217,8 @@ export default function AdminPage() {
                         </div>
                       )}
 
-                      <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
+                      {item.type !== "feedback" && item.type !== "review" && (
+                        <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
                         <select
                           value={statusDrafts[item.id] || "접수 완료"}
                           onChange={(e) =>
@@ -1250,6 +1256,7 @@ export default function AdminPage() {
                           {savingId === item.id ? "저장 중..." : "저장"}
                         </button>
                       </div>
+                      )}
                     </div>
                   );
                 })}

@@ -89,7 +89,7 @@ export async function GET(req: NextRequest) {
   if (authUser?.id) {
     filterQuery = `user_id=eq.${encodeURIComponent(authUser.id)}`;
   } else if (accountKey) {
-    filterQuery = `contact=eq.${encodeURIComponent(accountKey)}`;
+    filterQuery = `or=(contact.eq.${encodeURIComponent(accountKey)},contact.ilike.*${encodeURIComponent(accountKey)}*)`;
   } else {
     return NextResponse.json({ ok: true, inquiries: [] });
   }
@@ -154,11 +154,16 @@ export async function POST(req: NextRequest) {
       type: body.type,
       title: body.title.slice(0, 200),
       content: body.content.slice(0, 5000),
-      status: "접수 완료",
+      status:
+        body.type === "feedback" || body.type === "review"
+          ? "등록완료"
+          : "접수 완료",
       rating: typeof body.rating === "number" ? body.rating : null,
       marketing_agreed: Boolean(body.marketingAgreed),
       contact: body.contact
-        ? body.contact.slice(0, 200)
+        ? !authUser?.id && body.accountKey
+          ? `${body.contact.slice(0, 120)} (${body.accountKey.slice(0, 70)})`
+          : body.contact.slice(0, 200)
         : body.accountKey
           ? body.accountKey.slice(0, 200)
           : null,

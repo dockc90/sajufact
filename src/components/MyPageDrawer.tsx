@@ -27,7 +27,7 @@ import type {
 
 export interface PaymentHistoryRecord {
   id: string;
-  kind: "charge" | "exchange" | "gift" | "coupon" | "redraw";
+  kind: "charge" | "exchange" | "gift" | "coupon" | "redraw" | "refund";
   title: string;
   amountText: string;
   detail: string;
@@ -118,6 +118,10 @@ const HISTORY_BADGE_MAP: Record<
     label: "카드 뽑기",
     cls: "bg-amber-50 text-amber-800 border-amber-200",
   },
+  refund: {
+    label: "환불",
+    cls: "bg-slate-100 text-slate-700 border-slate-300",
+  },
 };
 
 export function MyPageDrawer({
@@ -139,6 +143,7 @@ export function MyPageDrawer({
   onOpenPolicy,
 }: MyPageDrawerProps) {
   const [view, setView] = useState<MyPageView>("main");
+  const [paymentTab, setPaymentTab] = useState<"charge" | "use" | "refund">("charge");
   const [historyList, setHistoryList] = useState<PaymentHistoryRecord[]>([]);
   const [confirmWithdrawOpen, setConfirmWithdrawOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -166,6 +171,7 @@ export function MyPageDrawer({
     if (!open) return;
     queueMicrotask(() => {
       setView("main");
+      setPaymentTab("charge");
       setHistoryList(loadPaymentHistory());
       setConfirmWithdrawOpen(false);
       setToastMsg(null);
@@ -562,27 +568,71 @@ export function MyPageDrawer({
           )}
 
           {/* 결제내역 뷰 */}
-          {view === "payments" && (
+          {view === "payments" && (() => {
+            const filteredHistory = historyList.filter((item) => {
+              if (paymentTab === "charge") {
+                return item.kind === "charge" || item.kind === "coupon";
+              }
+              if (paymentTab === "use") {
+                return (
+                  item.kind === "exchange" ||
+                  item.kind === "gift" ||
+                  item.kind === "redraw"
+                );
+              }
+              return item.kind === "refund";
+            });
+
+            return (
             <div className="p-4 space-y-3 text-left">
-              {historyList.length === 0 ? (
+              <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-violet-50/90 p-1 border border-violet-100">
+                {(
+                  [
+                    { id: "charge", label: "충전" },
+                    { id: "use", label: "사용" },
+                    { id: "refund", label: "환불" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setPaymentTab(tab.id)}
+                    className={`py-2 rounded-xl text-xs font-black transition ${
+                      paymentTab === tab.id
+                        ? "bg-white text-violet-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {filteredHistory.length === 0 ? (
                 <div className="rounded-3xl bg-white border border-violet-100 p-8 text-center space-y-3">
                   <p className="text-xs font-bold text-slate-400">
-                    아직 결제 · 교환 · 쿠폰 내역이 없습니다.
+                    {paymentTab === "charge"
+                      ? "아직 충전 · 쿠폰 내역이 없습니다."
+                      : paymentTab === "use"
+                        ? "아직 당근 사용 내역이 없습니다."
+                        : "아직 환불 내역이 없습니다."}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenChargeModal();
-                    }}
-                    className="px-4 py-2.5 rounded-full bg-gradient-to-r from-[#f7ca45] to-[#f59e0b] text-xs font-black text-slate-900 shadow-xs"
-                  >
-                    🥕 당근 충전하러 가기
-                  </button>
+                  {paymentTab === "charge" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenChargeModal();
+                      }}
+                      className="px-4 py-2.5 rounded-full bg-gradient-to-r from-[#f7ca45] to-[#f59e0b] text-xs font-black text-slate-900 shadow-xs"
+                    >
+                      🥕 당근 충전하러 가기
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  {historyList.map((item) => {
+                  {filteredHistory.map((item) => {
                     const badge = HISTORY_BADGE_MAP[item.kind];
                     return (
                       <div
@@ -611,7 +661,8 @@ export function MyPageDrawer({
                 </div>
               )}
             </div>
-          )}
+            );
+          })()}
 
           {/* 당근 선물하기 뷰 */}
           {view === "gift" && (

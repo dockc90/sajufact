@@ -34,6 +34,15 @@ export const metadata: Metadata = {
   title: "달토사주 | 990원 정밀 사주 · 달토 사주 카드",
   description:
     "오늘 일진 무료, 990원 사주, 2027 정미년 신년운세, 연애·궁합, 시험·합격운, 16종 티어별 달토 사주 카드까지 한 번에 확인하세요.",
+  icons: {
+    icon: [
+      { url: "/logo/dalto-logo.png", type: "image/png" },
+    ],
+    shortcut: ["/logo/dalto-logo.png"],
+    apple: [
+      { url: "/logo/dalto-logo.png", type: "image/png" },
+    ],
+  },
   openGraph: {
     type: "website",
     locale: "ko_KR",

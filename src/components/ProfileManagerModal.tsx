@@ -249,7 +249,7 @@ export function ProfileManagerModal({
       calendarType,
       birthHour: resolvedBirthHour,
       exactTime: knowsTime && knowsExactTime ? exactTime : undefined,
-      birthCity: knowsTime && birthCity.trim() ? birthCity.trim() : undefined,
+      birthCity: undefined,
     });
     setConfirmOpen(false);
     setFormOpen(false);
@@ -719,31 +719,6 @@ export function ProfileManagerModal({
                       </select>
                     )}
 
-                    <div className="rounded-xl bg-slate-100/80 px-3 py-1.5 text-xs font-extrabold text-slate-700">
-                      태어난 도시를 아시나요? <span className="text-slate-400">(선택)</span>
-                    </div>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={birthCity}
-                        onChange={(e) => setBirthCity(e.target.value)}
-                        placeholder="서울"
-                        className="w-full px-3.5 py-2.5 pr-9 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-900 outline-none focus:border-amber-400"
-                      />
-                      {birthCity && (
-                        <button
-                          type="button"
-                          onClick={() => setBirthCity("")}
-                          aria-label="도시 지우기"
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
-                      입력해 주시면 지역 경도에 맞춰 태어난 시간을 정밀하게 반영해 드려요. (예: 서울 -32분 보정)
-                    </p>
                   </div>
                 )}
               </div>
@@ -853,14 +828,6 @@ export function ProfileManagerModal({
                     {gender === "female" ? "여자" : "남자"}
                   </span>
                 </div>
-                {knowsTime && birthCity.trim() && (
-                  <div className="flex justify-between gap-2">
-                    <span className="text-slate-400 font-semibold">태어난 도시</span>
-                    <span className="font-black text-slate-900">
-                      {birthCity.trim()}
-                    </span>
-                  </div>
-                )}
               </div>
 
               <p className="text-[11px] text-slate-400 leading-relaxed">

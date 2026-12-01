@@ -216,6 +216,52 @@ export function ShareCardStudio({
         isStemScene: true,
       });
 
+      const isIosDevice =
+        typeof navigator !== "undefined" &&
+        (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+          (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+
+      if (isIosDevice) {
+        const nav = navigator as Navigator & {
+          canShare?: (data: ShareData) => boolean;
+        };
+        if (
+          typeof nav.share === "function" &&
+          (!nav.canShare || nav.canShare({ files: [rendered.file] }))
+        ) {
+          try {
+            await nav.share({
+              files: [rendered.file],
+              title:
+                effectiveKind === "today"
+                  ? "달토사주 오늘의 행운카드"
+                  : "달토사주 내 사주 카드",
+            });
+            setSavedToast("공유 시트에서 '이미지 저장'을 선택해 주세요.");
+            setTimeout(() => setSavedToast(null), 3200);
+            return;
+          } catch (shareErr) {
+            if ((shareErr as { name?: string })?.name === "AbortError") {
+              return;
+            }
+          }
+        }
+
+        // iOS 인앱 브라우저 등 Web Share 미지원 시 이미지를 길게 눌러 저장할 수 있도록 미리보기 모달 오픈
+        setSavePreview({
+          dataUrl: rendered.dataUrl,
+          file: rendered.file,
+          fileName: rendered.fileName,
+          ratio: targetRatio,
+          title:
+            effectiveKind === "today"
+              ? "달토사주 오늘의 행운카드"
+              : "달토사주 내 사주 카드",
+        });
+        setShareHint("이미지를 길게 눌러 '사진 앱에 저장'을 선택해 주세요.");
+        return;
+      }
+
       triggerFileDownload(rendered.dataUrl, rendered.fileName);
       setSavedToast("갤러리에 저장했습니다.");
       setTimeout(() => setSavedToast(null), 3200);

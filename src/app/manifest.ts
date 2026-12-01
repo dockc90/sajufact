@@ -11,5 +11,12 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#faf8ff",
     theme_color: "#2a1d4f",
     lang: "ko",
+    icons: [
+      {
+        src: "/logo/dalto-logo.png",
+        sizes: "512x512",
+        type: "image/png",
+      },
+    ],
   };
 }

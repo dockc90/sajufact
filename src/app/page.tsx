@@ -582,19 +582,69 @@ export default function HomePage() {
         }
 
         if (loadedSession?.accountKey) {
+          const accKey = loadedSession.accountKey;
           const rawProfs = localStorage.getItem(
-            getProfilesStorageKey(loadedSession.accountKey)
+            getProfilesStorageKey(accKey)
           );
+          let localProfs: SavedSajuProfile[] = [];
           if (rawProfs) {
             const parsedProfs = JSON.parse(rawProfs) as SavedSajuProfile[];
             if (Array.isArray(parsedProfs)) {
+              localProfs = parsedProfs;
               setSavedProfiles(parsedProfs);
             }
           }
           const savedActiveId = localStorage.getItem(
-            getActiveProfileStorageKey(loadedSession.accountKey)
+            getActiveProfileStorageKey(accKey)
           );
           if (savedActiveId) setActiveProfileId(savedActiveId);
+
+          void fetch(
+            `/api/profiles?accountKey=${encodeURIComponent(accKey)}`,
+            { cache: "no-store" }
+          )
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data: { ok?: boolean; profiles?: SavedSajuProfile[] } | null) => {
+              const serverProfs = Array.isArray(data?.profiles)
+                ? data.profiles
+                : [];
+              if (serverProfs.length > 0) {
+                const merged = [...serverProfs];
+                for (const lp of localProfs) {
+                  if (!merged.some((sp) => sp.id === lp.id)) {
+                    merged.push(lp);
+                  }
+                }
+                setSavedProfiles(merged);
+                try {
+                  localStorage.setItem(
+                    getProfilesStorageKey(accKey),
+                    JSON.stringify(merged)
+                  );
+                } catch {}
+                if (!savedActiveId && merged[0]) {
+                  setActiveProfileId(merged[0].id);
+                  try {
+                    localStorage.setItem(
+                      getActiveProfileStorageKey(accKey),
+                      merged[0].id
+                    );
+                  } catch {}
+                }
+                setProfileModalOpen(false);
+                setProfileInitialForm(false);
+              } else if (localProfs.length > 0) {
+                void fetch("/api/profiles", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    accountKey: accKey,
+                    profiles: localProfs,
+                  }),
+                }).catch(() => {});
+              }
+            })
+            .catch(() => {});
         }
 
         const kst = new Date(Date.now() + 9 * 3600000);
@@ -1413,6 +1463,7 @@ export default function HomePage() {
             `today_card_${getTodayKstDateKey()}_${report.id}`
           )}
           initialTab={resultInitialTab}
+          onGoDeepTab={() => setResultInitialTab("deep")}
           initialPhone={keeperPhone}
           isInvitedFriendMode={Boolean(inviterBanner)}
           walletCoins={wallet.coins}
@@ -2080,6 +2131,9 @@ export default function HomePage() {
                 상호명: 주식회사 새벽시간 | 대표자: 김갑수 | 사업자등록번호: 826-81-02447
               </p>
               <p>
+                통신판매업신고번호: 제2026-경기남양주-0000호
+              </p>
+              <p>
                 사업장 소재지: 경기도 남양주시 진접읍 해밀예당1로 50-47, 506호 에이59(리첸타워)
               </p>
               <p>
@@ -2464,6 +2518,16 @@ export default function HomePage() {
               JSON.stringify(nextList)
             );
           } catch {}
+          if (accountSession?.accountKey) {
+            void fetch("/api/profiles", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                accountKey: accountSession.accountKey,
+                profiles: nextList,
+              }),
+            }).catch(() => {});
+          }
 
           activateSavedProfile(savedItem);
           setProfileModalOpen(false);
@@ -2479,6 +2543,16 @@ export default function HomePage() {
               JSON.stringify(nextList)
             );
           } catch {}
+          if (accountSession?.accountKey) {
+            void fetch("/api/profiles", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                accountKey: accountSession.accountKey,
+                profiles: nextList,
+              }),
+            }).catch(() => {});
+          }
           if (activeProfileId === id) {
             const fallbackId = nextList[0]?.id ?? null;
             setActiveProfileId(fallbackId);
@@ -2699,6 +2773,20 @@ export default function HomePage() {
           walletCoins={wallet.coins}
           unlockedReportIds={wallet.unlockedReportIds}
           onClose={() => setSupportOpen(false)}
+          onReviewReward={() => {
+            setWallet((prev) => ({
+              ...prev,
+              coins: prev.coins + 1,
+            }));
+            appendPaymentHistory({
+              id: `rev-${Date.now()}`,
+              kind: "charge",
+              title: "리뷰 작성 리워드",
+              amountText: "+🥕 1개",
+              detail: "리뷰 작성으로 당근 1개 지급",
+              createdAt: new Date().toLocaleString("ko-KR"),
+            });
+          }}
         />
       )}
 
