@@ -356,7 +356,18 @@ export function ShareCardStudio({
       {/* 카드 프리뷰 / 저장 영역 */}
       {effectiveKind === "today" ? (
         isTodayCardLocked ? (
-          <div className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fef3c7] via-[#fff5eb] to-[#f3e8ff] text-[#2b2242] shadow-lg">
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={onUnlockTodayCard}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onUnlockTodayCard?.();
+              }
+            }}
+            className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fef3c7] via-[#fff5eb] to-[#f3e8ff] text-[#2b2242] shadow-lg cursor-pointer hover:brightness-[0.99] transition"
+          >
             <div className="relative h-56 overflow-hidden">
               <img
                 src={todayRank.image}
@@ -379,7 +390,10 @@ export function ShareCardStudio({
               </p>
               <button
                 type="button"
-                onClick={onUnlockTodayCard}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onUnlockTodayCard?.();
+                }}
                 className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white text-xs font-extrabold hover:brightness-105 transition shadow"
               >
                 {walletCoins >= 1
@@ -476,7 +490,18 @@ export function ShareCardStudio({
         </>
         )
       ) : isSajuCardLocked ? (
-        <div className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fce7f3] via-[#fff2ea] to-[#f4ecff] text-[#2b2242] shadow-lg">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={onUnlockSajuCard}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onUnlockSajuCard?.();
+            }
+          }}
+          className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fce7f3] via-[#fff2ea] to-[#f4ecff] text-[#2b2242] shadow-lg cursor-pointer hover:brightness-[0.99] transition"
+        >
           <div className="relative h-56 overflow-hidden">
             <img
               src={stemVisual.bgImage}
@@ -499,7 +524,10 @@ export function ShareCardStudio({
             </p>
             <button
               type="button"
-              onClick={onUnlockSajuCard}
+              onClick={(e) => {
+                e.stopPropagation();
+                onUnlockSajuCard?.();
+              }}
               className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white text-xs font-extrabold hover:brightness-105 transition shadow"
             >
               {walletCoins >= coinCost

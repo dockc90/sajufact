@@ -628,6 +628,23 @@ export function ArchiveModal({
                               {new Date(item.savedAt).toLocaleDateString("ko-KR")}
                             </span>
                             <div className="flex items-center gap-1.5">
+                              {!isFullPaid(item) && !isTodayCardPaid(item) && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onSelectReport(
+                                      item.report,
+                                      item.paidPlan,
+                                      item.keeperPhone
+                                    );
+                                    onClose();
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] px-2 py-1 text-[11px] font-bold text-white shadow-2xs hover:brightness-105 transition"
+                                >
+                                  ✨ 소장하기
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={(e) => handleCopyUrl(e, item.report.id)}
