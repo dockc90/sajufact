@@ -83,12 +83,19 @@ export async function GET(req: NextRequest) {
   }
 
   const authUser = await getAuthUser(req);
-  if (!authUser?.id) {
+  const accountKey = searchParams.get("accountKey")?.trim();
+
+  let filterQuery = "";
+  if (authUser?.id) {
+    filterQuery = `user_id=eq.${encodeURIComponent(authUser.id)}`;
+  } else if (accountKey) {
+    filterQuery = `contact=eq.${encodeURIComponent(accountKey)}`;
+  } else {
     return NextResponse.json({ ok: true, inquiries: [] });
   }
 
   const res = await fetch(
-    `${supabaseUrl}/rest/v1/saju_inquiries?user_id=eq.${encodeURIComponent(authUser.id)}&select=*&order=created_at.desc&limit=40`,
+    `${supabaseUrl}/rest/v1/saju_inquiries?${filterQuery}&select=*&order=created_at.desc&limit=40`,
     {
       headers: {
         apikey: serviceKey,
@@ -128,6 +135,8 @@ export async function POST(req: NextRequest) {
       rating?: number;
       marketingAgreed?: boolean;
       contact?: string;
+      accountKey?: string;
+      userLabel?: string;
       selectedReportLabels?: string[];
       images?: string[];
     };
@@ -141,14 +150,18 @@ export async function POST(req: NextRequest) {
 
     const payload = {
       user_id: authUser?.id ?? null,
-      user_email: authUser?.email ?? null,
+      user_email: authUser?.email ?? (body.userLabel ? body.userLabel.slice(0, 120) : null),
       type: body.type,
       title: body.title.slice(0, 200),
       content: body.content.slice(0, 5000),
       status: "접수 완료",
       rating: typeof body.rating === "number" ? body.rating : null,
       marketing_agreed: Boolean(body.marketingAgreed),
-      contact: body.contact ? body.contact.slice(0, 200) : null,
+      contact: body.contact
+        ? body.contact.slice(0, 200)
+        : body.accountKey
+          ? body.accountKey.slice(0, 200)
+          : null,
       selected_report_labels: body.selectedReportLabels ?? null,
       images: Array.isArray(body.images) ? body.images.slice(0, 4) : null,
     };

@@ -20,7 +20,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 import { loadLocalArchive, type SavedReportRecord } from "./ArchiveModal";
 
 export type SupportInquiryType = "error" | "feedback" | "review" | "refund";
-type SupportView = "hub" | "error" | "feedback" | "review" | "refund" | "detail";
+type SupportView = "hub" | "error" | "feedback" | "review" | "refund" | "detail" | "payments";
 
 export interface SupportInquiryRecord {
   id: string;
@@ -28,7 +28,8 @@ export interface SupportInquiryRecord {
   title: string;
   content: string;
   createdAt: string;
-  status: "접수 완료";
+  status: string;
+  adminReply?: string | null;
   rating?: number;
   marketingAgreed?: boolean;
   contact?: string;
@@ -260,10 +261,77 @@ export function SupportCenterModal({
         )}-${String(kst.getUTCDate()).padStart(2, "0")}`
       );
       setView("hub");
-      setInquiries(loadInquiries());
-      setRecentReports(loadLocalArchive());
+      const localList = loadInquiries();
+      setInquiries(localList);
+      const reports = loadLocalArchive();
+      setRecentReports(reports);
       setSelectedDetail(null);
       setToastMsg(null);
+
+      void (async () => {
+        try {
+          const supabase = getSupabaseBrowserClient();
+          const sessionRes = supabase ? await supabase.auth.getSession() : null;
+          const accessToken = sessionRes?.data?.session?.access_token;
+          let accountKey = "";
+          try {
+            const rawAcc = window.localStorage.getItem("sajufact_account_session_v1");
+            if (rawAcc) {
+              const parsed = JSON.parse(rawAcc) as { accountKey?: string };
+              accountKey = parsed.accountKey || "";
+            }
+          } catch {}
+
+          if (!accessToken && !accountKey) return;
+          const qs = accountKey ? `?accountKey=${encodeURIComponent(accountKey)}` : "";
+          const res = await fetch(`/api/inquiries${qs}`, {
+            headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+            cache: "no-store",
+          });
+          if (!res.ok) return;
+          const data = (await res.json()) as {
+            ok: boolean;
+            inquiries?: Array<{
+              id: string;
+              type: SupportInquiryType;
+              title: string;
+              content: string;
+              created_at: string;
+              status: string;
+              admin_reply?: string | null;
+              rating?: number | null;
+              images?: string[] | null;
+            }>;
+          };
+          if (!data.ok || !Array.isArray(data.inquiries) || data.inquiries.length === 0) return;
+
+          const serverRecords: SupportInquiryRecord[] = data.inquiries.map((s) => ({
+            id: s.id,
+            type: s.type,
+            title: s.title,
+            content: s.content,
+            createdAt: s.created_at,
+            status: s.status || "접수 완료",
+            adminReply: s.admin_reply ?? null,
+            rating: s.rating ?? undefined,
+            images: s.images ?? undefined,
+          }));
+
+          // Merge server records with any local-only records
+          const merged = [...serverRecords];
+          for (const loc of localList) {
+            const exists = serverRecords.some(
+              (s) => s.title === loc.title && s.content === loc.content
+            );
+            if (!exists) merged.push(loc);
+          }
+          merged.sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+          setInquiries(merged);
+          saveInquiries(merged);
+        } catch {}
+      })();
     });
   }, [open]);
 
@@ -329,6 +397,29 @@ export function SupportCenterModal({
         const supabase = getSupabaseBrowserClient();
         const sessionRes = supabase ? await supabase.auth.getSession() : null;
         const accessToken = sessionRes?.data?.session?.access_token;
+        let accountKey = "";
+        let userLabel = "";
+        try {
+          const rawAcc = window.localStorage.getItem("sajufact_account_session_v1");
+          if (rawAcc) {
+            const parsed = JSON.parse(rawAcc) as {
+              accountKey?: string;
+              label?: string;
+              provider?: string;
+            };
+            accountKey = parsed.accountKey || "";
+            if (parsed.label) {
+              const pName =
+                parsed.provider === "naver"
+                  ? "네이버"
+                  : parsed.provider === "kakao"
+                    ? "카카오"
+                    : "구글";
+              userLabel = `${parsed.label} (${pName})`;
+            }
+          }
+        } catch {}
+
         await fetch("/api/inquiries", {
           method: "POST",
           headers: {
@@ -342,6 +433,8 @@ export function SupportCenterModal({
             rating: rec.rating,
             marketingAgreed: rec.marketingAgreed,
             contact: rec.contact,
+            accountKey,
+            userLabel,
             selectedReportLabels: rec.selectedReportLabels,
             images: rec.images,
           }),
@@ -426,19 +519,19 @@ export function SupportCenterModal({
   const handleSubmitRefund = () => {
     const cleanReason = refundReason.trim();
     const cleanContact = refundContact.trim();
-    if (!cleanReason || !cleanContact) return;
+    if (!cleanReason) return;
     appendInquiry(
       {
         id: `inq-${Date.now()}`,
         type: "refund",
         title: `당근 환불 요청 (현재 보유 ${walletCoins}개)`,
         content: cleanReason,
-        contact: cleanContact,
+        contact: cleanContact || undefined,
         createdAt: new Date().toISOString(),
         status: "접수 완료",
         images: refundImages,
       },
-      "환불 요청이 접수되었어요. 영업일 기준 순차 안내드릴게요."
+      "환불 요청이 접수되었어요. 내 문의 내역에서 처리 상태를 바로 확인하실 수 있어요."
     );
     setRefundContact("");
     setRefundReason("");
@@ -452,6 +545,7 @@ export function SupportCenterModal({
     review: "리뷰 남기기",
     refund: "환불 요청",
     detail: "문의 상세 내역",
+    payments: "결제 내역 · 환불 현황",
   };
 
   return (
@@ -934,14 +1028,14 @@ export function SupportCenterModal({
 
                 <div className="space-y-1">
                   <label className="text-xs font-black text-slate-900 block">
-                    답변받으실 이메일 또는 연락처{" "}
-                    <span className="text-rose-500">(필수)</span>
+                    추가 연락처{" "}
+                    <span className="text-slate-400 font-normal">(선택 · 답변은 내 문의 내역에서 바로 확인)</span>
                   </label>
                   <input
                     type="text"
                     value={refundContact}
                     onChange={(e) => setRefundContact(e.target.value)}
-                    placeholder="예: user@naver.com 또는 010-0000-0000"
+                    placeholder="선택 입력 (예: 010-0000-0000)"
                     className="w-full rounded-xl bg-white border border-violet-200/80 px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-violet-400"
                   />
                 </div>
@@ -973,7 +1067,7 @@ export function SupportCenterModal({
 
                 <button
                   type="button"
-                  disabled={!refundContact.trim() || !refundReason.trim()}
+                  disabled={!refundReason.trim()}
                   onClick={handleSubmitRefund}
                   className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#5c489b] via-[#9857a8] to-[#df6c94] hover:brightness-105 text-white font-black text-sm shadow-md transition disabled:opacity-45 disabled:cursor-not-allowed"
                 >
@@ -1057,6 +1151,22 @@ export function SupportCenterModal({
                         className="w-20 h-20 rounded-xl object-cover border border-violet-200"
                       />
                     ))}
+                  </div>
+                )}
+
+                {selectedDetail.adminReply && (
+                  <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-black text-emerald-800">
+                        🐇 달토사주 관리자 답변
+                      </span>
+                      <span className="text-[10px] font-semibold text-emerald-700">
+                        {selectedDetail.status}
+                      </span>
+                    </div>
+                    <p className="text-xs sm:text-[13px] text-emerald-950 leading-relaxed whitespace-pre-wrap">
+                      {selectedDetail.adminReply}
+                    </p>
                   </div>
                 )}
               </div>
