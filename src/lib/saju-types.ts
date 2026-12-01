@@ -9,8 +9,7 @@ export type MenuCategory =
   | "yeonun"
   | "taekil"
   | "exam"
-  | "health"
-  | "tarot";
+  | "health";
 
 export type ElementKey = "wood" | "fire" | "earth" | "metal" | "water";
 
@@ -326,16 +325,4 @@ export interface SajuReport {
   monthlyFlow: MonthlyScore[];
   talisman: LuckyTalisman;
   compatibility?: CompatibilityReport;
-}
-
-export interface TarotCardData {
-  id: number;
-  nameKo: string;
-  nameEn: string;
-  roman: string;
-  keyword: string;
-  factSummary: string;
-  actionAdvice: string;
-  luckyBoost: string;
-  element: ElementKey;
 }

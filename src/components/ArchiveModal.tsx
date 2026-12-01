@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
+  Calendar,
   Check,
   Copy,
   FolderOpen,
@@ -81,6 +82,40 @@ export function removeFromLocalArchive(id: string) {
   }
 }
 
+type DateFilter = "all" | "today" | "7d" | "30d" | "custom";
+
+function toLocalDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function matchesDateFilter(
+  savedAt: string,
+  filter: DateFilter,
+  customDate: string
+): boolean {
+  if (filter === "all") return true;
+  const parsed = new Date(savedAt);
+  if (Number.isNaN(parsed.getTime())) return false;
+
+  if (filter === "today") {
+    return toLocalDateKey(parsed) === toLocalDateKey(new Date());
+  }
+  if (filter === "7d") {
+    return Date.now() - parsed.getTime() <= 7 * 24 * 60 * 60 * 1000;
+  }
+  if (filter === "30d") {
+    return Date.now() - parsed.getTime() <= 30 * 24 * 60 * 60 * 1000;
+  }
+  if (filter === "custom") {
+    if (!customDate) return true;
+    return toLocalDateKey(parsed) === customDate;
+  }
+  return true;
+}
+
 interface ArchiveModalProps {
   open: boolean;
   onClose: () => void;
@@ -103,6 +138,8 @@ export function ArchiveModal({
   const [hasSearched, setHasSearched] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [selectedUserFilter, setSelectedUserFilter] = useState<string>("all");
+  const [selectedDateFilter, setSelectedDateFilter] = useState<DateFilter>("all");
+  const [customDate, setCustomDate] = useState<string>("");
   const [archiveScope, setArchiveScope] = useState<"paid" | "all">("paid");
 
   useEffect(() => {
@@ -135,12 +172,17 @@ export function ArchiveModal({
     new Set(scopedItems.map((item) => item.report.input.name || "익명"))
   );
 
-  const filteredLocalItems =
-    selectedUserFilter === "all"
-      ? scopedItems
-      : scopedItems.filter(
-          (item) => (item.report.input.name || "익명") === selectedUserFilter
-        );
+  const filteredLocalItems = scopedItems.filter((item) => {
+    const matchesUser =
+      selectedUserFilter === "all" ||
+      (item.report.input.name || "익명") === selectedUserFilter;
+    const matchesDate = matchesDateFilter(
+      item.savedAt,
+      selectedDateFilter,
+      customDate
+    );
+    return matchesUser && matchesDate;
+  });
 
   const handleCloudSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -358,6 +400,8 @@ export function ArchiveModal({
                     onClick={() => {
                       setArchiveScope("paid");
                       setSelectedUserFilter("all");
+                      setSelectedDateFilter("all");
+                      setCustomDate("");
                     }}
                     className={`rounded-lg py-1.5 text-xs font-extrabold transition ${
                       archiveScope === "paid"
@@ -372,6 +416,8 @@ export function ArchiveModal({
                     onClick={() => {
                       setArchiveScope("all");
                       setSelectedUserFilter("all");
+                      setSelectedDateFilter("all");
+                      setCustomDate("");
                     }}
                     className={`rounded-lg py-1.5 text-xs font-extrabold transition ${
                       archiveScope === "all"
@@ -382,6 +428,54 @@ export function ArchiveModal({
                     🕒 전체 기록 ({localItems.length})
                   </button>
                 </div>
+
+                {/* 날짜별 필터 */}
+                {scopedItems.length > 0 && (
+                  <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 mr-0.5">
+                      <Calendar className="h-3.5 w-3.5" />
+                    </span>
+                    {(
+                      [
+                        { key: "all", label: "전체 기간" },
+                        { key: "today", label: "오늘" },
+                        { key: "7d", label: "최근 7일" },
+                        { key: "30d", label: "최근 30일" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => {
+                          setSelectedDateFilter(opt.key);
+                          setCustomDate("");
+                        }}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                          selectedDateFilter === opt.key
+                            ? "bg-slate-900 text-white"
+                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                    <input
+                      type="date"
+                      value={customDate}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCustomDate(val);
+                        setSelectedDateFilter(val ? "custom" : "all");
+                      }}
+                      aria-label="특정 날짜 선택"
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold outline-none transition ${
+                        selectedDateFilter === "custom" && customDate
+                          ? "border-slate-900 bg-slate-900 text-white [color-scheme:dark]"
+                          : "border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    />
+                  </div>
+                )}
 
                 {userNames.length > 1 && (
                   <div className="mb-3 flex flex-wrap gap-1.5">
@@ -414,6 +508,25 @@ export function ArchiveModal({
                 )}
 
                 {filteredLocalItems.length === 0 ? (
+                  scopedItems.length > 0 ? (
+                    <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center space-y-2">
+                      <Calendar className="mx-auto h-5 w-5 text-slate-400" />
+                      <p className="text-xs font-semibold text-slate-600">
+                        선택한 조건에 해당하는 기록이 없어요.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedUserFilter("all");
+                          setSelectedDateFilter("all");
+                          setCustomDate("");
+                        }}
+                        className="mt-1 inline-flex items-center rounded-full bg-white border border-slate-200 px-3 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                      >
+                        필터 초기화
+                      </button>
+                    </div>
+                  ) : (
                   <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center space-y-2">
                     <Sparkles className="mx-auto h-5 w-5 text-slate-400" />
                     <p className="text-xs font-semibold text-slate-600">
@@ -436,6 +549,7 @@ export function ArchiveModal({
                       </button>
                     )}
                   </div>
+                  )
                 ) : (
                   <div className="space-y-2.5">
                     {filteredLocalItems.map((item) => {

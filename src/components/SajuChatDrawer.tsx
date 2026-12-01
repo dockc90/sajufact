@@ -610,15 +610,6 @@ export function SajuChatDrawer({
                 <ArrowLeft className="w-4 h-4" />
               </button>
             )}
-            <img
-              src={
-                step === "select-model"
-                  ? "/mascot/dalto-party.jpg"
-                  : activePersona.avatar
-              }
-              alt={activePersona.name}
-              className="w-10 h-10 rounded-2xl object-cover border-2 border-orange-200 shrink-0 shadow-xs"
-            />
             <div className="min-w-0 text-left">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <h3 className="text-sm font-black text-slate-900 break-keep">

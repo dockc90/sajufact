@@ -16,7 +16,6 @@ import type {
   SajuReport,
   SavedSajuProfile,
   TaekilDateItem,
-  TarotCardData,
   TodayFortuneReport,
   TodaySignalItem,
   WorryTopic,
@@ -131,15 +130,6 @@ export const MENU_ITEMS: Array<{
     title: "오늘의 일진 운세",
     subtitle: "오늘 일진 간지와 시간대별 흐름·행동 지침",
     emoji: "☀️",
-    coinCost: 0,
-  },
-  {
-    id: "tarot",
-    badge: "100% FREE",
-    badgeStyle: "bg-violet-600/90 text-white",
-    title: "오늘의 1장 타로",
-    subtitle: "카드 1장으로 보는 오늘의 핵심 메시지",
-    emoji: "🃏",
     coinCost: 0,
   },
 ];
@@ -1768,7 +1758,6 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
     taekil: `${cleanName}님의 ${dayIlju} 일주와 가장 잘 맞는 계약·이직·연애 대박 길일을 선별했습니다.`,
     exam: `${cleanName}님의 ${dayIlju} 일주 문창·학당 기운과 2027년 시험·면접 합격 타이밍을 정밀 스캔했습니다.`,
     health: `${cleanName}님의 오행 과다(${domTheme.nameKo})·결핍(${weakTheme.nameKo}) 데이터로 취약 장기와 멘탈 번아웃 신호를 정밀 스캔했습니다.`,
-    tarot: `오늘의 타로 기운과 ${cleanName}님의 타고난 오행 흐름을 교차 검증한 결과입니다.`,
   };
 
   const hashtagsByEl: Record<ElementKey, string[]> = {
@@ -1853,7 +1842,6 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
     taekil: `${dayIlju} 맞춤 길일 스캔 완료 — 중요 계약·이직·고백에 딱 맞는 대박 날짜 3선`,
     exam: `${dayIlju} 합격운 스캔 — ${bestMonth.month}월 전후 문창·관운 집중, 실전 적중력 급상승 구간`,
     health: `${domTheme.nameKo} 과열·${weakTheme.nameKo} 결핍 체질 — ${pick(ONE_LINE_FACTS[calc.dominantElement].health, seed, 1)}`,
-    tarot: `${stemTrait.symbol} 기질의 ${baseOneLine}`,
   };
   const oneLineFact = oneLineByMenu[input.menu] || `${stemTrait.symbol} 기질의 ${baseOneLine}`;
 
@@ -2098,66 +2086,3 @@ export function generateDailyCatcherDraw(
     luckyItem: report.talisman.luckyItem.split(/[·&,]/)[0].trim(),
   };
 }
-
-export const TAROT_DECK: TarotCardData[] = [
-  {
-    id: 0,
-    nameKo: "THE SUN · 태양",
-    nameEn: "The Sun",
-    roman: "XIX",
-    keyword: "압도적 주목 · 정면 돌파",
-    factSummary:
-      "눈치 보며 뒷걸음질 칠 때가 아닙니다. 오늘 당신이 숨기지 않고 당당하게 던진 한마디가 판을 뒤집습니다.",
-    actionAdvice: "미뤄뒀던 연락이나 제안을 오후 3시 전에 먼저 꺼내세요. 승률 85% 이상입니다.",
-    luckyBoost: "골드 포인트 액세서리 & 따뜻한 아메리카노",
-    element: "fire",
-  },
-  {
-    id: 1,
-    nameKo: "THE EMPRESS · 여황제",
-    nameEn: "The Empress",
-    roman: "III",
-    keyword: "풍요와 매력 · 횡재 기운",
-    factSummary:
-      "애써 쫓아가지 않아도 사람이든 돈이든 내 쪽으로 끌려오는 날. 단, 공짜로 호의 베풀면 호구 잡힙니다.",
-    actionAdvice: "오늘 지갑을 열 땐 철저히 '나를 업그레이드하는 투자'에만 사용하세요.",
-    luckyBoost: "실크 스카프 또는 향수 레이어링",
-    element: "wood",
-  },
-  {
-    id: 2,
-    nameKo: "WHEEL OF FORTUNE · 운명의 수레바퀴",
-    nameEn: "Wheel of Fortune",
-    roman: "X",
-    keyword: "예상 밖 반전 · 타이밍",
-    factSummary:
-      "지루하던 일상에 갑자기 변수가 떨어집니다. 피하지 말고 올라타면 3개월 뒤 웃는 쪽은 당신입니다.",
-    actionAdvice: "평소와 다른 출퇴근 루트나 새로운 점심 메뉴를 선택해 작은 변화를 주세요.",
-    luckyBoost: "숫자 7이 들어간 시각에 중요 결정하기",
-    element: "water",
-  },
-  {
-    id: 3,
-    nameKo: "THE HIGH PRIESTESS · 여사제",
-    nameEn: "The High Priestess",
-    roman: "II",
-    keyword: "서늘한 직감 · 침묵의 힘",
-    factSummary:
-      "지금 쎄한 느낌이 드는 그 사람, 그 직감이 100% 맞습니다. 섣불리 속마음을 털어놓지 마세요.",
-    actionAdvice: "오늘은 말수를 평소보다 30% 줄이고, 상대가 무슨 패를 쥐고 있는지 관찰만 하세요.",
-    luckyBoost: "네이비·인디고 계열 착장 & 혼자만의 15분 산책",
-    element: "metal",
-  },
-  {
-    id: 4,
-    nameKo: "THE STAR · 별",
-    nameEn: "The Star",
-    roman: "XVII",
-    keyword: "희망의 청사진 · 귀인",
-    factSummary:
-      "답답했던 안개가 걷히고 진짜 가야 할 방향이 보이기 시작합니다. 조급함만 버리면 다 내 것이 됩니다.",
-    actionAdvice: "올해 꼭 이루고 싶은 목표 1가지를 메모장에 적고, 관련 인물에게 가볍게 안부를 건네세요.",
-    luckyBoost: "아이스블루 톤 아이템 & 밤 10시 이후 디지털 디톡스",
-    element: "earth",
-  },
-];

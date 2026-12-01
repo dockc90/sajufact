@@ -86,10 +86,6 @@ const SupportCenterModal = dynamic(
     ),
   { ssr: false }
 );
-const TarotModal = dynamic(
-  () => import("@/components/TarotModal").then((m) => m.TarotModal),
-  { ssr: false }
-);
 const WalletChargeModal = dynamic(
   () =>
     import("@/components/WalletChargeModal").then((m) => m.WalletChargeModal),
@@ -209,7 +205,7 @@ const HOME_FAQ_ITEMS = [
   },
   {
     q: "무료로 볼 수 있는 건 무엇인가요?",
-    a: "오늘의 일진(오늘 운세 총평·오행 흐름)과 오늘의 직감 타로는 완전 무료로 이용할 수 있어요. 모든 정밀 사주 리포트와 내 사주 카드도 앞부분 30%를 무료로 미리 확인해 보실 수 있으며, 달토 1:1 상담실에서는 매일 밤 11시마다 무료 수다권 1장(수다 3회)이 자동 충전됩니다.",
+    a: "오늘의 일진(오늘 운세 총평·오행 흐름)은 완전 무료로 이용할 수 있어요. 모든 정밀 사주 리포트와 내 사주 카드도 앞부분 30%를 무료로 미리 확인해 보실 수 있으며, 달토 1:1 상담실에서는 매일 밤 11시마다 무료 수다권 1장(수다 3회)이 자동 충전됩니다.",
   },
   {
     q: "달토 1:1 상담실 수다권과 당근 차감은 어떻게 되나요?",
@@ -302,7 +298,6 @@ export default function HomePage() {
     "deep" | "today" | "core" | "card" | "flow" | undefined
   >(undefined);
   const [keeperPhone, setKeeperPhone] = useState<string>("");
-  const [tarotOpen, setTarotOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [chargeOpen, setChargeOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -324,7 +319,6 @@ export default function HomePage() {
     (menuOpen ? 1 : 0) +
     (chargeOpen ? 1 : 0) +
     (archiveOpen ? 1 : 0) +
-    (tarotOpen ? 1 : 0) +
     (catcherModalOpen ? 1 : 0) +
     (socialLoginOpen ? 1 : 0) +
     (profileModalOpen ? 1 : 0) +
@@ -341,7 +335,6 @@ export default function HomePage() {
     menuOpen,
     chargeOpen,
     archiveOpen,
-    tarotOpen,
     catcherModalOpen,
     socialLoginOpen,
     profileModalOpen,
@@ -357,7 +350,6 @@ export default function HomePage() {
       menuOpen,
       chargeOpen,
       archiveOpen,
-      tarotOpen,
       catcherModalOpen,
       socialLoginOpen,
       profileModalOpen,
@@ -387,8 +379,6 @@ export default function HomePage() {
         setChargeOpen(false);
       } else if (cur.archiveOpen) {
         setArchiveOpen(false);
-      } else if (cur.tarotOpen) {
-        setTarotOpen(false);
       } else if (cur.catcherModalOpen) {
         setCatcherModalOpen(false);
       } else if (cur.socialLoginOpen) {
@@ -754,11 +744,6 @@ export default function HomePage() {
       initialTab?: "deep" | "today" | "core" | "card" | "flow";
     }
   ) => {
-    if (menu === "tarot") {
-      setTarotOpen(true);
-      return;
-    }
-
     const targetProf = overrideProfile ?? activeProfile;
     if (!targetProf || !targetProf.name.trim()) {
       setPendingAction({ type: "menu", menu });
@@ -806,7 +791,6 @@ export default function HomePage() {
       taekil: "career",
       exam: "career",
       health: "health",
-      tarot: "wealth",
     };
 
     const payload: SajuInput = {
@@ -1223,7 +1207,6 @@ export default function HomePage() {
     setProfileInitialForm(false);
     setSocialLoginOpen(false);
     setCatcherModalOpen(false);
-    setTarotOpen(false);
     setArchiveOpen(false);
     setChargeOpen(false);
     setChatOpen(false);
@@ -1618,7 +1601,7 @@ export default function HomePage() {
             </div>
           </section>
 
-          {/* ② 매일 데일리 허브 (오늘 일진 · 오늘의 타로 · 12개월 운세 흐름 · 달토 1:1 상담실) */}
+          {/* ② 매일 데일리 허브 (오늘 일진 · 12개월 운세 흐름 · 달토 1:1 상담실) */}
           <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               type="button"
@@ -1640,28 +1623,6 @@ export default function HomePage() {
                 </p>
               </div>
               <ArrowRight className="w-4 h-4 text-amber-600 shrink-0" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setTarotOpen(true)}
-              className="text-left glass-card rounded-2xl p-4 border border-violet-200/80 hover:border-violet-300 hover:shadow-md transition flex items-center justify-between gap-3"
-            >
-              <div className="space-y-1 min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-base">🃏</span>
-                  <span className="rounded-full bg-violet-100 text-violet-800 px-2 py-0.5 text-[10px] font-black">
-                    무료
-                  </span>
-                </div>
-                <p className="text-sm font-black text-slate-900">
-                  오늘의 직감 타로
-                </p>
-                <p className="text-[11px] text-slate-500 leading-snug break-keep">
-                  카드 1장으로 보는 오늘의 핵심 힌트
-                </p>
-              </div>
-              <ArrowRight className="w-4 h-4 text-violet-600 shrink-0" />
             </button>
 
             <button
@@ -1934,7 +1895,7 @@ export default function HomePage() {
 
             <div className="rounded-2xl bg-violet-50/80 border border-violet-100/90 px-3.5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
               <p className="text-[11px] sm:text-xs font-semibold text-slate-700 break-keep">
-                💡 모든 리포트 앞부분 30% 무료 · 오늘 운세와 타로는 바로 볼 수 있어요
+                💡 모든 리포트 앞부분 30% 무료 · 오늘 운세는 바로 볼 수 있어요
               </p>
               <button
                 type="button"
@@ -2561,17 +2522,6 @@ export default function HomePage() {
             if (activeProfile) {
               void runAnalysis("today", activeProfile);
             }
-          }}
-        />
-      )}
-
-      {tarotOpen && (
-        <TarotModal
-          open={tarotOpen}
-          onClose={() => setTarotOpen(false)}
-          onConvertToSaju={() => {
-            setTarotOpen(false);
-            void runAnalysis("newyear2027");
           }}
         />
       )}
