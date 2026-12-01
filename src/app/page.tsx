@@ -2470,7 +2470,10 @@ export default function HomePage() {
             : [savedItem, ...savedProfiles];
           setSavedProfiles(nextList);
           try {
-            localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(nextList));
+            localStorage.setItem(
+              getProfilesStorageKey(accountSession?.accountKey),
+              JSON.stringify(nextList)
+            );
           } catch {}
 
           activateSavedProfile(savedItem);
@@ -2482,16 +2485,24 @@ export default function HomePage() {
           const nextList = savedProfiles.filter((p) => p.id !== id);
           setSavedProfiles(nextList);
           try {
-            localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(nextList));
+            localStorage.setItem(
+              getProfilesStorageKey(accountSession?.accountKey),
+              JSON.stringify(nextList)
+            );
           } catch {}
           if (activeProfileId === id) {
             const fallbackId = nextList[0]?.id ?? null;
             setActiveProfileId(fallbackId);
             try {
               if (fallbackId) {
-                localStorage.setItem(ACTIVE_PROFILE_STORAGE_KEY, fallbackId);
+                localStorage.setItem(
+                  getActiveProfileStorageKey(accountSession?.accountKey),
+                  fallbackId
+                );
               } else {
-                localStorage.removeItem(ACTIVE_PROFILE_STORAGE_KEY);
+                localStorage.removeItem(
+                  getActiveProfileStorageKey(accountSession?.accountKey)
+                );
               }
             } catch {}
           }
