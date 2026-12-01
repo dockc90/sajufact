@@ -1112,6 +1112,8 @@ export default function HomePage() {
     setAccountSession(null);
     setActiveProfileId(null);
     setSavedProfiles([]);
+    setProfileModalOpen(false);
+    setProfileInitialForm(false);
     void signOutSupabase();
     try {
       localStorage.removeItem(SESSION_STORAGE_KEY);
