@@ -795,7 +795,13 @@ export function SupportCenterModal({
                             {inq.title}
                           </p>
                         </div>
-                        <span className="shrink-0 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 px-2.5 py-0.5 text-[10px] font-extrabold">
+                        <span
+                          className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold ${
+                            inq.status === "답변 완료"
+                              ? "bg-slate-100 border-slate-300 text-slate-500"
+                              : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                          }`}
+                        >
                           {inq.status}
                         </span>
                       </button>
@@ -1281,7 +1287,13 @@ export function SupportCenterModal({
                   >
                     {TYPE_META[selectedDetail.type].label}
                   </span>
-                  <span className="rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 px-2.5 py-0.5 text-[10.5px] font-extrabold">
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold ${
+                      selectedDetail.status === "답변 완료"
+                        ? "bg-slate-100 border-slate-300 text-slate-500"
+                        : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                    }`}
+                  >
                     {selectedDetail.status}
                   </span>
                 </div>
