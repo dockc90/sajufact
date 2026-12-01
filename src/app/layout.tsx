@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Noto_Sans_KR, Noto_Serif_KR } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 const notoSansKr = Noto_Sans_KR({
@@ -70,6 +71,7 @@ export default function RootLayout({
         <main className="min-h-screen w-full flex flex-col relative overflow-x-clip">
           {children}
         </main>
+        <Analytics />
       </body>
     </html>
   );
