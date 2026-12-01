@@ -198,10 +198,11 @@ export function ShareCardStudio({
       effectiveKind === "today" ? todayVariant : sajuVariant;
     const chosenImageSrc =
       effectiveKind === "today" ? todayRank.image : stemVisual.bgImage;
+    const uniqueSuffix = Date.now().toString(36).slice(-5);
     const fileName =
       effectiveKind === "today"
-        ? `daltosaju_today_${todayRank.id}_${targetRatio.replace(":", "x")}.png`
-        : `daltosaju_saju_${stemVisual.themeKey}_${targetRatio.replace(":", "x")}.png`;
+        ? `dalto_luck_${uniqueSuffix}.png`
+        : `dalto_saju_${uniqueSuffix}.png`;
 
     try {
       const rendered = await renderDaltoCardPng({
