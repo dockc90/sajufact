@@ -385,7 +385,47 @@ export function ResultView({
       {/* 반응형 2단 그리드 */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
         <div className="lg:col-span-7 space-y-4">
-          {/* ① 상단 히어로 요약 카드 */}
+          {/* 행운카드 / 사주카드 진입 시 카드를 최상단에 배치 */}
+          {activeTab === "today" && (
+            <div>
+              <ShareCardStudio
+                mode="today"
+                report={report}
+                liveToday={liveToday}
+                isTodayCardLocked={!todayCardUnlocked}
+                walletCoins={walletCoins}
+                coinCost={1}
+                syncVersion={collectionSyncKey}
+                onCollectionChange={() => setCollectionSyncKey((v) => v + 1)}
+                onUnlockTodayCard={handleUnlockTodayCard}
+                onRedrawCard={onRedrawCard}
+                onOpenChargeModal={onOpenChargeModal}
+              />
+            </div>
+          )}
+
+          {activeTab === "card" && (
+            <div>
+              <ShareCardStudio
+                mode="saju"
+                report={report}
+                liveToday={liveToday}
+                isTodayCardLocked={!todayCardUnlocked}
+                isSajuCardLocked={!paidPlan}
+                walletCoins={walletCoins}
+                coinCost={coinCost}
+                syncVersion={collectionSyncKey}
+                onCollectionChange={() => setCollectionSyncKey((v) => v + 1)}
+                onUnlockTodayCard={handleUnlockTodayCard}
+                onUnlockSajuCard={handleUnlockByCoins}
+                onRedrawCard={onRedrawCard}
+                onOpenChargeModal={onOpenChargeModal}
+              />
+            </div>
+          )}
+
+          {/* ① 상단 히어로 요약 카드 (행운카드 탭에서는 아래 오늘 운세 풀이가 바로 보이도록 생략) */}
+          {activeTab !== "today" && (
           <section className="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -563,6 +603,7 @@ export function ResultView({
               </button>
             )}
           </section>
+          )}
 
           {/* ③ 탭별 콘텐츠 영역 */}
           {activeTab === "deep" && (
@@ -2064,23 +2105,6 @@ export function ResultView({
                         </span>
                       </div>
                     </div>
-
-                    {/* 오늘의 행운카드만 유료 (당근 1개) */}
-                    <div className="pt-1">
-                      <ShareCardStudio
-                        mode="today"
-                        report={report}
-                        liveToday={liveToday}
-                        isTodayCardLocked={!isTodayCardUnlocked}
-                        walletCoins={walletCoins}
-                        coinCost={1}
-                        syncVersion={collectionSyncKey}
-                        onCollectionChange={() => setCollectionSyncKey((v) => v + 1)}
-                        onUnlockTodayCard={handleUnlockTodayCard}
-                        onRedrawCard={onRedrawCard}
-                        onOpenChargeModal={onOpenChargeModal}
-                      />
-                    </div>
                   </div>
                 );
               })()}
@@ -2371,25 +2395,6 @@ export function ResultView({
             </div>
           )}
 
-          {activeTab === "card" && (
-            <div>
-              <ShareCardStudio
-                mode="saju"
-                report={report}
-                liveToday={liveToday}
-                isTodayCardLocked={!todayCardUnlocked}
-                isSajuCardLocked={!paidPlan}
-                walletCoins={walletCoins}
-                coinCost={coinCost}
-                syncVersion={collectionSyncKey}
-                onCollectionChange={() => setCollectionSyncKey((v) => v + 1)}
-                onUnlockTodayCard={handleUnlockTodayCard}
-                onUnlockSajuCard={handleUnlockByCoins}
-                onRedrawCard={onRedrawCard}
-                onOpenChargeModal={onOpenChargeModal}
-              />
-            </div>
-          )}
         </div>
 
         {/* 우측 스티키 컬럼 */}
