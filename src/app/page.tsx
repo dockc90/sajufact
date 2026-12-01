@@ -2454,19 +2454,6 @@ export default function HomePage() {
             localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(nextList));
           } catch {}
 
-          if (!accountSession?.loggedIn) {
-            const quickSession: AccountSession = {
-              loggedIn: true,
-              provider: "quick",
-              label: `${savedItem.name}님 수첩`,
-              accountKey: `quick_${savedItem.id}`,
-            };
-            setAccountSession(quickSession);
-            try {
-              localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(quickSession));
-            } catch {}
-          }
-
           activateSavedProfile(savedItem);
           setProfileModalOpen(false);
           setProfileInitialForm(false);
