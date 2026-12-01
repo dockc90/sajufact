@@ -1086,9 +1086,11 @@ export default function HomePage() {
 
   const handleLogout = () => {
     setAccountSession(null);
+    setActiveProfileId(null);
     void signOutSupabase();
     try {
       localStorage.removeItem(SESSION_STORAGE_KEY);
+      localStorage.removeItem(ACTIVE_PROFILE_STORAGE_KEY);
     } catch {}
     setMenuOpen(false);
   };
@@ -2421,12 +2423,7 @@ export default function HomePage() {
             localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(nextSession));
           } catch {}
         }}
-        onLogout={() => {
-          setAccountSession(null);
-          try {
-            localStorage.removeItem(SESSION_STORAGE_KEY);
-          } catch {}
-        }}
+        onLogout={handleLogout}
         onSelectProfile={(prof) => {
           activateSavedProfile(prof);
           setProfileModalOpen(false);
