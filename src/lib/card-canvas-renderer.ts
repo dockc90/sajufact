@@ -293,7 +293,7 @@ export async function renderDaltoCardPng(
   ctx.fillRect(0, 0, width, height);
 
   const is916 = ratio === "9:16";
-  const imgHeight = is916 ? 1320 : 860;
+  const imgHeight = is916 ? 1080 : 860;
 
   // Load and draw clean full-bleed hero illustration (NO top pills / overlay boxes)
   const heroSrc =
@@ -351,7 +351,7 @@ export async function renderDaltoCardPng(
     ctx.font = pillFont;
     const tw = Math.ceil(ctx.measureText(rankPillText).width);
     const pillW = tw + 52;
-    const pillY = imgHeight + (is916 ? 44 : 30);
+    const pillY = imgHeight + (is916 ? 88 : 30);
     fillRoundedBox(
       ctx,
       Math.round((width - pillW) / 2),
@@ -377,7 +377,7 @@ export async function renderDaltoCardPng(
     ctx.restore();
 
     // 2) Core headline & concise atmosphere description
-    const headlineY = imgHeight + (is916 ? 174 : 142);
+    const headlineY = imgHeight + (is916 ? 230 : 142);
     ctx.save();
     ctx.fillStyle = "#2b2242";
     ctx.font = `900 ${is916 ? 44 : 38}px ${SERIF_FONT}`;
@@ -416,7 +416,7 @@ export async function renderDaltoCardPng(
     ctx.restore();
   } else {
     // SAJU MODE (Minimalist 10-stem artwork + concise essence)
-    const subY = imgHeight + (is916 ? 56 : 40);
+    const subY = imgHeight + (is916 ? 104 : 40);
     ctx.save();
     ctx.font = `800 ${is916 ? 26 : 23}px ${SANS_FONT}`;
     ctx.fillStyle = palette.accentText;
