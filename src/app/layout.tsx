@@ -26,6 +26,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin),
   verification: {
     google: "Eo4gBPXnfVOkk2Yp5fm3wTxD0JPqHWcnKc2kGqyMTxA",
+    other: {
+      "naver-site-verification": "4d20efa0aa5a9350523b6497c899a84cd07a548b",
+    },
   },
   title: "달토사주 | 990원 정밀 사주 · 달토 사주 카드",
   description:
