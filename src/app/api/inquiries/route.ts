@@ -112,8 +112,15 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const rows = await res.json();
-  return NextResponse.json({ ok: true, inquiries: rows });
+  const rows = (await res.json()) as Array<Record<string, unknown>>;
+  const sanitizedRows = rows.map((row) => ({
+    ...row,
+    content:
+      typeof row.content === "string"
+        ? row.content.split("\n\n[약관 자동 검토:")[0]
+        : row.content,
+  }));
+  return NextResponse.json({ ok: true, inquiries: sanitizedRows });
 }
 
 export async function POST(req: NextRequest) {

@@ -5,6 +5,19 @@ import Link from "next/link";
 
 type InquiryType = "error" | "feedback" | "review" | "refund";
 type AdminTab = "analytics" | "insights" | "inquiries" | "refunds";
+
+function parseRefundContent(content: string) {
+  const [userPart, rest] = content.split("\n\n[약관 자동 검토:");
+  if (!rest) {
+    return { userContent: content, autoReview: null, draftReply: "" };
+  }
+  const [reviewPart, draftPart] = rest.split("\n\n[답변 초안]\n");
+  return {
+    userContent: userPart,
+    autoReview: `[약관 자동 검토:${reviewPart}`,
+    draftReply: draftPart ? draftPart.trim() : "",
+  };
+}
 type PeriodDays = "1" | "3" | "7" | "15" | "30" | "all";
 type MarketingChannel = "reels" | "push" | "product";
 
@@ -278,7 +291,9 @@ export default function AdminPage() {
         const replies: Record<string, string> = {};
         const statuses: Record<string, string> = {};
         for (const item of list) {
-          replies[item.id] = item.admin_reply || "";
+          const parsed =
+            item.type === "refund" ? parseRefundContent(item.content) : null;
+          replies[item.id] = item.admin_reply || parsed?.draftReply || "";
           statuses[item.id] = item.status || "접수 완료";
         }
         setReplyDrafts(replies);
@@ -1536,7 +1551,11 @@ export default function AdminPage() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {pendingRefunds.map((item) => (
+                    {pendingRefunds.map((item) => {
+                      const { userContent, autoReview } = parseRefundContent(
+                        item.content
+                      );
+                      return (
                       <div
                         key={item.id}
                         className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs"
@@ -1564,8 +1583,14 @@ export default function AdminPage() {
                           {item.title}
                         </h2>
                         <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
-                          {item.content}
+                          {userContent}
                         </p>
+
+                        {autoReview && (
+                          <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs leading-relaxed text-amber-950 whitespace-pre-wrap">
+                            {autoReview}
+                          </div>
+                        )}
 
                         <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
                           <select
@@ -1606,7 +1631,8 @@ export default function AdminPage() {
                           </button>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )
               ) : refundSubTab === "payments" ? (

@@ -1340,7 +1340,7 @@ export function SupportCenterModal({
                 )}
 
                 <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed whitespace-pre-wrap break-keep bg-[#fdfaff] rounded-xl p-3 border border-violet-100">
-                  {selectedDetail.content}
+                  {selectedDetail.content.split("\n\n[약관 자동 검토:")[0]}
                 </p>
 
                 {selectedDetail.images && selectedDetail.images.length > 0 && (
