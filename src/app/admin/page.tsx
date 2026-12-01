@@ -230,6 +230,9 @@ export default function AdminPage() {
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [inquiries, setInquiries] = useState<AdminInquiry[]>([]);
   const [filterType, setFilterType] = useState<"all" | InquiryType>("all");
+  const [resolutionFilter, setResolutionFilter] = useState<
+    "all" | "unresolved" | "resolved"
+  >("all");
   const [worryQuery, setWorryQuery] = useState("");
   const [savingId, setSavingId] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
@@ -326,9 +329,19 @@ export default function AdminPage() {
   };
 
   const filteredInquiries = useMemo(() => {
-    if (filterType === "all") return inquiries;
-    return inquiries.filter((i) => i.type === filterType);
-  }, [inquiries, filterType]);
+    let list =
+      filterType === "all"
+        ? inquiries
+        : inquiries.filter((i) => i.type === filterType);
+    if (filterType === "error" || filterType === "refund") {
+      if (resolutionFilter === "unresolved") {
+        list = list.filter((i) => i.status !== "답변 완료");
+      } else if (resolutionFilter === "resolved") {
+        list = list.filter((i) => i.status === "답변 완료");
+      }
+    }
+    return list;
+  }, [inquiries, filterType, resolutionFilter]);
 
   const filteredWorries = useMemo(() => {
     const list = analytics?.recentWorries || [];
@@ -1081,21 +1094,24 @@ export default function AdminPage() {
           </div>
         ) : (
           <>
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-2">
                 {(
                   [
                     { key: "all", label: `전체 (${counts.all})` },
                     { key: "error", label: `오류 문의 (${counts.error})` },
                     { key: "feedback", label: `피드백 (${counts.feedback})` },
-                    { key: "review", label: `리뷰 (${counts.review})` },
+                    { key: "review", label: `리뷰 남기기 (${counts.review})` },
                     { key: "refund", label: `환불 요청 (${counts.refund})` },
                   ] as const
                 ).map((tab) => (
                   <button
                     key={tab.key}
                     type="button"
-                    onClick={() => setFilterType(tab.key)}
+                    onClick={() => {
+                      setFilterType(tab.key);
+                      setResolutionFilter("all");
+                    }}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                       filterType === tab.key
                         ? "bg-slate-900 text-white"
@@ -1116,6 +1132,31 @@ export default function AdminPage() {
                 </button>
               )}
             </div>
+
+            {(filterType === "error" || filterType === "refund") && (
+              <div className="mb-4 flex items-center gap-1.5">
+                {(
+                  [
+                    { key: "all", label: "전체" },
+                    { key: "unresolved", label: "미해결" },
+                    { key: "resolved", label: "해결" },
+                  ] as const
+                ).map((sub) => (
+                  <button
+                    key={sub.key}
+                    type="button"
+                    onClick={() => setResolutionFilter(sub.key)}
+                    className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                      resolutionFilter === sub.key
+                        ? "bg-indigo-600 text-white"
+                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {filteredInquiries.length === 0 ? (
               <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
