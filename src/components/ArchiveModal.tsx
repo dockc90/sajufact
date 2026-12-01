@@ -4,8 +4,6 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Calendar,
-  Check,
-  Copy,
   FolderOpen,
   Search,
   Sparkles,
@@ -178,7 +176,6 @@ export function ArchiveModal({
   const [cloudItems, setCloudItems] = useState<SavedReportRecord[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [selectedUserFilter, setSelectedUserFilter] = useState<string>("all");
   const [selectedDateFilter, setSelectedDateFilter] = useState<DateFilter>("all");
   const [customDate, setCustomDate] = useState<string>("");
@@ -258,14 +255,6 @@ export function ArchiveModal({
     } finally {
       setIsSearching(false);
     }
-  };
-
-  const handleCopyUrl = (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
-    const url = `${window.location.origin}/?saved=${encodeURIComponent(id)}`;
-    navigator.clipboard.writeText(url);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 1800);
   };
 
   const handleDeleteLocal = (e: React.MouseEvent, id: string) => {
@@ -668,22 +657,6 @@ export function ArchiveModal({
                                   ✨ 소장하기
                                 </button>
                               )}
-                              <button
-                                type="button"
-                                onClick={(e) => handleCopyUrl(e, item.report.id)}
-                                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-200"
-                              >
-                                {copiedId === item.report.id ? (
-                                  <>
-                                    <Check className="h-3 w-3 text-emerald-600" />{" "}
-                                    복사됨
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="h-3 w-3" /> URL 복사
-                                  </>
-                                )}
-                              </button>
                               <button
                                 type="button"
                                 onClick={(e) => handleDeleteLocal(e, item.report.id)}

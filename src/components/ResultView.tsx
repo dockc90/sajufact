@@ -11,12 +11,9 @@ import {
   Clock,
   Coins,
   Compass,
-  Copy,
   FolderOpen,
   Heart,
-  Link2,
   Lock,
-  MessageCircle,
   RotateCcw,
   ShieldAlert,
   Sparkles,
@@ -267,32 +264,6 @@ export function ResultView({
         ? "차액 1,910원 결제로 올인원 업그레이드가 완료되었습니다!"
         : "전체 리포트 잠금이 해제되었습니다!"
     );
-  };
-
-  const handleCopyInviteLink = async () => {
-    const base =
-      typeof window !== "undefined" ? window.location.origin : "https://daltosaju.com";
-    const url = `${base}/?inviter=${encodeURIComponent(
-      report.input.name
-    )}&inviterBirth=${encodeURIComponent(report.input.birthDate)}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      showToast("궁합 초대 링크가 복사되었습니다!");
-    } catch {
-      showToast(`초대 링크: ${url}`);
-    }
-  };
-
-  const handleCopyPermanentUrl = async () => {
-    const base =
-      typeof window !== "undefined" ? window.location.origin : "https://daltosaju.com";
-    const url = `${base}/?saved=${encodeURIComponent(report.id)}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      showToast("평생 보관 URL이 클립보드에 복사되었습니다.");
-    } catch {
-      showToast("결과가 안전하게 보관되었습니다.");
-    }
   };
 
   const handleRunCompatWithCoins = () => {
@@ -2419,44 +2390,7 @@ export function ResultView({
             </div>
           )}
 
-          <section className="glass-card rounded-3xl p-4 sm:p-5 space-y-3 text-left">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-pink-500 shrink-0" />
-              <h3 className="font-serif text-sm sm:text-base font-black text-slate-900">
-                친구에게 궁합 초대 &amp; 결과 평생 보관
-              </h3>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleCopyInviteLink}
-              className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition"
-            >
-              <Link2 className="w-4 h-4" />
-              궁합 초대 링크 복사해서 친구에게 보내기
-            </button>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  showToast("카카오톡 나에게 보내기용 요약이 준비되었습니다!")
-                }
-                className="py-2.5 px-3 rounded-xl bg-[#FEE500] hover:brightness-95 text-[#191919] text-xs font-extrabold flex items-center justify-center gap-1.5 transition"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                카톡 나에게 저장
-              </button>
-              <button
-                type="button"
-                onClick={handleCopyPermanentUrl}
-                className="py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 transition"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                결과 URL 복사
-              </button>
-            </div>
-
+          <section className="glass-card rounded-3xl p-4 sm:p-5 text-left">
             <button
               type="button"
               onClick={onResetHome}

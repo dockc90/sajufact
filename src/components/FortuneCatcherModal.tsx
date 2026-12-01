@@ -27,7 +27,6 @@ export function FortuneCatcherModal({
   const [stage, setStage] = useState<"ready" | "loading" | "result">("ready");
   const [progress, setProgress] = useState(0);
   const [draw, setDraw] = useState<DailyCatcherDraw | null>(null);
-  const [shareToast, setShareToast] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -41,7 +40,6 @@ export function FortuneCatcherModal({
         setStage("ready");
         setProgress(0);
       }
-      setShareToast(false);
     });
   }, [open, initialDraw]);
 
@@ -67,26 +65,6 @@ export function FortuneCatcherModal({
         onDrawComplete(nextDraw);
       }
     }, 55);
-  };
-
-  const handleShare = async () => {
-    if (!draw) return;
-    const text = `[달토사주 오늘의 달빛 운세] ${profile.name}님의 ${draw.dateDisplay} 행운지수 ${draw.score}점! "${draw.quote}" (#${draw.luckyNumber} / ${draw.luckyColor} / ${draw.luckyItem})`;
-    try {
-      if (navigator.share) {
-        await navigator.share({
-          title: "달토사주 오늘의 달빛 행운지수",
-          text,
-          url: window.location.origin,
-        });
-      } else if (navigator.clipboard) {
-        await navigator.clipboard.writeText(`${text} ${window.location.origin}`);
-      }
-    } catch {
-      // ignore cancelled share sheet
-    }
-    setShareToast(true);
-    setTimeout(() => setShareToast(false), 2400);
   };
 
   return (
@@ -234,26 +212,12 @@ export function FortuneCatcherModal({
               </div>
             </div>
 
-            {shareToast && (
-              <p className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-3 py-1 text-xs font-extrabold">
-                <Check className="w-3.5 h-3.5" />
-                오늘의 행운점수 카드가 복사되었어요!
-              </p>
-            )}
-
-            {/* 하단 공유하기 & 운세 더보기 */}
-            <div className="w-full grid grid-cols-2 gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => void handleShare()}
-                className="py-3.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-sm font-black shadow-xs transition"
-              >
-                공유하기
-              </button>
+            {/* 하단 운세 더보기 */}
+            <div className="w-full pt-1">
               <button
                 type="button"
                 onClick={onViewMore}
-                className="py-3.5 rounded-full bg-[#e35b96] hover:brightness-105 text-white text-sm font-black shadow-md transition"
+                className="w-full py-3.5 rounded-full bg-[#e35b96] hover:brightness-105 text-white text-sm font-black shadow-md transition"
               >
                 운세 더보기
               </button>
