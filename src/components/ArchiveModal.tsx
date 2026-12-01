@@ -105,6 +105,25 @@ export function removeFromLocalArchive(id: string) {
   }
 }
 
+export function unsaveFromLocalArchive(id: string) {
+  if (typeof window === "undefined") return;
+  try {
+    const key = getArchiveStorageKey();
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return;
+    const map = JSON.parse(raw) as Record<string, Record<string, unknown>>;
+    const entry = map[id];
+    if (!entry) return;
+    const nextEntry = { ...entry };
+    delete nextEntry.paidPlan;
+    delete nextEntry.plan;
+    map[id] = nextEntry;
+    window.localStorage.setItem(getArchiveStorageKey(), JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+
 type DateFilter = "all" | "today" | "7d" | "30d" | "custom";
 
 function toLocalDateKey(date: Date): string {
@@ -251,7 +270,11 @@ export function ArchiveModal({
 
   const handleDeleteLocal = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    removeFromLocalArchive(id);
+    if (archiveScope === "paid") {
+      unsaveFromLocalArchive(id);
+    } else {
+      removeFromLocalArchive(id);
+    }
     setLocalItems(loadLocalArchive());
   };
 
@@ -664,7 +687,11 @@ export function ArchiveModal({
                               <button
                                 type="button"
                                 onClick={(e) => handleDeleteLocal(e, item.report.id)}
-                                title="기기 목록에서 삭제"
+                                title={
+                                  archiveScope === "paid"
+                                    ? "소장한 리포트에서 제거 (전체 기록에는 유지)"
+                                    : "기기 목록에서 삭제"
+                                }
                                 className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
