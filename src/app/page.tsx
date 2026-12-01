@@ -1089,13 +1089,9 @@ export default function HomePage() {
 
   const handleLogout = () => {
     setAccountSession(null);
-    setActiveProfileId(null);
-    setSavedProfiles([]);
     void signOutSupabase();
     try {
       localStorage.removeItem(SESSION_STORAGE_KEY);
-      localStorage.removeItem(ACTIVE_PROFILE_STORAGE_KEY);
-      localStorage.removeItem(PROFILES_STORAGE_KEY);
     } catch {}
     setMenuOpen(false);
   };
