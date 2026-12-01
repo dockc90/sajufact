@@ -388,7 +388,9 @@ export function ShareCardStudio({
           <div className="flex justify-center">
             <div
               className={`w-full ${
-                ratio === "9:16" ? "max-w-[324px]" : "max-w-[340px]"
+                ratio === "9:16"
+                  ? "max-w-[300px] aspect-[9/16]"
+                  : "max-w-[340px] aspect-[4/5]"
               } rounded-[28px] bg-gradient-to-br ${todayTierTheme.bg} text-[#2b2242] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
             >
               {/* 상단 풀블리드 오늘의 신분 등급 달토 일러스트 */}
@@ -398,17 +400,13 @@ export function ShareCardStudio({
                 fallbackGradient={stemVisual.fallbackGradient}
                 fadeColorClass={todayTierTheme.fadeColor}
                 objectPositionClass="object-[50%_52%]"
-                heightClassName={
-                  ratio === "9:16"
-                    ? "h-[304px] sm:h-[328px]"
-                    : "h-[238px] sm:h-[258px]"
-                }
+                heightClassName={ratio === "9:16" ? "h-[67%]" : "h-[61%]"}
               />
 
               {/* 하단 미니멀 핵심 분위기 설명 */}
               <div
-                className={`shrink-0 px-4 text-center border-t border-white/90 ${todayTierTheme.panelBg} ${
-                  ratio === "9:16" ? "py-4 space-y-2.5" : "py-3 space-y-2"
+                className={`flex-1 flex flex-col justify-center px-4 text-center border-t border-white/90 ${todayTierTheme.panelBg} ${
+                  ratio === "9:16" ? "py-3 space-y-2.5" : "py-2.5 space-y-2"
                 }`}
               >
                 <div className="flex items-center justify-center gap-2 flex-wrap">
@@ -522,7 +520,9 @@ export function ShareCardStudio({
           <div className="flex justify-center">
             <div
               className={`w-full ${
-                ratio === "9:16" ? "max-w-[324px]" : "max-w-[340px]"
+                ratio === "9:16"
+                  ? "max-w-[300px] aspect-[9/16]"
+                  : "max-w-[340px] aspect-[4/5]"
               } rounded-[28px] bg-gradient-to-br ${tierTheme.bg} text-[#2b2242] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
             >
               {/* 1) 상단 풀블리드 나의 오행 대표 일러스트 */}
@@ -532,17 +532,13 @@ export function ShareCardStudio({
                 fallbackGradient={stemVisual.fallbackGradient}
                 fadeColorClass={tierTheme.fadeColor}
                 objectPositionClass="object-[50%_58%]"
-                heightClassName={
-                  ratio === "9:16"
-                    ? "h-[304px] sm:h-[328px]"
-                    : "h-[238px] sm:h-[258px]"
-                }
+                heightClassName={ratio === "9:16" ? "h-[67%]" : "h-[61%]"}
               />
 
               {/* 2) 하단 미니멀 사주 핵심 분위기 설명 */}
               <div
-                className={`shrink-0 px-4 text-center border-t border-white/90 ${tierTheme.panelBg} ${
-                  ratio === "9:16" ? "py-4 space-y-2.5" : "py-3 space-y-2"
+                className={`flex-1 flex flex-col justify-center px-4 text-center border-t border-white/90 ${tierTheme.panelBg} ${
+                  ratio === "9:16" ? "py-3 space-y-2.5" : "py-2.5 space-y-2"
                 }`}
               >
                 <p className={`text-[10.5px] font-extrabold ${tierTheme.accentText}`}>

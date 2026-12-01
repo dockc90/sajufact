@@ -355,30 +355,12 @@ export async function renderDaltoCardPng(
   const todayRank = getLuckyRankByScore(todayStory.score);
   const cleanSajuHeadline = nature.cardHeadline.replace(/\s*팔자$/u, "");
 
-  // Outer Pastel Moonlight Atelier background
-  const outerBgGrad = ctx.createLinearGradient(0, 0, width, height);
-  outerBgGrad.addColorStop(0, "#fdf6f0");
-  outerBgGrad.addColorStop(0.5, "#fdf4fc");
-  outerBgGrad.addColorStop(1, "#fff9f3");
-  ctx.fillStyle = outerBgGrad;
-  ctx.fillRect(0, 0, width, height);
-
-  // Rounded card frame (matches preview's rounded-[28px] border-2 border-white + shadow)
-  const framePad = 36;
-  const cardX = framePad;
-  const cardY = framePad;
-  const cardW = width - framePad * 2;
-  const cardH = height - framePad * 2;
-  const cardRadius = 86;
-
-  // Soft drop shadow behind card
-  ctx.save();
-  ctx.shadowColor = "rgba(139, 92, 246, 0.22)";
-  ctx.shadowBlur = 44;
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 18;
-  fillRoundedBox(ctx, cardX, cardY, cardW, cardH, cardRadius, palette.bgTop);
-  ctx.restore();
+  // Rounded card frame with transparent corners (no outer colored margin)
+  const cardX = 0;
+  const cardY = 0;
+  const cardW = width;
+  const cardH = height;
+  const cardRadius = 92;
 
   // Clip all card contents inside the rounded frame
   ctx.save();
@@ -649,13 +631,13 @@ export async function renderDaltoCardPng(
     ctx.restore();
   }
 
-  // Restore outer rounded card clip and draw crisp white border (border-2 border-white)
-  ctx.restore();
+  // Crisp inner white border before restoring clip so outer corners stay transparent
   ctx.save();
   drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, cardRadius);
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 6;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+  ctx.lineWidth = 8;
   ctx.stroke();
+  ctx.restore();
   ctx.restore();
 
   const blob: Blob = await new Promise((resolve, reject) => {
