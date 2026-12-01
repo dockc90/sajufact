@@ -472,6 +472,7 @@ export function SupportCenterModal({
             userLabel,
             selectedReportLabels: rec.selectedReportLabels,
             images: rec.images,
+            remainingCoins: walletCoins,
           }),
         });
       } catch {

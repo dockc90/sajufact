@@ -139,6 +139,7 @@ export async function POST(req: NextRequest) {
       userLabel?: string;
       selectedReportLabels?: string[];
       images?: string[];
+      remainingCoins?: number;
     };
 
     if (!body.type || !body.title || !body.content) {
@@ -181,6 +182,10 @@ export async function POST(req: NextRequest) {
           }
         } catch {
           // ignore wallet lookup error
+        }
+
+        if (remainingCoins === null && typeof body.remainingCoins === "number") {
+          remainingCoins = body.remainingCoins;
         }
 
         try {

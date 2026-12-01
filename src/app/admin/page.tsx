@@ -217,7 +217,9 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>("analytics");
-  const [refundSubTab, setRefundSubTab] = useState<"refund" | "payments">("refund");
+  const [refundSubTab, setRefundSubTab] = useState<
+    "refund" | "payments" | "refunded"
+  >("refund");
   const [periodDays, setPeriodDays] = useState<PeriodDays>("15");
   const [marketingChannel, setMarketingChannel] =
     useState<MarketingChannel>("reels");
@@ -1464,13 +1466,52 @@ export default function AdminPage() {
           </>
         ) : (() => {
           const refundItems = inquiries.filter((i) => i.type === "refund");
+          const pendingRefunds = refundItems.filter(
+            (i) => i.status !== "환불 완료"
+          );
+          const completedRefunds = refundItems.filter(
+            (i) => i.status === "환불 완료"
+          );
+
+          const handleApproveRefund = async (id: string) => {
+            setSavingId(id);
+            const approvalReply =
+              "안녕하세요, 달토사주입니다. 요청하신 환불 건이 승인되어 결제 수단으로 환불 처리될 예정입니다.";
+            try {
+              const res = await fetch("/api/inquiries", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  id,
+                  status: "환불 완료",
+                  admin_reply: approvalReply,
+                }),
+              });
+              const data = (await res.json()) as { ok: boolean };
+              if (res.ok && data.ok) {
+                setInquiries((prev) =>
+                  prev.map((it) =>
+                    it.id === id
+                      ? { ...it, status: "환불 완료", admin_reply: approvalReply }
+                      : it
+                  )
+                );
+                setStatusDrafts((prev) => ({ ...prev, [id]: "환불 완료" }));
+                setReplyDrafts((prev) => ({ ...prev, [id]: approvalReply }));
+              }
+            } finally {
+              setSavingId(null);
+            }
+          };
+
           return (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
                 {(
                   [
-                    { key: "refund", label: `환불 요청 (${refundItems.length})` },
-                    { key: "payments", label: "결제 내역" },
+                    { key: "refund", label: `환불 요청 (${pendingRefunds.length})` },
+                    { key: "payments", label: `결제 내역 (${refundItems.length})` },
+                    { key: "refunded", label: `환불 내역 (${completedRefunds.length})` },
                   ] as const
                 ).map((sub) => (
                   <button
@@ -1489,13 +1530,13 @@ export default function AdminPage() {
               </div>
 
               {refundSubTab === "refund" ? (
-                refundItems.length === 0 ? (
+                pendingRefunds.length === 0 ? (
                   <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-                    접수된 환불 요청이 없습니다.
+                    대기 중인 환불 요청이 없습니다.
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {refundItems.map((item) => (
+                    {pendingRefunds.map((item) => (
                       <div
                         key={item.id}
                         className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs"
@@ -1568,10 +1609,10 @@ export default function AdminPage() {
                     ))}
                   </div>
                 )
-              ) : (
+              ) : refundSubTab === "payments" ? (
                 <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
                   <h3 className="text-sm font-bold text-slate-900">
-                    환불 요청 연동 결제 내역 ({refundItems.length}건)
+                    결제 내역 · 환불 허가 ({refundItems.length}건)
                   </h3>
                   {refundItems.length === 0 ? (
                     <p className="text-xs text-slate-500">
@@ -1579,7 +1620,58 @@ export default function AdminPage() {
                     </p>
                   ) : (
                     <div className="divide-y divide-slate-100">
-                      {refundItems.map((item) => (
+                      {refundItems.map((item) => {
+                        const isApproved = item.status === "환불 완료";
+                        return (
+                          <div
+                            key={item.id}
+                            className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="space-y-0.5">
+                              <p className="font-bold text-slate-900">{item.title}</p>
+                              <p className="text-slate-500">
+                                {item.user_email || "비로그인"}
+                                {item.contact ? ` · 연락처: ${item.contact}` : ""} ·{" "}
+                                {new Date(item.created_at).toLocaleString("ko-KR")}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
+                                {item.status}
+                              </span>
+                              {isApproved ? (
+                                <span className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 font-semibold text-emerald-700">
+                                  ✓ 환불 허가됨
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={savingId === item.id}
+                                  onClick={() => void handleApproveRefund(item.id)}
+                                  className="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                                >
+                                  {savingId === item.id ? "처리 중..." : "환불 허가"}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    환불 완료 내역 ({completedRefunds.length}건)
+                  </h3>
+                  {completedRefunds.length === 0 ? (
+                    <p className="text-xs text-slate-500">
+                      환불 처리된 내역이 없습니다.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-slate-100">
+                      {completedRefunds.map((item) => (
                         <div
                           key={item.id}
                           className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
@@ -1587,12 +1679,18 @@ export default function AdminPage() {
                           <div className="space-y-0.5">
                             <p className="font-bold text-slate-900">{item.title}</p>
                             <p className="text-slate-500">
-                              {item.user_email || "비로그인"} ·{" "}
+                              {item.user_email || "비로그인"}
+                              {item.contact ? ` · 연락처: ${item.contact}` : ""} ·{" "}
                               {new Date(item.created_at).toLocaleString("ko-KR")}
                             </p>
+                            {item.admin_reply && (
+                              <p className="text-slate-600 pt-0.5">
+                                답변: {item.admin_reply}
+                              </p>
+                            )}
                           </div>
-                          <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
-                            {item.status}
+                          <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 font-semibold text-emerald-700">
+                            환불 완료
                           </span>
                         </div>
                       ))}
