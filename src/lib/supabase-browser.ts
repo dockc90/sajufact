@@ -39,6 +39,9 @@ export async function signInWithSupabaseOAuth(
     provider,
     options: {
       redirectTo,
+      ...(provider === "kakao"
+        ? { scopes: "profile_nickname profile_image" }
+        : {}),
     },
   });
 
