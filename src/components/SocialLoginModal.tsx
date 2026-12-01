@@ -1,20 +1,44 @@
 "use client";
 
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { X } from "lucide-react";
+import { signInWithSupabaseOAuth } from "@/lib/supabase-browser";
 
 interface SocialLoginModalProps {
   open: boolean;
   onClose: () => void;
-  onSelectProvider: (provider: "naver" | "kakao" | "google", label: string) => void;
+  onSelectProvider?: (provider: "naver" | "kakao" | "google", label: string) => void;
 }
 
 export function SocialLoginModal({
   open,
   onClose,
-  onSelectProvider,
 }: SocialLoginModalProps) {
+  const [loadingProvider, setLoadingProvider] = useState<
+    "naver" | "kakao" | "google" | null
+  >(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
   if (!open) return null;
+
+  const handleOAuth = async (provider: "naver" | "kakao" | "google") => {
+    setErrorMsg(null);
+    setLoadingProvider(provider);
+
+    if (provider === "naver") {
+      window.location.href = "/api/auth/naver";
+      return;
+    }
+
+    const res = await signInWithSupabaseOAuth(provider);
+    if (!res.ok) {
+      setLoadingProvider(null);
+      setErrorMsg(
+        res.error || "소셜 로그인 연결에 실패했습니다. 잠시 후 다시 시도해 주세요."
+      );
+    }
+  };
 
   return (
     <div
@@ -57,32 +81,53 @@ export function SocialLoginModal({
           로그인하면 나만의 달토 보름달이 켜지고, 본인·가족·연인·친구·동료의 사주를 저장해 언제든 꺼내볼 수 있어요!
         </p>
 
+        {errorMsg && (
+          <p className="text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-2xl px-3.5 py-2.5 text-center">
+            {errorMsg}
+          </p>
+        )}
+
         <div className="space-y-2.5">
           <button
             type="button"
-            onClick={() => onSelectProvider("naver", "네이버 회원")}
-            className="w-full py-3.5 px-4 rounded-2xl bg-[#03C75A] hover:brightness-95 text-white text-sm font-black flex items-center justify-center gap-2 shadow-sm transition"
+            disabled={loadingProvider !== null}
+            onClick={() => void handleOAuth("naver")}
+            className="w-full py-3.5 px-4 rounded-2xl bg-[#03C75A] hover:brightness-95 disabled:opacity-60 text-white text-sm font-black flex items-center justify-center gap-2 shadow-sm transition"
           >
             <span className="font-black text-base leading-none">N</span>
-            <span>네이버로 시작하기</span>
+            <span>
+              {loadingProvider === "naver"
+                ? "네이버 로그인 이동 중..."
+                : "네이버로 시작하기"}
+            </span>
           </button>
 
           <button
             type="button"
-            onClick={() => onSelectProvider("kakao", "카카오 회원")}
-            className="w-full py-3.5 px-4 rounded-2xl bg-[#FEE500] hover:brightness-95 text-[#191919] text-sm font-black flex items-center justify-center gap-2 shadow-sm transition"
+            disabled={loadingProvider !== null}
+            onClick={() => void handleOAuth("kakao")}
+            className="w-full py-3.5 px-4 rounded-2xl bg-[#FEE500] hover:brightness-95 disabled:opacity-60 text-[#191919] text-sm font-black flex items-center justify-center gap-2 shadow-sm transition"
           >
             <span className="text-base leading-none">💬</span>
-            <span>카카오로 3초 시작하기</span>
+            <span>
+              {loadingProvider === "kakao"
+                ? "카카오 로그인 이동 중..."
+                : "카카오로 3초 시작하기"}
+            </span>
           </button>
 
           <button
             type="button"
-            onClick={() => onSelectProvider("google", "구글 회원")}
-            className="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-sm font-black flex items-center justify-center gap-2 shadow-2xs transition"
+            disabled={loadingProvider !== null}
+            onClick={() => void handleOAuth("google")}
+            className="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-slate-50 disabled:opacity-60 border border-slate-200 text-slate-800 text-sm font-black flex items-center justify-center gap-2 shadow-2xs transition"
           >
             <span className="font-black text-base text-[#4285F4] leading-none">G</span>
-            <span>구글로 시작하기</span>
+            <span>
+              {loadingProvider === "google"
+                ? "구글 로그인 이동 중..."
+                : "구글로 시작하기"}
+            </span>
           </button>
         </div>
 

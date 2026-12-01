@@ -37,6 +37,7 @@ import type {
   WalletProfile,
   WalletState,
 } from "@/lib/saju-types";
+import { signOutSupabase } from "@/lib/supabase-browser";
 import { AuraBackground } from "@/components/AuraBackground";
 import {
   ArchiveModal,
@@ -597,8 +598,25 @@ export default function HomePage() {
         // ignore invalid saved profiles
       }
 
-      // 3) URL 파라미터(?inviter= / ?saved=) 복원
+      // 3) URL 파라미터(?auth= / ?auth_error= / ?inviter= / ?saved=) 복원
       const params = new URLSearchParams(window.location.search);
+      const authStatus = params.get("auth");
+      const authError = params.get("auth_error");
+      if (authStatus === "ok" || authError) {
+        if (authStatus === "ok") {
+          setSocialLoginOpen(false);
+          try {
+            const hasSavedProfs = JSON.parse(
+              localStorage.getItem(PROFILES_STORAGE_KEY) || "[]"
+            ) as SavedSajuProfile[];
+            if (!Array.isArray(hasSavedProfs) || hasSavedProfs.length === 0) {
+              setProfileInitialForm(true);
+              setProfileModalOpen(true);
+            }
+          } catch {}
+        }
+        window.history.replaceState({}, "", window.location.pathname);
+      }
       const inviter = params.get("inviter");
       const inviterBirth = params.get("inviterBirth");
       const savedId = params.get("saved");
@@ -1068,6 +1086,7 @@ export default function HomePage() {
 
   const handleLogout = () => {
     setAccountSession(null);
+    void signOutSupabase();
     try {
       localStorage.removeItem(SESSION_STORAGE_KEY);
     } catch {}
@@ -1075,6 +1094,7 @@ export default function HomePage() {
   };
 
   const handleWithdraw = () => {
+    void signOutSupabase();
     const cycleKey = getKst23ResetCycleKey();
     const freshWallet: WalletState = {
       walletId: "w_guest_1996-05-14_unknown",
