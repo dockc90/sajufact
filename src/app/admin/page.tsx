@@ -1320,47 +1320,66 @@ export default function AdminPage() {
 
                       {(item.type === "feedback" || item.type === "review") ? (
                         <div className="mt-4 space-y-3 border-t border-slate-100 pt-3">
-                          {item.type === "review" && (
-                            <div className="rounded-xl border border-violet-100 bg-gradient-to-b from-[#fdf6f0] to-[#fff9f3] p-3 space-y-1.5">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs text-amber-500 font-bold">
-                                  {"★".repeat(item.rating ?? 5)}
-                                  {"☆".repeat(Math.max(0, 5 - (item.rating ?? 5)))}
-                                </span>
-                                <span
-                                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${
-                                    item.marketing_agreed
-                                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                      : "bg-slate-100 text-slate-500 border-slate-200"
-                                  }`}
-                                >
-                                  {item.marketing_agreed
-                                    ? "마케팅 활용 동의"
-                                    : "마케팅 미동의"}
-                                </span>
-                              </div>
-                              <p className="text-xs font-bold text-slate-900">
-                                {item.user_email
+                          {item.type === "review" && (() => {
+                            const reviewBadge =
+                              item.selected_report_labels?.[0] || "달토사주 이용자 후기";
+                            const reviewAuthor =
+                              item.title && !item.title.startsWith("별점 ")
+                                ? item.title.replace(/\s*\(\d+점\)$/, "")
+                                : item.user_email
                                   ? `${item.user_email.split("@")[0].slice(0, 1)}** · 이용자`
-                                  : "달토사주 이용자"}
-                              </p>
-                              <p className="text-xs text-slate-700 leading-relaxed">
-                                “{item.content}”
-                              </p>
-                            </div>
-                          )}
+                                  : "달토사주 이용자";
+                            return (
+                              <div className="rounded-xl border border-violet-100 bg-gradient-to-b from-[#fdf6f0] to-[#fff9f3] p-3.5 space-y-2">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <span className="text-xs text-amber-500 font-bold">
+                                    {"★".repeat(item.rating ?? 5)}
+                                    {"☆".repeat(Math.max(0, 5 - (item.rating ?? 5)))}
+                                  </span>
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="rounded-full bg-amber-100/90 border border-amber-200 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
+                                      {reviewBadge}
+                                    </span>
+                                    <span
+                                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${
+                                        item.marketing_agreed
+                                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                          : "bg-slate-100 text-slate-500 border-slate-200"
+                                      }`}
+                                    >
+                                      {item.marketing_agreed
+                                        ? "마케팅 활용 동의"
+                                        : "마케팅 미동의"}
+                                    </span>
+                                  </div>
+                                </div>
+                                <p className="text-xs font-bold text-slate-900">
+                                  {reviewAuthor}
+                                </p>
+                                <p className="text-xs text-slate-700 leading-relaxed">
+                                  “{item.content}”
+                                </p>
+                              </div>
+                            );
+                          })()}
                           <div className="flex items-center justify-end gap-2">
                             {item.type === "review" && (
                               <button
                                 type="button"
                                 onClick={() => {
-                                  const maskedAuthor = item.user_email
-                                    ? `${item.user_email.split("@")[0].slice(0, 1)}** · 이용자`
-                                    : "달토사주 이용자";
+                                  const reviewBadge =
+                                    item.selected_report_labels?.[0] || "달토사주 이용자 후기";
+                                  const reviewAuthor =
+                                    item.title && !item.title.startsWith("별점 ")
+                                      ? item.title.replace(/\s*\(\d+점\)$/, "")
+                                      : item.user_email
+                                        ? `${item.user_email.split("@")[0].slice(0, 1)}** · 이용자`
+                                        : "달토사주 이용자";
                                   const snippet = JSON.stringify(
                                     {
                                       rating: item.rating ?? 5,
-                                      author: maskedAuthor,
+                                      badge: reviewBadge,
+                                      author: reviewAuthor,
                                       text: item.content,
                                     },
                                     null,

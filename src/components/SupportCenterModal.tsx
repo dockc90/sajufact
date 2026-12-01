@@ -249,6 +249,8 @@ export function SupportCenterModal({
 
   // 리뷰 남기기 상태
   const [rating, setRating] = useState(5);
+  const [reviewBadge, setReviewBadge] = useState("연애·궁합 + 달토 1:1 상담실");
+  const [reviewAuthor, setReviewAuthor] = useState("");
   const [reviewText, setReviewText] = useState("");
   const [marketingAgreed, setMarketingAgreed] = useState(false);
 
@@ -531,20 +533,24 @@ export function SupportCenterModal({
   const handleSubmitReview = () => {
     if (!marketingAgreed) return;
     const clean = reviewText.trim();
+    const cleanAuthor = reviewAuthor.trim();
+    const cleanBadge = reviewBadge.trim() || "달토사주 이용자 후기";
     appendInquiry(
       {
         id: `inq-${Date.now()}`,
         type: "review",
-        title: `별점 ${rating}점 리뷰`,
+        title: cleanAuthor ? `${cleanAuthor} (${rating}점)` : `별점 ${rating}점 리뷰`,
         content: clean || `별점 ${rating}점 / 5점으로 평가해 주셨습니다.`,
         createdAt: new Date().toISOString(),
         status: "등록완료",
         rating,
+        selectedReportLabels: [cleanBadge],
         marketingAgreed,
       },
       "소중한 리뷰 감사합니다! 🐇💛"
     );
     setRating(5);
+    setReviewAuthor("");
     setReviewText("");
     setMarketingAgreed(false);
 
@@ -1042,6 +1048,50 @@ export function SupportCenterModal({
                   <p className="text-xs font-semibold text-slate-500">
                     {rating}점 / 5점
                   </p>
+                </div>
+
+                {/* 이용한 서비스 태그 */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-black text-slate-900 block">
+                    이용한 서비스 태그
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      "연애·궁합 + 달토 1:1 상담실",
+                      "계약·이직 길일 택일",
+                      "내 사주 원국 + 4:5 피드",
+                      "달토 사주 카드 9:16",
+                    ].map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => setReviewBadge(tag)}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-bold border transition ${
+                          reviewBadge === tag
+                            ? "bg-amber-100 border-amber-400 text-amber-900"
+                            : "bg-white border-violet-200 text-slate-600 hover:bg-violet-50"
+                        }`}
+                      >
+                        {tag}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 작성자 표기 */}
+                <div className="space-y-1">
+                  <label className="text-xs font-black text-slate-900 block">
+                    표시될 작성자 정보{" "}
+                    <span className="text-slate-400 font-normal">(선택)</span>
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={30}
+                    value={reviewAuthor}
+                    onChange={(e) => setReviewAuthor(e.target.value)}
+                    placeholder="예: 이*은 · 26세 프리랜서"
+                    className="w-full rounded-xl bg-white border border-violet-200/80 px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-violet-400"
+                  />
                 </div>
 
                 <div className="space-y-1.5">
