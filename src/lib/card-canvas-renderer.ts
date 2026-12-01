@@ -375,7 +375,7 @@ export async function renderDaltoCardPng(
   ctx.fillRect(cardX, cardY, cardW, cardH);
 
   const is916 = ratio === "9:16";
-  const imgHeight = is916 ? 1290 : 820;
+  const imgHeight = is916 ? 1120 : 820;
   const imgBottomY = cardY + imgHeight;
 
   // Load and draw clean full-bleed hero illustration (NO top pills / overlay boxes)

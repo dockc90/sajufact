@@ -400,7 +400,7 @@ export function ShareCardStudio({
                 fallbackGradient={stemVisual.fallbackGradient}
                 fadeColorClass={todayTierTheme.fadeColor}
                 objectPositionClass="object-[50%_52%]"
-                heightClassName={ratio === "9:16" ? "h-[67%]" : "h-[61%]"}
+                heightClassName={ratio === "9:16" ? "h-[58%]" : "h-[61%]"}
               />
 
               {/* 하단 미니멀 핵심 분위기 설명 */}
@@ -532,7 +532,7 @@ export function ShareCardStudio({
                 fallbackGradient={stemVisual.fallbackGradient}
                 fadeColorClass={tierTheme.fadeColor}
                 objectPositionClass="object-[50%_58%]"
-                heightClassName={ratio === "9:16" ? "h-[67%]" : "h-[61%]"}
+                heightClassName={ratio === "9:16" ? "h-[58%]" : "h-[61%]"}
               />
 
               {/* 2) 하단 미니멀 사주 핵심 분위기 설명 */}
