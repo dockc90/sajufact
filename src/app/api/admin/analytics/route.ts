@@ -132,14 +132,42 @@ function extractKoreanKeywords(texts: string[]): Array<{ word: string; count: nu
 
 const MENU_KR: Record<string, string> = {
   today: "오늘의 운세",
-  love: "연애·궁합운",
-  wealth: "재물·사업운",
+  lifetime: "990원 사주",
+  newyear2027: "2027 정미년 신년운세",
   newyear: "신년운세",
-  lifetime: "평생사주",
+  love: "내 사주 연애운",
+  compatibility: "연애·인간 궁합 스캔",
+  daeun: "인생 10년 대운 풀이",
+  yeonun: "2026~2028 연운 스캔",
+  taekil: "계약·이직·연애 택일",
+  exam: "시험·합격운",
+  wealth: "재물·직업·천직운",
   career: "직장·진로운",
   health: "건강운",
   tarot: "타로",
 };
+
+const WORRY_KR: Record<string, string> = {
+  relationship: "연애·대인관계",
+  wealth: "재물·금전",
+  money: "재물·금전",
+  career: "직장·이직",
+  job: "직장·이직",
+  health: "건강",
+  exam: "시험·학업",
+  study: "시험·학업",
+  love: "연애·사랑",
+  marriage: "결혼·배우자",
+  business: "사업·창업",
+  family: "가족·가정",
+  general: "전반적 운세",
+  etc: "기타 고민",
+};
+
+function translateWorry(raw: string): string {
+  const key = raw.trim().toLowerCase();
+  return WORRY_KR[key] || raw;
+}
 
 export async function GET(req: NextRequest) {
   const cookieToken = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
@@ -326,8 +354,9 @@ export async function GET(req: NextRequest) {
       paidPlanCounts[r.paid_plan] = (paidPlanCounts[r.paid_plan] || 0) + 1;
     }
 
-    const worry = (r.worry || "").trim();
-    if (worry) {
+    const rawWorry = (r.worry || "").trim();
+    if (rawWorry) {
+      const worry = translateWorry(rawWorry);
       worryTexts.push(worry);
       if (recentWorries.length < 50) {
         recentWorries.push({
