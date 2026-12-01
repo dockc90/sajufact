@@ -333,7 +333,7 @@ export default function AdminPage() {
   const filteredInquiries = useMemo(() => {
     let list =
       filterType === "all"
-        ? inquiries
+        ? inquiries.filter((i) => i.type !== "refund")
         : inquiries.filter((i) => i.type === filterType);
     if (filterType === "error" || filterType === "refund") {
       if (resolutionFilter === "unresolved") {
@@ -379,7 +379,7 @@ export default function AdminPage() {
 
   const counts = useMemo(() => {
     return {
-      all: inquiries.length,
+      all: inquiries.filter((i) => i.type !== "refund").length,
       error: inquiries.filter((i) => i.type === "error").length,
       feedback: inquiries.filter(
         (i) => i.type === "feedback" && i.status !== "확인 완료"
@@ -1149,7 +1149,7 @@ export default function AdminPage() {
               </div>
             )}
           </div>
-        ) : (
+        ) : activeTab === "inquiries" ? (
           <>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-2">
@@ -1462,9 +1462,7 @@ export default function AdminPage() {
               </div>
             )}
           </>
-        )}
-
-        {activeTab === "refunds" && (() => {
+        ) : (() => {
           const refundItems = inquiries.filter((i) => i.type === "refund");
           return (
             <div className="space-y-4">
