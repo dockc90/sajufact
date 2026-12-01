@@ -344,13 +344,27 @@ export function SupportCenterModal({
             images: s.images ?? undefined,
           }));
 
-          // Merge server records with any local-only records
-          const merged = [...serverRecords];
+          // Merge server records with any local-only records (deduplicated by id)
+          const seenIds = new Set<string>();
+          const merged: SupportInquiryRecord[] = [];
+          for (const s of serverRecords) {
+            if (seenIds.has(s.id)) continue;
+            seenIds.add(s.id);
+            merged.push(s);
+          }
           for (const loc of localList) {
+            if (seenIds.has(loc.id)) continue;
             const exists = serverRecords.some(
-              (s) => s.title === loc.title && s.content === loc.content
+              (s) =>
+                s.id === loc.id ||
+                (s.title === loc.title &&
+                  s.content.split("\n\n[약관 자동 검토:")[0] ===
+                    loc.content.split("\n\n[약관 자동 검토:")[0])
             );
-            if (!exists) merged.push(loc);
+            if (!exists) {
+              seenIds.add(loc.id);
+              merged.push(loc);
+            }
           }
           merged.sort(
             (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
