@@ -148,12 +148,107 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    let autoReviewNote = "";
+    let refundReview: {
+      eligible: boolean | null;
+      reason: string;
+      remainingCoins: number | null;
+      within7Days: boolean | null;
+    } | null = null;
+
+    if (body.type === "refund") {
+      const walletId = authUser?.id ?? (body.accountKey || null);
+      let remainingCoins: number | null = null;
+      let within7Days: boolean | null = null;
+
+      if (walletId) {
+        try {
+          const walletRes = await fetch(
+            `${supabaseUrl}/rest/v1/saju_wallets?wallet_id=eq.${encodeURIComponent(walletId)}&select=coins&limit=1`,
+            {
+              headers: {
+                apikey: serviceKey,
+                Authorization: `Bearer ${serviceKey}`,
+              },
+              cache: "no-store",
+            }
+          );
+          if (walletRes.ok) {
+            const wRows = (await walletRes.json()) as Array<{ coins?: number }>;
+            if (wRows[0] && typeof wRows[0].coins === "number") {
+              remainingCoins = wRows[0].coins;
+            }
+          }
+        } catch {
+          // ignore wallet lookup error
+        }
+
+        try {
+          const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+          const payRes = await fetch(
+            `${supabaseUrl}/rest/v1/saju_payments?report_id=eq.${encodeURIComponent(walletId)}&status=eq.paid&created_at=gte.${encodeURIComponent(sevenDaysAgo)}&select=id,created_at,amount&order=created_at.desc&limit=1`,
+            {
+              headers: {
+                apikey: serviceKey,
+                Authorization: `Bearer ${serviceKey}`,
+              },
+              cache: "no-store",
+            }
+          );
+          if (payRes.ok) {
+            const pRows = (await payRes.json()) as Array<{ id: string }>;
+            within7Days = pRows.length > 0;
+          }
+        } catch {
+          // ignore payment lookup error
+        }
+      }
+
+      if (remainingCoins === 0) {
+        refundReview = {
+          eligible: false,
+          reason: "미사용 잔여 당근이 0개입니다. 이미 당근을 사용하여 열람한 디지털 콘텐츠는 약관에 따라 청약철회가 제한됩니다.",
+          remainingCoins,
+          within7Days,
+        };
+      } else if (within7Days === false) {
+        refundReview = {
+          eligible: false,
+          reason: "최근 7일 이내 결제 내역이 확인되지 않아 약관상 청약철회 기한(구매일로부터 7일)이 경과했을 수 있습니다. (담당자 수동 확인 예정)",
+          remainingCoins,
+          within7Days,
+        };
+      } else if (within7Days === true && typeof remainingCoins === "number" && remainingCoins > 0) {
+        refundReview = {
+          eligible: true,
+          reason: `구매일로부터 7일 이내 결제 및 미사용 잔여 당근(${remainingCoins}개)이 확인되어 환불 요건을 충족합니다.`,
+          remainingCoins,
+          within7Days,
+        };
+      } else {
+        refundReview = {
+          eligible: null,
+          reason: "결제 내역 또는 잔여 당근 정보를 자동 확인하지 못해 담당자가 수동 검토 후 안내해 드립니다.",
+          remainingCoins,
+          within7Days,
+        };
+      }
+
+      const statusLabel =
+        refundReview.eligible === true
+          ? "요건 충족"
+          : refundReview.eligible === false
+            ? "청약철회 제한/기한경과 가능"
+            : "수동 확인 필요";
+      autoReviewNote = `\n\n[약관 자동 검토: ${statusLabel}]\n${refundReview.reason}`;
+    }
+
     const payload = {
       user_id: authUser?.id ?? null,
       user_email: authUser?.email ?? (body.userLabel ? body.userLabel.slice(0, 120) : null),
       type: body.type,
       title: body.title.slice(0, 200),
-      content: body.content.slice(0, 5000),
+      content: `${body.content}${autoReviewNote}`.slice(0, 5000),
       status:
         body.type === "feedback" || body.type === "review"
           ? "등록완료"
@@ -190,7 +285,11 @@ export async function POST(req: NextRequest) {
     }
 
     const inserted = (await res.json()) as Array<Record<string, unknown>>;
-    return NextResponse.json({ ok: true, inquiry: inserted[0] ?? null });
+    return NextResponse.json({
+      ok: true,
+      inquiry: inserted[0] ?? null,
+      refundReview,
+    });
   } catch {
     return NextResponse.json(
       { ok: false, error: "잘못된 요청입니다." },
