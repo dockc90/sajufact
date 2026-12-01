@@ -1464,6 +1464,7 @@ export default function HomePage() {
           )}
           initialTab={resultInitialTab}
           onGoDeepTab={() => {
+            setPhase("home");
             setReport(null);
             setHomeTab("reports");
           }}
