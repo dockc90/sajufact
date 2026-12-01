@@ -60,6 +60,87 @@ function normalizeGender(gender?: string | null): string {
   return "미지정";
 }
 
+const KOREAN_STOPWORDS = new Set([
+  "내가",
+  "제가",
+  "저는",
+  "나는",
+  "우리",
+  "요즘",
+  "최근",
+  "앞으로",
+  "어떻게",
+  "언제",
+  "무엇",
+  "왜",
+  "정말",
+  "너무",
+  "진짜",
+  "조금",
+  "많이",
+  "계속",
+  "이번",
+  "올해",
+  "내년",
+  "지금",
+  "혹시",
+  "궁금",
+  "궁금해요",
+  "알고",
+  "싶어요",
+  "좋을까요",
+  "할까요",
+  "될까요",
+  "있을까요",
+  "없을까요",
+  "때문에",
+  "대해",
+  "대한",
+  "해서",
+  "하고",
+  "그리고",
+  "그런데",
+  "하지만",
+]);
+
+function extractKoreanKeywords(texts: string[]): Array<{ word: string; count: number }> {
+  const counts: Record<string, number> = {};
+  for (const raw of texts) {
+    const tokens = raw
+      .replace(/[^\uAC00-\uD7A3a-zA-Z0-9\s]/g, " ")
+      .split(/\s+/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+
+    for (let token of tokens) {
+      // Strip common trailing Korean particles
+      token = token.replace(
+        /(에서|으로|에게|한테|까지|부터|처럼|보다|라고|이랑|랑|은|는|이|가|을|를|에|의|로|와|과|도|만|요)$/,
+        ""
+      );
+      if (token.length < 2) continue;
+      if (!/[\uAC00-\uD7A3]/.test(token)) continue;
+      if (KOREAN_STOPWORDS.has(token)) continue;
+      counts[token] = (counts[token] || 0) + 1;
+    }
+  }
+  return Object.entries(counts)
+    .map(([word, count]) => ({ word, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 24);
+}
+
+const MENU_KR: Record<string, string> = {
+  today: "오늘의 운세",
+  love: "연애·궁합운",
+  wealth: "재물·사업운",
+  newyear: "신년운세",
+  lifetime: "평생사주",
+  career: "직장·진로운",
+  health: "건강운",
+  tarot: "타로",
+};
+
 export async function GET(req: NextRequest) {
   const cookieToken = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
   if (!verifyAdminCookieToken(cookieToken)) {
@@ -76,6 +157,13 @@ export async function GET(req: NextRequest) {
       { status: 503 }
     );
   }
+
+  const { searchParams } = new URL(req.url);
+  const daysParam = searchParams.get("days") || "15";
+  const days =
+    daysParam === "all"
+      ? null
+      : Math.max(1, Math.min(90, Number(daysParam) || 15));
 
   interface ReportRow {
     id: string;
@@ -98,6 +186,7 @@ export async function GET(req: NextRequest) {
     free_chat_tickets: number | null;
     unlocked_themes: string[] | null;
     created_at: string;
+    updated_at: string | null;
   }
 
   interface PaymentRow {
@@ -125,47 +214,72 @@ export async function GET(req: NextRequest) {
     created_at: string;
   }
 
-  const [reports, wallets, payments, chats, inquiries] = await Promise.all([
-    fetchTable<ReportRow>(
-      supabaseUrl,
-      serviceKey,
-      "saju_reports?select=id,user_name,gender,birth_date,menu,dominant_element,worry,paid_plan,created_at&order=created_at.desc&limit=1000"
-    ),
-    fetchTable<WalletRow>(
-      supabaseUrl,
-      serviceKey,
-      "saju_wallets?select=wallet_id,user_name,gender,birth_date,coins,free_chat_tickets,unlocked_themes,created_at&order=created_at.desc&limit=1000"
-    ),
-    fetchTable<PaymentRow>(
-      supabaseUrl,
-      serviceKey,
-      "saju_payments?select=id,plan,amount,pay_method,status,created_at&order=created_at.desc&limit=1000"
-    ),
-    fetchTable<ChatRow>(
-      supabaseUrl,
-      serviceKey,
-      "saju_chat_messages?select=id,wallet_id,role,created_at&order=created_at.desc&limit=1000"
-    ),
-    fetchTable<InquiryRow>(
-      supabaseUrl,
-      serviceKey,
-      "saju_inquiries?select=id,type,status,rating,marketing_agreed,created_at&order=created_at.desc&limit=500"
-    ),
-  ]);
+  const [allReports, allWallets, allPayments, allChats, allInquiries] =
+    await Promise.all([
+      fetchTable<ReportRow>(
+        supabaseUrl,
+        serviceKey,
+        "saju_reports?select=id,user_name,gender,birth_date,menu,dominant_element,worry,paid_plan,created_at&order=created_at.desc&limit=2000"
+      ),
+      fetchTable<WalletRow>(
+        supabaseUrl,
+        serviceKey,
+        "saju_wallets?select=wallet_id,user_name,gender,birth_date,coins,free_chat_tickets,unlocked_themes,created_at,updated_at&order=created_at.desc&limit=2000"
+      ),
+      fetchTable<PaymentRow>(
+        supabaseUrl,
+        serviceKey,
+        "saju_payments?select=id,plan,amount,pay_method,status,created_at&order=created_at.desc&limit=2000"
+      ),
+      fetchTable<ChatRow>(
+        supabaseUrl,
+        serviceKey,
+        "saju_chat_messages?select=id,wallet_id,role,created_at&order=created_at.desc&limit=2000"
+      ),
+      fetchTable<InquiryRow>(
+        supabaseUrl,
+        serviceKey,
+        "saju_inquiries?select=id,type,status,rating,marketing_agreed,created_at&order=created_at.desc&limit=1000"
+      ),
+    ]);
 
   const nowKst = new Date(Date.now() + 9 * 60 * 60 * 1000);
   const todayKey = nowKst.toISOString().slice(0, 10);
-  const last7Keys = new Set<string>();
-  const dailyMap = new Map<string, { date: string; reports: number; users: number }>();
 
-  for (let i = 13; i >= 0; i--) {
+  // Build allowed date set when days !== null
+  const activeDateSet = new Set<string>();
+  const chartDays = days ?? 15;
+  const dailyMap = new Map<
+    string,
+    { date: string; reports: number; users: number }
+  >();
+
+  for (let i = chartDays - 1; i >= 0; i--) {
     const d = new Date(nowKst.getTime() - i * 86400000);
     const key = d.toISOString().slice(0, 10);
-    dailyMap.set(key, { date: key.slice(5), reports: 0, users: 0 });
-    if (i < 7) last7Keys.add(key);
+    activeDateSet.add(key);
+    dailyMap.set(key, { date: key.slice(5).replace("-", "/"), reports: 0, users: 0 });
   }
 
-  // Reports aggregation
+  const inPeriod = (iso?: string | null): boolean => {
+    if (days === null) return true;
+    if (!iso) return false;
+    return activeDateSet.has(toKstDateKey(iso));
+  };
+
+  // Report lookup for cross-referencing unlocked_themes
+  const reportById = new Map<string, ReportRow>();
+  for (const r of allReports) {
+    reportById.set(r.id, r);
+  }
+
+  const reports = allReports.filter((r) => inPeriod(r.created_at));
+  const wallets = allWallets.filter((w) => inPeriod(w.created_at));
+  const payments = allPayments.filter((p) => inPeriod(p.created_at));
+  const chats = allChats.filter((c) => inPeriod(c.created_at));
+  const inquiries = allInquiries.filter((i) => inPeriod(i.created_at));
+
+  // If days === null ('all'), populate dailyMap with last 15 days from allReports/allWallets
   const menuCounts: Record<string, number> = {};
   const genderCounts: Record<string, number> = {};
   const ageCounts: Record<string, number> = {};
@@ -176,9 +290,8 @@ export async function GET(req: NextRequest) {
   }));
   const paidPlanCounts: Record<string, number> = {};
   let paidReportCount = 0;
-  let todayReports = 0;
-  let last7Reports = 0;
 
+  const worryTexts: string[] = [];
   const recentWorries: Array<{
     id: string;
     menu: string;
@@ -190,8 +303,6 @@ export async function GET(req: NextRequest) {
 
   for (const r of reports) {
     const dk = toKstDateKey(r.created_at);
-    if (dk === todayKey) todayReports++;
-    if (last7Keys.has(dk)) last7Reports++;
     const dayEntry = dailyMap.get(dk);
     if (dayEntry) dayEntry.reports++;
 
@@ -216,41 +327,100 @@ export async function GET(req: NextRequest) {
     }
 
     const worry = (r.worry || "").trim();
-    if (worry && recentWorries.length < 30) {
-      recentWorries.push({
-        id: r.id,
-        menu,
-        gender,
-        ageGroup,
-        worry,
-        createdAt: r.created_at,
-      });
-    }
-  }
-
-  // Wallets aggregation
-  let totalCoins = 0;
-  let totalFreeTickets = 0;
-  let todayUsers = 0;
-  let last7Users = 0;
-  const unlockedThemeCounts: Record<string, number> = {};
-
-  for (const w of wallets) {
-    const dk = toKstDateKey(w.created_at);
-    if (dk === todayKey) todayUsers++;
-    if (last7Keys.has(dk)) last7Users++;
-    const dayEntry = dailyMap.get(dk);
-    if (dayEntry) dayEntry.users++;
-
-    totalCoins += w.coins ?? 0;
-    totalFreeTickets += w.free_chat_tickets ?? 0;
-
-    if (Array.isArray(w.unlocked_themes)) {
-      for (const theme of w.unlocked_themes) {
-        unlockedThemeCounts[theme] = (unlockedThemeCounts[theme] || 0) + 1;
+    if (worry) {
+      worryTexts.push(worry);
+      if (recentWorries.length < 50) {
+        recentWorries.push({
+          id: r.id,
+          menu,
+          gender,
+          ageGroup,
+          worry,
+          createdAt: r.created_at,
+        });
       }
     }
   }
+
+  for (const w of wallets) {
+    const dk = toKstDateKey(w.created_at);
+    const dayEntry = dailyMap.get(dk);
+    if (dayEntry) dayEntry.users++;
+  }
+
+  // Carrot usage by feature (cross-referencing allWallets.unlocked_themes + period)
+  const carrotFeatureCounts: Record<string, number> = {};
+  let totalUnlockedEvents = 0;
+
+  for (const w of allWallets) {
+    if (!Array.isArray(w.unlocked_themes)) continue;
+    for (const key of w.unlocked_themes) {
+      if (key === "basic") continue;
+
+      if (key.startsWith("today_card_")) {
+        const dateMatch = key.match(/^today_card_(\d{4}-\d{2}-\d{2})_(.+)$/);
+        const eventDate = dateMatch ? dateMatch[1] : toKstDateKey(w.updated_at || w.created_at);
+        if (days === null || activeDateSet.has(eventDate)) {
+          carrotFeatureCounts["오늘의 운세 카드"] =
+            (carrotFeatureCounts["오늘의 운세 카드"] || 0) + 1;
+          totalUnlockedEvents++;
+        }
+      } else if (key.startsWith("unlock_today_")) {
+        const rid = key.replace("unlock_today_", "");
+        const rep = reportById.get(rid);
+        const eventDate = rep
+          ? toKstDateKey(rep.created_at)
+          : toKstDateKey(w.updated_at || w.created_at);
+        if (days === null || activeDateSet.has(eventDate)) {
+          carrotFeatureCounts["오늘의 운세 상세"] =
+            (carrotFeatureCounts["오늘의 운세 상세"] || 0) + 1;
+          totalUnlockedEvents++;
+        }
+      } else {
+        const rep = reportById.get(key);
+        const eventDate = rep
+          ? toKstDateKey(rep.created_at)
+          : toKstDateKey(w.updated_at || w.created_at);
+        if (days === null || activeDateSet.has(eventDate)) {
+          const menuName = rep?.menu
+            ? `${MENU_KR[rep.menu] || rep.menu} 해금`
+            : "사주 리포트 해금";
+          carrotFeatureCounts[menuName] =
+            (carrotFeatureCounts[menuName] || 0) + 1;
+          totalUnlockedEvents++;
+        }
+      }
+    }
+  }
+
+  const userChatCount = chats.filter((c) => c.role === "user").length;
+  if (userChatCount > 0) {
+    carrotFeatureCounts["AI 사주 상담 채팅"] = userChatCount;
+  }
+
+  // Overall wallet stats (allWallets for total coins, period wallets for new users)
+  let totalCoinsAll = 0;
+  let totalFreeTicketsAll = 0;
+  for (const w of allWallets) {
+    totalCoinsAll += w.coins ?? 0;
+    totalFreeTicketsAll += w.free_chat_tickets ?? 0;
+  }
+
+  const topUsers = [...allWallets]
+    .sort((a, b) => {
+      const aScore = (a.unlocked_themes?.length || 0) * 10 + (a.coins || 0);
+      const bScore = (b.unlocked_themes?.length || 0) * 10 + (b.coins || 0);
+      return bScore - aScore;
+    })
+    .slice(0, 12)
+    .map((w) => ({
+      name: w.user_name || "익명",
+      gender: normalizeGender(w.gender),
+      ageGroup: getAgeGroup(w.birth_date),
+      coins: w.coins ?? 0,
+      unlockedCount: (w.unlocked_themes || []).filter((t) => t !== "basic").length,
+      createdAt: w.created_at,
+    }));
 
   // Payments aggregation
   let totalRevenue = 0;
@@ -272,13 +442,10 @@ export async function GET(req: NextRequest) {
     payMethodCounts[method].amount += amt;
   }
 
-  // Chats aggregation
-  const userChatCount = chats.filter((c) => c.role === "user").length;
   const uniqueChatWallets = new Set(
     chats.map((c) => c.wallet_id).filter(Boolean)
   ).size;
 
-  // Inquiries aggregation
   const ratedInquiries = inquiries.filter((i) => typeof i.rating === "number");
   const avgRating =
     ratedInquiries.length > 0
@@ -289,10 +456,8 @@ export async function GET(req: NextRequest) {
           ).toFixed(2)
         )
       : null;
-  const marketingAgreedCount = inquiries.filter(
-    (i) => i.marketing_agreed
-  ).length;
-  const pendingInquiries = inquiries.filter(
+  const marketingAgreedCount = inquiries.filter((i) => i.marketing_agreed).length;
+  const pendingInquiries = allInquiries.filter(
     (i) => i.status === "접수 완료"
   ).length;
 
@@ -301,16 +466,51 @@ export async function GET(req: NextRequest) {
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count);
 
+  const menuPopularity = sortRecord(menuCounts);
+  const genderBreakdown = sortRecord(genderCounts);
+  const ageBreakdown = sortRecord(ageCounts);
+  const carrotUsageByFeature = sortRecord(carrotFeatureCounts);
+  const worryKeywords = extractKoreanKeywords(worryTexts);
+
+  // Peak hour calculation
+  const peakHourObj = [...hourCounts].sort((a, b) => b.count - a.count)[0];
+
+  // Auto-generated executive insights
+  const businessInsights: string[] = [];
+  if (menuPopularity[0]) {
+    const pct = Math.round(
+      (menuPopularity[0].count / Math.max(1, reports.length)) * 100
+    );
+    businessInsights.push(
+      `🔥 가장 수요가 높은 메뉴는 '${MENU_KR[menuPopularity[0].name] || menuPopularity[0].name}'(${pct}%)입니다.`
+    );
+  }
+  if (ageBreakdown[0] && genderBreakdown[0]) {
+    businessInsights.push(
+      `🎯 핵심 타겟층은 '${ageBreakdown[0].name} · ${genderBreakdown[0].name}' 그룹입니다.`
+    );
+  }
+  if (peakHourObj && peakHourObj.count > 0) {
+    businessInsights.push(
+      `⏰ 이용 피크 시간대는 ${peakHourObj.hour}(${peakHourObj.count}건)로, 광고/푸시 발송에 가장 유리합니다.`
+    );
+  }
+  if (carrotUsageByFeature[0]) {
+    businessInsights.push(
+      `🥕 당근(해금) 소비가 가장 활발한 기능은 '${carrotUsageByFeature[0].name}'(${carrotUsageByFeature[0].count}회)입니다.`
+    );
+  }
+
   return NextResponse.json({
     ok: true,
+    days: days ?? "all",
+    todayKey,
     generatedAt: new Date().toISOString(),
     overview: {
       totalUsers: wallets.length,
-      todayUsers,
-      last7Users,
+      allTimeUsers: allWallets.length,
       totalReports: reports.length,
-      todayReports,
-      last7Reports,
+      allTimeReports: allReports.length,
       paidReportCount,
       conversionRate:
         reports.length > 0
@@ -318,10 +518,11 @@ export async function GET(req: NextRequest) {
           : 0,
       totalRevenue,
       paidPaymentCount,
-      totalCoins,
+      totalCoinsAll,
       avgCoins:
-        wallets.length > 0 ? Math.round(totalCoins / wallets.length) : 0,
-      totalFreeTickets,
+        allWallets.length > 0 ? Math.round(totalCoinsAll / allWallets.length) : 0,
+      totalFreeTicketsAll,
+      totalUnlockedEvents,
       totalChatMessages: chats.length,
       userChatCount,
       uniqueChatWallets,
@@ -333,11 +534,12 @@ export async function GET(req: NextRequest) {
     charts: {
       dailyTrend: Array.from(dailyMap.values()),
       hourlyDistribution: hourCounts,
-      menuPopularity: sortRecord(menuCounts),
-      genderBreakdown: sortRecord(genderCounts),
-      ageBreakdown: sortRecord(ageCounts),
+      peakHour: peakHourObj?.count > 0 ? peakHourObj.hour : null,
+      menuPopularity,
+      genderBreakdown,
+      ageBreakdown,
       elementBreakdown: sortRecord(elementCounts),
-      unlockedThemes: sortRecord(unlockedThemeCounts),
+      carrotUsageByFeature,
       paidPlans: sortRecord(paidPlanCounts),
       payMethods: Object.entries(payMethodCounts).map(([name, v]) => ({
         name,
@@ -345,6 +547,9 @@ export async function GET(req: NextRequest) {
         amount: v.amount,
       })),
     },
+    worryKeywords,
     recentWorries,
+    topUsers,
+    businessInsights,
   });
 }

@@ -5,6 +5,8 @@ import Link from "next/link";
 
 type InquiryType = "error" | "feedback" | "review" | "refund";
 type AdminTab = "analytics" | "insights" | "inquiries";
+type PeriodDays = "1" | "3" | "7" | "15" | "30" | "all";
+type MarketingChannel = "reels" | "push" | "product";
 
 interface AdminInquiry {
   id: string;
@@ -30,21 +32,21 @@ interface NameCount {
 
 interface AnalyticsData {
   ok: boolean;
+  days: number | "all";
   generatedAt: string;
   overview: {
     totalUsers: number;
-    todayUsers: number;
-    last7Users: number;
+    allTimeUsers: number;
     totalReports: number;
-    todayReports: number;
-    last7Reports: number;
+    allTimeReports: number;
     paidReportCount: number;
     conversionRate: number;
     totalRevenue: number;
     paidPaymentCount: number;
-    totalCoins: number;
+    totalCoinsAll: number;
     avgCoins: number;
-    totalFreeTickets: number;
+    totalFreeTicketsAll: number;
+    totalUnlockedEvents: number;
     totalChatMessages: number;
     userChatCount: number;
     uniqueChatWallets: number;
@@ -56,14 +58,16 @@ interface AnalyticsData {
   charts: {
     dailyTrend: Array<{ date: string; reports: number; users: number }>;
     hourlyDistribution: Array<{ hour: string; count: number }>;
+    peakHour: string | null;
     menuPopularity: NameCount[];
     genderBreakdown: NameCount[];
     ageBreakdown: NameCount[];
     elementBreakdown: NameCount[];
-    unlockedThemes: NameCount[];
+    carrotUsageByFeature: NameCount[];
     paidPlans: NameCount[];
     payMethods: Array<{ name: string; count: number; amount: number }>;
   };
+  worryKeywords: Array<{ word: string; count: number }>;
   recentWorries: Array<{
     id: string;
     menu: string;
@@ -72,7 +76,25 @@ interface AnalyticsData {
     worry: string;
     createdAt: string;
   }>;
+  topUsers: Array<{
+    name: string;
+    gender: string;
+    ageGroup: string;
+    coins: number;
+    unlockedCount: number;
+    createdAt: string;
+  }>;
+  businessInsights: string[];
 }
+
+const PERIOD_OPTIONS: Array<{ key: PeriodDays; label: string }> = [
+  { key: "1", label: "오늘(1일)" },
+  { key: "3", label: "3일" },
+  { key: "7", label: "7일" },
+  { key: "15", label: "15일" },
+  { key: "30", label: "30일" },
+  { key: "all", label: "전체" },
+];
 
 const TYPE_LABEL: Record<InquiryType, { label: string; cls: string }> = {
   error: { label: "오류 문의", cls: "bg-rose-50 text-rose-700 border-rose-200" },
@@ -115,12 +137,14 @@ function BreakdownCard({
   items,
   labelMap,
   barColor = "bg-slate-900",
+  unit = "건",
 }: {
   title: string;
   subtitle?: string;
   items: NameCount[];
   labelMap?: Record<string, string>;
   barColor?: string;
+  unit?: string;
 }) {
   const total = items.reduce((sum, i) => sum + i.count, 0) || 1;
   return (
@@ -130,7 +154,9 @@ function BreakdownCard({
         {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
       </div>
       {items.length === 0 ? (
-        <p className="py-6 text-center text-xs text-slate-400">데이터가 없습니다.</p>
+        <p className="py-6 text-center text-xs text-slate-400">
+          해당 기간 데이터가 없습니다.
+        </p>
       ) : (
         <div className="space-y-3">
           {items.slice(0, 8).map((item) => {
@@ -141,7 +167,8 @@ function BreakdownCard({
                 <div className="mb-1 flex items-center justify-between text-xs">
                   <span className="font-medium text-slate-700">{display}</span>
                   <span className="font-semibold text-slate-900">
-                    {item.count.toLocaleString()}건 ({pct}%)
+                    {item.count.toLocaleString()}
+                    {unit} ({pct}%)
                   </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
@@ -163,6 +190,9 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>("analytics");
+  const [periodDays, setPeriodDays] = useState<PeriodDays>("15");
+  const [marketingChannel, setMarketingChannel] =
+    useState<MarketingChannel>("reels");
 
   const [loginId, setLoginId] = useState("");
   const [loginPw, setLoginPw] = useState("");
@@ -179,13 +209,18 @@ export default function AdminPage() {
   const [statusDrafts, setStatusDrafts] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<string | null>(null);
 
-  const loadAllData = useCallback(async () => {
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2500);
+  };
+
+  const loadAllData = useCallback(async (days: PeriodDays) => {
     setLoading(true);
     setErrorMsg(null);
     try {
       const [inqRes, anaRes] = await Promise.all([
         fetch("/api/inquiries?admin=1", { cache: "no-store" }),
-        fetch("/api/admin/analytics", { cache: "no-store" }),
+        fetch(`/api/admin/analytics?days=${days}`, { cache: "no-store" }),
       ]);
 
       if (inqRes.status === 403 || anaRes.status === 403) {
@@ -229,8 +264,8 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
-    void loadAllData();
-  }, [loadAllData]);
+    void loadAllData(periodDays);
+  }, [loadAllData, periodDays]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,7 +282,7 @@ export default function AdminPage() {
         setLoginError(data.error || "로그인에 실패했습니다.");
       } else {
         setLoginPw("");
-        await loadAllData();
+        await loadAllData(periodDays);
       }
     } catch {
       setLoginError("네트워크 오류가 발생했습니다.");
@@ -276,9 +311,29 @@ export default function AdminPage() {
       (w) =>
         w.worry.toLowerCase().includes(q) ||
         w.menu.toLowerCase().includes(q) ||
-        w.ageGroup.includes(q)
+        (MENU_KR[w.menu] || "").toLowerCase().includes(q) ||
+        w.ageGroup.includes(q) ||
+        w.gender.includes(q)
     );
   }, [analytics, worryQuery]);
+
+  const generatedMarketingCopy = useMemo(() => {
+    const topWords = (analytics?.worryKeywords || []).slice(0, 5).map((k) => k.word);
+    const k1 = topWords[0] || "연애";
+    const k2 = topWords[1] || "재물";
+    const k3 = topWords[2] || "이직";
+    const peak = analytics?.charts.peakHour || "21시";
+    const targetAge = analytics?.charts.ageBreakdown[0]?.name || "20대";
+    const targetGender = analytics?.charts.genderBreakdown[0]?.name || "여성";
+
+    if (marketingChannel === "reels") {
+      return `[릴스/틱톡/쇼츠 훅 카피]\n1) "요즘 ${targetAge}들이 사주 볼 때 제일 많이 물어보는 '${k1}'... 당신 사주엔 답이 이미 나와있어요 🐇"\n2) "${k1}·${k2} 때문에 밤잠 설치는 중이라면? 달토사주에서 30초 만에 확인해보세요."\n3) "타겟 추천: ${targetAge} ${targetGender} / 업로드 최적 시간: ${peak} 전후"`;
+    }
+    if (marketingChannel === "push") {
+      return `[푸시/알림톡 문구]\n제목: 요즘 '${k1}' 고민이 많으시죠? 🌙\n본문: 오늘 유독 '${k1}', '${k2}' 질문이 폭주하고 있어요. 달토사주에서 내 사주 속 해답과 오늘의 행운 카드를 확인해보세요! (추천 발송 시각: ${peak})`;
+    }
+    return `[신규 상품/테마 기획안]\n• 핵심 수요 키워드: #${k1} #${k2} #${k3}\n• 주요 고객층: ${targetAge} ${targetGender}\n• 제안 기획: <'${k1}' 집중 딥다이브 리포트> 또는 <당근 2개 전용 '${k1}·${k2}' 긴급 처방전> 테마 출시 추천`;
+  }, [analytics, marketingChannel]);
 
   const counts = useMemo(() => {
     return {
@@ -315,11 +370,9 @@ export default function AdminPage() {
               : item
           )
         );
-        setToast("저장되었습니다.");
-        setTimeout(() => setToast(null), 2500);
+        showToast("저장되었습니다.");
       } else {
-        setToast(data.error || "저장에 실패했습니다.");
-        setTimeout(() => setToast(null), 2500);
+        showToast(data.error || "저장에 실패했습니다.");
       }
     } finally {
       setSavingId(null);
@@ -329,9 +382,9 @@ export default function AdminPage() {
   const handleExportWorries = () => {
     if (!analytics) return;
     downloadCsv(
-      `daltosaju-worries-${new Date().toISOString().slice(0, 10)}.csv`,
+      `daltosaju-worries-${periodDays}d-${new Date().toISOString().slice(0, 10)}.csv`,
       ["날짜", "메뉴", "성별", "연령대", "고객 고민 내용"],
-      analytics.recentWorries.map((w) => [
+      filteredWorries.map((w) => [
         new Date(w.createdAt).toLocaleString("ko-KR"),
         MENU_KR[w.menu] || w.menu,
         w.gender,
@@ -345,31 +398,47 @@ export default function AdminPage() {
     if (!analytics) return;
     const o = analytics.overview;
     downloadCsv(
-      `daltosaju-summary-${new Date().toISOString().slice(0, 10)}.csv`,
+      `daltosaju-summary-${periodDays}d-${new Date().toISOString().slice(0, 10)}.csv`,
       ["지표", "값"],
       [
-        ["누적 사용자(지갑)", String(o.totalUsers)],
-        ["오늘 신규 사용자", String(o.todayUsers)],
-        ["최근 7일 신규 사용자", String(o.last7Users)],
-        ["누적 사주 리포트", String(o.totalReports)],
-        ["오늘 생성 리포트", String(o.todayReports)],
-        ["최근 7일 리포트", String(o.last7Reports)],
+        ["조회 기간", periodDays === "all" ? "전체" : `최근 ${periodDays}일`],
+        ["기간 신규 사용자", String(o.totalUsers)],
+        ["누적 전체 사용자", String(o.allTimeUsers)],
+        ["기간 사주 리포트", String(o.totalReports)],
+        ["누적 전체 리포트", String(o.allTimeReports)],
         ["유료 리포트 수", String(o.paidReportCount)],
         ["유료 전환율(%)", String(o.conversionRate)],
-        ["누적 매출(원)", String(o.totalRevenue)],
-        ["총 보유 당근", String(o.totalCoins)],
-        ["1인 평균 당근", String(o.avgCoins)],
-        ["AI 상담 메시지 수", String(o.totalChatMessages)],
-        ["접수된 문의/리뷰 수", String(o.totalInquiries)],
+        ["기간 매출(원)", String(o.totalRevenue)],
+        ["총 보유 당근", String(o.totalCoinsAll)],
+        ["기간 해금(당근 사용) 건수", String(o.totalUnlockedEvents)],
+        ["기간 AI 상담 메시지", String(o.totalChatMessages)],
+        ["기간 접수 문의", String(o.totalInquiries)],
         ["평균 별점", o.avgRating !== null ? String(o.avgRating) : "-"],
       ]
     );
   };
 
+  const handleExportInquiries = () => {
+    downloadCsv(
+      `daltosaju-inquiries-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["접수일시", "유형", "제목", "내용", "별점", "상태", "관리자답변", "작성자"],
+      filteredInquiries.map((i) => [
+        new Date(i.created_at).toLocaleString("ko-KR"),
+        TYPE_LABEL[i.type]?.label || i.type,
+        i.title,
+        i.content,
+        i.rating ? String(i.rating) : "",
+        i.status,
+        i.admin_reply || "",
+        i.user_email || i.contact || "비로그인",
+      ])
+    );
+  };
+
   const ov = analytics?.overview;
-  const maxDailyReports = Math.max(
+  const maxDaily = Math.max(
     1,
-    ...(analytics?.charts.dailyTrend.map((d) => d.reports) || [1])
+    ...(analytics?.charts.dailyTrend.map((d) => Math.max(d.reports, d.users)) || [1])
   );
   const maxHourly = Math.max(
     1,
@@ -385,7 +454,7 @@ export default function AdminPage() {
               달토사주 비즈니스 & 관리자 센터
             </h1>
             <p className="text-xs text-slate-500">
-              실시간 사용자 분석 · 마케팅 인사이트 · 고객 문의 통합 관리
+              기간별 사용자 분석 · 한글 고민 키워드 · 당근 사용 현황
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -393,7 +462,7 @@ export default function AdminPage() {
               <>
                 <button
                   type="button"
-                  onClick={() => void loadAllData()}
+                  onClick={() => void loadAllData(periodDays)}
                   className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                 >
                   새로고침
@@ -417,33 +486,54 @@ export default function AdminPage() {
         </div>
 
         {isAuthorized && (
-          <div className="mx-auto flex max-w-6xl gap-1 border-t border-slate-100 px-4">
-            {(
-              [
-                { key: "analytics", label: "📊 분석 · 통계" },
-                {
-                  key: "insights",
-                  label: `💡 고객 고민 (${analytics?.recentWorries.length ?? 0})`,
-                },
-                {
-                  key: "inquiries",
-                  label: `📩 문의 · 리뷰 (${inquiries.length})`,
-                },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setActiveTab(t.key)}
-                className={`border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
-                  activeTab === t.key
-                    ? "border-slate-900 text-slate-900"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4">
+            <div className="flex gap-1">
+              {(
+                [
+                  { key: "analytics", label: "📊 분석 · 통계" },
+                  {
+                    key: "insights",
+                    label: `💡 고객 고민 (${analytics?.recentWorries.length ?? 0})`,
+                  },
+                  {
+                    key: "inquiries",
+                    label: `📩 문의 · 리뷰 (${inquiries.length})`,
+                  },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setActiveTab(t.key)}
+                  className={`border-b-2 px-3.5 py-2.5 text-xs font-semibold transition ${
+                    activeTab === t.key
+                      ? "border-slate-900 text-slate-900"
+                      : "border-transparent text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {activeTab !== "inquiries" && (
+              <div className="flex items-center gap-1 py-1.5">
+                {PERIOD_OPTIONS.map((p) => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={() => setPeriodDays(p.key)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                      periodDays === p.key
+                        ? "bg-slate-900 text-white"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </header>
@@ -519,37 +609,59 @@ export default function AdminPage() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-slate-500">
-                기준 시각: {new Date(analytics.generatedAt).toLocaleString("ko-KR")} (Supabase 실시간 집계)
-              </p>
-              <button
-                type="button"
-                onClick={handleExportSummary}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-              >
-                📥 핵심 지표 CSV 다운로드
-              </button>
-            </div>
+            {/* Auto Business Insights Banner */}
+            {analytics.businessInsights.length > 0 && (
+              <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50 via-white to-amber-50 p-4 shadow-xs">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xs font-bold text-indigo-950">
+                    ✨ 자동 요약 리포트 (
+                    {periodDays === "all" ? "전체 기간" : `최근 ${periodDays}일`})
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={handleExportSummary}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    📥 핵심 지표 CSV
+                  </button>
+                </div>
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  {analytics.businessInsights.map((line, i) => (
+                    <p key={i} className="text-xs leading-relaxed text-slate-700">
+                      {line}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* KPI Cards */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                <p className="text-xs font-medium text-slate-500">누적 사용자</p>
+                <p className="text-xs font-medium text-slate-500">기간 신규 유저</p>
                 <p className="mt-1.5 text-2xl font-bold text-slate-900">
                   {ov.totalUsers.toLocaleString()}
                 </p>
-                <p className="mt-1 text-[11px] text-emerald-600">
-                  오늘 +{ov.todayUsers} · 7일 +{ov.last7Users}
+                <p className="mt-1 text-[11px] text-slate-500">
+                  전체 누적 {ov.allTimeUsers.toLocaleString()}명
                 </p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                <p className="text-xs font-medium text-slate-500">누적 리포트</p>
+                <p className="text-xs font-medium text-slate-500">기간 리포트</p>
                 <p className="mt-1.5 text-2xl font-bold text-slate-900">
                   {ov.totalReports.toLocaleString()}
                 </p>
-                <p className="mt-1 text-[11px] text-emerald-600">
-                  오늘 +{ov.todayReports} · 7일 +{ov.last7Reports}
+                <p className="mt-1 text-[11px] text-slate-500">
+                  전체 누적 {ov.allTimeReports.toLocaleString()}건
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                <p className="text-xs font-medium text-slate-500">당근 해금</p>
+                <p className="mt-1.5 text-2xl font-bold text-amber-600">
+                  {ov.totalUnlockedEvents.toLocaleString()}회
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  보유 총 {ov.totalCoinsAll.toLocaleString()}개 (평균 {ov.avgCoins})
                 </p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -558,11 +670,11 @@ export default function AdminPage() {
                   {ov.conversionRate}%
                 </p>
                 <p className="mt-1 text-[11px] text-slate-500">
-                  유료 리포트 {ov.paidReportCount}건
+                  유료 {ov.paidReportCount}건
                 </p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                <p className="text-xs font-medium text-slate-500">누적 매출</p>
+                <p className="text-xs font-medium text-slate-500">기간 매출</p>
                 <p className="mt-1.5 text-2xl font-bold text-slate-900">
                   {ov.totalRevenue.toLocaleString()}원
                 </p>
@@ -571,18 +683,9 @@ export default function AdminPage() {
                 </p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                <p className="text-xs font-medium text-slate-500">보유 당근</p>
-                <p className="mt-1.5 text-2xl font-bold text-amber-600">
-                  {ov.totalCoins.toLocaleString()}
-                </p>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  1인 평균 {ov.avgCoins}개
-                </p>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
                 <p className="text-xs font-medium text-slate-500">상담 · 만족도</p>
                 <p className="mt-1.5 text-2xl font-bold text-slate-900">
-                  {ov.avgRating !== null ? `★ ${ov.avgRating}` : `${ov.totalChatMessages}건`}
+                  {ov.avgRating !== null ? `★ ${ov.avgRating}` : `${ov.userChatCount}건`}
                 </p>
                 <p className="mt-1 text-[11px] text-slate-500">
                   채팅 {ov.totalChatMessages} · 미처리 {ov.pendingInquiries}건
@@ -590,80 +693,131 @@ export default function AdminPage() {
               </div>
             </div>
 
-            {/* Daily Trend + Hourly Distribution */}
+            {/* Horizontally Scrollable Daily Trend + Hourly Distribution */}
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                <h3 className="text-sm font-bold text-slate-900">
-                  최근 14일 일별 사주 리포트 & 신규 유저 추이
-                </h3>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  진한 막대: 리포트 생성 / 연한 막대: 신규 사용자
-                </p>
-                <div className="mt-5 flex h-44 items-end gap-1.5">
-                  {analytics.charts.dailyTrend.map((d) => {
-                    const rH = Math.round((d.reports / maxDailyReports) * 100);
-                    const uH = Math.round((d.users / maxDailyReports) * 100);
-                    return (
-                      <div
-                        key={d.date}
-                        className="flex flex-1 flex-col items-center gap-1"
-                        title={`${d.date}: 리포트 ${d.reports}건, 신규 유저 ${d.users}명`}
-                      >
-                        <div className="flex h-36 w-full items-end justify-center gap-0.5">
-                          <div
-                            className="w-2.5 rounded-t bg-slate-900 transition-all"
-                            style={{ height: `${Math.max(4, rH)}%` }}
-                          />
-                          <div
-                            className="w-2 rounded-t bg-amber-400 transition-all"
-                            style={{ height: `${Math.max(2, uH)}%` }}
-                          />
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      일별 사주 리포트 & 신규 유저 추이
+                    </h3>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      좌우로 스크롤해 전체 날짜를 확인하세요 (검정: 리포트 / 노랑: 신규 유저)
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4 overflow-x-auto pb-2">
+                  <div
+                    className="flex h-48 items-end gap-2"
+                    style={{
+                      minWidth: `${Math.max(360, analytics.charts.dailyTrend.length * 40)}px`,
+                    }}
+                  >
+                    {analytics.charts.dailyTrend.map((d) => {
+                      const rH = d.reports > 0 ? Math.max(8, Math.round((d.reports / maxDaily) * 100)) : 2;
+                      const uH = d.users > 0 ? Math.max(8, Math.round((d.users / maxDaily) * 100)) : 2;
+                      return (
+                        <div
+                          key={d.date}
+                          className="flex flex-1 flex-col items-center gap-1"
+                        >
+                          <div className="flex h-36 w-full items-end justify-center gap-1">
+                            <div className="flex h-full flex-col items-center justify-end">
+                              {d.reports > 0 && (
+                                <span className="mb-0.5 text-[10px] font-semibold text-slate-700">
+                                  {d.reports}
+                                </span>
+                              )}
+                              <div
+                                className="w-3 rounded-t bg-slate-900 transition-all"
+                                style={{ height: `${rH}%` }}
+                              />
+                            </div>
+                            <div className="flex h-full flex-col items-center justify-end">
+                              {d.users > 0 && (
+                                <span className="mb-0.5 text-[10px] font-semibold text-amber-600">
+                                  {d.users}
+                                </span>
+                              )}
+                              <div
+                                className="w-2.5 rounded-t bg-amber-400 transition-all"
+                                style={{ height: `${uH}%` }}
+                              />
+                            </div>
+                          </div>
+                          <span className="whitespace-nowrap text-[10px] font-medium text-slate-500">
+                            {d.date}
+                          </span>
                         </div>
-                        <span className="text-[10px] text-slate-400">
-                          {d.date.slice(3)}
-                        </span>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                <h3 className="text-sm font-bold text-slate-900">
-                  시간대별 이용 집중도 (KST 00~23시)
-                </h3>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  광고 집행 · 푸시 알림 발송 최적 시간대 파악용
-                </p>
-                <div className="mt-5 flex h-44 items-end gap-1">
-                  {analytics.charts.hourlyDistribution.map((h) => {
-                    const pct = Math.round((h.count / maxHourly) * 100);
-                    return (
-                      <div
-                        key={h.hour}
-                        className="flex flex-1 flex-col items-center gap-1"
-                        title={`${h.hour}: ${h.count}건`}
-                      >
-                        <div className="flex h-36 w-full items-end justify-center">
-                          <div
-                            className="w-full rounded-t bg-indigo-500 transition-all"
-                            style={{ height: `${Math.max(3, pct)}%` }}
-                          />
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      시간대별 이용 집중도 (KST 00~23시)
+                    </h3>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      좌우로 스크롤해 시간대별 건수를 확인하세요
+                    </p>
+                  </div>
+                  {analytics.charts.peakHour && (
+                    <span className="shrink-0 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700">
+                      피크 {analytics.charts.peakHour}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-4 overflow-x-auto pb-2">
+                  <div className="flex h-48 min-w-[660px] items-end gap-1.5">
+                    {analytics.charts.hourlyDistribution.map((h) => {
+                      const pct = h.count > 0 ? Math.max(8, Math.round((h.count / maxHourly) * 100)) : 2;
+                      const isPeak = h.hour === analytics.charts.peakHour;
+                      return (
+                        <div
+                          key={h.hour}
+                          className="flex flex-1 flex-col items-center gap-1"
+                        >
+                          <div className="flex h-36 w-full flex-col items-center justify-end">
+                            {h.count > 0 && (
+                              <span
+                                className={`mb-0.5 text-[10px] font-semibold ${
+                                  isPeak ? "text-indigo-700" : "text-slate-600"
+                                }`}
+                              >
+                                {h.count}
+                              </span>
+                            )}
+                            <div
+                              className={`w-4 rounded-t transition-all ${
+                                isPeak ? "bg-indigo-600" : "bg-indigo-400"
+                              }`}
+                              style={{ height: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="whitespace-nowrap text-[10px] text-slate-500">
+                            {h.hour.slice(0, 2)}시
+                          </span>
                         </div>
-                        <span className="text-[9px] text-slate-400">
-                          {Number(h.hour.slice(0, 2)) % 3 === 0
-                            ? h.hour.slice(0, 2)
-                            : ""}
-                        </span>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Marketing Target & Product Breakdown */}
+            {/* Carrot Usage + Product & Target Breakdown */}
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <BreakdownCard
+                title="🥕 기능별 당근(해금) 사용 현황"
+                subtitle="선택한 기간 내 기능별 해금/사용 횟수"
+                items={analytics.charts.carrotUsageByFeature}
+                barColor="bg-amber-500"
+                unit="회"
+              />
               <BreakdownCard
                 title="메뉴별 인기도 (상품 수요)"
                 subtitle="가장 많이 조회되는 사주 카테고리"
@@ -690,31 +844,167 @@ export default function AdminPage() {
                 barColor="bg-emerald-600"
               />
               <BreakdownCard
-                title="해금된 테마 순위"
-                subtitle="지갑 내 당근/유료 해금 테마"
-                items={analytics.charts.unlockedThemes}
-                labelMap={MENU_KR}
-                barColor="bg-amber-500"
-              />
-              <BreakdownCard
                 title="유료 플랜 분포"
                 subtitle="결제 완료된 플랜별 비중"
                 items={analytics.charts.paidPlans}
                 barColor="bg-violet-600"
               />
             </div>
+
+            {/* Top VIP / Active Users */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <h3 className="text-sm font-bold text-slate-900">
+                🏆 활성 · VIP 사용자 Top 12
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                해금 횟수 및 보유 당근 기준 상위 사용자 현황
+              </p>
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full min-w-[520px] text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-100 text-slate-500">
+                      <th className="py-2 font-medium">이름</th>
+                      <th className="py-2 font-medium">성별 · 연령</th>
+                      <th className="py-2 font-medium">보유 당근</th>
+                      <th className="py-2 font-medium">해금 횟수</th>
+                      <th className="py-2 font-medium">가입일</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {analytics.topUsers.map((u, idx) => (
+                      <tr key={idx}>
+                        <td className="py-2.5 font-semibold text-slate-800">
+                          {u.name}
+                        </td>
+                        <td className="py-2.5 text-slate-600">
+                          {u.gender} · {u.ageGroup}
+                        </td>
+                        <td className="py-2.5 font-semibold text-amber-600">
+                          🥕 {u.coins}
+                        </td>
+                        <td className="py-2.5 font-semibold text-indigo-600">
+                          {u.unlockedCount}회
+                        </td>
+                        <td className="py-2.5 text-slate-400">
+                          {new Date(u.createdAt).toLocaleDateString("ko-KR")}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         ) : activeTab === "insights" && analytics ? (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">
-                  고객이 직접 입력한 고민 데이터 (VoC)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  마케팅 카피, 숏폼 훅, 신규 사주 상품 기획에 바로 활용할 수 있는 실제 유저 고민입니다.
-                </p>
+          <div className="space-y-5">
+            {/* Korean Keyword Cloud */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    🔥 실시간 한글 고민 키워드 Top {analytics.worryKeywords.length}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    키워드를 클릭하면 아래 고민 목록이 바로 필터링됩니다.
+                  </p>
+                </div>
+                {worryQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setWorryQuery("")}
+                    className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
+                  >
+                    필터 초기화 ({worryQuery})
+                  </button>
+                )}
               </div>
+
+              {analytics.worryKeywords.length === 0 ? (
+                <p className="py-6 text-center text-xs text-slate-400">
+                  수집된 한글 키워드가 없습니다.
+                </p>
+              ) : (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {analytics.worryKeywords.map((kw) => {
+                    const active = worryQuery === kw.word;
+                    return (
+                      <button
+                        key={kw.word}
+                        type="button"
+                        onClick={() =>
+                          setWorryQuery(active ? "" : kw.word)
+                        }
+                        className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                          active
+                            ? "border-slate-900 bg-slate-900 text-white"
+                            : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                        }`}
+                      >
+                        #{kw.word}{" "}
+                        <span className="opacity-70">({kw.count})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Marketing & BD Copy Generator */}
+            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-5 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-indigo-950">
+                    ✨ 키워드 기반 마케팅 · 사업개발 활용 툴
+                  </h3>
+                  <p className="mt-0.5 text-xs text-indigo-700">
+                    수집된 상위 키워드와 피크 시간대 데이터를 바탕으로 바로 쓸 수 있는 문구를 생성합니다.
+                  </p>
+                </div>
+                <div className="flex gap-1.5">
+                  {(
+                    [
+                      { key: "reels", label: "릴스/숏폼 훅" },
+                      { key: "push", label: "푸시/알림톡" },
+                      { key: "product", label: "신규 상품 기획" },
+                    ] as const
+                  ).map((ch) => (
+                    <button
+                      key={ch.key}
+                      type="button"
+                      onClick={() => setMarketingChannel(ch.key)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                        marketingChannel === ch.key
+                          ? "bg-indigo-600 text-white"
+                          : "bg-white text-indigo-700 hover:bg-indigo-100"
+                      }`}
+                    >
+                      {ch.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <pre className="mt-3 whitespace-pre-wrap rounded-xl border border-indigo-100 bg-white p-3.5 text-xs leading-relaxed text-slate-800">
+                {generatedMarketingCopy}
+              </pre>
+              <div className="mt-2.5 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(generatedMarketingCopy);
+                    showToast("마케팅 문구가 클립보드에 복사되었습니다.");
+                  }}
+                  className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                >
+                  📋 문구 복사하기
+                </button>
+              </div>
+            </div>
+
+            {/* Search & Export Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+              <p className="text-xs font-semibold text-slate-700">
+                고민 원문 목록 ({filteredWorries.length}건)
+              </p>
               <div className="flex items-center gap-2">
                 <input
                   type="text"
@@ -767,29 +1057,40 @@ export default function AdminPage() {
           </div>
         ) : (
           <>
-            <div className="mb-5 flex flex-wrap gap-2">
-              {(
-                [
-                  { key: "all", label: `전체 (${counts.all})` },
-                  { key: "error", label: `오류 문의 (${counts.error})` },
-                  { key: "feedback", label: `피드백 (${counts.feedback})` },
-                  { key: "review", label: `리뷰 (${counts.review})` },
-                  { key: "refund", label: `환불 요청 (${counts.refund})` },
-                ] as const
-              ).map((tab) => (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { key: "all", label: `전체 (${counts.all})` },
+                    { key: "error", label: `오류 문의 (${counts.error})` },
+                    { key: "feedback", label: `피드백 (${counts.feedback})` },
+                    { key: "review", label: `리뷰 (${counts.review})` },
+                    { key: "refund", label: `환불 요청 (${counts.refund})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setFilterType(tab.key)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                      filterType === tab.key
+                        ? "bg-slate-900 text-white"
+                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+              {filteredInquiries.length > 0 && (
                 <button
-                  key={tab.key}
                   type="button"
-                  onClick={() => setFilterType(tab.key)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                    filterType === tab.key
-                      ? "bg-slate-900 text-white"
-                      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
-                  }`}
+                  onClick={handleExportInquiries}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                 >
-                  {tab.label}
+                  📥 문의 내역 CSV
                 </button>
-              ))}
+              )}
             </div>
 
             {filteredInquiries.length === 0 ? (
