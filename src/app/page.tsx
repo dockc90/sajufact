@@ -102,6 +102,12 @@ const WALLET_STORAGE_KEY = "sajufact_wallet_v1";
 const PAYWALL_SCHEMA_VERSION = 2;
 const PROFILES_STORAGE_KEY = "sajufact_saved_profiles_v1";
 const ACTIVE_PROFILE_STORAGE_KEY = "sajufact_active_profile_id_v1";
+const getProfilesStorageKey = (accountKey?: string | null) =>
+  accountKey ? `${PROFILES_STORAGE_KEY}_${accountKey}` : PROFILES_STORAGE_KEY;
+const getActiveProfileStorageKey = (accountKey?: string | null) =>
+  accountKey
+    ? `${ACTIVE_PROFILE_STORAGE_KEY}_${accountKey}`
+    : ACTIVE_PROFILE_STORAGE_KEY;
 const SESSION_STORAGE_KEY = "sajufact_account_session_v1";
 const DAILY_DRAW_STORAGE_KEY = "sajufact_daily_draw_v1";
 
@@ -570,20 +576,30 @@ export default function HomePage() {
 
       // 2) 저장된 프로필 수첩 & 로그인 세션 로드
       try {
-        const rawProfs = localStorage.getItem(PROFILES_STORAGE_KEY);
-        if (rawProfs) {
-          const parsedProfs = JSON.parse(rawProfs) as SavedSajuProfile[];
-          if (Array.isArray(parsedProfs)) {
-            setSavedProfiles(parsedProfs);
-          }
-        }
-        const savedActiveId = localStorage.getItem(ACTIVE_PROFILE_STORAGE_KEY);
-        if (savedActiveId) setActiveProfileId(savedActiveId);
-
+        let loadedSession: AccountSession | null = null;
         const rawSession = localStorage.getItem(SESSION_STORAGE_KEY);
         if (rawSession) {
           const parsedSession = JSON.parse(rawSession) as AccountSession;
-          if (parsedSession?.loggedIn) setAccountSession(parsedSession);
+          if (parsedSession?.loggedIn) {
+            loadedSession = parsedSession;
+            setAccountSession(parsedSession);
+          }
+        }
+
+        if (loadedSession?.accountKey) {
+          const rawProfs = localStorage.getItem(
+            getProfilesStorageKey(loadedSession.accountKey)
+          );
+          if (rawProfs) {
+            const parsedProfs = JSON.parse(rawProfs) as SavedSajuProfile[];
+            if (Array.isArray(parsedProfs)) {
+              setSavedProfiles(parsedProfs);
+            }
+          }
+          const savedActiveId = localStorage.getItem(
+            getActiveProfileStorageKey(loadedSession.accountKey)
+          );
+          if (savedActiveId) setActiveProfileId(savedActiveId);
         }
 
         const kst = new Date(Date.now() + 9 * 3600000);
@@ -609,8 +625,13 @@ export default function HomePage() {
         if (authStatus === "ok") {
           setSocialLoginOpen(false);
           try {
+            const accKey = (
+              JSON.parse(
+                localStorage.getItem(SESSION_STORAGE_KEY) || "null"
+              ) as AccountSession | null
+            )?.accountKey;
             const hasSavedProfs = JSON.parse(
-              localStorage.getItem(PROFILES_STORAGE_KEY) || "[]"
+              localStorage.getItem(getProfilesStorageKey(accKey)) || "[]"
             ) as SavedSajuProfile[];
             if (!Array.isArray(hasSavedProfs) || hasSavedProfs.length === 0) {
               setProfileInitialForm(true);
@@ -1089,6 +1110,8 @@ export default function HomePage() {
 
   const handleLogout = () => {
     setAccountSession(null);
+    setActiveProfileId(null);
+    setSavedProfiles([]);
     void signOutSupabase();
     try {
       localStorage.removeItem(SESSION_STORAGE_KEY);
