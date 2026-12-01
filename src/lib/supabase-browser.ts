@@ -40,7 +40,10 @@ export async function signInWithSupabaseOAuth(
     options: {
       redirectTo,
       ...(provider === "kakao"
-        ? { scopes: "profile_nickname profile_image" }
+        ? {
+            scopes: "profile_nickname profile_image",
+            queryParams: { scope: "profile_nickname profile_image" },
+          }
         : {}),
     },
   });
