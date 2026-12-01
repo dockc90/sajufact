@@ -18,6 +18,10 @@ import {
 import { MENU_ITEMS } from "@/lib/saju-engine";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 import { loadLocalArchive, type SavedReportRecord } from "./ArchiveModal";
+import {
+  loadPaymentHistory,
+  type PaymentHistoryRecord,
+} from "./MyPageDrawer";
 
 export type SupportInquiryType = "error" | "feedback" | "review" | "refund";
 type SupportView = "hub" | "error" | "feedback" | "review" | "refund" | "detail" | "payments";
@@ -249,6 +253,8 @@ export function SupportCenterModal({
   const [marketingAgreed, setMarketingAgreed] = useState(false);
 
   // 환불 요청 상태
+  const [chargeHistory, setChargeHistory] = useState<PaymentHistoryRecord[]>([]);
+  const [selectedRefundPaymentId, setSelectedRefundPaymentId] = useState<string | null>(null);
   const [refundContact, setRefundContact] = useState("");
   const [refundReason, setRefundReason] = useState("");
   const [refundImages, setRefundImages] = useState<string[]>([]);
@@ -271,6 +277,9 @@ export function SupportCenterModal({
       setInquiries(localList);
       const reports = loadLocalArchive();
       setRecentReports(reports);
+      const charges = loadPaymentHistory().filter((p) => p.kind === "charge");
+      setChargeHistory(charges);
+      setSelectedRefundPaymentId(charges[0]?.id ?? null);
       setSelectedDetail(null);
       setToastMsg(null);
 
@@ -546,12 +555,20 @@ export function SupportCenterModal({
     const cleanReason = refundReason.trim();
     const cleanContact = refundContact.trim();
     if (!cleanReason) return;
+    const selectedPayment = chargeHistory.find(
+      (p) => p.id === selectedRefundPaymentId
+    );
+    const paymentSummary = selectedPayment
+      ? `[선택한 결제건] ${selectedPayment.createdAt} · ${selectedPayment.title} (${selectedPayment.amountText}) · ${selectedPayment.detail}\n\n`
+      : "";
     appendInquiry(
       {
         id: `inq-${Date.now()}`,
         type: "refund",
-        title: `당근 환불 요청 (현재 보유 ${walletCoins}개)`,
-        content: cleanReason,
+        title: selectedPayment
+          ? `당근 환불 요청 (${selectedPayment.title} · ${selectedPayment.amountText})`
+          : `당근 환불 요청 (현재 보유 ${walletCoins}개)`,
+        content: `${paymentSummary}${cleanReason}`,
         contact: cleanContact || undefined,
         createdAt: new Date().toISOString(),
         status: "접수 완료",
@@ -1089,6 +1106,53 @@ export function SupportCenterModal({
                   <span className="text-orange-600 font-black">
                     🥕 {walletCoins}개
                   </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-black text-slate-900 block">
+                    환불할 결제건 선택
+                  </label>
+                  {chargeHistory.length === 0 ? (
+                    <div className="rounded-xl bg-white border border-violet-200/80 px-3.5 py-3 text-xs text-slate-400 text-center">
+                      충전 결제 내역이 없습니다.
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
+                      {chargeHistory.map((item) => {
+                        const isSelected = selectedRefundPaymentId === item.id;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setSelectedRefundPaymentId(item.id)}
+                            className={`w-full rounded-xl border px-3.5 py-2.5 text-left transition flex items-center justify-between gap-2 ${
+                              isSelected
+                                ? "bg-violet-50 border-violet-400 ring-1 ring-violet-300"
+                                : "bg-white border-violet-200/80 hover:bg-violet-50/40"
+                            }`}
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <p className="text-xs font-black text-slate-900 truncate">
+                                {item.title} · {item.amountText}
+                              </p>
+                              <p className="text-[11px] text-slate-500 truncate">
+                                {item.createdAt} · {item.detail}
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 w-4 h-4 rounded-full border flex items-center justify-center ${
+                                isSelected
+                                  ? "bg-violet-600 border-violet-600 text-white"
+                                  : "border-slate-300 bg-white"
+                              }`}
+                            >
+                              {isSelected && <Check className="w-2.5 h-2.5" />}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-1">
