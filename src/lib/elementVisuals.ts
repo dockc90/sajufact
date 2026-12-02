@@ -165,23 +165,23 @@ export function getStemBgTheme(stemInput?: string): StemBgTheme {
 export function getStemBgImage(
   themeKey: string,
   gender?: string,
-  variant: 1 | 2 = 1
+  variant: 1 | 2 | 3 | 4 = 1
 ): string {
   const g = gender === "female" ? "f" : "m";
-  const suffix = variant === 2 ? "-2" : "";
+  const suffix = variant > 1 ? `-${variant}` : "";
   return `/images/bg/${themeKey}-${g}${suffix}.webp`;
 }
 
 export function resolveStemVisual(
   dayMasterHanja: string,
   gender?: string,
-  variant: 1 | 2 = 1
+  variant: 1 | 2 | 3 | 4 = 1
 ): StemBgTheme & { badgeLabel: string } {
   const theme = getStemBgTheme(dayMasterHanja);
   const bgImage = gender
     ? getStemBgImage(theme.themeKey, gender, variant)
-    : variant === 2
-      ? theme.bgImage.replace(/\.webp$/, "-2.webp")
+    : variant > 1
+      ? theme.bgImage.replace(/\.webp$/, `-${variant}.webp`)
       : theme.bgImage;
   return {
     ...theme,

@@ -242,26 +242,27 @@ export function ShareCardStudio({
       report.weakestElement
     );
   const todayStory = buildTodayCardStory(report, todayData);
-  const [sajuImageVariant, setSajuImageVariant] = useState<1 | 2>(1);
+  const [sajuImageVariant, setSajuImageVariant] = useState<1 | 2 | 3 | 4>(1);
   const stemVisual = resolveStemVisual(
     report.dayMasterHanja,
     report.input.gender,
     sajuImageVariant
   );
-  const stemVisualAlt = resolveStemVisual(
-    report.dayMasterHanja,
-    report.input.gender,
-    sajuImageVariant === 1 ? 2 : 1
+  const stemVisuals = ([1, 2, 3, 4] as const).map((v) =>
+    resolveStemVisual(report.dayMasterHanja, report.input.gender, v)
   );
   const todayRank = getLuckyRankByScore(todayStory.score);
 
-  const sajuThumbnails = [
-    { id: 1, src: sajuImageVariant === 1 ? stemVisual.bgImage : stemVisualAlt.bgImage, label: "일러스트 1" },
-    { id: 2, src: sajuImageVariant === 2 ? stemVisual.bgImage : stemVisualAlt.bgImage, label: "일러스트 2" },
-  ];
+  const sajuThumbnails = stemVisuals.map((v, idx) => ({
+    id: idx + 1,
+    src: v.bgImage,
+    label: `일러스트 ${idx + 1}`,
+  }));
   const todayThumbnails = [
     { id: 1, src: todayRank.image, label: "일러스트 1" },
-    { id: 2, src: stemVisualAlt.bgImage, label: "일러스트 2" },
+    { id: 2, src: stemVisuals[1].bgImage, label: "일러스트 2" },
+    { id: 3, src: stemVisuals[2].bgImage, label: "일러스트 3" },
+    { id: 4, src: stemVisuals[3].bgImage, label: "일러스트 4" },
   ];
   const cleanSajuHeadline = nature.cardHeadline.replace(/\s*팔자$/u, "");
 
@@ -616,7 +617,7 @@ export function ShareCardStudio({
               }
               const ok = onRedrawCard ? onRedrawCard("saju", 1) : true;
               if (ok !== false) {
-                setSajuImageVariant((prev) => (prev === 1 ? 2 : 1));
+                setSajuImageVariant((prev) => (((prev % 4) + 1) as 1 | 2 | 3 | 4));
               }
             }}
             className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#5c489b] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition"
@@ -767,7 +768,7 @@ export function ShareCardStudio({
               }
               const ok = onRedrawCard ? onRedrawCard("saju", 1) : true;
               if (ok !== false) {
-                setSajuImageVariant((prev) => (prev === 1 ? 2 : 1));
+                setSajuImageVariant((prev) => (((prev % 4) + 1) as 1 | 2 | 3 | 4));
               }
             }}
             className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#5c489b] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition"
