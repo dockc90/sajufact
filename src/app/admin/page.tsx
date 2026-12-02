@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 type InquiryType = "error" | "feedback" | "review" | "refund";
-type AdminTab = "analytics" | "insights" | "inquiries" | "refunds";
+type AdminTab = "analytics" | "sales" | "insights" | "inquiries" | "refunds";
 
 function parseRefundContent(content: string) {
   const [userPart, rest] = content.split("\n\n[약관 자동 검토:");
@@ -98,6 +98,37 @@ interface AnalyticsData {
     createdAt: string;
   }>;
   businessInsights: string[];
+  sales?: {
+    totalRevenue: number;
+    paidPaymentCount: number;
+    avgOrderValue: number;
+    refundedCount: number;
+    refundedAmount: number;
+    todayRevenue: number;
+    todayPaymentCount: number;
+    peakRevenueHour: string | null;
+    dailyRevenue: Array<{
+      date: string;
+      revenue: number;
+      count: number;
+      avgOrderValue: number;
+    }>;
+    hourlyRevenue: Array<{ hour: string; revenue: number; count: number }>;
+    planBreakdown: Array<{
+      name: string;
+      count: number;
+      revenue: number;
+      sharePct: number;
+    }>;
+    recentPayments: Array<{
+      id: string;
+      plan: string;
+      amount: number;
+      payMethod: string;
+      status: string;
+      createdAt: string;
+    }>;
+  };
 }
 
 const PERIOD_OPTIONS: Array<{ key: PeriodDays; label: string }> = [
@@ -230,6 +261,9 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>("analytics");
+  const [salesStatusFilter, setSalesStatusFilter] = useState<
+    "all" | "paid" | "refunded"
+  >("all");
   const [refundSubTab, setRefundSubTab] = useState<
     "refund" | "payments" | "refunded"
   >("refund");
@@ -601,6 +635,10 @@ export default function AdminPage() {
               {(
                 [
                   { key: "analytics", label: "📊 분석 · 통계" },
+                  {
+                    key: "sales",
+                    label: "💰 매출분석",
+                  },
                   {
                     key: "insights",
                     label: `💡 고객 고민 (${analytics?.recentWorries.length ?? 0})`,
@@ -1006,6 +1044,402 @@ export default function AdminPage() {
               </div>
             </div>
           </div>
+        ) : activeTab === "sales" && analytics && ov ? (
+          (() => {
+            const s = analytics.sales;
+            const dailyRev = s?.dailyRevenue ?? [];
+            const maxDailyRev = Math.max(1, ...dailyRev.map((d) => d.revenue));
+            const hourlyRev = s?.hourlyRevenue ?? [];
+            const maxHourlyRev = Math.max(1, ...hourlyRev.map((h) => h.revenue));
+            const planBreakdown = s?.planBreakdown ?? [];
+            const payMethods = [...(analytics.charts.payMethods ?? [])].sort(
+              (a, b) => b.amount - a.amount
+            );
+            const totalMethodAmt = Math.max(
+              1,
+              payMethods.reduce((acc, m) => acc + m.amount, 0)
+            );
+            const recentPayments = (s?.recentPayments ?? []).filter((p) => {
+              const st = (p.status || "").toLowerCase();
+              const isRef =
+                st === "refunded" || st === "cancelled" || st === "canceled";
+              if (salesStatusFilter === "paid") return !isRef;
+              if (salesStatusFilter === "refunded") return isRef;
+              return true;
+            });
+
+            const handleDownloadCsv = () => {
+              const rows = [
+                ["일시", "상품명", "결제수단", "금액(원)", "상태"],
+                ...(s?.recentPayments ?? []).map((p) => [
+                  new Date(p.createdAt).toLocaleString("ko-KR"),
+                  PLAN_KR[p.plan] || p.plan,
+                  p.payMethod,
+                  String(p.amount),
+                  p.status,
+                ]),
+              ];
+              const csv =
+                "\uFEFF" +
+                rows
+                  .map((r) =>
+                    r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")
+                  )
+                  .join("\n");
+              const blob = new Blob([csv], {
+                type: "text/csv;charset=utf-8;",
+              });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `saju_sales_${periodDays}d.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+            };
+
+            return (
+              <div className="space-y-5">
+                {/* Sales KPI Cards */}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      총 매출 ({periodDays === "all" ? "전체" : `${periodDays}일`})
+                    </p>
+                    <p className="mt-1.5 text-2xl font-bold text-slate-900">
+                      {(s?.totalRevenue ?? ov.totalRevenue).toLocaleString()}원
+                    </p>
+                    <p className="mt-1 text-[11px] text-emerald-600 font-medium">
+                      오늘 {(s?.todayRevenue ?? 0).toLocaleString()}원 (
+                      {s?.todayPaymentCount ?? 0}건)
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      결제 완료 건수
+                    </p>
+                    <p className="mt-1.5 text-2xl font-bold text-slate-900">
+                      {(s?.paidPaymentCount ?? ov.paidPaymentCount).toLocaleString()}건
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      리포트 대비 전환율 {ov.conversionRate}%
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      평균 객단가 (AOV)
+                    </p>
+                    <p className="mt-1.5 text-2xl font-bold text-violet-700">
+                      {(s?.avgOrderValue ?? 0).toLocaleString()}원
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      피크 결제: {s?.peakRevenueHour ?? "-"}
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      취소 · 환불
+                    </p>
+                    <p className="mt-1.5 text-2xl font-bold text-rose-600">
+                      {(s?.refundedAmount ?? 0).toLocaleString()}원
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      총 {s?.refundedCount ?? 0}건
+                    </p>
+                  </div>
+                </div>
+
+                {/* Daily Revenue Trend */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-bold text-slate-900">
+                        📈 일별 매출 추이
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        선택한 기간의 일자별 결제 매출액과 건수입니다.
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                      총 {dailyRev.length}일 데이터
+                    </span>
+                  </div>
+
+                  {dailyRev.length === 0 ? (
+                    <p className="py-10 text-center text-xs text-slate-400">
+                      선택한 기간에 결제 내역이 없습니다.
+                    </p>
+                  ) : (
+                    <div className="mt-4 flex h-44 items-end gap-1.5 overflow-x-auto pb-2">
+                      {dailyRev.map((d) => {
+                        const pct = Math.max(
+                          6,
+                          Math.round((d.revenue / maxDailyRev) * 100)
+                        );
+                        return (
+                          <div
+                            key={d.date}
+                            className="group relative flex min-w-[28px] flex-1 flex-col items-center justify-end h-full"
+                          >
+                            <div className="pointer-events-none absolute -top-1 hidden rounded bg-slate-900 px-2 py-1 text-[10px] text-white shadow group-hover:block whitespace-nowrap z-10">
+                              {d.date}: {d.revenue.toLocaleString()}원 ({d.count}건)
+                            </div>
+                            <div
+                              className="w-full max-w-[32px] rounded-t-md bg-gradient-to-t from-violet-600 to-fuchsia-400 transition-all group-hover:from-violet-700 group-hover:to-fuchsia-500"
+                              style={{ height: `${pct}%` }}
+                            />
+                            <span className="mt-1.5 text-[10px] text-slate-400">
+                              {d.date.slice(5)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Product Breakdown & Payment Methods */}
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                    <h2 className="text-sm font-bold text-slate-900">
+                      🥕 상품별 매출 비중
+                    </h2>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      어떤 상품이 매출을 견인하고 있는지 확인합니다.
+                    </p>
+                    <div className="mt-4 space-y-3">
+                      {planBreakdown.length === 0 ? (
+                        <p className="py-6 text-center text-xs text-slate-400">
+                          상품별 결제 데이터가 없습니다.
+                        </p>
+                      ) : (
+                        planBreakdown.map((item) => (
+                          <div key={item.name} className="space-y-1">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-semibold text-slate-800">
+                                {PLAN_KR[item.name] || item.name}
+                              </span>
+                              <span className="text-slate-600">
+                                <strong className="text-slate-900">
+                                  {item.revenue.toLocaleString()}원
+                                </strong>{" "}
+                                · {item.count}건 ({item.sharePct}%)
+                              </span>
+                            </div>
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-violet-500 to-rose-400"
+                                style={{ width: `${Math.max(3, item.sharePct)}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                    <h2 className="text-sm font-bold text-slate-900">
+                      💳 결제수단별 매출
+                    </h2>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      고객이 선호하는 결제 수단 분포입니다.
+                    </p>
+                    <div className="mt-4 space-y-3">
+                      {payMethods.length === 0 ? (
+                        <p className="py-6 text-center text-xs text-slate-400">
+                          결제수단 데이터가 없습니다.
+                        </p>
+                      ) : (
+                        payMethods.map((m) => {
+                          const pct = Number(
+                            ((m.amount / totalMethodAmt) * 100).toFixed(1)
+                          );
+                          return (
+                            <div key={m.name} className="space-y-1">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="font-semibold text-slate-800">
+                                  {m.name}
+                                </span>
+                                <span className="text-slate-600">
+                                  <strong className="text-slate-900">
+                                    {m.amount.toLocaleString()}원
+                                  </strong>{" "}
+                                  · {m.count}건 ({pct}%)
+                                </span>
+                              </div>
+                              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                                <div
+                                  className="h-full rounded-full bg-sky-500"
+                                  style={{ width: `${Math.max(3, pct)}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Hourly Revenue Distribution */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-bold text-slate-900">
+                        ⏰ 시간대별 결제 분포 (KST)
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        결제가 가장 활발한 시간대를 파악해 푸시/마케팅 타이밍에 활용하세요.
+                      </p>
+                    </div>
+                    {s?.peakRevenueHour && (
+                      <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-700 border border-violet-200">
+                        피크: {s.peakRevenueHour}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-4 grid grid-cols-12 gap-1.5 sm:grid-cols-24">
+                    {hourlyRev.map((h) => {
+                      const pct =
+                        h.revenue > 0
+                          ? Math.max(10, Math.round((h.revenue / maxHourlyRev) * 100))
+                          : 4;
+                      return (
+                        <div
+                          key={h.hour}
+                          className="group relative flex h-24 flex-col items-center justify-end"
+                        >
+                          <div className="pointer-events-none absolute -top-2 hidden rounded bg-slate-900 px-1.5 py-0.5 text-[10px] text-white shadow group-hover:block whitespace-nowrap z-10">
+                            {h.hour}: {h.revenue.toLocaleString()}원 ({h.count}건)
+                          </div>
+                          <div
+                            className={`w-full rounded-t ${
+                              h.revenue > 0 ? "bg-amber-400" : "bg-slate-100"
+                            }`}
+                            style={{ height: `${pct}%` }}
+                          />
+                          <span className="mt-1 text-[9px] text-slate-400">
+                            {h.hour.replace("시", "")}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Recent Payments Table */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-bold text-slate-900">
+                        🧾 최근 결제 내역 ({recentPayments.length}건)
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        선택한 기간의 최근 결제 트랜잭션 목록입니다.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-1 rounded-full bg-slate-100 p-0.5">
+                        {(
+                          [
+                            { key: "all", label: "전체" },
+                            { key: "paid", label: "결제완료" },
+                            { key: "refunded", label: "취소·환불" },
+                          ] as const
+                        ).map((f) => (
+                          <button
+                            key={f.key}
+                            type="button"
+                            onClick={() => setSalesStatusFilter(f.key)}
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                              salesStatusFilter === f.key
+                                ? "bg-white text-slate-900 shadow-xs"
+                                : "text-slate-500 hover:text-slate-800"
+                            }`}
+                          >
+                            {f.label}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleDownloadCsv}
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        ⬇ CSV 다운로드
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-100 text-[11px] text-slate-400">
+                          <th className="py-2 pr-3 font-medium">결제 일시</th>
+                          <th className="py-2 pr-3 font-medium">상품명</th>
+                          <th className="py-2 pr-3 font-medium">결제수단</th>
+                          <th className="py-2 pr-3 font-medium text-right">
+                            결제금액
+                          </th>
+                          <th className="py-2 font-medium text-right">상태</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-50">
+                        {recentPayments.length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan={5}
+                              className="py-8 text-center text-slate-400"
+                            >
+                              조건에 맞는 결제 내역이 없습니다.
+                            </td>
+                          </tr>
+                        ) : (
+                          recentPayments.map((p) => {
+                            const st = (p.status || "").toLowerCase();
+                            const isRef =
+                              st === "refunded" ||
+                              st === "cancelled" ||
+                              st === "canceled";
+                            return (
+                              <tr key={p.id} className="hover:bg-slate-50/70">
+                                <td className="py-2.5 pr-3 text-slate-500 whitespace-nowrap">
+                                  {new Date(p.createdAt).toLocaleString("ko-KR")}
+                                </td>
+                                <td className="py-2.5 pr-3 font-semibold text-slate-800">
+                                  {PLAN_KR[p.plan] || p.plan}
+                                </td>
+                                <td className="py-2.5 pr-3 text-slate-600">
+                                  {p.payMethod}
+                                </td>
+                                <td className="py-2.5 pr-3 text-right font-semibold text-slate-900">
+                                  {p.amount.toLocaleString()}원
+                                </td>
+                                <td className="py-2.5 text-right">
+                                  <span
+                                    className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                      isRef
+                                        ? "bg-rose-50 text-rose-700 border border-rose-200"
+                                        : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                    }`}
+                                  >
+                                    {isRef ? "취소/환불" : "결제완료"}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            );
+          })()
         ) : activeTab === "insights" && analytics ? (
           <div className="space-y-5">
             {/* Korean Keyword Cloud */}

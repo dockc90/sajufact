@@ -454,18 +454,64 @@ export async function GET(req: NextRequest) {
   // Payments aggregation
   let totalRevenue = 0;
   let paidPaymentCount = 0;
+  let refundedCount = 0;
+  let refundedAmount = 0;
+  let todayRevenue = 0;
+  let todayPaymentCount = 0;
+  const todayKst = toKstDateKey(new Date().toISOString());
+
   const payMethodCounts: Record<string, { count: number; amount: number }> = {};
   const paymentProductCounts: Record<string, number> = {};
+  const planRevenueMap: Record<string, { count: number; revenue: number }> = {};
+  const dailyRevenueMap: Record<string, { revenue: number; count: number }> = {};
+  const hourlyRevenueArr = Array.from({ length: 24 }, (_, h) => ({
+    hour: `${String(h).padStart(2, "0")}시`,
+    revenue: 0,
+    count: 0,
+  }));
+
   for (const p of payments) {
     const amt = p.amount ?? 0;
-    const isSuccess =
-      !p.status || p.status === "paid" || p.status === "completed";
-    if (isSuccess) {
+    const status = (p.status || "").toLowerCase();
+    const isRefunded =
+      status === "refunded" || status === "cancelled" || status === "canceled";
+    const isSuccess = !status || status === "paid" || status === "completed";
+
+    if (isRefunded) {
+      refundedCount++;
+      refundedAmount += amt;
+    } else if (isSuccess) {
       totalRevenue += amt;
       paidPaymentCount++;
       const product = (p.plan || "기타 상품").trim();
       paymentProductCounts[product] = (paymentProductCounts[product] || 0) + 1;
+
+      if (!planRevenueMap[product]) {
+        planRevenueMap[product] = { count: 0, revenue: 0 };
+      }
+      planRevenueMap[product].count++;
+      planRevenueMap[product].revenue += amt;
+
+      const dKey = toKstDateKey(p.created_at);
+      if (dKey) {
+        if (!dailyRevenueMap[dKey]) {
+          dailyRevenueMap[dKey] = { revenue: 0, count: 0 };
+        }
+        dailyRevenueMap[dKey].revenue += amt;
+        dailyRevenueMap[dKey].count++;
+        if (dKey === todayKst) {
+          todayRevenue += amt;
+          todayPaymentCount++;
+        }
+      }
+
+      const h = toKstHour(p.created_at);
+      if (h >= 0 && h < 24) {
+        hourlyRevenueArr[h].revenue += amt;
+        hourlyRevenueArr[h].count++;
+      }
     }
+
     const method = p.pay_method || "기타";
     if (!payMethodCounts[method]) {
       payMethodCounts[method] = { count: 0, amount: 0 };
@@ -473,6 +519,50 @@ export async function GET(req: NextRequest) {
     payMethodCounts[method].count++;
     payMethodCounts[method].amount += amt;
   }
+
+  const avgOrderValue =
+    paidPaymentCount > 0 ? Math.round(totalRevenue / paidPaymentCount) : 0;
+
+  const dailyRevenue = Object.entries(dailyRevenueMap)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, v]) => ({
+      date,
+      revenue: v.revenue,
+      count: v.count,
+      avgOrderValue: v.count > 0 ? Math.round(v.revenue / v.count) : 0,
+    }));
+
+  const planBreakdown = Object.entries(planRevenueMap)
+    .map(([name, v]) => ({
+      name,
+      count: v.count,
+      revenue: v.revenue,
+      sharePct:
+        totalRevenue > 0
+          ? Number(((v.revenue / totalRevenue) * 100).toFixed(1))
+          : 0,
+    }))
+    .sort((a, b) => b.revenue - a.revenue);
+
+  const peakRevenueHour =
+    hourlyRevenueArr.reduce(
+      (best, cur) => (cur.revenue > best.revenue ? cur : best),
+      hourlyRevenueArr[0]
+    )?.revenue > 0
+      ? hourlyRevenueArr.reduce(
+          (best, cur) => (cur.revenue > best.revenue ? cur : best),
+          hourlyRevenueArr[0]
+        ).hour
+      : null;
+
+  const recentPayments = payments.slice(0, 50).map((p) => ({
+    id: p.id,
+    plan: (p.plan || "기타 상품").trim(),
+    amount: p.amount ?? 0,
+    payMethod: p.pay_method || "기타",
+    status: p.status || "paid",
+    createdAt: p.created_at,
+  }));
 
   const uniqueChatWallets = new Set(
     chats.map((c) => c.wallet_id).filter(Boolean)
@@ -583,5 +673,19 @@ export async function GET(req: NextRequest) {
     recentWorries,
     topUsers,
     businessInsights,
+    sales: {
+      totalRevenue,
+      paidPaymentCount,
+      avgOrderValue,
+      refundedCount,
+      refundedAmount,
+      todayRevenue,
+      todayPaymentCount,
+      peakRevenueHour,
+      dailyRevenue,
+      hourlyRevenue: hourlyRevenueArr,
+      planBreakdown,
+      recentPayments,
+    },
   });
 }
