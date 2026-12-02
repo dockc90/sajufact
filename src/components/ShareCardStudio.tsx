@@ -617,7 +617,10 @@ export function ShareCardStudio({
               }
               const ok = onRedrawCard ? onRedrawCard("saju", 1) : true;
               if (ok !== false) {
-                setSajuImageVariant((prev) => (((prev % 4) + 1) as 1 | 2 | 3 | 4));
+                setSajuImageVariant((prev) => {
+                  const candidates = ([1, 2, 3, 4] as const).filter((v) => v !== prev);
+                  return candidates[Math.floor(Math.random() * candidates.length)];
+                });
               }
             }}
             className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#5c489b] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition"
@@ -768,7 +771,10 @@ export function ShareCardStudio({
               }
               const ok = onRedrawCard ? onRedrawCard("saju", 1) : true;
               if (ok !== false) {
-                setSajuImageVariant((prev) => (((prev % 4) + 1) as 1 | 2 | 3 | 4));
+                setSajuImageVariant((prev) => {
+                  const candidates = ([1, 2, 3, 4] as const).filter((v) => v !== prev);
+                  return candidates[Math.floor(Math.random() * candidates.length)];
+                });
               }
             }}
             className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#5c489b] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition"
