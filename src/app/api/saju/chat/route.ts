@@ -563,6 +563,9 @@ ${persona.systemPromptStyle}
                 maxOutputTokens: 1600,
                 responseMimeType: "application/json",
                 responseSchema: CHAT_RESPONSE_SCHEMA,
+                ...(modelName.includes("hydrogen")
+                  ? { thinkingConfig: { thinkingLevel: "low" } }
+                  : {}),
               },
             }),
           });

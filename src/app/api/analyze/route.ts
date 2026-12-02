@@ -198,6 +198,9 @@ export async function POST(req: NextRequest) {
                   maxOutputTokens: isPremiumMenu ? 16384 : 1500,
                   responseMimeType: "application/json",
                   responseSchema: schema,
+                  ...(modelName.includes("hydrogen")
+                    ? { thinkingConfig: { thinkingLevel: "low" } }
+                    : {}),
                 },
               }),
             }
