@@ -38,7 +38,20 @@ export default function TermsPage() {
           </section>
 
           <section className="space-y-1.5">
-            <h2 className="font-bold text-slate-900">제3조 (유료 재화 및 청약철회·환불)</h2>
+            <h2 className="font-bold text-slate-900">제3조 (서비스 제공 방법 및 이용 기간)</h2>
+            <p>
+              1. 본 서비스는 실물 배송이 없는 무형 디지털 콘텐츠(온라인 사주 리포트, 행운카드, AI 사주 상담 등)로, 결제 완료 후 즉시 서비스 내 유료 재화(당근)가 지급되며 이용자가 콘텐츠를 생성·열람하는 방식으로 제공됩니다.
+            </p>
+            <p>
+              2. 결제 이후 서비스 제공 주기(최종 제공 완료 및 열람 가능 기간)는 <strong>결제일로부터 1년(365일) 이내</strong>로 제한됩니다.
+            </p>
+            <p>
+              3. 구매한 유료 재화(당근)의 사용 기한 및 생성된 디지털 콘텐츠의 열람 기간은 결제일(또는 생성일)로부터 <strong>최대 1년</strong>까지이며, 기간 경과 후에는 이용 및 열람이 제한될 수 있습니다.
+            </p>
+          </section>
+
+          <section className="space-y-1.5">
+            <h2 className="font-bold text-slate-900">제4조 (유료 재화 및 청약철회·환불)</h2>
             <p>
               1. 유료 재화(당근)는 결제일로부터 7일 이내에 전혀 사용하지 않은 잔여 수량에 한하여 전액 환불(청약철회)이 가능합니다.
             </p>
@@ -48,15 +61,18 @@ export default function TermsPage() {
             <p>
               3. 시스템 오류 또는 중복 결제 등 회사의 귀책사유로 정상적인 서비스 이용이 불가능한 경우, 확인 후 지체 없이 환불 또는 재화 복구 조치를 진행합니다.
             </p>
+            <p>
+              4. 청약철회 및 환불 신청은 고객센터(이메일 또는 전화)를 통해 접수할 수 있으며, 회사는 접수일로부터 영업일 기준 3일 이내에 결제 수단과 동일한 방법으로 환불을 진행합니다.
+            </p>
           </section>
 
           <section className="space-y-1.5">
-            <h2 className="font-bold text-slate-900">제4조 (사업자 정보 및 고객센터)</h2>
+            <h2 className="font-bold text-slate-900">제5조 (사업자 정보 및 고객센터)</h2>
             <ul className="text-xs sm:text-sm text-slate-600 space-y-1 bg-violet-50/50 rounded-2xl p-4 border border-violet-100">
               <li>• 상호명: 주식회사 새벽시간</li>
               <li>• 고객센터 이메일: dawn-corp@naver.com</li>
               <li>• 고객센터 전화번호: 070-4519-8604</li>
-              <li>• 시행일자: 2026년 11월 27일</li>
+              <li>• 시행일자: 2026년 12월 2일</li>
             </ul>
           </section>
         </div>
