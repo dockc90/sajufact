@@ -184,10 +184,10 @@ function RabbitIllustrationStrip({
           return (
             <div
               key={item.id}
-              className={`relative w-12 h-12 rounded-xl overflow-hidden shrink-0 border-2 transition ${
+              className={`relative w-[calc((100%-24px)/4)] aspect-square rounded-xl overflow-hidden shrink-0 border-2 transition ${
                 isSelected
                   ? "border-[#8b5cf6] ring-2 ring-[#8b5cf6]/25 shadow-sm"
-                  : "border-white/90 opacity-80 hover:opacity-100"
+                  : "border-white/90 opacity-85 hover:opacity-100"
               }`}
               title={item.label}
             >
