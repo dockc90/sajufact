@@ -1,10 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 type InquiryType = "error" | "feedback" | "review" | "refund";
 type AdminTab = "analytics" | "sales" | "insights" | "inquiries" | "refunds";
+
+function formatAdminUserLabel(raw?: string | null) {
+  if (!raw) return "비로그인";
+  return raw.replace(/\s*\((?:naver|kakao|google)_[A-Za-z0-9_-]+\)/gi, "").trim() || "비로그인";
+}
 
 function parseRefundContent(content: string) {
   const [userPart, rest] = content.split("\n\n[약관 자동 검토:");
@@ -259,7 +264,9 @@ function BreakdownCard({
 
 export default function AdminPage() {
   const [loading, setLoading] = useState(true);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [isAuthorized, setIsAuthorized] = useState(false);
+  const inquiriesLoadedRef = useRef(false);
   const [activeTab, setActiveTab] = useState<AdminTab>("analytics");
   const [salesStatusFilter, setSalesStatusFilter] = useState<
     "all" | "paid" | "refunded"
@@ -287,6 +294,7 @@ export default function AdminPage() {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [copiedReviewId, setCopiedReviewId] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [partialRefundAmounts, setPartialRefundAmounts] = useState<Record<string, string>>({});
   const [statusDrafts, setStatusDrafts] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<string | null>(null);
 
@@ -295,60 +303,103 @@ export default function AdminPage() {
     setTimeout(() => setToast(null), 2500);
   };
 
-  const loadAllData = useCallback(async (days: PeriodDays) => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const [inqRes, anaRes] = await Promise.all([
-        fetch("/api/inquiries?admin=1", { cache: "no-store" }),
-        fetch(`/api/admin/analytics?days=${days}`, { cache: "no-store" }),
-      ]);
-
-      if (inqRes.status === 403 || anaRes.status === 403) {
-        setIsAuthorized(false);
-        setInquiries([]);
-        setAnalytics(null);
-        return;
-      }
-
-      const inqData = (await inqRes.json()) as {
-        ok: boolean;
-        error?: string;
-        inquiries?: AdminInquiry[];
-      };
-      const anaData = (await anaRes.json()) as AnalyticsData;
-
-      setIsAuthorized(true);
-      if (inqRes.ok && inqData.ok) {
-        const list = inqData.inquiries || [];
-        setInquiries(list);
-        const replies: Record<string, string> = {};
-        const statuses: Record<string, string> = {};
-        for (const item of list) {
-          const parsed =
-            item.type === "refund" ? parseRefundContent(item.content) : null;
-          replies[item.id] = item.admin_reply || parsed?.draftReply || "";
-          statuses[item.id] = item.status || "접수 완료";
+  const loadAnalyticsOnly = useCallback(
+    async (days: PeriodDays, forceRefresh = false) => {
+      setAnalyticsLoading(true);
+      setErrorMsg(null);
+      try {
+        const refreshQuery = forceRefresh ? "&refresh=1" : "";
+        const anaRes = await fetch(
+          `/api/admin/analytics?days=${days}${refreshQuery}`,
+          { cache: "no-store" }
+        );
+        if (anaRes.status === 403) {
+          setIsAuthorized(false);
+          inquiriesLoadedRef.current = false;
+          setAnalytics(null);
+          return;
         }
-        setReplyDrafts(replies);
-        setStatusDrafts(statuses);
+        const anaData = (await anaRes.json()) as AnalyticsData;
+        if (anaRes.ok && anaData.ok) {
+          setAnalytics(anaData);
+        } else {
+          setErrorMsg("분석 데이터를 불러오는 데 일부 실패했습니다.");
+        }
+      } catch {
+        setErrorMsg("네트워크 오류가 발생했습니다.");
+      } finally {
+        setAnalyticsLoading(false);
       }
+    },
+    []
+  );
 
-      if (anaRes.ok && anaData.ok) {
-        setAnalytics(anaData);
-      } else {
-        setErrorMsg("분석 데이터를 불러오는 데 일부 실패했습니다.");
+  const loadAllData = useCallback(
+    async (days: PeriodDays, forceRefresh = false) => {
+      setLoading(true);
+      setErrorMsg(null);
+      try {
+        const refreshQuery = forceRefresh ? "&refresh=1" : "";
+        const [inqRes, anaRes] = await Promise.all([
+          fetch("/api/inquiries?admin=1", { cache: "no-store" }),
+          fetch(`/api/admin/analytics?days=${days}${refreshQuery}`, {
+            cache: "no-store",
+          }),
+        ]);
+
+        if (inqRes.status === 403 || anaRes.status === 403) {
+          setIsAuthorized(false);
+          inquiriesLoadedRef.current = false;
+          setInquiries([]);
+          setAnalytics(null);
+          return;
+        }
+
+        const inqData = (await inqRes.json()) as {
+          ok: boolean;
+          error?: string;
+          inquiries?: AdminInquiry[];
+        };
+        const anaData = (await anaRes.json()) as AnalyticsData;
+
+        setIsAuthorized(true);
+        inquiriesLoadedRef.current = true;
+        if (inqRes.ok && inqData.ok) {
+          const list = inqData.inquiries || [];
+          setInquiries(list);
+          const replies: Record<string, string> = {};
+          const statuses: Record<string, string> = {};
+          for (const item of list) {
+            const parsed =
+              item.type === "refund" ? parseRefundContent(item.content) : null;
+            replies[item.id] = item.admin_reply || parsed?.draftReply || "";
+            statuses[item.id] = item.status || "접수 완료";
+          }
+          setReplyDrafts(replies);
+          setStatusDrafts(statuses);
+        }
+
+        if (anaRes.ok && anaData.ok) {
+          setAnalytics(anaData);
+        } else {
+          setErrorMsg("분석 데이터를 불러오는 데 일부 실패했습니다.");
+        }
+      } catch {
+        setErrorMsg("네트워크 오류가 발생했습니다.");
+      } finally {
+        setLoading(false);
       }
-    } catch {
-      setErrorMsg("네트워크 오류가 발생했습니다.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
-    void loadAllData(periodDays);
-  }, [loadAllData, periodDays]);
+    if (!inquiriesLoadedRef.current) {
+      void loadAllData(periodDays);
+    } else {
+      void loadAnalyticsOnly(periodDays);
+    }
+  }, [loadAllData, loadAnalyticsOnly, periodDays]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -606,10 +657,11 @@ export default function AdminPage() {
               <>
                 <button
                   type="button"
-                  onClick={() => void loadAllData(periodDays)}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  onClick={() => void loadAllData(periodDays, true)}
+                  disabled={loading || analyticsLoading}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
-                  새로고침
+                  {loading || analyticsLoading ? "불러오는 중..." : "새로고침"}
                 </button>
                 <button
                   type="button"
@@ -670,6 +722,11 @@ export default function AdminPage() {
 
             {activeTab !== "inquiries" && (
               <div className="flex items-center gap-1 py-1.5">
+                {analyticsLoading && (
+                  <span className="mr-1.5 text-[11px] font-medium text-slate-400">
+                    갱신 중...
+                  </span>
+                )}
                 {PERIOD_OPTIONS.map((p) => (
                   <button
                     key={p.key}
@@ -1743,10 +1800,10 @@ export default function AdminPage() {
                             </span>
                           )}
                         </div>
-                        <div className="text-right text-xs text-slate-500 space-y-0.5">
-                          <div>{item.user_email || "비로그인"}</div>
+                        <div className="w-full sm:w-auto text-left sm:text-right text-xs text-slate-500 space-y-0.5 min-w-0 break-all">
+                          <div>{formatAdminUserLabel(item.user_email)}</div>
                           {item.contact && (
-                            <div className="font-semibold text-slate-700">
+                            <div className="font-semibold text-slate-700 break-all">
                               연락처: {item.contact}
                             </div>
                           )}
@@ -1922,10 +1979,30 @@ export default function AdminPage() {
             (i) => i.status === "환불 완료"
           );
 
-          const handleApproveRefund = async (id: string) => {
+          const handleApproveRefund = async (
+            id: string,
+            partialAmount?: number
+          ) => {
             setSavingId(id);
+            const targetItem = refundItems.find((r) => r.id === id);
+            const { autoReview } = targetItem
+              ? parseRefundContent(targetItem.content)
+              : { autoReview: null };
+            const estMatch = autoReview?.match(
+              /\[환불 예정 금액\]\s*([0-9,]+원)/
+            );
+            const estimatedText = estMatch ? estMatch[1] : null;
+
             const approvalReply =
-              "안녕하세요, 달토사주입니다. 요청하신 환불 건이 승인되어 결제 수단으로 환불 처리될 예정입니다.";
+              typeof partialAmount === "number" && partialAmount > 0
+                ? `안녕하세요, 달토사주입니다. 요청하신 결제건에 대해 부분 환불(${partialAmount.toLocaleString("ko-KR")}원)이 완료되었습니다.\n` +
+                  `[환불 근거] 결제하신 유료 당근 중 사용하신 수량을 차감한 잔여 유료 당근 기준으로 산정되었습니다. (무상 보너스 당근은 환불 대상에서 제외)\n` +
+                  `영업일 기준 2~3일 내 기존 결제 수단으로 입금/취소 처리될 예정입니다. 이용해 주셔서 감사합니다.`
+                : `안녕하세요, 달토사주입니다. 요청하신 결제건의 환불 처리가 완료되었습니다.${
+                    estimatedText ? ` (환불 금액: ${estimatedText})` : ""
+                  }\n` +
+                  `[환불 근거] 구매일로부터 7일 이내 청약철회 요건 및 미사용 유료 당근 잔여분이 확인되어 정상 승인되었습니다.\n` +
+                  `영업일 기준 2~3일 내 기존 결제 수단으로 환불 처리될 예정입니다. 이용해 주셔서 감사합니다.`;
             try {
               const res = await fetch("/api/inquiries", {
                 method: "PATCH",
@@ -2003,10 +2080,10 @@ export default function AdminPage() {
                               {new Date(item.created_at).toLocaleString("ko-KR")}
                             </span>
                           </div>
-                          <div className="text-right text-xs text-slate-500 space-y-0.5">
-                            <div>{item.user_email || "비로그인"}</div>
+                          <div className="w-full sm:w-auto text-left sm:text-right text-xs text-slate-500 space-y-0.5 min-w-0 break-all">
+                            <div>{formatAdminUserLabel(item.user_email)}</div>
                             {item.contact && (
-                              <div className="font-semibold text-slate-700">
+                              <div className="font-semibold text-slate-700 break-all">
                                 연락처: {item.contact}
                               </div>
                             )}
@@ -2089,29 +2166,62 @@ export default function AdminPage() {
                           >
                             <div className="space-y-0.5">
                               <p className="font-bold text-slate-900">{item.title}</p>
-                              <p className="text-slate-500">
-                                {item.user_email || "비로그인"}
+                              <p className="text-slate-500 break-all">
+                                {formatAdminUserLabel(item.user_email)}
                                 {item.contact ? ` · 연락처: ${item.contact}` : ""} ·{" "}
                                 {new Date(item.created_at).toLocaleString("ko-KR")}
                               </p>
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
                                 {item.status}
                               </span>
                               {isApproved ? (
                                 <span className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 font-semibold text-emerald-700">
-                                  ✓ 환불 허가됨
+                                  ✓ 환불 완료됨
                                 </span>
                               ) : (
-                                <button
-                                  type="button"
-                                  disabled={savingId === item.id}
-                                  onClick={() => void handleApproveRefund(item.id)}
-                                  className="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
-                                >
-                                  {savingId === item.id ? "처리 중..." : "환불 허가"}
-                                </button>
+                                <>
+                                  <input
+                                    type="number"
+                                    min={100}
+                                    step={10}
+                                    placeholder="부분환불 금액(원)"
+                                    value={partialRefundAmounts[item.id] ?? ""}
+                                    onChange={(e) =>
+                                      setPartialRefundAmounts((prev) => ({
+                                        ...prev,
+                                        [item.id]: e.target.value,
+                                      }))
+                                    }
+                                    className="w-32 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-violet-400 focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      savingId === item.id ||
+                                      !partialRefundAmounts[item.id] ||
+                                      Number(partialRefundAmounts[item.id]) <= 0
+                                    }
+                                    onClick={() =>
+                                      void handleApproveRefund(
+                                        item.id,
+                                        Number(partialRefundAmounts[item.id])
+                                      )
+                                    }
+                                    className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-700 disabled:opacity-40"
+                                  >
+                                    {savingId === item.id ? "처리 중..." : "부분 환불"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={savingId === item.id}
+                                    onClick={() => void handleApproveRefund(item.id)}
+                                    className="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                                  >
+                                    {savingId === item.id ? "처리 중..." : "전액 환불"}
+                                  </button>
+                                </>
                               )}
                             </div>
                           </div>
@@ -2138,8 +2248,8 @@ export default function AdminPage() {
                         >
                           <div className="space-y-0.5">
                             <p className="font-bold text-slate-900">{item.title}</p>
-                            <p className="text-slate-500">
-                              {item.user_email || "비로그인"}
+                            <p className="text-slate-500 break-all">
+                              {formatAdminUserLabel(item.user_email)}
                               {item.contact ? ` · 연락처: ${item.contact}` : ""} ·{" "}
                               {new Date(item.created_at).toLocaleString("ko-KR")}
                             </p>

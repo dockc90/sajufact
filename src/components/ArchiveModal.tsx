@@ -13,95 +13,23 @@ import {
 import { ELEMENT_THEMES, MENU_ITEMS } from "@/lib/saju-engine";
 import type { ElementKey, PaymentPlan, SajuReport } from "@/lib/saju-types";
 
-export interface SavedReportRecord {
-  report: SajuReport;
-  paidPlan: PaymentPlan | null;
-  keeperPhone?: string;
-  savedAt: string;
-}
-
-const STORAGE_KEY_PREFIX = "sajufact_reports_v1";
-let currentArchiveAccountKey: string | null = null;
-
-export function setArchiveAccountKey(accountKey: string | null) {
-  currentArchiveAccountKey = accountKey;
-}
-
-export function clearGuestArchive() {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.removeItem(`${STORAGE_KEY_PREFIX}_guest`);
-    window.localStorage.removeItem(STORAGE_KEY_PREFIX);
-  } catch {
-    // ignore
-  }
-}
-
-function getArchiveStorageKey(): string {
-  return currentArchiveAccountKey
-    ? `${STORAGE_KEY_PREFIX}_${currentArchiveAccountKey}`
-    : `${STORAGE_KEY_PREFIX}_guest`;
-}
-
-export function loadLocalArchive(): SavedReportRecord[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(getArchiveStorageKey());
-    if (!raw) return [];
-    const map = JSON.parse(raw) as Record<
-      string,
-      { report: SajuReport; plan?: PaymentPlan | null; paidPlan?: PaymentPlan | null; keeperPhone?: string; savedAt?: string }
-    >;
-    return Object.values(map)
-      .filter((v) => v && v.report && v.report.id)
-      .map((v) => ({
-        report: v.report,
-        paidPlan: v.paidPlan ?? v.plan ?? null,
-        keeperPhone: v.keeperPhone,
-        savedAt: v.savedAt || v.report.createdAt || new Date().toISOString(),
-      }))
-      .sort((a, b) => new Date(b.savedAt).getTime() - new Date(a.savedAt).getTime());
-  } catch {
-    return [];
-  }
-}
-
-export function upsertLocalArchive(
-  report: SajuReport,
-  paidPlan: PaymentPlan | null,
-  keeperPhone?: string
-) {
-  if (typeof window === "undefined") return;
-  try {
-    const key = getArchiveStorageKey();
-    const raw = window.localStorage.getItem(key);
-    const map = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-    map[report.id] = {
-      report,
-      plan: paidPlan,
-      paidPlan,
-      keeperPhone,
-      savedAt: new Date().toISOString(),
-    };
-    window.localStorage.setItem(getArchiveStorageKey(), JSON.stringify(map));
-  } catch {
-    // ignore storage quota errors
-  }
-}
-
-export function removeFromLocalArchive(id: string) {
-  if (typeof window === "undefined") return;
-  try {
-    const key = getArchiveStorageKey();
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return;
-    const map = JSON.parse(raw) as Record<string, unknown>;
-    delete map[id];
-    window.localStorage.setItem(getArchiveStorageKey(), JSON.stringify(map));
-  } catch {
-    // ignore
-  }
-}
+import {
+  clearGuestArchive,
+  getArchiveStorageKey,
+  loadLocalArchive,
+  removeFromLocalArchive,
+  setArchiveAccountKey,
+  upsertLocalArchive,
+  type SavedReportRecord,
+} from "@/lib/client-storage";
+export {
+  clearGuestArchive,
+  loadLocalArchive,
+  removeFromLocalArchive,
+  setArchiveAccountKey,
+  upsertLocalArchive,
+  type SavedReportRecord,
+};
 
 export function unsaveFromLocalArchive(id: string) {
   if (typeof window === "undefined") return;
@@ -116,6 +44,22 @@ export function unsaveFromLocalArchive(id: string) {
     delete nextEntry.paidPlan;
     delete nextEntry.plan;
     map[id] = nextEntry;
+    window.localStorage.setItem(getArchiveStorageKey(), JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+
+export function keepInLocalArchive(id: string) {
+  if (typeof window === "undefined") return;
+  try {
+    const key = getArchiveStorageKey();
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return;
+    const map = JSON.parse(raw) as Record<string, Record<string, unknown>>;
+    const entry = map[id];
+    if (!entry) return;
+    map[id] = { ...entry, paidPlan: "pro" };
     window.localStorage.setItem(getArchiveStorageKey(), JSON.stringify(map));
   } catch {
     // ignore
@@ -188,18 +132,24 @@ export function ArchiveModal({
     });
   }, [open]);
 
+  const [unkeepIds, setUnkeepIds] = useState<string[]>([]);
+
   const isFullPaid = (item: SavedReportRecord): boolean => {
+    if (unkeepIds.includes(item.report.id)) return false;
+    if (item.paidPlan) return true;
     if (unlockedReportIds.includes(item.report.id)) return true;
     if (unlockedReportIds.includes(`unlock_today_${item.report.id}`)) return true;
     return false;
   };
 
-  const isTodayCardPaid = (item: SavedReportRecord): boolean =>
-    unlockedReportIds.some(
+  const isTodayCardPaid = (item: SavedReportRecord): boolean => {
+    if (unkeepIds.includes(item.report.id)) return false;
+    return unlockedReportIds.some(
       (k) =>
         k === `today_card_${item.report.id}` ||
         (k.startsWith("today_card_") && k.endsWith(`_${item.report.id}`))
     );
+  };
 
   const isAnyPaid = (item: SavedReportRecord): boolean =>
     isFullPaid(item) || isTodayCardPaid(item);
@@ -257,10 +207,25 @@ export function ArchiveModal({
     }
   };
 
+  const handleUnkeepLocal = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    unsaveFromLocalArchive(id);
+    setUnkeepIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setLocalItems(loadLocalArchive());
+  };
+
+  const handleKeepLocal = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    keepInLocalArchive(id);
+    setUnkeepIds((prev) => prev.filter((x) => x !== id));
+    setLocalItems(loadLocalArchive());
+  };
+
   const handleDeleteLocal = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     if (archiveScope === "paid") {
       unsaveFromLocalArchive(id);
+      setUnkeepIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
     } else {
       removeFromLocalArchive(id);
     }
@@ -637,38 +602,43 @@ export function ArchiveModal({
                             <span>
                               {item.report.dayMasterHangul}
                               {item.report.dayBranchHangul ?? ""} 일주 ·{" "}
-                              {new Date(item.savedAt).toLocaleDateString("ko-KR")}
+                              {new Date(item.savedAt).toLocaleString("ko-KR", {
+                                year: "numeric",
+                                month: "2-digit",
+                                day: "2-digit",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                hour12: false,
+                              })}
                             </span>
                             <div className="flex items-center gap-1.5">
-                              {!isFullPaid(item) && !isTodayCardPaid(item) && (
+                              {!isFullPaid(item) && !isTodayCardPaid(item) ? (
                                 <button
                                   type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onSelectReport(
-                                      item.report,
-                                      item.paidPlan,
-                                      item.keeperPhone
-                                    );
-                                    onClose();
-                                  }}
+                                  onClick={(e) => handleKeepLocal(e, item.report.id)}
                                   className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] px-2 py-1 text-[11px] font-bold text-white shadow-2xs hover:brightness-105 transition"
                                 >
                                   ✨ 소장하기
                                 </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleUnkeepLocal(e, item.report.id)}
+                                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 transition"
+                                >
+                                  소장 해제
+                                </button>
                               )}
-                              <button
-                                type="button"
-                                onClick={(e) => handleDeleteLocal(e, item.report.id)}
-                                title={
-                                  archiveScope === "paid"
-                                    ? "소장한 리포트에서 제거 (전체 기록에는 유지)"
-                                    : "기기 목록에서 삭제"
-                                }
-                                className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                              {archiveScope !== "paid" && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleDeleteLocal(e, item.report.id)}
+                                  title="기기 목록에서 삭제"
+                                  className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                             </div>
                           </div>
                         </div>

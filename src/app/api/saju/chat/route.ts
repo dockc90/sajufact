@@ -482,7 +482,7 @@ ${persona.systemPromptStyle}
 - 첫 1~2문장에서 질문에 대한 명확한 직답(예/아니오/조건부 결론 + 정확한 달·점수)을 돌려 말하지 않고 단칼에 제시하라.
 
 🔍 **내 사주 근거 풀이**
-- 내담자의 사주 원국(${calc.saju_summary.pillars}, ${calc.dayIlju}), 최강 오행(${calc.saju_summary.dominant_element} ${calc.saju_summary.five_elements_ratio[calc.dominantKey]}%) vs 결핍 오행(${calc.saju_summary.missing_element}), 십성(${calc.tenGodsSummary}), 2027 정미년 세운(${calc.seun2027Summary}) 중 최소 3가지 이상을 인용해 **왜 지금 이런 고민·상황이 생겼는지** '${nature.stemObjectName}' 자연 비유로 쉽게 풀어라.
+- 내담자의 사주 원국(${calc.saju_summary.pillars}, ${calc.dayIlju}), 오행 분포(최강 ${calc.saju_summary.dominant_element} ${calc.saju_summary.five_elements_ratio[calc.dominantKey]}% vs 결핍 ${calc.saju_summary.missing_element}), 십성(${calc.tenGodsSummary}), 용신(${calc.yongsinLabel} · 희신 ${calc.heesinLabel} · 기신 ${calc.gisinLabel}), 2027 정미년 세운(${calc.seun2027Summary})을 반드시 기반으로 하여 **왜 지금 이런 고민·상황이 생겼는지** '${nature.stemObjectName}' 자연 비유로 쉽게 풀어라.
 
 📅 **핵심 타이밍 & 주의 시기**
 - 가장 유리한 달(${sortedHigh[0].label} ${sortedHigh[0].score}점, ${sortedHigh[1].label} ${sortedHigh[1].score}점)과 길일(${fullReport.taekilReport?.recommendedDates.map((d) => d.dateLabel).join(", ") || sortedHigh[0].label}), 반드시 피해야 할 달(${sortedLow[0].label} ${sortedLow[0].score}점, ${sortedLow[1].label} ${sortedLow[1].score}점)을 구체적으로 비교해 언제 움직이고 언제 멈출지 알려줘라.
@@ -506,6 +506,7 @@ ${persona.systemPromptStyle}
 - 오행 분포: 목 ${calc.saju_summary.five_elements_ratio.wood}%, 화 ${calc.saju_summary.five_elements_ratio.fire}%, 토 ${calc.saju_summary.five_elements_ratio.earth}%, 금 ${calc.saju_summary.five_elements_ratio.metal}%, 수 ${calc.saju_summary.five_elements_ratio.water}%
 - 최강/결핍 오행: ${calc.saju_summary.dominant_element} 최강 / ${calc.saju_summary.missing_element} 결핍
 - 십성 요약: ${calc.tenGodsSummary}
+- 용신·희신·기신: ${calc.yongsinSummary}
 - 2027 정미년 흐름: ${calc.seun2027Summary}
 - 2027 월별 운세 점수: ${monthlySummary}
 - 가장 조심할 달(최저): ${fullReport.criticalMistake2027.dangerMonth} (${sortedLow[0].label} ${sortedLow[0].score}점, 2순위 ${sortedLow[1].label} ${sortedLow[1].score}점) — ${fullReport.criticalMistake2027.title} / ${fullReport.criticalMistake2027.actionRule}

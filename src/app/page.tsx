@@ -43,26 +43,38 @@ import {
 } from "@/lib/supabase-browser";
 import { AuraBackground } from "@/components/AuraBackground";
 import { getLuckyRankByScore } from "@/lib/luckyRanks";
-import { TEN_STEM_BG_THEMES, type StemBgTheme } from "@/lib/elementVisuals";
+import { TEN_STEM_BG_THEMES, getStemBgImage, type StemBgTheme } from "@/lib/elementVisuals";
 import {
-  ArchiveModal,
-  clearGuestArchive,
-  loadLocalArchive,
-  setArchiveAccountKey,
-  upsertLocalArchive,
-} from "@/components/ArchiveModal";
-import {
-  ProfileManagerModal,
-  createProfileId,
-} from "@/components/ProfileManagerModal";
-import {
-  MyPageDrawer,
   PAYMENT_HISTORY_STORAGE_KEY,
   REDEEMED_COUPONS_STORAGE_KEY,
   appendPaymentHistory,
-} from "@/components/MyPageDrawer";
-import { AnalyzingView } from "@/components/AnalyzingView";
+  clearGuestArchive,
+  createProfileId,
+  loadLocalArchive,
+  setArchiveAccountKey,
+  upsertLocalArchive,
+} from "@/lib/client-storage";
 import type { ChatConsumptionReceipt } from "@/components/SajuChatDrawer";
+
+const ArchiveModal = dynamic(
+  () => import("@/components/ArchiveModal").then((m) => m.ArchiveModal),
+  { ssr: false }
+);
+const ProfileManagerModal = dynamic(
+  () =>
+    import("@/components/ProfileManagerModal").then(
+      (m) => m.ProfileManagerModal
+    ),
+  { ssr: false }
+);
+const MyPageDrawer = dynamic(
+  () => import("@/components/MyPageDrawer").then((m) => m.MyPageDrawer),
+  { ssr: false }
+);
+const AnalyzingView = dynamic(
+  () => import("@/components/AnalyzingView").then((m) => m.AnalyzingView),
+  { ssr: false }
+);
 
 const FortuneCatcherModal = dynamic(
   () =>
@@ -1435,16 +1447,6 @@ export default function HomePage() {
             >
               <FolderOpen className="w-3.5 h-3.5 text-amber-600 shrink-0" />
               <span className="hidden sm:inline">보관함</span>
-              {(() => {
-                const paidCount = wallet.unlockedReportIds.filter(
-                  (id) => !id.startsWith("compat-")
-                ).length;
-                return paidCount > 0 ? (
-                  <span className="rounded-full bg-amber-100 text-amber-800 px-1.5 text-[9.5px] font-black leading-tight">
-                    {paidCount}
-                  </span>
-                ) : null;
-              })()}
             </button>
             <button
               type="button"
@@ -1669,7 +1671,11 @@ export default function HomePage() {
               >
                 <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0]">
                   <img
-                    src={previewStemTheme.bgImage}
+                    src={
+                      activeProfile?.gender
+                        ? getStemBgImage(previewStemTheme.themeKey, activeProfile.gender, 1)
+                        : previewStemTheme.bgImage
+                    }
                     alt={`내 사주 카드 ${previewStemTheme.themeLabel} 예시`}
                     className="block w-full h-full object-cover object-[50%_58%]"
                   />

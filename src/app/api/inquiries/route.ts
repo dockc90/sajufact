@@ -236,10 +236,70 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      if (remainingCoins === 0) {
+      // 결제건 정보 파싱 (보너스 당근 구분 및 환불 예정 금액 산정)
+      let totalCarrots: number | null = null;
+      let paidAmount: number | null = null;
+      if (body.content) {
+        const carrotMatch = body.content.match(/당근\s*(\d+)개\s*충전/);
+        if (carrotMatch) totalCarrots = Number(carrotMatch[1]);
+        const amountMatch = body.content.match(/([0-9,]+)원/);
+        if (amountMatch) {
+          const parsed = Number(amountMatch[1].replace(/,/g, ""));
+          if (!Number.isNaN(parsed) && parsed > 0) paidAmount = parsed;
+        }
+      }
+
+      let paidCarrots = totalCarrots ?? 0;
+      let bonusCarrots = 0;
+      if (totalCarrots === 38) {
+        paidCarrots = 30;
+        bonusCarrots = 8;
+      } else if (totalCarrots === 12) {
+        paidCarrots = 10;
+        bonusCarrots = 2;
+      } else if (totalCarrots && paidAmount) {
+        const inferredPaid = Math.min(totalCarrots, Math.round(paidAmount / 990));
+        paidCarrots = inferredPaid > 0 ? inferredPaid : totalCarrots;
+        bonusCarrots = Math.max(0, totalCarrots - paidCarrots);
+      }
+
+      let refundCalcNote = "";
+      let estimatedRefundAmount: number | null = null;
+      let refundableCarrots: number | null = null;
+      let usedFromPurchase = 0;
+      let unitPrice = 990;
+
+      if (
+        typeof remainingCoins === "number" &&
+        totalCarrots &&
+        totalCarrots > 0 &&
+        paidAmount &&
+        paidAmount > 0
+      ) {
+        usedFromPurchase = Math.max(0, totalCarrots - remainingCoins);
+        refundableCarrots = Math.max(0, paidCarrots - usedFromPurchase);
+        unitPrice = paidCarrots > 0 ? Math.round(paidAmount / paidCarrots) : 990;
+        estimatedRefundAmount =
+          usedFromPurchase === 0
+            ? paidAmount
+            : Math.min(paidAmount, refundableCarrots * unitPrice);
+
+        refundCalcNote =
+          `\n\n[환불 예정 금액] ${estimatedRefundAmount.toLocaleString("ko-KR")}원` +
+          `\n- 결제 구성: 유료 ${paidCarrots}개${bonusCarrots > 0 ? ` + 보너스 ${bonusCarrots}개(무상)` : ""} (결제액 ${paidAmount.toLocaleString("ko-KR")}원)` +
+          `\n- 사용 차감: ${usedFromPurchase}개 (유료 당근 우선 차감) → 환불 가능 유료 당근 ${refundableCarrots}개 × ${unitPrice.toLocaleString("ko-KR")}원` +
+          (bonusCarrots > 0
+            ? `\n- 안내: 보너스 당근(${bonusCarrots}개)은 무상 지급 혜택으로 환불 금액 산정에서 제외됩니다.`
+            : "");
+      }
+
+      if (remainingCoins === 0 || refundableCarrots === 0) {
         refundReview = {
           eligible: false,
-          reason: "미사용 잔여 당근이 0개입니다. 이미 당근을 사용하여 열람한 디지털 콘텐츠는 약관에 따라 청약철회가 제한됩니다.",
+          reason:
+            refundableCarrots === 0 && usedFromPurchase > 0
+              ? `유료 당근(${paidCarrots}개)을 모두 사용(${usedFromPurchase}개 사용)하여 환불 가능한 유료 잔여 당근이 0개입니다. 보너스 당근은 무상 혜택으로 환불 대상에서 제외됩니다.`
+              : "미사용 잔여 당근이 0개입니다. 이미 당근을 사용하여 열람한 디지털 콘텐츠는 약관에 따라 청약철회가 제한됩니다.",
           remainingCoins,
           within7Days,
         };
@@ -253,14 +313,14 @@ export async function POST(req: NextRequest) {
       } else if (within7Days === true && typeof remainingCoins === "number" && remainingCoins > 0) {
         refundReview = {
           eligible: true,
-          reason: `구매일로부터 7일 이내 결제 및 미사용 잔여 당근(${remainingCoins}개)이 확인되어 환불 요건을 충족합니다.`,
+          reason: `구매일로부터 7일 이내 결제 및 미사용 잔여 당근(${remainingCoins}개)이 확인되어 환불 요건을 충족합니다.${refundCalcNote}`,
           remainingCoins,
           within7Days,
         };
       } else {
         refundReview = {
           eligible: null,
-          reason: "결제 내역 또는 잔여 당근 정보를 자동 확인하지 못해 담당자가 수동 검토 후 안내해 드립니다.",
+          reason: `결제 내역 또는 잔여 당근 정보를 자동 확인하지 못해 담당자가 수동 검토 후 안내해 드립니다.${refundCalcNote}`,
           remainingCoins,
           within7Days,
         };
@@ -274,7 +334,13 @@ export async function POST(req: NextRequest) {
             : "수동 확인 필요";
       const draftReply =
         refundReview.eligible === true
-          ? "안녕하세요, 달토사주입니다. 요청하신 결제건(구매일로부터 7일 이내 및 미사용 잔여 당근 확인)에 대해 환불 접수가 완료되었습니다. 영업일 기준 2~3일 내 결제 수단으로 환불 처리될 예정입니다."
+          ? estimatedRefundAmount !== null
+            ? `안녕하세요, 달토사주입니다. 요청하신 결제건에 대해 환불 접수가 완료되었습니다. ${
+                usedFromPurchase > 0
+                  ? `결제하신 유료 당근 ${paidCarrots}개 중 사용하신 ${usedFromPurchase}개를 차감한 잔여 유료 당근 ${refundableCarrots}개(${estimatedRefundAmount.toLocaleString("ko-KR")}원)가`
+                  : `결제 금액 전액(${estimatedRefundAmount.toLocaleString("ko-KR")}원)이`
+              }${bonusCarrots > 0 ? " (무상 보너스 당근 제외)" : ""} 영업일 기준 2~3일 내 결제 수단으로 환불 처리될 예정입니다.`
+            : "안녕하세요, 달토사주입니다. 요청하신 결제건(구매일로부터 7일 이내 및 미사용 잔여 당근 확인)에 대해 환불 접수가 완료되었습니다. 영업일 기준 2~3일 내 결제 수단으로 환불 처리될 예정입니다."
           : refundReview.eligible === false
             ? `안녕하세요, 달토사주입니다. 확인 결과 ${refundReview.reason} 추가 확인이 필요하신 경우 고객센터로 회신 부탁드립니다.`
             : "안녕하세요, 달토사주입니다. 요청하신 환불 건은 담당자가 결제 내역 확인 후 영업일 기준 1~2일 내 순차적으로 안내해 드리겠습니다.";

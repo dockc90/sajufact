@@ -25,42 +25,20 @@ import type {
   WalletState,
 } from "@/lib/saju-types";
 
-export interface PaymentHistoryRecord {
-  id: string;
-  kind: "charge" | "exchange" | "gift" | "coupon" | "redraw" | "refund";
-  title: string;
-  amountText: string;
-  detail: string;
-  createdAt: string;
-}
-
-export const PAYMENT_HISTORY_STORAGE_KEY = "sajufact_payment_history_v1";
-export const REDEEMED_COUPONS_STORAGE_KEY = "sajufact_redeemed_coupons_v1";
-
-export function loadPaymentHistory(): PaymentHistoryRecord[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(PAYMENT_HISTORY_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as PaymentHistoryRecord[];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-export function appendPaymentHistory(record: PaymentHistoryRecord) {
-  if (typeof window === "undefined") return;
-  try {
-    const prev = loadPaymentHistory();
-    window.localStorage.setItem(
-      PAYMENT_HISTORY_STORAGE_KEY,
-      JSON.stringify([record, ...prev].slice(0, 60))
-    );
-  } catch {
-    // ignore storage quota
-  }
-}
+import {
+  PAYMENT_HISTORY_STORAGE_KEY,
+  REDEEMED_COUPONS_STORAGE_KEY,
+  appendPaymentHistory,
+  loadPaymentHistory,
+  type PaymentHistoryRecord,
+} from "@/lib/client-storage";
+export {
+  PAYMENT_HISTORY_STORAGE_KEY,
+  REDEEMED_COUPONS_STORAGE_KEY,
+  appendPaymentHistory,
+  loadPaymentHistory,
+  type PaymentHistoryRecord,
+};
 
 type MyPageView = "main" | "payments" | "gift" | "coupon" | "exchange";
 

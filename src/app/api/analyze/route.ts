@@ -125,6 +125,7 @@ export async function POST(req: NextRequest) {
 오행 비율: 목 ${detailedCalc.saju_summary.five_elements_ratio.wood}%, 화 ${detailedCalc.saju_summary.five_elements_ratio.fire}%, 토 ${detailedCalc.saju_summary.five_elements_ratio.earth}%, 금 ${detailedCalc.saju_summary.five_elements_ratio.metal}%, 수 ${detailedCalc.saju_summary.five_elements_ratio.water}%
 최강/결핍 오행: ${detailedCalc.saju_summary.dominant_element} 최강 / ${detailedCalc.saju_summary.missing_element} 결핍
 십성 요약: ${detailedCalc.tenGodsSummary}
+용신·희신·기신: ${detailedCalc.yongsinSummary}
 2027 정미년 세운: ${detailedCalc.seun2027Summary}
 주의 달: ${baseReport.criticalMistake2027.dangerMonth} (최저 점수 월: ${lowMonths})
 횡재수 달: ${baseReport.windfallTiming.bestMonth} (최고 점수 월: ${topMonths})
@@ -168,11 +169,13 @@ export async function POST(req: NextRequest) {
         ])
       );
 
+      const isPremiumMenu = String(input.menu) !== "today";
+
       for (const modelName of candidateModels) {
         let succeeded = false;
         try {
           const controller = new AbortController();
-          const tid = setTimeout(() => controller.abort(), 5000);
+          const tid = setTimeout(() => controller.abort(), isPremiumMenu ? 22000 : 8000);
           const geminiRes = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
             {
@@ -183,14 +186,16 @@ export async function POST(req: NextRequest) {
                 systemInstruction: {
                   parts: [
                     {
-                      text: "oneLineFact는 공백 포함 18자 이내로 간결하게 쓰고, 나머지 상세 필드(dangerDetail, moneyDetail, temperamentDetail, moneyLeakDetail, healthDetail)는 각 2~4문장(160~280자)으로 구체적인 월(Month)·원국·실전 행동 지침을 담아 정성껏 작성하라.",
+                      text: isPremiumMenu
+                        ? "모든 답변은 반드시 사주 원국의 오행분포, 십성, 용신(희신·기신)을 근거로 작성하라. oneLineFact는 공백 포함 18자 이내로 간결하게 쓰고, 나머지 상세 필드(dangerDetail, dangerActionRule, moneyDetail, temperamentDetail, moneyLeakDetail, healthDetail, lovePrescription, todayHeadline)는 결제 즉시 제공되는 2만자 분량의 프리미엄 정밀사주·사주카드 구성에 걸맞게 각 필드를 매우 상세하고 깊이 있는 다문단(총합 최대 2만자 분량)으로 구체적인 월(Month)·오행·십성·용신 개운법·실전 행동 지침을 담아 정성껏 작성하라."
+                        : "모든 답변은 반드시 사주 원국의 오행분포, 십성, 용신(희신·기신)을 근거로 작성하라. oneLineFact는 공백 포함 18자 이내로 간결하게 쓰고, 나머지 상세 필드(dangerDetail, moneyDetail, temperamentDetail, moneyLeakDetail, healthDetail)는 각 2~4문장(160~280자)으로 구체적인 월(Month)·원국·실전 행동 지침을 담아 정성껏 작성하라.",
                     },
                   ],
                 },
                 contents: [{ parts: [{ text: prompt }] }],
                 generationConfig: {
                   temperature: 0.85,
-                  maxOutputTokens: 1100,
+                  maxOutputTokens: isPremiumMenu ? 16384 : 1500,
                   responseMimeType: "application/json",
                   responseSchema: schema,
                 },

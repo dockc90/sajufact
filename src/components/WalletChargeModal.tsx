@@ -56,8 +56,19 @@ const PACKAGES: ChargePackage[] = [
     totalCoins: 12,
     price: 9900,
     priceText: "9,900원",
-    badge: "최고혜택",
+    badge: "인기혜택",
     desc: "보너스 2당근 포함 총 12당근 지급",
+  },
+  {
+    id: "pack_30",
+    name: "마스터 달토",
+    baseCoins: 30,
+    bonusCoins: 8,
+    totalCoins: 38,
+    price: 29700,
+    priceText: "29,700원",
+    badge: "최고혜택",
+    desc: "보너스 8당근 포함 총 38당근 지급",
   },
 ];
 

@@ -464,7 +464,7 @@ export function ResultView({
                       )}
                     </div>
                   </div>
-                  <h1 className="font-serif text-lg sm:text-xl font-black text-slate-900 leading-snug break-keep text-balance pt-0.5">
+                  <h1 className="text-[15px] sm:text-base font-bold text-slate-800 leading-relaxed break-keep text-balance pt-0.5">
                     “{report.compatibility.gradeLabel}”
                   </h1>
                 </>
@@ -484,7 +484,7 @@ export function ResultView({
                       </span>
                     )}
                   </p>
-                  <h1 className="font-serif text-lg sm:text-xl font-black text-slate-900 leading-snug break-keep text-balance">
+                  <h1 className="text-[15px] sm:text-base font-bold text-slate-800 leading-relaxed break-keep">
                     “{shortSummaryFact}”
                   </h1>
                 </>

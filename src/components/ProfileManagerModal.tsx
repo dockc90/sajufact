@@ -58,12 +58,8 @@ const PILLAR_BG_BY_ELEMENT: Record<ElementKey, string> = {
   water: "bg-[#8e88be] text-white",
 };
 
-let profileSeq = 0;
-
-export function createProfileId(): string {
-  profileSeq += 1;
-  return `prof-${Date.now()}-${profileSeq}`;
-}
+import { createProfileId } from "@/lib/client-storage";
+export { createProfileId };
 
 function mapExactTimeToBirthHour(timeStr: string): string {
   const [hRaw] = timeStr.split(":");
@@ -379,7 +375,7 @@ export function ProfileManagerModal({
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5 text-[10px] font-extrabold shrink-0">
                       <Check className="w-3 h-3" />
-                      로그인됨
+                      {({ naver: "네이버", kakao: "카카오", google: "구글", quick: "간편" }[session.provider] ?? "")} 로그인됨
                     </span>
                     <span className="text-xs font-extrabold text-slate-800 truncate">
                       {session.label}

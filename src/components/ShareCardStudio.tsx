@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Camera, Check, Download, Lock, Share2, X } from "lucide-react";
+import { Camera, Check, Download, Lock, RefreshCw, Share2, X } from "lucide-react";
 import { renderDaltoCardPng } from "@/lib/card-canvas-renderer";
 import { OhaengSajuCard } from "@/components/OhaengSajuCard";
 import { resolveStemVisual } from "@/lib/elementVisuals";
@@ -143,6 +143,8 @@ export function ShareCardStudio({
   coinCost = 1,
   onUnlockTodayCard,
   onUnlockSajuCard,
+  onRedrawCard,
+  onOpenChargeModal,
 }: ShareCardStudioProps) {
   const [cardKind, setCardKind] = useState<CardKind>("today");
   const [ratio, setRatio] = useState<CardRatio>("9:16");
@@ -168,7 +170,12 @@ export function ShareCardStudio({
       report.weakestElement
     );
   const todayStory = buildTodayCardStory(report, todayData);
-  const stemVisual = resolveStemVisual(report.dayMasterHanja);
+  const [sajuImageVariant, setSajuImageVariant] = useState<1 | 2>(1);
+  const stemVisual = resolveStemVisual(
+    report.dayMasterHanja,
+    report.input.gender,
+    sajuImageVariant
+  );
   const todayRank = getLuckyRankByScore(todayStory.score);
   const cleanSajuHeadline = nature.cardHeadline.replace(/\s*팔자$/u, "");
 
@@ -513,6 +520,27 @@ export function ShareCardStudio({
               {downloading === "4:5" ? "생성 중..." : "4:5 사진 저장"}
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={async () => {
+              if (walletCoins < 1) {
+                onOpenChargeModal?.();
+                return;
+              }
+              const ok = onRedrawCard ? onRedrawCard("saju", 1) : true;
+              if (ok !== false) {
+                setSajuImageVariant((prev) => (prev === 1 ? 2 : 1));
+              }
+            }}
+            className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#5c489b] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition"
+          >
+            <RefreshCw className="w-3.5 h-3.5 shrink-0 text-[#8b5cf6]" />
+            <span>다른 토끼 일러스트 뽑기</span>
+            <span className="rounded-full bg-white/90 border border-pink-200/80 px-2 py-0.5 text-[10px] font-bold text-[#d96b8a] shrink-0">
+              {walletCoins >= 1 ? "🥕 1개" : "🥕 충전"}
+            </span>
+          </button>
         </>
         )
       ) : isSajuCardLocked ? (
@@ -638,6 +666,27 @@ export function ShareCardStudio({
               {downloading === "4:5" ? "생성 중..." : "4:5 사진 저장"}
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={async () => {
+              if (walletCoins < 1) {
+                onOpenChargeModal?.();
+                return;
+              }
+              const ok = onRedrawCard ? onRedrawCard("saju", 1) : true;
+              if (ok !== false) {
+                setSajuImageVariant((prev) => (prev === 1 ? 2 : 1));
+              }
+            }}
+            className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#5c489b] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition"
+          >
+            <RefreshCw className="w-3.5 h-3.5 shrink-0 text-[#8b5cf6]" />
+            <span>다른 토끼 일러스트 뽑기</span>
+            <span className="rounded-full bg-white/90 border border-pink-200/80 px-2 py-0.5 text-[10px] font-bold text-[#d96b8a] shrink-0">
+              {walletCoins >= 1 ? "🥕 1개" : "🥕 충전"}
+            </span>
+          </button>
         </>
       )}
 

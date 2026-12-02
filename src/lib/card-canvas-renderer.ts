@@ -423,15 +423,15 @@ export async function renderDaltoCardPng(
     // 1) Measure all elements to vertically center them in the panel (matching preview)
     const rankPillText = `${todayRank.emoji} ${todayRank.titleKo} · ${todayStory.score}점`;
     const dateText = todayStory.todayDateShort;
-    const pillH = is916 ? 68 : 58;
-    const headlineLineH = is916 ? 70 : 58;
-    const descLineH = is916 ? 56 : 48;
-    const gapAfterPill = is916 ? 38 : 28;
-    const gapAfterHeadline = is916 ? 28 : 22;
-    const gapBeforeFooter = is916 ? 44 : 34;
-    const footerH = is916 ? 42 : 38;
+    const pillH = is916 ? 68 : 64;
+    const headlineLineH = is916 ? 70 : 64;
+    const descLineH = is916 ? 56 : 52;
+    const gapAfterPill = is916 ? 38 : 30;
+    const gapAfterHeadline = is916 ? 28 : 24;
+    const gapBeforeFooter = is916 ? 44 : 40;
+    const footerH = is916 ? 42 : 40;
 
-    ctx.font = `900 ${is916 ? 52 : 44}px ${fonts.serif}`;
+    ctx.font = `900 ${is916 ? 52 : 48}px ${fonts.serif}`;
     const headlineH = measureWrappedTextHeight(
       ctx,
       `“${todayRank.moodHeadline}”`,
@@ -439,11 +439,11 @@ export async function renderDaltoCardPng(
       headlineLineH,
       2
     );
-    ctx.font = `500 ${is916 ? 38 : 33}px ${fonts.sans}`;
+    ctx.font = `500 ${is916 ? 38 : 35}px ${fonts.sans}`;
     const descH = measureWrappedTextHeight(
       ctx,
       todayRank.moodDesc,
-      contentW - 16,
+      is916 ? contentW - 16 : contentW - 60,
       descLineH,
       3
     );
@@ -503,7 +503,7 @@ export async function renderDaltoCardPng(
     const headlineY = startY + pillH + gapAfterPill;
     ctx.save();
     ctx.fillStyle = "#2b2242";
-    ctx.font = `900 ${is916 ? 52 : 44}px ${fonts.serif}`;
+    ctx.font = `900 ${is916 ? 52 : 48}px ${fonts.serif}`;
     const usedH = drawWrappedText(
       ctx,
       `“${todayRank.moodHeadline}”`,
@@ -517,13 +517,13 @@ export async function renderDaltoCardPng(
 
     const descY = headlineY + usedH + gapAfterHeadline;
     ctx.fillStyle = "#475569";
-    ctx.font = `500 ${is916 ? 38 : 33}px ${fonts.sans}`;
+    ctx.font = `500 ${is916 ? 38 : 35}px ${fonts.sans}`;
     const usedDescH = drawWrappedText(
       ctx,
       todayRank.moodDesc,
       centerX,
       descY,
-      contentW - 16,
+      is916 ? contentW - 16 : contentW - 60,
       descLineH,
       3,
       "center"
@@ -533,22 +533,22 @@ export async function renderDaltoCardPng(
     // 3) Minimal brand footer directly below description
     ctx.save();
     ctx.textBaseline = "top";
-    ctx.font = `900 ${is916 ? 36 : 32}px ${fonts.serif}`;
+    ctx.font = `900 ${is916 ? 36 : 34}px ${fonts.serif}`;
     ctx.fillStyle = "#55447a";
     ctx.textAlign = "center";
     ctx.fillText("🐇 daltosaju.com", centerX, descY + usedDescH + gapBeforeFooter);
     ctx.restore();
   } else {
     // SAJU MODE (Minimalist 10-stem artwork + concise essence, vertically centered)
-    const subH = is916 ? 44 : 38;
-    const headlineLineH = is916 ? 70 : 58;
-    const descLineH = is916 ? 56 : 48;
-    const gapAfterSub = is916 ? 32 : 24;
-    const gapAfterHeadline = is916 ? 28 : 22;
-    const gapBeforeFooter = is916 ? 44 : 34;
-    const footerH = is916 ? 42 : 38;
+    const subH = is916 ? 44 : 42;
+    const headlineLineH = is916 ? 70 : 64;
+    const descLineH = is916 ? 56 : 52;
+    const gapAfterSub = is916 ? 32 : 30;
+    const gapAfterHeadline = is916 ? 28 : 24;
+    const gapBeforeFooter = is916 ? 44 : 40;
+    const footerH = is916 ? 42 : 40;
 
-    ctx.font = `900 ${is916 ? 52 : 44}px ${fonts.serif}`;
+    ctx.font = `900 ${is916 ? 52 : 48}px ${fonts.serif}`;
     const headlineH = measureWrappedTextHeight(
       ctx,
       `“${cleanSajuHeadline}”`,
@@ -556,11 +556,11 @@ export async function renderDaltoCardPng(
       headlineLineH,
       2
     );
-    ctx.font = `500 ${is916 ? 38 : 33}px ${fonts.sans}`;
+    ctx.font = `500 ${is916 ? 38 : 35}px ${fonts.sans}`;
     const descH = measureWrappedTextHeight(
       ctx,
       nature.metaphorDesc,
-      contentW - 16,
+      is916 ? contentW - 16 : contentW - 60,
       descLineH,
       3
     );
@@ -595,7 +595,7 @@ export async function renderDaltoCardPng(
     const headlineY = subY + subH + gapAfterSub;
     ctx.save();
     ctx.fillStyle = "#2b2242";
-    ctx.font = `900 ${is916 ? 52 : 44}px ${fonts.serif}`;
+    ctx.font = `900 ${is916 ? 52 : 48}px ${fonts.serif}`;
     const usedH = drawWrappedText(
       ctx,
       `“${cleanSajuHeadline}”`,
@@ -609,13 +609,13 @@ export async function renderDaltoCardPng(
 
     const descY = headlineY + usedH + gapAfterHeadline;
     ctx.fillStyle = "#475569";
-    ctx.font = `500 ${is916 ? 38 : 33}px ${fonts.sans}`;
+    ctx.font = `500 ${is916 ? 38 : 35}px ${fonts.sans}`;
     const usedDescH = drawWrappedText(
       ctx,
       nature.metaphorDesc,
       centerX,
       descY,
-      contentW - 16,
+      is916 ? contentW - 16 : contentW - 60,
       descLineH,
       3,
       "center"
@@ -624,7 +624,7 @@ export async function renderDaltoCardPng(
 
     ctx.save();
     ctx.textBaseline = "top";
-    ctx.font = `900 ${is916 ? 36 : 32}px ${fonts.serif}`;
+    ctx.font = `900 ${is916 ? 36 : 34}px ${fonts.serif}`;
     ctx.fillStyle = "#55447a";
     ctx.textAlign = "center";
     ctx.fillText("🐇 daltosaju.com", centerX, descY + usedDescH + gapBeforeFooter);

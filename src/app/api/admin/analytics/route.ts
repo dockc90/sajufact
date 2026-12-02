@@ -169,6 +169,65 @@ function translateWorry(raw: string): string {
   return WORRY_KR[key] || raw;
 }
 
+interface ReportRow {
+  id: string;
+  user_name: string | null;
+  gender: string | null;
+  birth_date: string | null;
+  menu: string | null;
+  dominant_element: string | null;
+  worry: string | null;
+  paid_plan: string | null;
+  created_at: string;
+}
+
+interface WalletRow {
+  wallet_id: string;
+  user_name: string | null;
+  gender: string | null;
+  birth_date: string | null;
+  coins: number | null;
+  free_chat_tickets: number | null;
+  unlocked_themes: string[] | null;
+  created_at: string;
+  updated_at: string | null;
+}
+
+interface PaymentRow {
+  id: string;
+  plan: string | null;
+  amount: number | null;
+  pay_method: string | null;
+  status: string | null;
+  created_at: string;
+}
+
+interface ChatRow {
+  id: string;
+  wallet_id: string | null;
+  role: string | null;
+  created_at: string;
+}
+
+interface InquiryRow {
+  id: string;
+  type: string;
+  status: string;
+  rating: number | null;
+  marketing_agreed: boolean | null;
+  created_at: string;
+}
+
+const ANALYTICS_CACHE_TTL_MS = 30_000;
+let ANALYTICS_RAW_CACHE: {
+  fetchedAt: number;
+  allReports: ReportRow[];
+  allWallets: WalletRow[];
+  allPayments: PaymentRow[];
+  allChats: ChatRow[];
+  allInquiries: InquiryRow[];
+} | null = null;
+
 export async function GET(req: NextRequest) {
   const cookieToken = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
   if (!verifyAdminCookieToken(cookieToken)) {
@@ -188,88 +247,64 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const daysParam = searchParams.get("days") || "15";
+  const forceRefresh = searchParams.get("refresh") === "1";
   const days =
     daysParam === "all"
       ? null
       : Math.max(1, Math.min(90, Number(daysParam) || 15));
 
-  interface ReportRow {
-    id: string;
-    user_name: string | null;
-    gender: string | null;
-    birth_date: string | null;
-    menu: string | null;
-    dominant_element: string | null;
-    worry: string | null;
-    paid_plan: string | null;
-    created_at: string;
-  }
+  const now = Date.now();
+  let allReports: ReportRow[];
+  let allWallets: WalletRow[];
+  let allPayments: PaymentRow[];
+  let allChats: ChatRow[];
+  let allInquiries: InquiryRow[];
 
-  interface WalletRow {
-    wallet_id: string;
-    user_name: string | null;
-    gender: string | null;
-    birth_date: string | null;
-    coins: number | null;
-    free_chat_tickets: number | null;
-    unlocked_themes: string[] | null;
-    created_at: string;
-    updated_at: string | null;
+  if (
+    !forceRefresh &&
+    ANALYTICS_RAW_CACHE &&
+    now - ANALYTICS_RAW_CACHE.fetchedAt < ANALYTICS_CACHE_TTL_MS
+  ) {
+    ({ allReports, allWallets, allPayments, allChats, allInquiries } =
+      ANALYTICS_RAW_CACHE);
+  } else {
+    [allReports, allWallets, allPayments, allChats, allInquiries] =
+      await Promise.all([
+        fetchTable<ReportRow>(
+          supabaseUrl,
+          serviceKey,
+          "saju_reports?select=id,user_name,gender,birth_date,menu,dominant_element,worry,paid_plan,created_at&order=created_at.desc&limit=2000"
+        ),
+        fetchTable<WalletRow>(
+          supabaseUrl,
+          serviceKey,
+          "saju_wallets?select=wallet_id,user_name,gender,birth_date,coins,free_chat_tickets,unlocked_themes,created_at,updated_at&order=created_at.desc&limit=2000"
+        ),
+        fetchTable<PaymentRow>(
+          supabaseUrl,
+          serviceKey,
+          "saju_payments?select=id,plan,amount,pay_method,status,created_at&order=created_at.desc&limit=2000"
+        ),
+        fetchTable<ChatRow>(
+          supabaseUrl,
+          serviceKey,
+          "saju_chat_messages?select=id,wallet_id,role,created_at&order=created_at.desc&limit=2000"
+        ),
+        fetchTable<InquiryRow>(
+          supabaseUrl,
+          serviceKey,
+          "saju_inquiries?select=id,type,status,rating,marketing_agreed,created_at&order=created_at.desc&limit=1000"
+        ),
+      ]);
+    ANALYTICS_RAW_CACHE = {
+      fetchedAt: now,
+      allReports,
+      allWallets,
+      allPayments,
+      allChats,
+      allInquiries,
+    };
   }
-
-  interface PaymentRow {
-    id: string;
-    plan: string | null;
-    amount: number | null;
-    pay_method: string | null;
-    status: string | null;
-    created_at: string;
-  }
-
-  interface ChatRow {
-    id: string;
-    wallet_id: string | null;
-    role: string | null;
-    created_at: string;
-  }
-
-  interface InquiryRow {
-    id: string;
-    type: string;
-    status: string;
-    rating: number | null;
-    marketing_agreed: boolean | null;
-    created_at: string;
-  }
-
-  const [allReports, allWallets, allPayments, allChats, allInquiries] =
-    await Promise.all([
-      fetchTable<ReportRow>(
-        supabaseUrl,
-        serviceKey,
-        "saju_reports?select=id,user_name,gender,birth_date,menu,dominant_element,worry,paid_plan,created_at&order=created_at.desc&limit=2000"
-      ),
-      fetchTable<WalletRow>(
-        supabaseUrl,
-        serviceKey,
-        "saju_wallets?select=wallet_id,user_name,gender,birth_date,coins,free_chat_tickets,unlocked_themes,created_at,updated_at&order=created_at.desc&limit=2000"
-      ),
-      fetchTable<PaymentRow>(
-        supabaseUrl,
-        serviceKey,
-        "saju_payments?select=id,plan,amount,pay_method,status,created_at&order=created_at.desc&limit=2000"
-      ),
-      fetchTable<ChatRow>(
-        supabaseUrl,
-        serviceKey,
-        "saju_chat_messages?select=id,wallet_id,role,created_at&order=created_at.desc&limit=2000"
-      ),
-      fetchTable<InquiryRow>(
-        supabaseUrl,
-        serviceKey,
-        "saju_inquiries?select=id,type,status,rating,marketing_agreed,created_at&order=created_at.desc&limit=1000"
-      ),
-    ]);
 
   const nowKst = new Date(Date.now() + 9 * 60 * 60 * 1000);
   const todayKey = nowKst.toISOString().slice(0, 10);

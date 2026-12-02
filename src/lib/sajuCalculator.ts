@@ -52,6 +52,11 @@ export interface DetailedSajuResult {
   dayBranchHanja: string;
   dayIlju: string;
   strengthLabel: "신강" | "중화" | "신약";
+  yongsinKey: ElementKey;
+  yongsinLabel: string;
+  heesinLabel: string;
+  gisinLabel: string;
+  yongsinSummary: string;
   tenGodsCounts: {
     bigyeop: number; // 비겁 (비견·겁재)
     siksang: number; // 식상 (식신·상관)
@@ -463,6 +468,47 @@ export function calculateDetailedSaju(input: SajuCalcInput): DetailedSajuResult 
     };
   }
 
+  // 용신·희신·기신 정밀 산출 (억부 + 조후/결핍 보완)
+  const myInseongEl = (Object.keys(GENERATES) as ElementKey[]).find(
+    (k) => GENERATES[k] === myEl
+  ) ?? missingKey;
+  const mySiksangEl = GENERATES[myEl];
+  const myJaeseongEl = CONTROLS[myEl];
+  const myGwanseongEl = (Object.keys(CONTROLS) as ElementKey[]).find(
+    (k) => CONTROLS[k] === myEl
+  ) ?? missingKey;
+
+  let yongsinKey: ElementKey = missingKey;
+  let heesinKey: ElementKey = GENERATES[missingKey];
+  let gisinKey: ElementKey = dominantKey;
+
+  if (strengthLabel === "신강") {
+    const candidates: ElementKey[] = [mySiksangEl, myJaeseongEl, myGwanseongEl];
+    candidates.sort(
+      (a, b) => five_elements_ratio[a] - five_elements_ratio[b]
+    );
+    yongsinKey = candidates[0];
+    heesinKey = candidates[1];
+    gisinKey = dominantKey === myEl || dominantKey === myInseongEl ? dominantKey : myInseongEl;
+  } else if (strengthLabel === "신약") {
+    const candidates: ElementKey[] = [myInseongEl, myEl];
+    candidates.sort(
+      (a, b) => five_elements_ratio[a] - five_elements_ratio[b]
+    );
+    yongsinKey = candidates[0];
+    heesinKey = candidates[1];
+    gisinKey = dominantKey !== myEl && dominantKey !== myInseongEl ? dominantKey : myGwanseongEl;
+  } else {
+    yongsinKey = missingKey;
+    heesinKey = (Object.keys(GENERATES) as ElementKey[]).find((k) => GENERATES[k] === missingKey) ?? mySiksangEl;
+    gisinKey = dominantKey;
+  }
+
+  const yongsinLabel = ELEMENT_KO_LABEL[yongsinKey];
+  const heesinLabel = ELEMENT_KO_LABEL[heesinKey];
+  const gisinLabel = ELEMENT_KO_LABEL[gisinKey];
+  const yongsinSummary = `${strengthLabel} 사주 기준으로 핵심 용신은 ${yongsinLabel}(희신: ${heesinLabel}, 기신: ${gisinLabel})입니다. 과다한 ${ELEMENT_KO_LABEL[dominantKey]}(${five_elements_ratio[dominantKey]}%) 기운을 ${yongsinLabel}으로 순환·중화할 때 재물·직업·관계 운이 가장 크게 열립니다.`;
+
   return {
     saju_summary: {
       pillars: pillarsText,
@@ -479,6 +525,11 @@ export function calculateDetailedSaju(input: SajuCalcInput): DetailedSajuResult 
     dayBranchHanja: dayBranch,
     dayIlju: `${toHangul(dayGz)}(${dayGz})`,
     strengthLabel,
+    yongsinKey,
+    yongsinLabel,
+    heesinLabel,
+    gisinLabel,
+    yongsinSummary,
     tenGodsCounts,
     tenGodsSummary: tenGodNotes.join(" / "),
     seun2027Relations: uniqueRelations,
