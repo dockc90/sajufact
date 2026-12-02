@@ -115,21 +115,15 @@ export async function POST(req: NextRequest) {
         .map((m) => `${m.label}(${m.score}점)`)
         .join(", ");
 
-      const prompt = `당신은 '달토사주(DaltoSaju)'의 예리하고 성심성의껏 깊이 상담하는 AI 명리학 마스터입니다.
-"노력하면 잘 될 것이다", "건강 조심하라" 같은 뻔하고 추상적인 덕담은 100% 금지하며, 계산된 원국·오행·십성·월별 점수 근거와 자연 물상(예: '${nature.stemObjectName}') 스토리텔링을 자연스럽게 녹여 사용자가 '돈이 전혀 아깝지 않다'고 느낄 만큼 밀도 높게 작성하세요.
-유저: ${baseReport.input.name} (${input.gender === "male" ? "남성" : "여성"})
-자연 물상 비유: ${nature.stemObjectName} (${nature.balanceStory})
-부족 기운 보완 처방: ${nature.carryAdviceLong}
-원국: ${detailedCalc.saju_summary.pillars}
-일간: ${detailedCalc.saju_summary.day_master} (${detailedCalc.strengthLabel})
-오행 비율: 목 ${detailedCalc.saju_summary.five_elements_ratio.wood}%, 화 ${detailedCalc.saju_summary.five_elements_ratio.fire}%, 토 ${detailedCalc.saju_summary.five_elements_ratio.earth}%, 금 ${detailedCalc.saju_summary.five_elements_ratio.metal}%, 수 ${detailedCalc.saju_summary.five_elements_ratio.water}%
-최강/결핍 오행: ${detailedCalc.saju_summary.dominant_element} 최강 / ${detailedCalc.saju_summary.missing_element} 결핍
-십성 요약: ${detailedCalc.tenGodsSummary}
+      const prompt = `달토사주(DaltoSaju) AI 명리학 마스터로서 뻔한 덕담 없이 원국·오행·십성·월별 점수 근거와 '${nature.stemObjectName}' 물상 비유를 녹여 밀도 높게 작성하라.
+유저: ${baseReport.input.name}(${input.gender === "male" ? "남" : "여"}) | 테마: ${input.menu}, 포커스: ${input.worry}
+물상: ${nature.stemObjectName}(${nature.balanceStory}) | 보완: ${nature.carryAdviceLong}
+원국: ${detailedCalc.saju_summary.pillars} | 일간: ${detailedCalc.saju_summary.day_master}(${detailedCalc.strengthLabel})
+오행(%): 목${detailedCalc.saju_summary.five_elements_ratio.wood} 화${detailedCalc.saju_summary.five_elements_ratio.fire} 토${detailedCalc.saju_summary.five_elements_ratio.earth} 금${detailedCalc.saju_summary.five_elements_ratio.metal} 수${detailedCalc.saju_summary.five_elements_ratio.water} (최강:${detailedCalc.saju_summary.dominant_element}, 결핍:${detailedCalc.saju_summary.missing_element})
+십성: ${detailedCalc.tenGodsSummary}
 용신·희신·기신: ${detailedCalc.yongsinSummary}
-2027 정미년 세운: ${detailedCalc.seun2027Summary}
-주의 달: ${baseReport.criticalMistake2027.dangerMonth} (최저 점수 월: ${lowMonths})
-횡재수 달: ${baseReport.windfallTiming.bestMonth} (최고 점수 월: ${topMonths})
-선택 테마: ${input.menu}, 세부 포커스: ${input.worry}`;
+2027 세운: ${detailedCalc.seun2027Summary}
+주의 달: ${baseReport.criticalMistake2027.dangerMonth}(최저: ${lowMonths}) | 횡재 달: ${baseReport.windfallTiming.bestMonth}(최고: ${topMonths})`;
 
       const schema = {
         type: "OBJECT",

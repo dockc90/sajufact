@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Camera, Check, Download, Lock, RefreshCw, Share2, X } from "lucide-react";
 import { renderDaltoCardPng } from "@/lib/card-canvas-renderer";
 import { OhaengSajuCard } from "@/components/OhaengSajuCard";
@@ -133,6 +133,78 @@ function isMobileOrSafari(): boolean {
   return isIOS || isAndroidOrInApp || isSafari;
 }
 
+function RabbitIllustrationStrip({
+  items,
+  selectedId,
+}: {
+  items: Array<{ id: number; src: string; label: string }>;
+  selectedId: number;
+}) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const dragState = useRef({ isDown: false, startX: 0, scrollLeft: 0 });
+
+  return (
+    <div className="rounded-2xl bg-white/80 border border-[#e9d5ff]/80 px-2.5 py-2 shadow-2xs">
+      <div className="flex items-center justify-between mb-1.5 px-0.5">
+        <span className="text-[10px] font-bold text-[#5c489b]">
+          토끼 일러스트 {items.length}종 미리보기
+        </span>
+        <span className="text-[10px] font-medium text-slate-400">
+          좌우로 드래그 · 슬라이드
+        </span>
+      </div>
+      <div
+        ref={scrollRef}
+        onMouseDown={(e) => {
+          const el = scrollRef.current;
+          if (!el) return;
+          dragState.current = {
+            isDown: true,
+            startX: e.pageX - el.offsetLeft,
+            scrollLeft: el.scrollLeft,
+          };
+        }}
+        onMouseLeave={() => {
+          dragState.current.isDown = false;
+        }}
+        onMouseUp={() => {
+          dragState.current.isDown = false;
+        }}
+        onMouseMove={(e) => {
+          const el = scrollRef.current;
+          if (!el || !dragState.current.isDown) return;
+          e.preventDefault();
+          const x = e.pageX - el.offsetLeft;
+          el.scrollLeft = dragState.current.scrollLeft - (x - dragState.current.startX);
+        }}
+        className="flex items-center gap-2 overflow-x-auto pb-1 cursor-grab active:cursor-grabbing select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {items.map((item) => {
+          const isSelected = item.id === selectedId;
+          return (
+            <div
+              key={item.id}
+              className={`relative w-12 h-12 rounded-xl overflow-hidden shrink-0 border-2 transition ${
+                isSelected
+                  ? "border-[#8b5cf6] ring-2 ring-[#8b5cf6]/25 shadow-sm"
+                  : "border-white/90 opacity-80 hover:opacity-100"
+              }`}
+              title={item.label}
+            >
+              <img
+                src={item.src}
+                alt={item.label}
+                draggable={false}
+                className="w-full h-full object-cover pointer-events-none"
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function ShareCardStudio({
   report,
   liveToday,
@@ -176,7 +248,21 @@ export function ShareCardStudio({
     report.input.gender,
     sajuImageVariant
   );
+  const stemVisualAlt = resolveStemVisual(
+    report.dayMasterHanja,
+    report.input.gender,
+    sajuImageVariant === 1 ? 2 : 1
+  );
   const todayRank = getLuckyRankByScore(todayStory.score);
+
+  const sajuThumbnails = [
+    { id: 1, src: sajuImageVariant === 1 ? stemVisual.bgImage : stemVisualAlt.bgImage, label: "일러스트 1" },
+    { id: 2, src: sajuImageVariant === 2 ? stemVisual.bgImage : stemVisualAlt.bgImage, label: "일러스트 2" },
+  ];
+  const todayThumbnails = [
+    { id: 1, src: todayRank.image, label: "일러스트 1" },
+    { id: 2, src: stemVisualAlt.bgImage, label: "일러스트 2" },
+  ];
   const cleanSajuHeadline = nature.cardHeadline.replace(/\s*팔자$/u, "");
 
   const todayVariant: CardVariant =
@@ -541,6 +627,11 @@ export function ShareCardStudio({
               {walletCoins >= 1 ? "🥕 1개" : "🥕 충전"}
             </span>
           </button>
+
+          <RabbitIllustrationStrip
+            items={todayThumbnails}
+            selectedId={sajuImageVariant}
+          />
         </>
         )
       ) : isSajuCardLocked ? (
@@ -687,6 +778,11 @@ export function ShareCardStudio({
               {walletCoins >= 1 ? "🥕 1개" : "🥕 충전"}
             </span>
           </button>
+
+          <RabbitIllustrationStrip
+            items={sajuThumbnails}
+            selectedId={sajuImageVariant}
+          />
         </>
       )}
 
