@@ -42,6 +42,8 @@ import {
   signOutSupabase,
 } from "@/lib/supabase-browser";
 import { AuraBackground } from "@/components/AuraBackground";
+import { getLuckyRankByScore } from "@/lib/luckyRanks";
+import { TEN_STEM_BG_THEMES, type StemBgTheme } from "@/lib/elementVisuals";
 import {
   ArchiveModal,
   clearGuestArchive,
@@ -289,6 +291,23 @@ export default function HomePage() {
   const walletRef = useRef<WalletState>(wallet);
   const [countdownLabel, setCountdownLabel] = useState("");
   const [homeTab, setHomeTab] = useState<"today" | "reports" | "faq">("today");
+  const [previewLuckyScore, setPreviewLuckyScore] = useState<number>(96);
+  const [previewStemTheme, setPreviewStemTheme] = useState<StemBgTheme>(
+    TEN_STEM_BG_THEMES["乙"]
+  );
+
+  useEffect(() => {
+    const randomScore = Math.floor(Math.random() * 101);
+    const stemThemes = Object.values(TEN_STEM_BG_THEMES);
+    const randomTheme =
+      stemThemes[Math.floor(Math.random() * stemThemes.length)];
+    setPreviewLuckyScore(randomScore);
+    if (randomTheme) {
+      setPreviewStemTheme(randomTheme);
+    }
+  }, []);
+
+  const previewLuckyRank = getLuckyRankByScore(previewLuckyScore);
   const selectHomeTab = (tab: "today" | "reports" | "faq") => {
     setHomeTab(tab);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -501,6 +520,16 @@ export default function HomePage() {
           lastFreeResetKey: cycleKey,
         }));
       }
+      const todayKey = getTodayKstDateKey();
+      setDailyDraw((prev) => {
+        if (prev && prev.dateKey !== todayKey) {
+          try {
+            localStorage.removeItem(DAILY_DRAW_STORAGE_KEY);
+          } catch {}
+          return null;
+        }
+        return prev;
+      });
     };
     syncCountdownAndRecharge();
     const timer = setInterval(syncCountdownAndRecharge, 30000);
@@ -763,8 +792,17 @@ export default function HomePage() {
 
   const activateSavedProfile = (prof: SavedSajuProfile) => {
     setActiveProfileId(prof.id);
+    setPartnerName("");
+    setPartnerBirthDate("");
+    setPartnerBirthHour("unknown");
+    setPartnerRelation("연인");
+    setCompatSheetOpen(false);
+    setCompatError(null);
     try {
-      localStorage.setItem(ACTIVE_PROFILE_STORAGE_KEY, prof.id);
+      localStorage.setItem(
+        getActiveProfileStorageKey(accountSession?.accountKey),
+        prof.id
+      );
     } catch {}
 
     const walletProfile: WalletProfile = {
@@ -1595,20 +1633,22 @@ export default function HomePage() {
               >
                 <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0]">
                   <img
-                    src="/images/ranks/rank-01-king.webp"
-                    alt="오늘의 행운카드 임금 등급 예시"
+                    src={previewLuckyRank.image}
+                    alt={`오늘의 행운카드 ${previewLuckyRank.titleKo} 등급 예시`}
                     className="block w-full h-full object-cover object-[50%_42%]"
                   />
                   <div className="absolute inset-x-0 -bottom-px h-8 bg-gradient-to-t from-[#fffaf0] to-transparent pointer-events-none" />
                 </div>
                 <div className="px-2.5 pb-2.5 pt-1 text-center space-y-1">
                   <div className="flex items-center justify-center">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 text-white px-2 py-0.5 text-[9px] sm:text-[10px] font-black shadow-2xs whitespace-nowrap">
-                      👑 임금 · 96점
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full ${previewLuckyRank.pillBg} px-2 py-0.5 text-[9px] sm:text-[10px] font-black shadow-2xs whitespace-nowrap`}
+                    >
+                      {previewLuckyRank.emoji} {previewLuckyRank.titleKo} · {previewLuckyScore}점
                     </span>
                   </div>
                   <p className="font-serif text-[11px] sm:text-[13px] font-black leading-tight text-[#2b2242] truncate">
-                    “온 세상이 내 편인 날”
+                    “{previewLuckyRank.moodHeadline}”
                   </p>
                   <p className="text-[9px] sm:text-[10px] font-bold text-slate-500">
                     오늘의 행운카드 (예시)
@@ -1629,8 +1669,8 @@ export default function HomePage() {
               >
                 <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0]">
                   <img
-                    src="/images/bg/wood-flower.webp"
-                    alt="내 사주 카드 화초 정원 예시"
+                    src={previewStemTheme.bgImage}
+                    alt={`내 사주 카드 ${previewStemTheme.themeLabel} 예시`}
                     className="block w-full h-full object-cover object-[50%_58%]"
                   />
                   <div className="absolute inset-x-0 -bottom-px h-8 bg-gradient-to-t from-[#fffaf0] to-transparent pointer-events-none" />
@@ -1638,11 +1678,11 @@ export default function HomePage() {
                 <div className="px-2.5 pb-2.5 pt-1 text-center space-y-1">
                   <div className="flex items-center justify-center">
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold whitespace-nowrap">
-                      🌿 화초 정원(을목)
+                      {previewStemTheme.emoji} {previewStemTheme.themeLabel}({previewStemTheme.stemLabelKo})
                     </span>
                   </div>
                   <p className="font-serif text-[11px] sm:text-[13px] font-black leading-tight text-[#2b2242] truncate">
-                    “유연하게 피어나는 들꽃”
+                    “{previewStemTheme.stemLabelKo}의 기운이 담긴 카드”
                   </p>
                   <p className="text-[9px] sm:text-[10px] font-bold text-slate-500">
                     내 사주 카드 (예시)
@@ -2493,10 +2533,17 @@ export default function HomePage() {
         }}
         onLogout={handleLogout}
         onSelectProfile={(prof) => {
+          const hasPending = Boolean(pendingAction);
           activateSavedProfile(prof);
           setProfileModalOpen(false);
           setProfileInitialForm(false);
-          runPendingWithProfile(prof);
+          if (hasPending) {
+            runPendingWithProfile(prof);
+          } else {
+            setPhase("home");
+            setReport(null);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
         }}
         onSaveProfile={(input) => {
           const nextId = input.id || createProfileId();
@@ -2730,32 +2777,53 @@ export default function HomePage() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="text-xs text-slate-600 leading-relaxed space-y-2 max-h-64 overflow-y-auto pr-1">
+            <div className="text-xs text-slate-600 leading-relaxed space-y-2.5 max-h-72 overflow-y-auto pr-1">
               {policyModal === "terms" ? (
                 <>
                   <p>
-                    1. 본 서비스(달토사주, 운영사: 주식회사 새벽시간)는 입력하신 생년월일시를 바탕으로 만세력 명리 분석 리포트 및 AI 사주 상담을 제공합니다.
+                    <strong>제1조 (목적 및 운영자)</strong><br />
+                    본 약관은 주식회사 새벽시간(이하 &ldquo;회사&rdquo;)이 운영하는 달토사주(DaltoSaju) 웹사이트 및 관련 제반 서비스의 이용 조건과 절차, 회사와 이용자의 권리·의무를 규정함을 목적으로 합니다.
                   </p>
                   <p>
-                    2. 유료 재화(당근)는 구매일로부터 7일 이내 미사용 잔여 수량에 한해 전액 환불 가능하며, 이미 당근을 사용하여 열람한 디지털 콘텐츠는 청약철회가 제한됩니다.
+                    <strong>제2조 (서비스의 내용)</strong><br />
+                    회사는 이용자가 입력한 생년월일시 및 성별 정보를 바탕으로 만세력 명리 분석 리포트, 오행 물상 카드, AI 사주 상담 등의 디지털 콘텐츠를 제공합니다. 본 서비스의 분석 결과는 참고용 콘텐츠이며, 법률·의료·투자 등 전문적 자문을 대체하지 않습니다.
                   </p>
                   <p>
-                    3. 고객센터 문의: dawn-corp@naver.com / 070-4519-8604
+                    <strong>제3조 (서비스 제공 방법 및 이용 기간)</strong><br />
+                    1. 본 서비스는 실물 배송이 없는 무형 디지털 콘텐츠로, 결제 완료 후 즉시 서비스 내 유료 재화(당근)가 지급되며 이용자가 콘텐츠를 생성·열람하는 방식으로 제공됩니다.<br />
+                    2. 결제 이후 서비스 제공 주기(최종 제공 완료 및 열람 가능 기간)는 <strong>결제일로부터 1년(365일) 이내</strong>로 제한됩니다.<br />
+                    3. 구매한 유료 재화(당근)의 사용 기한 및 생성된 디지털 콘텐츠의 열람 기간은 결제일(또는 생성일)로부터 <strong>최대 1년</strong>까지이며, 기간 경과 후에는 이용 및 열람이 제한될 수 있습니다.
+                  </p>
+                  <p>
+                    <strong>제4조 (유료 재화 및 청약철회·환불)</strong><br />
+                    1. 유료 재화(당근)는 결제일로부터 7일 이내에 전혀 사용하지 않은 잔여 수량에 한하여 전액 환불(청약철회)이 가능합니다.<br />
+                    2. 전자상거래 등에서의 소비자보호에 관한 법률에 따라, 당근을 사용하여 즉시 열람·생성된 디지털 콘텐츠는 콘텐츠 제공이 개시된 이후 청약철회가 제한됩니다.<br />
+                    3. 시스템 오류 또는 중복 결제 등 회사의 귀책사유로 정상적인 서비스 이용이 불가능한 경우, 확인 후 지체 없이 환불 또는 재화 복구 조치를 진행합니다.<br />
+                    4. 청약철회 및 환불 신청은 고객센터(이메일 또는 전화)를 통해 접수할 수 있으며, 접수일로부터 영업일 기준 3일 이내에 결제 수단과 동일한 방법으로 환불을 진행합니다.
+                  </p>
+                  <p>
+                    <strong>제5조 (사업자 정보 및 고객센터)</strong><br />
+                    상호명: 주식회사 새벽시간 | 고객센터: dawn-corp@naver.com / 070-4519-8604 (시행일: 2026.12.02)
                   </p>
                 </>
               ) : (
                 <>
                   <p>
-                    1. 수집 항목: 이름(닉네임), 성별, 생년월일, 태어난 시간, 지갑 식별 키 및 이용 기록.
+                    <strong>1. 수집하는 개인정보 항목</strong><br />
+                    • 필수: 이름(또는 닉네임), 성별, 생년월일(양력/음력), 태어난 시간, 지갑 식별 키 및 서비스 이용·결제 기록<br />
+                    • 선택: 리포트 보관용 연락처, 궁합 상대방 생년월일·성별, 1:1 고객 문의 내용
                   </p>
                   <p>
-                    2. 이용 목적: 정밀 만세력 계산, 당근/수다권 잔액 동기화, 보관함 리포트 복원 및 고객 문의 응대.
+                    <strong>2. 개인정보의 이용 목적</strong><br />
+                    ① 정밀 만세력 사주 계산 및 AI 상담 답변 생성, ② 유료 재화(당근)·수다권 잔액 동기화 및 보관함 리포트 복원, ③ 결제 확인·환불 처리 및 고객 문의 응대 목적으로만 사용됩니다.
                   </p>
                   <p>
-                    3. 보관 및 파기: 이용자의 삭제 요청 또는 서비스 종료 시 지체 없이 파기합니다.
+                    <strong>3. 보유 및 파기 절차</strong><br />
+                    이용자의 삭제·탈퇴 요청 또는 이용 목적 달성 시 지체 없이 파기합니다. 단, 전자상거래 등에서의 소비자보호에 관한 법률 등 관계 법령에 따라 보존할 필요가 있는 결제·계약 기록은 법정 보존 기간 동안 보관 후 파기합니다.
                   </p>
                   <p>
-                    4. 개인정보 보호책임자: 김갑수 (문의: dawn-corp@naver.com / 070-4519-8604)
+                    <strong>4. 개인정보 보호책임자 및 문의처</strong><br />
+                    개인정보 보호책임자: 김갑수 | 운영사: 주식회사 새벽시간 | 이메일: dawn-corp@naver.com | 전화: 070-4519-8604 (시행일: 2026.11.27)
                   </p>
                 </>
               )}
