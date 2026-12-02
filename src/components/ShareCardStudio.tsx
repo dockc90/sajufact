@@ -243,6 +243,18 @@ export function ShareCardStudio({
     );
   const todayStory = buildTodayCardStory(report, todayData);
   const [sajuImageVariant, setSajuImageVariant] = useState<1 | 2 | 3 | 4>(1);
+  const [seenVariants, setSeenVariants] = useState<Array<1 | 2 | 3 | 4>>([1]);
+  const pickNextVariant = () => {
+    const allVariants: Array<1 | 2 | 3 | 4> = [1, 2, 3, 4];
+    const unseen = allVariants.filter((v) => !seenVariants.includes(v));
+    const pool =
+      unseen.length > 0
+        ? unseen
+        : allVariants.filter((v) => v !== sajuImageVariant);
+    const next = pool[Math.floor(Math.random() * pool.length)];
+    setSajuImageVariant(next);
+    setSeenVariants(unseen.length > 0 ? [...seenVariants, next] : [next]);
+  };
   const stemVisual = resolveStemVisual(
     report.dayMasterHanja,
     report.input.gender,
@@ -617,10 +629,7 @@ export function ShareCardStudio({
               }
               const ok = onRedrawCard ? onRedrawCard("saju", 1) : true;
               if (ok !== false) {
-                setSajuImageVariant((prev) => {
-                  const candidates = ([1, 2, 3, 4] as const).filter((v) => v !== prev);
-                  return candidates[Math.floor(Math.random() * candidates.length)];
-                });
+                pickNextVariant();
               }
             }}
             className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#5c489b] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition"
@@ -771,10 +780,7 @@ export function ShareCardStudio({
               }
               const ok = onRedrawCard ? onRedrawCard("saju", 1) : true;
               if (ok !== false) {
-                setSajuImageVariant((prev) => {
-                  const candidates = ([1, 2, 3, 4] as const).filter((v) => v !== prev);
-                  return candidates[Math.floor(Math.random() * candidates.length)];
-                });
+                pickNextVariant();
               }
             }}
             className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#5c489b] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition"
