@@ -307,7 +307,7 @@ export function ResultView({
   const activeMonthObj =
     report.monthlyFlow.find((m) => m.month === selectedMonth) ??
     report.monthlyFlow[3];
-  const rawShortFact = toShortCardFact(report.oneLineFact, 56);
+  const rawShortFact = toShortCardFact(report.oneLineFact, Number.MAX_SAFE_INTEGER);
   const shortSummaryFact = rawShortFact;
   const dayPillarLabel = `${report.dayMasterHangul}${report.dayBranchHangul ?? ""}(${report.dayMasterHanja}${report.dayBranchHanja ?? ""})`;
   const safeSubHook =
@@ -2341,7 +2341,13 @@ export function ResultView({
         </div>
       </div>
 
-      <div className="flex justify-center pt-4 pb-6">
+      <div className="flex flex-col items-center gap-3 pt-4 pb-6">
+        <p className="text-[11px] text-slate-400 text-center px-4">
+          ※ 본 서비스는 자정(00:00) 기준으로 일주를 변경하며, 출생 지역에 따른 진태양시 보정이 적용됩니다.
+        </p>
+        <p className="text-[11px] font-medium text-slate-500 text-center px-4">
+          990원 기본사주 · 2027 신년운세 · 연애·궁합 · 10년 대운 · 재물·직업·시험운
+        </p>
         <button
           type="button"
           onClick={() => {
