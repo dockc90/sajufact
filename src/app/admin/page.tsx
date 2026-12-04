@@ -2,13 +2,44 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  BarChart3,
+  Coins,
+  Cpu,
+  Download,
+  Inbox,
+  Lightbulb,
+  Loader2,
+  LogOut,
+  Receipt,
+  RefreshCw,
+  Search,
+  Sparkles,
+  TrendingUp,
+  Users,
+  Wallet,
+} from "lucide-react";
+import { AdminLoginView } from "@/components/admin/AdminLoginView";
+import { AdminWalletsTab } from "@/components/admin/AdminWalletsTab";
 
 type InquiryType = "error" | "feedback" | "review" | "refund";
-type AdminTab = "analytics" | "sales" | "insights" | "inquiries" | "refunds";
+type AdminTab =
+  | "analytics"
+  | "sales"
+  | "wallets"
+  | "insights"
+  | "inquiries"
+  | "refunds";
 
 function formatAdminUserLabel(raw?: string | null) {
   if (!raw) return "비로그인";
-  return raw.replace(/\s*\((?:naver|kakao|google)_[A-Za-z0-9_-]+\)/gi, "").trim() || "비로그인";
+  return (
+    raw
+      .replace(/\s*\((?:naver|kakao|google)_[A-Za-z0-9_-]+\)/gi, "")
+      .trim() || "비로그인"
+  );
 }
 
 function parseRefundContent(content: string) {
@@ -23,6 +54,7 @@ function parseRefundContent(content: string) {
     draftReply: draftPart ? draftPart.trim() : "",
   };
 }
+
 type PeriodDays = "1" | "3" | "7" | "15" | "30" | "all";
 type MarketingChannel = "reels" | "push" | "product";
 
@@ -52,6 +84,16 @@ interface AnalyticsData {
   ok: boolean;
   days: number | "all";
   generatedAt: string;
+  runtimeMeta?: {
+    geminiConfigured: boolean;
+    geminiModel: string;
+    deepseekConfigured: boolean;
+    deepseekModel: string;
+    portoneConfigured: boolean;
+    portoneSecretConfigured: boolean;
+    supabaseMode: "service_role" | "anon";
+    region: string;
+  };
   overview: {
     totalUsers: number;
     allTimeUsers: number;
@@ -70,6 +112,8 @@ interface AnalyticsData {
     uniqueChatWallets: number;
     totalInquiries: number;
     pendingInquiries: number;
+    pendingRefunds?: number;
+    unresolvedErrors?: number;
     avgRating: number | null;
     marketingAgreedCount: number;
   };
@@ -95,12 +139,15 @@ interface AnalyticsData {
     createdAt: string;
   }>;
   topUsers: Array<{
+    walletId?: string;
     name: string;
     gender: string;
     ageGroup: string;
     coins: number;
+    freeChatTickets?: number;
     unlockedCount: number;
     createdAt: string;
+    updatedAt?: string;
   }>;
   businessInsights: string[];
   sales?: {
@@ -112,11 +159,17 @@ interface AnalyticsData {
     todayRevenue: number;
     todayPaymentCount: number;
     peakRevenueHour: string | null;
+    periodAiCostKrw?: number;
+    netProfitKrw?: number;
+    aiCostRatioPct?: number;
     dailyRevenue: Array<{
       date: string;
       revenue: number;
       count: number;
       avgOrderValue: number;
+      aiCostKrw?: number;
+      aiCalls?: number;
+      netProfitKrw?: number;
     }>;
     hourlyRevenue: Array<{ hour: string; revenue: number; count: number }>;
     planBreakdown: Array<{
@@ -127,6 +180,8 @@ interface AnalyticsData {
     }>;
     recentPayments: Array<{
       id: string;
+      reportId?: string | null;
+      merchantUid?: string | null;
       plan: string;
       amount: number;
       payMethod: string;
@@ -140,6 +195,11 @@ interface AnalyticsData {
     totalCostUsd: number;
     totalCostKrw: number;
     avgCostKrw: number;
+    periodCalls?: number;
+    periodTokens?: number;
+    periodCostUsd?: number;
+    periodCostKrw?: number;
+    periodAvgCostKrw?: number;
     byModel: Array<{
       model: string;
       calls: number;
@@ -148,7 +208,7 @@ interface AnalyticsData {
     }>;
     recentLogs: Array<{
       id: string;
-      userName: string;
+      userName: string | null;
       menu: string;
       model: string;
       promptTokens: number;
@@ -174,9 +234,18 @@ const PERIOD_OPTIONS: Array<{ key: PeriodDays; label: string }> = [
 
 const TYPE_LABEL: Record<InquiryType, { label: string; cls: string }> = {
   error: { label: "오류 문의", cls: "bg-rose-50 text-rose-700 border-rose-200" },
-  feedback: { label: "피드백", cls: "bg-amber-50 text-amber-800 border-amber-200" },
-  review: { label: "리뷰", cls: "bg-violet-50 text-violet-700 border-violet-200" },
-  refund: { label: "환불 요청", cls: "bg-sky-50 text-sky-700 border-sky-200" },
+  feedback: {
+    label: "피드백",
+    cls: "bg-amber-50 text-amber-800 border-amber-200",
+  },
+  review: {
+    label: "리뷰",
+    cls: "bg-violet-50 text-violet-700 border-violet-200",
+  },
+  refund: {
+    label: "환불 요청",
+    cls: "bg-sky-50 text-sky-700 border-sky-200",
+  },
 };
 
 const MENU_KR: Record<string, string> = {
@@ -239,7 +308,7 @@ function BreakdownCard({
   subtitle,
   items,
   labelMap,
-  barColor = "bg-slate-900",
+  barColor = "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a]",
   unit = "건",
 }: {
   title: string;
@@ -251,10 +320,12 @@ function BreakdownCard({
 }) {
   const total = items.reduce((sum, i) => sum + i.count, 0) || 1;
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+    <div className="glass-card rounded-3xl p-5">
       <div className="mb-4">
-        <h3 className="text-sm font-bold text-slate-900">{title}</h3>
-        {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
+        <h3 className="font-serif text-sm font-black text-[#2b2242]">{title}</h3>
+        {subtitle && (
+          <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
+        )}
       </div>
       {items.length === 0 ? (
         <p className="py-6 text-center text-xs text-slate-400">
@@ -268,13 +339,13 @@ function BreakdownCard({
             return (
               <div key={item.name}>
                 <div className="mb-1 flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-700">{display}</span>
-                  <span className="font-semibold text-slate-900">
+                  <span className="font-semibold text-slate-700">{display}</span>
+                  <span className="font-bold text-[#2b2242]">
                     {item.count.toLocaleString()}
                     {unit} ({pct}%)
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-violet-100/70">
                   <div
                     className={`h-full rounded-full ${barColor}`}
                     style={{ width: `${Math.max(4, pct)}%` }}
@@ -294,21 +365,21 @@ export default function AdminPage() {
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [isAuthorized, setIsAuthorized] = useState(false);
   const inquiriesLoadedRef = useRef(false);
+
   const [activeTab, setActiveTab] = useState<AdminTab>("analytics");
   const [salesStatusFilter, setSalesStatusFilter] = useState<
     "all" | "paid" | "refunded"
   >("all");
+  const [paymentQuery, setPaymentQuery] = useState("");
+  const [busyPaymentId, setBusyPaymentId] = useState<string | null>(null);
+  const [walletSearchSeed, setWalletSearchSeed] = useState("");
+
   const [refundSubTab, setRefundSubTab] = useState<
     "refund" | "payments" | "refunded"
   >("refund");
   const [periodDays, setPeriodDays] = useState<PeriodDays>("15");
   const [marketingChannel, setMarketingChannel] =
     useState<MarketingChannel>("reels");
-
-  const [loginId, setLoginId] = useState("");
-  const [loginPw, setLoginPw] = useState("");
-  const [loginError, setLoginError] = useState<string | null>(null);
-  const [loggingIn, setLoggingIn] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
@@ -317,18 +388,28 @@ export default function AdminPage() {
   const [resolutionFilter, setResolutionFilter] = useState<
     "all" | "unresolved" | "resolved"
   >("all");
+  const [inquiryQuery, setInquiryQuery] = useState("");
   const [worryQuery, setWorryQuery] = useState("");
   const [savingId, setSavingId] = useState<string | null>(null);
   const [copiedReviewId, setCopiedReviewId] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
-  const [partialRefundAmounts, setPartialRefundAmounts] = useState<Record<string, string>>({});
+  const [partialRefundAmounts, setPartialRefundAmounts] = useState<
+    Record<string, string>
+  >({});
   const [statusDrafts, setStatusDrafts] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 2500);
-  };
+    setTimeout(() => setToast(null), 2800);
+  }, []);
+
+  const handleUnauthorized = useCallback(() => {
+    setIsAuthorized(false);
+    inquiriesLoadedRef.current = false;
+    setAnalytics(null);
+    setInquiries([]);
+  }, []);
 
   const loadAnalyticsOnly = useCallback(
     async (days: PeriodDays, forceRefresh = false) => {
@@ -340,10 +421,8 @@ export default function AdminPage() {
           `/api/admin/analytics?days=${days}${refreshQuery}`,
           { cache: "no-store" }
         );
-        if (anaRes.status === 403) {
-          setIsAuthorized(false);
-          inquiriesLoadedRef.current = false;
-          setAnalytics(null);
+        if (anaRes.status === 401 || anaRes.status === 403) {
+          handleUnauthorized();
           return;
         }
         const anaData = (await anaRes.json()) as AnalyticsData;
@@ -358,7 +437,7 @@ export default function AdminPage() {
         setAnalyticsLoading(false);
       }
     },
-    []
+    [handleUnauthorized]
   );
 
   const loadAllData = useCallback(
@@ -374,11 +453,13 @@ export default function AdminPage() {
           }),
         ]);
 
-        if (inqRes.status === 403 || anaRes.status === 403) {
-          setIsAuthorized(false);
-          inquiriesLoadedRef.current = false;
-          setInquiries([]);
-          setAnalytics(null);
+        if (
+          inqRes.status === 401 ||
+          inqRes.status === 403 ||
+          anaRes.status === 401 ||
+          anaRes.status === 403
+        ) {
+          handleUnauthorized();
           return;
         }
 
@@ -417,7 +498,7 @@ export default function AdminPage() {
         setLoading(false);
       }
     },
-    []
+    [handleUnauthorized]
   );
 
   useEffect(() => {
@@ -428,35 +509,10 @@ export default function AdminPage() {
     }
   }, [loadAllData, loadAnalyticsOnly, periodDays]);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginError(null);
-    setLoggingIn(true);
-    try {
-      const res = await fetch("/api/admin/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: loginId, password: loginPw }),
-      });
-      const data = (await res.json()) as { ok: boolean; error?: string };
-      if (!res.ok || !data.ok) {
-        setLoginError(data.error || "로그인에 실패했습니다.");
-      } else {
-        setLoginPw("");
-        await loadAllData(periodDays);
-      }
-    } catch {
-      setLoginError("네트워크 오류가 발생했습니다.");
-    } finally {
-      setLoggingIn(false);
-    }
-  };
-
   const handleLogout = async () => {
     await fetch("/api/admin/login", { method: "DELETE" });
-    setIsAuthorized(false);
-    setInquiries([]);
-    setAnalytics(null);
+    handleUnauthorized();
+    showToast("관리자 로그아웃되었습니다.");
   };
 
   const filteredInquiries = useMemo(() => {
@@ -471,8 +527,18 @@ export default function AdminPage() {
         list = list.filter((i) => i.status === "답변 완료");
       }
     }
+    const q = inquiryQuery.trim().toLowerCase();
+    if (q) {
+      list = list.filter(
+        (i) =>
+          i.title.toLowerCase().includes(q) ||
+          i.content.toLowerCase().includes(q) ||
+          (i.user_email || "").toLowerCase().includes(q) ||
+          (i.contact || "").toLowerCase().includes(q)
+      );
+    }
     return list;
-  }, [inquiries, filterType, resolutionFilter]);
+  }, [inquiries, filterType, resolutionFilter, inquiryQuery]);
 
   const filteredWorries = useMemo(() => {
     const list = analytics?.recentWorries || [];
@@ -489,7 +555,9 @@ export default function AdminPage() {
   }, [analytics, worryQuery]);
 
   const generatedMarketingCopy = useMemo(() => {
-    const topWords = (analytics?.worryKeywords || []).slice(0, 5).map((k) => k.word);
+    const topWords = (analytics?.worryKeywords || [])
+      .slice(0, 5)
+      .map((k) => k.word);
     const k1 = topWords[0] || "연애";
     const k2 = topWords[1] || "재물";
     const k3 = topWords[2] || "이직";
@@ -510,6 +578,9 @@ export default function AdminPage() {
     return {
       all: inquiries.filter((i) => i.type !== "refund").length,
       error: inquiries.filter((i) => i.type === "error").length,
+      unresolvedError: inquiries.filter(
+        (i) => i.type === "error" && i.status !== "답변 완료"
+      ).length,
       feedback: inquiries.filter(
         (i) => i.type === "feedback" && i.status !== "확인 완료"
       ).length,
@@ -517,6 +588,9 @@ export default function AdminPage() {
         (i) => i.type === "review" && i.status !== "확인 완료"
       ).length,
       refund: inquiries.filter((i) => i.type === "refund").length,
+      pendingRefund: inquiries.filter(
+        (i) => i.type === "refund" && i.status !== "환불 완료"
+      ).length,
     };
   }, [inquiries]);
 
@@ -528,13 +602,20 @@ export default function AdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, status: "확인 완료" }),
       });
-      const data = (await res.json()) as { ok: boolean };
+      if (res.status === 401 || res.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+      const data = (await res.json()) as { ok: boolean; error?: string };
       if (res.ok && data.ok) {
         setInquiries((prev) =>
           prev.map((item) =>
             item.id === id ? { ...item, status: "확인 완료" } : item
           )
         );
+        showToast("확인 완료 처리되었습니다.");
+      } else {
+        showToast(data.error || "처리에 실패했습니다.");
       }
     } finally {
       setSavingId(null);
@@ -562,6 +643,7 @@ export default function AdminPage() {
           item.type === targetType ? { ...item, status: "확인 완료" } : item
         )
       );
+      showToast(`${targets.length}건이 모두 확인 처리되었습니다.`);
     } finally {
       setSavingId(null);
     }
@@ -579,6 +661,10 @@ export default function AdminPage() {
           admin_reply: replyDrafts[id] || "",
         }),
       });
+      if (res.status === 401 || res.status === 403) {
+        handleUnauthorized();
+        return;
+      }
       const data = (await res.json()) as { ok: boolean; error?: string };
       if (res.ok && data.ok) {
         setInquiries((prev) =>
@@ -598,6 +684,44 @@ export default function AdminPage() {
       }
     } finally {
       setSavingId(null);
+    }
+  };
+
+  const handleTogglePaymentStatus = async (
+    paymentId: string,
+    planLabel: string,
+    amount: number,
+    isCurrentlyRefunded: boolean
+  ) => {
+    const nextStatus = isCurrentlyRefunded ? "paid" : "refunded";
+    const actionLabel = isCurrentlyRefunded ? "결제완료로 복구" : "환불 처리";
+    const ok = window.confirm(
+      `[${planLabel} · ${amount.toLocaleString()}원] 결제건을 ${actionLabel}하시겠습니까?`
+    );
+    if (!ok) return;
+
+    setBusyPaymentId(paymentId);
+    try {
+      const res = await fetch("/api/admin/payments", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: paymentId, status: nextStatus }),
+      });
+      if (res.status === 401 || res.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (res.ok && data.ok) {
+        showToast(`결제건이 ${actionLabel}되었습니다.`);
+        await loadAnalyticsOnly(periodDays, true);
+      } else {
+        showToast(data.error || "결제 상태 변경에 실패했습니다.");
+      }
+    } catch {
+      showToast("네트워크 오류가 발생했습니다.");
+    } finally {
+      setBusyPaymentId(null);
     }
   };
 
@@ -631,6 +755,8 @@ export default function AdminPage() {
         ["유료 리포트 수", String(o.paidReportCount)],
         ["유료 전환율(%)", String(o.conversionRate)],
         ["기간 매출(원)", String(o.totalRevenue)],
+        ["기간 AI 원가(원)", String(analytics.sales?.periodAiCostKrw ?? 0)],
+        ["기간 순수익(원)", String(analytics.sales?.netProfitKrw ?? o.totalRevenue)],
         ["총 보유 당근", String(o.totalCoinsAll)],
         ["기간 해금(당근 사용) 건수", String(o.totalUnlockedEvents)],
         ["기간 AI 상담 메시지", String(o.totalChatMessages)],
@@ -657,10 +783,36 @@ export default function AdminPage() {
     );
   };
 
+  if (loading && !isAuthorized) {
+    return (
+      <div className="moonlight-atelier-bg min-h-screen flex items-center justify-center p-4 text-white">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-7 w-7 animate-spin text-amber-200" />
+          <p className="text-xs font-semibold text-purple-100/80">
+            관리자 인증 상태를 확인하는 중입니다...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthorized) {
+    return (
+      <AdminLoginView
+        onLoginSuccess={async () => {
+          await loadAllData(periodDays, true);
+        }}
+      />
+    );
+  }
+
   const ov = analytics?.overview;
+  const meta = analytics?.runtimeMeta;
   const maxDaily = Math.max(
     1,
-    ...(analytics?.charts.dailyTrend.map((d) => Math.max(d.reports, d.users)) || [1])
+    ...(analytics?.charts.dailyTrend.map((d) => Math.max(d.reports, d.users)) || [
+      1,
+    ])
   );
   const maxHourly = Math.max(
     1,
@@ -668,202 +820,249 @@ export default function AdminPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div className="min-h-screen bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-[#fff9f3] text-[#2b2242] pb-16">
+      <header className="moonlight-atelier-bg sticky top-0 z-30 border-b border-white/15 text-white shadow-[0_10px_32px_rgba(27,19,52,0.22)]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-          <div>
-            <h1 className="text-lg font-bold text-slate-900">
-              달토사주 비즈니스 & 관리자 센터
-            </h1>
-            <p className="text-xs text-slate-500">
-              기간별 사용자 분석 · 한글 고민 키워드 · 당근 사용 현황
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {isAuthorized && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => void loadAllData(periodDays, true)}
-                  disabled={loading || analyticsLoading}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                >
-                  {loading || analyticsLoading ? "불러오는 중..." : "새로고침"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleLogout()}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
-                >
-                  로그아웃
-                </button>
-              </>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="font-serif text-lg font-black tracking-tight text-white">
+                달토사주 운영 어드민 🌕
+              </h1>
+              {analytics?.generatedAt && (
+                <span className="hidden sm:inline-block rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-purple-100/85">
+                  갱신{" "}
+                  {new Date(analytics.generatedAt).toLocaleTimeString("ko-KR", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                  })}
+                </span>
+              )}
+            </div>
+            {meta ? (
+              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-purple-100/80">
+                <span className="inline-flex items-center gap-1">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      meta.geminiConfigured ? "bg-emerald-400" : "bg-rose-400"
+                    }`}
+                  />
+                  Gemini:{" "}
+                  <strong className="text-amber-200">{meta.geminiModel}</strong>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      meta.deepseekConfigured ? "bg-emerald-400" : "bg-amber-300"
+                    }`}
+                  />
+                  DeepSeek:{" "}
+                  <strong className="text-pink-200">
+                    {meta.deepseekConfigured ? meta.deepseekModel : "미설정"}
+                  </strong>
+                </span>
+                <span>
+                  결제:{" "}
+                  <strong className="text-white">
+                    {meta.portoneConfigured
+                      ? meta.portoneSecretConfigured
+                        ? "PortOne(실결제)"
+                        : "PortOne(클라이언트)"
+                      : "미설정"}
+                  </strong>
+                </span>
+                <span>
+                  DB:{" "}
+                  <strong className="text-white">
+                    {meta.supabaseMode === "service_role"
+                      ? "ServiceRole"
+                      : "Anon"}
+                  </strong>{" "}
+                  ({meta.region})
+                </span>
+              </div>
+            ) : (
+              <p className="mt-0.5 text-xs text-purple-100/75">
+                기간별 통계 · 매출/AI원가 · 당근 지갑 · 고객 고민 · 문의/환불 통합 관리
+              </p>
             )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void loadAllData(periodDays, true)}
+              disabled={loading || analyticsLoading}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20 disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${
+                  loading || analyticsLoading ? "animate-spin" : ""
+                }`}
+              />
+              새로고침
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300/35 bg-rose-500/25 px-3 py-1.5 text-xs font-bold text-rose-100 transition hover:bg-rose-500/40"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              로그아웃
+            </button>
             <Link
               href="/"
-              className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+              className="inline-flex items-center gap-1 rounded-xl bg-white/95 px-3 py-1.5 text-xs font-extrabold text-[#2b2242] transition hover:bg-white"
             >
+              <ArrowLeft className="h-3.5 w-3.5" />
               홈으로
             </Link>
           </div>
         </div>
 
-        {isAuthorized && (
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4">
-            <div className="flex gap-1">
-              {(
-                [
-                  { key: "analytics", label: "📊 분석 · 통계" },
-                  {
-                    key: "sales",
-                    label: "💰 매출분석",
-                  },
-                  {
-                    key: "insights",
-                    label: `💡 고객 고민 (${analytics?.recentWorries.length ?? 0})`,
-                  },
-                  {
-                    key: "inquiries",
-                    label: `📩 문의 · 리뷰 (${inquiries.filter((i) => i.type !== "refund").length})`,
-                  },
-                  {
-                    key: "refunds",
-                    label: `💸 환불 · 결제 (${counts.refund})`,
-                  },
-                ] as const
-              ).map((t) => (
+        {/* Navigation Tabs + Period Selector */}
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 border-t border-white/10 px-4 py-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
+            {(
+              [
+                {
+                  key: "analytics",
+                  label: "분석 · 통계",
+                  icon: BarChart3,
+                  alertCount: 0,
+                },
+                {
+                  key: "sales",
+                  label: "매출 · AI원가",
+                  icon: TrendingUp,
+                  alertCount: 0,
+                },
+                {
+                  key: "wallets",
+                  label: "유저 · 당근",
+                  icon: Wallet,
+                  alertCount: 0,
+                },
+                {
+                  key: "insights",
+                  label: `고객 고민 (${analytics?.recentWorries.length ?? 0})`,
+                  icon: Lightbulb,
+                  alertCount: 0,
+                },
+                {
+                  key: "inquiries",
+                  label: `문의 · 리뷰 (${counts.all})`,
+                  icon: Inbox,
+                  alertCount: counts.unresolvedError,
+                },
+                {
+                  key: "refunds",
+                  label: `환불 · 결제 (${counts.refund})`,
+                  icon: Receipt,
+                  alertCount: counts.pendingRefund,
+                },
+              ] as const
+            ).map((t) => {
+              const Icon = t.icon;
+              const isActive = activeTab === t.key;
+              return (
                 <button
                   key={t.key}
                   type="button"
                   onClick={() => setActiveTab(t.key)}
-                  className={`border-b-2 px-3.5 py-2.5 text-xs font-semibold transition ${
-                    activeTab === t.key
-                      ? "border-slate-900 text-slate-900"
-                      : "border-transparent text-slate-500 hover:text-slate-800"
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                    isActive
+                      ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white shadow-sm"
+                      : "text-purple-100/80 hover:bg-white/10 hover:text-white"
                   }`}
                 >
-                  {t.label}
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{t.label}</span>
+                  {t.alertCount > 0 && (
+                    <span className="ml-0.5 rounded-full bg-rose-500 px-1.5 py-0.2 text-[10px] font-black text-white">
+                      {t.alertCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {(activeTab === "analytics" ||
+            activeTab === "sales" ||
+            activeTab === "insights") && (
+            <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto">
+              {analyticsLoading && (
+                <span className="mr-1 text-[11px] font-semibold text-amber-200">
+                  갱신 중...
+                </span>
+              )}
+              {PERIOD_OPTIONS.map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => setPeriodDays(p.key)}
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                    periodDays === p.key
+                      ? "bg-amber-200 text-[#2b2242]"
+                      : "bg-white/10 text-purple-100/80 hover:bg-white/20"
+                  }`}
+                >
+                  {p.label}
                 </button>
               ))}
             </div>
-
-            {activeTab !== "inquiries" && (
-              <div className="flex items-center gap-1 py-1.5">
-                {analyticsLoading && (
-                  <span className="mr-1.5 text-[11px] font-medium text-slate-400">
-                    갱신 중...
-                  </span>
-                )}
-                {PERIOD_OPTIONS.map((p) => (
-                  <button
-                    key={p.key}
-                    type="button"
-                    onClick={() => setPeriodDays(p.key)}
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                      periodDays === p.key
-                        ? "bg-slate-900 text-white"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-6">
         {toast && (
-          <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800">
-            {toast}
+          <div className="mb-4 flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50/95 px-4 py-3 text-xs font-bold text-emerald-800 shadow-sm">
+            <span>✓ {toast}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="text-emerald-700/70 underline hover:text-emerald-900"
+            >
+              닫기
+            </button>
           </div>
         )}
 
-        {loading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-            데이터를 분석하는 중입니다...
+        {errorMsg && (
+          <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
+            {errorMsg}
           </div>
-        ) : !isAuthorized ? (
-          <form
-            onSubmit={handleLogin}
-            className="mx-auto max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
-          >
-            <h2 className="text-base font-bold text-slate-900">관리자 로그인</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              관리자 전용 아이디와 비밀번호를 입력해 주세요.
-            </p>
+        )}
 
-            {loginError && (
-              <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
-                {loginError}
-              </div>
-            )}
-
-            <div className="mt-4 space-y-3">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  아이디
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={loginId}
-                  onChange={(e) => setLoginId(e.target.value)}
-                  placeholder="관리자 아이디"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  비밀번호
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={loginPw}
-                  onChange={(e) => setLoginPw(e.target.value)}
-                  placeholder="비밀번호"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={loggingIn}
-                className="w-full rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-              >
-                {loggingIn ? "확인 중..." : "로그인"}
-              </button>
-            </div>
-          </form>
-        ) : activeTab === "analytics" && analytics && ov ? (
+        {activeTab === "analytics" && analytics && ov ? (
           <div className="space-y-6">
-            {errorMsg && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
-                {errorMsg}
-              </div>
-            )}
-
             {/* Auto Business Insights Banner */}
             {analytics.businessInsights.length > 0 && (
-              <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50 via-white to-amber-50 p-4 shadow-xs">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-xs font-bold text-indigo-950">
-                    ✨ 자동 요약 리포트 (
-                    {periodDays === "all" ? "전체 기간" : `최근 ${periodDays}일`})
+              <div className="glass-card rounded-3xl border-violet-200/80 bg-gradient-to-r from-violet-50/80 via-[#fffcf9]/90 to-[#fff8f0]/90 p-5">
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-serif text-sm font-black text-[#2b2242] flex items-center gap-1.5">
+                    <Sparkles className="h-4 w-4 text-violet-600" />
+                    자동 요약 리포트 (
+                    {periodDays === "all" ? "전체 기간" : `최근 ${periodDays}일`}
+                    )
                   </h2>
                   <button
                     type="button"
                     onClick={handleExportSummary}
-                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-white/90 px-3 py-1 text-[11px] font-bold text-[#2b2242] transition hover:bg-violet-50"
                   >
-                    📥 핵심 지표 CSV
+                    <Download className="h-3.5 w-3.5 text-violet-600" />
+                    핵심 지표 CSV
                   </button>
                 </div>
                 <div className="grid gap-1.5 sm:grid-cols-2">
                   {analytics.businessInsights.map((line, i) => (
-                    <p key={i} className="text-xs leading-relaxed text-slate-700">
+                    <p
+                      key={i}
+                      className="text-xs leading-relaxed text-slate-700"
+                    >
                       {line}
                     </p>
                   ))}
@@ -873,55 +1072,70 @@ export default function AdminPage() {
 
             {/* KPI Cards */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                <p className="text-xs font-medium text-slate-500">기간 신규 유저</p>
-                <p className="mt-1.5 text-2xl font-bold text-slate-900">
+              <div className="glass-card rounded-3xl p-4">
+                <p className="text-[11px] font-bold text-slate-500">
+                  기간 신규 유저
+                </p>
+                <p className="mt-1.5 text-2xl font-black text-[#2b2242]">
                   {ov.totalUsers.toLocaleString()}
                 </p>
                 <p className="mt-1 text-[11px] text-slate-500">
                   전체 누적 {ov.allTimeUsers.toLocaleString()}명
                 </p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                <p className="text-xs font-medium text-slate-500">기간 리포트</p>
-                <p className="mt-1.5 text-2xl font-bold text-slate-900">
+              <div className="glass-card rounded-3xl p-4">
+                <p className="text-[11px] font-bold text-slate-500">
+                  기간 리포트
+                </p>
+                <p className="mt-1.5 text-2xl font-black text-[#2b2242]">
                   {ov.totalReports.toLocaleString()}
                 </p>
                 <p className="mt-1 text-[11px] text-slate-500">
                   전체 누적 {ov.allTimeReports.toLocaleString()}건
                 </p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                <p className="text-xs font-medium text-slate-500">당근 해금</p>
-                <p className="mt-1.5 text-2xl font-bold text-amber-600">
+              <div className="glass-card rounded-3xl border-orange-200/70 bg-[#fff8f0]/80 p-4">
+                <p className="text-[11px] font-bold text-orange-700">
+                  🥕 당근 해금
+                </p>
+                <p className="mt-1.5 text-2xl font-black text-orange-600">
                   {ov.totalUnlockedEvents.toLocaleString()}회
                 </p>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  보유 총 {ov.totalCoinsAll.toLocaleString()}개 (평균 {ov.avgCoins})
+                <p className="mt-1 text-[11px] text-slate-600">
+                  총 {ov.totalCoinsAll.toLocaleString()}개 (평균 {ov.avgCoins})
                 </p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                <p className="text-xs font-medium text-slate-500">유료 전환율</p>
-                <p className="mt-1.5 text-2xl font-bold text-indigo-600">
+              <div className="glass-card rounded-3xl p-4">
+                <p className="text-[11px] font-bold text-slate-500">
+                  유료 전환율
+                </p>
+                <p className="mt-1.5 text-2xl font-black text-violet-700">
                   {ov.conversionRate}%
                 </p>
                 <p className="mt-1 text-[11px] text-slate-500">
                   유료 {ov.paidReportCount}건
                 </p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                <p className="text-xs font-medium text-slate-500">기간 매출</p>
-                <p className="mt-1.5 text-2xl font-bold text-slate-900">
+              <div className="glass-card rounded-3xl p-4">
+                <p className="text-[11px] font-bold text-slate-500">
+                  기간 매출
+                </p>
+                <p className="mt-1.5 text-2xl font-black text-[#2b2242]">
                   {ov.totalRevenue.toLocaleString()}원
                 </p>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  결제 {ov.paidPaymentCount}건
+                <p className="mt-1 text-[11px] text-emerald-700 font-semibold">
+                  결제 {ov.paidPaymentCount}건 · AI{" "}
+                  {(analytics.sales?.periodAiCostKrw ?? 0).toLocaleString()}원
                 </p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                <p className="text-xs font-medium text-slate-500">상담 · 만족도</p>
-                <p className="mt-1.5 text-2xl font-bold text-slate-900">
-                  {ov.avgRating !== null ? `★ ${ov.avgRating}` : `${ov.userChatCount}건`}
+              <div className="glass-card rounded-3xl p-4">
+                <p className="text-[11px] font-bold text-slate-500">
+                  상담 · 만족도
+                </p>
+                <p className="mt-1.5 text-2xl font-black text-[#2b2242]">
+                  {ov.avgRating !== null
+                    ? `★ ${ov.avgRating}`
+                    : `${ov.userChatCount}건`}
                 </p>
                 <p className="mt-1 text-[11px] text-slate-500">
                   채팅 {ov.totalChatMessages} · 미처리 {ov.pendingInquiries}건
@@ -929,24 +1143,30 @@ export default function AdminPage() {
               </div>
             </div>
 
-            {/* Horizontally Scrollable Daily Trend + Hourly Distribution */}
+            {/* Daily Trend + Hourly Distribution */}
             <div className="grid gap-4 lg:grid-cols-2">
-              <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <div className="glass-card min-w-0 overflow-hidden rounded-3xl p-5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900">
+                    <h3 className="font-serif text-sm font-black text-[#2b2242]">
                       일별 사주 리포트 & 신규 유저 추이
                     </h3>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      좌우로 넘겨 확인하세요 (검정: 리포트 / 노랑: 신규 유저)
+                      좌우로 넘겨 확인하세요 (보라: 리포트 / 당근: 신규 유저)
                     </p>
                   </div>
                 </div>
                 <div className="mt-4 overflow-x-auto pb-2">
                   <div className="flex h-48 w-max items-end gap-2">
                     {analytics.charts.dailyTrend.map((d) => {
-                      const rH = d.reports > 0 ? Math.max(8, Math.round((d.reports / maxDaily) * 100)) : 2;
-                      const uH = d.users > 0 ? Math.max(8, Math.round((d.users / maxDaily) * 100)) : 2;
+                      const rH =
+                        d.reports > 0
+                          ? Math.max(8, Math.round((d.reports / maxDaily) * 100))
+                          : 2;
+                      const uH =
+                        d.users > 0
+                          ? Math.max(8, Math.round((d.users / maxDaily) * 100))
+                          : 2;
                       return (
                         <div
                           key={d.date}
@@ -955,18 +1175,18 @@ export default function AdminPage() {
                           <div className="flex h-36 w-full items-end justify-center gap-1">
                             <div className="flex h-full flex-col items-center justify-end">
                               {d.reports > 0 && (
-                                <span className="mb-0.5 text-[10px] font-semibold text-slate-700">
+                                <span className="mb-0.5 text-[10px] font-bold text-violet-800">
                                   {d.reports}
                                 </span>
                               )}
                               <div
-                                className="w-3 rounded-t bg-slate-900 transition-all"
+                                className="w-3 rounded-t bg-gradient-to-t from-[#5c489b] to-[#8b5cf6] transition-all"
                                 style={{ height: `${rH}%` }}
                               />
                             </div>
                             <div className="flex h-full flex-col items-center justify-end">
                               {d.users > 0 && (
-                                <span className="mb-0.5 text-[10px] font-semibold text-amber-600">
+                                <span className="mb-0.5 text-[10px] font-bold text-orange-600">
                                   {d.users}
                                 </span>
                               )}
@@ -986,10 +1206,10 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              <div className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <div className="glass-card min-w-0 overflow-hidden rounded-3xl p-5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900">
+                    <h3 className="font-serif text-sm font-black text-[#2b2242]">
                       시간대별 이용 집중도 (KST 00~23시)
                     </h3>
                     <p className="mt-0.5 text-xs text-slate-500">
@@ -997,7 +1217,7 @@ export default function AdminPage() {
                     </p>
                   </div>
                   {analytics.charts.peakHour && (
-                    <span className="shrink-0 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700">
+                    <span className="shrink-0 rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] font-extrabold text-violet-700">
                       피크 {analytics.charts.peakHour}
                     </span>
                   )}
@@ -1005,7 +1225,10 @@ export default function AdminPage() {
                 <div className="mt-4 overflow-x-auto pb-2">
                   <div className="flex h-48 w-max items-end gap-1.5">
                     {analytics.charts.hourlyDistribution.map((h) => {
-                      const pct = h.count > 0 ? Math.max(8, Math.round((h.count / maxHourly) * 100)) : 2;
+                      const pct =
+                        h.count > 0
+                          ? Math.max(8, Math.round((h.count / maxHourly) * 100))
+                          : 2;
                       const isPeak = h.hour === analytics.charts.peakHour;
                       return (
                         <div
@@ -1015,8 +1238,8 @@ export default function AdminPage() {
                           <div className="flex h-36 w-full flex-col items-center justify-end">
                             {h.count > 0 && (
                               <span
-                                className={`mb-0.5 text-[10px] font-semibold ${
-                                  isPeak ? "text-indigo-700" : "text-slate-600"
+                                className={`mb-0.5 text-[10px] font-bold ${
+                                  isPeak ? "text-rose-600" : "text-slate-600"
                                 }`}
                               >
                                 {h.count}
@@ -1024,7 +1247,9 @@ export default function AdminPage() {
                             )}
                             <div
                               className={`w-4 rounded-t transition-all ${
-                                isPeak ? "bg-indigo-600" : "bg-indigo-400"
+                                isPeak
+                                  ? "bg-gradient-to-t from-[#5c489b] to-[#d96b8a]"
+                                  : "bg-violet-400/80"
                               }`}
                               style={{ height: `${pct}%` }}
                             />
@@ -1046,7 +1271,7 @@ export default function AdminPage() {
                 title="🥕 기능별 당근(해금) 사용 현황"
                 subtitle="선택한 기간 내 기능별 해금/사용 횟수"
                 items={analytics.charts.carrotUsageByFeature}
-                barColor="bg-amber-500"
+                barColor="bg-gradient-to-r from-orange-500 to-amber-400"
                 unit="회"
               />
               <BreakdownCard
@@ -1054,72 +1279,101 @@ export default function AdminPage() {
                 subtitle="가장 많이 조회되는 사주 카테고리"
                 items={analytics.charts.menuPopularity}
                 labelMap={MENU_KR}
-                barColor="bg-slate-900"
+                barColor="bg-gradient-to-r from-[#5c489b] to-[#8b5cf6]"
               />
               <BreakdownCard
                 title="성별 분포 (타겟 마케팅)"
                 subtitle="리포트 생성 기준 성별 비중"
                 items={analytics.charts.genderBreakdown}
-                barColor="bg-rose-500"
+                barColor="bg-gradient-to-r from-rose-500 to-pink-400"
               />
               <BreakdownCard
                 title="연령대 분포 (핵심 타겟층)"
                 subtitle="생년월일 기준 세대별 비중"
                 items={analytics.charts.ageBreakdown}
-                barColor="bg-indigo-600"
+                barColor="bg-gradient-to-r from-indigo-600 to-violet-500"
               />
               <BreakdownCard
                 title="오행 분포 (콘텐츠 기획)"
                 subtitle="유저 사주 내 주요 오행 비중"
                 items={analytics.charts.elementBreakdown}
                 labelMap={ELEMENT_KR}
-                barColor="bg-emerald-600"
+                barColor="bg-gradient-to-r from-emerald-600 to-teal-400"
               />
               <BreakdownCard
                 title="결제 상품별 결제 건수"
                 subtitle="당근 1개 · 당근 3개 · 당근 10개 등 상품별 결제"
                 items={analytics.charts.paidPlans}
                 labelMap={PLAN_KR}
-                barColor="bg-violet-600"
+                barColor="bg-gradient-to-r from-violet-600 to-fuchsia-500"
               />
             </div>
 
             {/* Top VIP / Active Users */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-              <h3 className="text-sm font-bold text-slate-900">
-                🏆 활성 · VIP 사용자 Top 12
-              </h3>
-              <p className="mt-0.5 text-xs text-slate-500">
-                해금 횟수 및 보유 당근 기준 상위 사용자 현황
-              </p>
+            <div className="glass-card rounded-3xl p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-serif text-sm font-black text-[#2b2242]">
+                    🏆 활성 · VIP 사용자 Top 12
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    해금 횟수 및 보유 당근 기준 상위 사용자 현황 (우측 버튼으로 바로 당근 지급/차감 가능)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWalletSearchSeed("");
+                    setActiveTab("wallets");
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-3 py-1 text-[11px] font-bold text-violet-800 hover:bg-violet-100"
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  전체 유저 지갑 관리
+                </button>
+              </div>
               <div className="mt-4 overflow-x-auto">
-                <table className="w-full min-w-[520px] text-left text-xs">
+                <table className="w-full min-w-[580px] text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-100 text-slate-500">
-                      <th className="py-2 font-medium">이름</th>
-                      <th className="py-2 font-medium">성별 · 연령</th>
-                      <th className="py-2 font-medium">보유 당근</th>
-                      <th className="py-2 font-medium">해금 횟수</th>
-                      <th className="py-2 font-medium">가입일</th>
+                    <tr className="border-b border-violet-100 text-slate-500">
+                      <th className="py-2 font-semibold">이름</th>
+                      <th className="py-2 font-semibold">성별 · 연령</th>
+                      <th className="py-2 font-semibold">보유 당근</th>
+                      <th className="py-2 font-semibold">해금 횟수</th>
+                      <th className="py-2 font-semibold">가입일</th>
+                      <th className="py-2 text-right font-semibold">관리</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-violet-50">
                     {analytics.topUsers.map((u, idx) => (
-                      <tr key={idx}>
-                        <td className="py-2.5 font-semibold text-slate-800">
+                      <tr key={u.walletId || idx} className="hover:bg-white/60">
+                        <td className="py-2.5 font-bold text-[#2b2242]">
                           {u.name}
                         </td>
                         <td className="py-2.5 text-slate-600">
                           {u.gender} · {u.ageGroup}
                         </td>
-                        <td className="py-2.5 font-semibold text-amber-600">
+                        <td className="py-2.5 font-extrabold text-orange-600">
                           🥕 {u.coins}
                         </td>
-                        <td className="py-2.5 font-semibold text-indigo-600">
+                        <td className="py-2.5 font-bold text-violet-700">
                           {u.unlockedCount}회
                         </td>
                         <td className="py-2.5 text-slate-400">
                           {new Date(u.createdAt).toLocaleDateString("ko-KR")}
+                        </td>
+                        <td className="py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setWalletSearchSeed(u.walletId || u.name);
+                              setActiveTab("wallets");
+                            }}
+                            className="inline-flex items-center gap-0.5 rounded-full border border-violet-200 bg-white/90 px-2.5 py-1 text-[11px] font-bold text-violet-700 hover:bg-violet-50"
+                          >
+                            지갑 관리
+                            <ArrowUpRight className="h-3 w-3" />
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -1131,10 +1385,14 @@ export default function AdminPage() {
         ) : activeTab === "sales" && analytics && ov ? (
           (() => {
             const s = analytics.sales;
+            const ai = analytics.aiUsage;
             const dailyRev = s?.dailyRevenue ?? [];
             const maxDailyRev = Math.max(1, ...dailyRev.map((d) => d.revenue));
             const hourlyRev = s?.hourlyRevenue ?? [];
-            const maxHourlyRev = Math.max(1, ...hourlyRev.map((h) => h.revenue));
+            const maxHourlyRev = Math.max(
+              1,
+              ...hourlyRev.map((h) => h.revenue)
+            );
             const planBreakdown = s?.planBreakdown ?? [];
             const payMethods = [...(analytics.charts.payMethods ?? [])].sort(
               (a, b) => b.amount - a.amount
@@ -1143,90 +1401,119 @@ export default function AdminPage() {
               1,
               payMethods.reduce((acc, m) => acc + m.amount, 0)
             );
+
+            const qPay = paymentQuery.trim().toLowerCase();
             const recentPayments = (s?.recentPayments ?? []).filter((p) => {
               const st = (p.status || "").toLowerCase();
               const isRef =
                 st === "refunded" || st === "cancelled" || st === "canceled";
-              if (salesStatusFilter === "paid") return !isRef;
-              if (salesStatusFilter === "refunded") return isRef;
+              if (salesStatusFilter === "paid" && isRef) return false;
+              if (salesStatusFilter === "refunded" && !isRef) return false;
+              if (qPay) {
+                const hay = [
+                  p.id,
+                  p.merchantUid || "",
+                  p.reportId || "",
+                  p.plan,
+                  PLAN_KR[p.plan] || "",
+                  p.payMethod,
+                ]
+                  .join(" ")
+                  .toLowerCase();
+                if (!hay.includes(qPay)) return false;
+              }
               return true;
             });
 
+            const periodRevenue = s?.totalRevenue ?? ov.totalRevenue;
+            const periodAiCost = s?.periodAiCostKrw ?? 0;
+            const netProfit = s?.netProfitKrw ?? periodRevenue - periodAiCost;
+            const aiCostRatio = s?.aiCostRatioPct ?? 0;
+
             const handleDownloadCsv = () => {
-              const rows = [
-                ["일시", "상품명", "결제수단", "금액(원)", "상태"],
-                ...(s?.recentPayments ?? []).map((p) => [
+              downloadCsv(
+                `daltosaju-sales-${periodDays}d-${new Date().toISOString().slice(0, 10)}.csv`,
+                ["일시", "주문번호", "상품명", "결제수단", "금액(원)", "상태"],
+                recentPayments.map((p) => [
                   new Date(p.createdAt).toLocaleString("ko-KR"),
+                  p.merchantUid || p.id,
                   PLAN_KR[p.plan] || p.plan,
                   p.payMethod,
                   String(p.amount),
                   p.status,
-                ]),
-              ];
-              const csv =
-                "\uFEFF" +
-                rows
-                  .map((r) =>
-                    r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")
-                  )
-                  .join("\n");
-              const blob = new Blob([csv], {
-                type: "text/csv;charset=utf-8;",
-              });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement("a");
-              a.href = url;
-              a.download = `saju_sales_${periodDays}d.csv`;
-              a.click();
-              URL.revokeObjectURL(url);
+                ])
+              );
             };
 
             return (
               <div className="space-y-5">
-                {/* Sales KPI Cards */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                    <p className="text-[11px] font-semibold text-slate-500">
-                      총 매출 ({periodDays === "all" ? "전체" : `${periodDays}일`})
+                {/* Sales & AI Margin KPI Cards (Inspired by ToonS) */}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                  <div className="glass-card rounded-3xl p-4">
+                    <p className="text-[11px] font-bold text-slate-500">
+                      총 매출 ({periodDays === "all" ? "전체" : `${periodDays}일`}
+                      )
                     </p>
-                    <p className="mt-1.5 text-2xl font-bold text-slate-900">
-                      {(s?.totalRevenue ?? ov.totalRevenue).toLocaleString()}원
+                    <p className="mt-1.5 text-xl sm:text-2xl font-black text-[#2b2242]">
+                      {periodRevenue.toLocaleString()}원
                     </p>
-                    <p className="mt-1 text-[11px] text-emerald-600 font-medium">
+                    <p className="mt-1 text-[11px] font-semibold text-emerald-700">
                       오늘 {(s?.todayRevenue ?? 0).toLocaleString()}원 (
                       {s?.todayPaymentCount ?? 0}건)
                     </p>
                   </div>
 
-                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                    <p className="text-[11px] font-semibold text-slate-500">
-                      결제 완료 건수
+                  <div className="glass-card rounded-3xl border-orange-200/80 bg-[#fff8f0]/85 p-4">
+                    <p className="text-[11px] font-bold text-orange-800 flex items-center gap-1">
+                      <Cpu className="h-3.5 w-3.5 text-orange-500" />
+                      기간 AI 실제 원가
                     </p>
-                    <p className="mt-1.5 text-2xl font-bold text-slate-900">
-                      {(s?.paidPaymentCount ?? ov.paidPaymentCount).toLocaleString()}건
+                    <p className="mt-1.5 text-xl sm:text-2xl font-black text-orange-700">
+                      {periodAiCost.toLocaleString()}원
                     </p>
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      리포트 대비 전환율 {ov.conversionRate}%
+                    <p className="mt-1 text-[11px] text-slate-600">
+                      {ai?.periodCalls ?? 0}건 (평균 ₩
+                      {ai?.periodAvgCostKrw ?? 0}) · 누적 ₩
+                      {(ai?.totalCostKrw ?? 0).toLocaleString()}
                     </p>
                   </div>
 
-                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                    <p className="text-[11px] font-semibold text-slate-500">
+                  <div className="glass-card rounded-3xl p-4">
+                    <p className="text-[11px] font-bold text-slate-500">
+                      기간 순수익 (매출-AI)
+                    </p>
+                    <p
+                      className={`mt-1.5 text-xl sm:text-2xl font-black ${
+                        netProfit >= 0 ? "text-emerald-700" : "text-rose-600"
+                      }`}
+                    >
+                      {netProfit >= 0 ? "+" : ""}
+                      {netProfit.toLocaleString()}원
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      매출 대비 AI 원가율{" "}
+                      <strong className="text-[#2b2242]">{aiCostRatio}%</strong>
+                    </p>
+                  </div>
+
+                  <div className="glass-card rounded-3xl p-4">
+                    <p className="text-[11px] font-bold text-slate-500">
                       평균 객단가 (AOV)
                     </p>
-                    <p className="mt-1.5 text-2xl font-bold text-violet-700">
+                    <p className="mt-1.5 text-xl sm:text-2xl font-black text-violet-700">
                       {(s?.avgOrderValue ?? 0).toLocaleString()}원
                     </p>
                     <p className="mt-1 text-[11px] text-slate-500">
-                      피크 결제: {s?.peakRevenueHour ?? "-"}
+                      결제 {(s?.paidPaymentCount ?? 0).toLocaleString()}건 · 피크{" "}
+                      {s?.peakRevenueHour ?? "-"}
                     </p>
                   </div>
 
-                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-                    <p className="text-[11px] font-semibold text-slate-500">
+                  <div className="glass-card col-span-2 sm:col-span-1 rounded-3xl p-4">
+                    <p className="text-[11px] font-bold text-slate-500">
                       취소 · 환불
                     </p>
-                    <p className="mt-1.5 text-2xl font-bold text-rose-600">
+                    <p className="mt-1.5 text-xl sm:text-2xl font-black text-rose-600">
                       {(s?.refundedAmount ?? 0).toLocaleString()}원
                     </p>
                     <p className="mt-1 text-[11px] text-slate-500">
@@ -1235,59 +1522,120 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                {/* Daily Revenue Trend */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-sm font-bold text-slate-900">
-                        📈 일별 매출 추이
-                      </h2>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        선택한 기간의 일자별 결제 매출액과 건수입니다.
-                      </p>
+                {/* Daily Revenue Chart + Daily Revenue vs AI Cost Table */}
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+                  <div className="glass-card rounded-3xl p-5 lg:col-span-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h2 className="font-serif text-sm font-black text-[#2b2242]">
+                          📈 일별 매출 추이
+                        </h2>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          선택한 기간의 일자별 결제 매출액입니다.
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-violet-50 border border-violet-200/80 px-2.5 py-1 text-[11px] font-bold text-violet-700">
+                        총 {dailyRev.length}일 데이터
+                      </span>
                     </div>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-                      총 {dailyRev.length}일 데이터
-                    </span>
+
+                    {dailyRev.length === 0 ? (
+                      <p className="py-10 text-center text-xs text-slate-400">
+                        선택한 기간에 매출/AI 데이터가 없습니다.
+                      </p>
+                    ) : (
+                      <div className="mt-4 flex h-44 items-end gap-1.5 overflow-x-auto pb-2">
+                        {dailyRev.map((d) => {
+                          const pct =
+                            d.revenue > 0
+                              ? Math.max(
+                                  6,
+                                  Math.round((d.revenue / maxDailyRev) * 100)
+                                )
+                              : 3;
+                          return (
+                            <div
+                              key={d.date}
+                              className="group relative flex h-full min-w-[28px] flex-1 flex-col items-center justify-end"
+                            >
+                              <div className="pointer-events-none absolute -top-1 z-10 hidden whitespace-nowrap rounded-lg bg-[#2b2242] px-2 py-1 text-[10px] text-white shadow group-hover:block">
+                                {d.date}: 매출 {d.revenue.toLocaleString()}원 (
+                                {d.count}건) · AI{" "}
+                                {(d.aiCostKrw ?? 0).toLocaleString()}원
+                              </div>
+                              <div
+                                className={`w-full max-w-[32px] rounded-t-md transition-all ${
+                                  d.revenue > 0
+                                    ? "bg-gradient-to-t from-[#5c489b] via-[#8b5cf6] to-[#d96b8a]"
+                                    : "bg-violet-100"
+                                }`}
+                                style={{ height: `${pct}%` }}
+                              />
+                              <span className="mt-1.5 text-[10px] text-slate-400">
+                                {d.date.slice(5)}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
-                  {dailyRev.length === 0 ? (
-                    <p className="py-10 text-center text-xs text-slate-400">
-                      선택한 기간에 결제 내역이 없습니다.
+                  {/* ToonS-inspired Daily Revenue vs AI Cost Comparison Table */}
+                  <div className="glass-card rounded-3xl p-5 lg:col-span-2">
+                    <h2 className="font-serif text-sm font-black text-[#2b2242]">
+                      최근 일별 매출 · AI 원가
+                    </h2>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      일자별 매출과 AI 생성 원가, 순수익 비교
                     </p>
-                  ) : (
-                    <div className="mt-4 flex h-44 items-end gap-1.5 overflow-x-auto pb-2">
-                      {dailyRev.map((d) => {
-                        const pct = Math.max(
-                          6,
-                          Math.round((d.revenue / maxDailyRev) * 100)
-                        );
-                        return (
-                          <div
-                            key={d.date}
-                            className="group relative flex min-w-[28px] flex-1 flex-col items-center justify-end h-full"
-                          >
-                            <div className="pointer-events-none absolute -top-1 hidden rounded bg-slate-900 px-2 py-1 text-[10px] text-white shadow group-hover:block whitespace-nowrap z-10">
-                              {d.date}: {d.revenue.toLocaleString()}원 ({d.count}건)
-                            </div>
+                    {dailyRev.length === 0 ? (
+                      <p className="py-10 text-center text-xs text-slate-400">
+                        집계 데이터가 없습니다.
+                      </p>
+                    ) : (
+                      <div className="mt-3 max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                        {[...dailyRev].reverse().map((d) => {
+                          const net = d.netProfitKrw ?? d.revenue - (d.aiCostKrw ?? 0);
+                          return (
                             <div
-                              className="w-full max-w-[32px] rounded-t-md bg-gradient-to-t from-violet-600 to-fuchsia-400 transition-all group-hover:from-violet-700 group-hover:to-fuchsia-500"
-                              style={{ height: `${pct}%` }}
-                            />
-                            <span className="mt-1.5 text-[10px] text-slate-400">
-                              {d.date.slice(5)}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                              key={d.date}
+                              className="flex items-center justify-between gap-2 rounded-xl border border-violet-100/80 bg-white/75 px-3 py-2 text-[11.5px]"
+                            >
+                              <span className="font-mono font-bold text-[#2b2242]">
+                                {d.date.slice(5)}
+                              </span>
+                              <span className="text-slate-500">
+                                {d.count}건
+                              </span>
+                              <span className="font-bold text-[#2b2242]">
+                                {d.revenue.toLocaleString()}원
+                              </span>
+                              <span className="font-semibold text-orange-700">
+                                AI {(d.aiCostKrw ?? 0).toLocaleString()}원
+                              </span>
+                              <span
+                                className={`font-extrabold ${
+                                  net >= 0
+                                    ? "text-emerald-700"
+                                    : "text-rose-600"
+                                }`}
+                              >
+                                {net >= 0 ? "+" : ""}
+                                {net.toLocaleString()}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Product Breakdown & Payment Methods */}
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                    <h2 className="text-sm font-bold text-slate-900">
+                  <div className="glass-card rounded-3xl p-5">
+                    <h2 className="font-serif text-sm font-black text-[#2b2242]">
                       🥕 상품별 매출 비중
                     </h2>
                     <p className="mt-0.5 text-xs text-slate-500">
@@ -1302,20 +1650,22 @@ export default function AdminPage() {
                         planBreakdown.map((item) => (
                           <div key={item.name} className="space-y-1">
                             <div className="flex items-center justify-between text-xs">
-                              <span className="font-semibold text-slate-800">
+                              <span className="font-bold text-[#2b2242]">
                                 {PLAN_KR[item.name] || item.name}
                               </span>
                               <span className="text-slate-600">
-                                <strong className="text-slate-900">
+                                <strong className="text-[#2b2242]">
                                   {item.revenue.toLocaleString()}원
                                 </strong>{" "}
                                 · {item.count}건 ({item.sharePct}%)
                               </span>
                             </div>
-                            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-violet-100/70">
                               <div
-                                className="h-full rounded-full bg-gradient-to-r from-violet-500 to-rose-400"
-                                style={{ width: `${Math.max(3, item.sharePct)}%` }}
+                                className="h-full rounded-full bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a]"
+                                style={{
+                                  width: `${Math.max(3, item.sharePct)}%`,
+                                }}
                               />
                             </div>
                           </div>
@@ -1324,8 +1674,8 @@ export default function AdminPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                    <h2 className="text-sm font-bold text-slate-900">
+                  <div className="glass-card rounded-3xl p-5">
+                    <h2 className="font-serif text-sm font-black text-[#2b2242]">
                       💳 결제수단별 매출
                     </h2>
                     <p className="mt-0.5 text-xs text-slate-500">
@@ -1344,19 +1694,19 @@ export default function AdminPage() {
                           return (
                             <div key={m.name} className="space-y-1">
                               <div className="flex items-center justify-between text-xs">
-                                <span className="font-semibold text-slate-800">
+                                <span className="font-bold text-[#2b2242]">
                                   {m.name}
                                 </span>
                                 <span className="text-slate-600">
-                                  <strong className="text-slate-900">
+                                  <strong className="text-[#2b2242]">
                                     {m.amount.toLocaleString()}원
                                   </strong>{" "}
                                   · {m.count}건 ({pct}%)
                                 </span>
                               </div>
-                              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                              <div className="h-2 w-full overflow-hidden rounded-full bg-violet-100/70">
                                 <div
-                                  className="h-full rounded-full bg-sky-500"
+                                  className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-400"
                                   style={{ width: `${Math.max(3, pct)}%` }}
                                 />
                               </div>
@@ -1369,10 +1719,10 @@ export default function AdminPage() {
                 </div>
 
                 {/* Hourly Revenue Distribution */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                <div className="glass-card rounded-3xl p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="text-sm font-bold text-slate-900">
+                      <h2 className="font-serif text-sm font-black text-[#2b2242]">
                         ⏰ 시간대별 결제 분포 (KST)
                       </h2>
                       <p className="mt-0.5 text-xs text-slate-500">
@@ -1380,28 +1730,32 @@ export default function AdminPage() {
                       </p>
                     </div>
                     {s?.peakRevenueHour && (
-                      <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-700 border border-violet-200">
+                      <span className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] font-bold text-violet-700">
                         피크: {s.peakRevenueHour}
                       </span>
                     )}
                   </div>
-                  <div className="mt-4 grid grid-cols-12 gap-1.5 sm:grid-cols-24">
+                  <div className="mt-4 grid grid-cols-12 gap-1.5 sm:grid-cols-[repeat(24,minmax(0,1fr))]">
                     {hourlyRev.map((h) => {
                       const pct =
                         h.revenue > 0
-                          ? Math.max(10, Math.round((h.revenue / maxHourlyRev) * 100))
+                          ? Math.max(
+                              10,
+                              Math.round((h.revenue / maxHourlyRev) * 100)
+                            )
                           : 4;
                       return (
                         <div
                           key={h.hour}
                           className="group relative flex h-24 flex-col items-center justify-end"
                         >
-                          <div className="pointer-events-none absolute -top-2 hidden rounded bg-slate-900 px-1.5 py-0.5 text-[10px] text-white shadow group-hover:block whitespace-nowrap z-10">
-                            {h.hour}: {h.revenue.toLocaleString()}원 ({h.count}건)
+                          <div className="pointer-events-none absolute -top-2 z-10 hidden whitespace-nowrap rounded bg-[#2b2242] px-1.5 py-0.5 text-[10px] text-white shadow group-hover:block">
+                            {h.hour}: {h.revenue.toLocaleString()}원 ({h.count}
+                            건)
                           </div>
                           <div
                             className={`w-full rounded-t ${
-                              h.revenue > 0 ? "bg-amber-400" : "bg-slate-100"
+                              h.revenue > 0 ? "bg-amber-400" : "bg-violet-100/80"
                             }`}
                             style={{ height: `${pct}%` }}
                           />
@@ -1414,19 +1768,29 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                {/* Recent Payments Table */}
-                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* Searchable Recent Payments Table (No full-page reload!) */}
+                <div className="glass-card rounded-3xl p-5">
+                  <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div>
-                      <h2 className="text-sm font-bold text-slate-900">
+                      <h2 className="font-serif text-sm font-black text-[#2b2242]">
                         🧾 최근 결제 내역 ({recentPayments.length}건)
                       </h2>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        선택한 기간의 최근 결제 트랜잭션 목록입니다.
+                        주문번호·상품명·결제수단 검색 및 안전한 환불/복구 상태 전환
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <div className="flex items-center gap-1 rounded-full bg-slate-100 p-0.5">
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="text"
+                          value={paymentQuery}
+                          onChange={(e) => setPaymentQuery(e.target.value)}
+                          placeholder="주문번호 / 상품 / 수단 검색"
+                          className="w-48 rounded-full border border-violet-200/80 bg-white/90 py-1.5 pl-8 pr-3 text-xs text-[#2b2242] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
+                        />
+                      </div>
+                      <div className="flex items-center gap-1 rounded-full bg-violet-100/70 p-0.5">
                         {(
                           [
                             { key: "all", label: "전체" },
@@ -1438,10 +1802,10 @@ export default function AdminPage() {
                             key={f.key}
                             type="button"
                             onClick={() => setSalesStatusFilter(f.key)}
-                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
                               salesStatusFilter === f.key
-                                ? "bg-white text-slate-900 shadow-xs"
-                                : "text-slate-500 hover:text-slate-800"
+                                ? "bg-white text-[#2b2242] shadow-xs"
+                                : "text-slate-500 hover:text-[#2b2242]"
                             }`}
                           >
                             {f.label}
@@ -1451,27 +1815,28 @@ export default function AdminPage() {
                       <button
                         type="button"
                         onClick={handleDownloadCsv}
-                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                        className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-white/90 px-3 py-1.5 text-[11px] font-bold text-[#2b2242] hover:bg-violet-50"
                       >
-                        ⬇ CSV 다운로드
+                        <Download className="h-3 w-3" />
+                        CSV
                       </button>
                     </div>
                   </div>
 
                   <div className="mt-3 overflow-x-auto">
-                    <table className="w-full text-left text-xs">
+                    <table className="w-full min-w-[620px] text-left text-xs">
                       <thead>
-                        <tr className="border-b border-slate-100 text-[11px] text-slate-400">
-                          <th className="py-2 pr-3 font-medium">결제 일시</th>
-                          <th className="py-2 pr-3 font-medium">상품명</th>
-                          <th className="py-2 pr-3 font-medium">결제수단</th>
-                          <th className="py-2 pr-3 font-medium text-right">
+                        <tr className="border-b border-violet-100 text-[11px] text-slate-400">
+                          <th className="py-2 pr-3 font-semibold">결제 일시</th>
+                          <th className="py-2 pr-3 font-semibold">주문/상품</th>
+                          <th className="py-2 pr-3 font-semibold">결제수단</th>
+                          <th className="py-2 pr-3 text-right font-semibold">
                             결제금액
                           </th>
-                          <th className="py-2 font-medium text-right">상태</th>
+                          <th className="py-2 text-right font-semibold">상태</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-50">
+                      <tbody className="divide-y divide-violet-50">
                         {recentPayments.length === 0 ? (
                           <tr>
                             <td
@@ -1488,47 +1853,62 @@ export default function AdminPage() {
                               st === "refunded" ||
                               st === "cancelled" ||
                               st === "canceled";
+                            const busy = busyPaymentId === p.id;
+                            const planLabel = PLAN_KR[p.plan] || p.plan;
                             return (
-                              <tr key={p.id} className="hover:bg-slate-50/70">
-                                <td className="py-2.5 pr-3 text-slate-500 whitespace-nowrap">
-                                  {new Date(p.createdAt).toLocaleString("ko-KR")}
+                              <tr key={p.id} className="hover:bg-white/60">
+                                <td className="whitespace-nowrap py-2.5 pr-3 text-slate-500">
+                                  {new Date(p.createdAt).toLocaleString(
+                                    "ko-KR"
+                                  )}
                                 </td>
-                                <td className="py-2.5 pr-3 font-semibold text-slate-800">
-                                  {PLAN_KR[p.plan] || p.plan}
+                                <td className="py-2.5 pr-3">
+                                  <div className="font-bold text-[#2b2242]">
+                                    {planLabel}
+                                  </div>
+                                  {p.merchantUid && (
+                                    <div className="font-mono text-[10px] text-slate-400">
+                                      {p.merchantUid}
+                                    </div>
+                                  )}
                                 </td>
                                 <td className="py-2.5 pr-3 text-slate-600">
                                   {p.payMethod}
                                 </td>
-                                <td className="py-2.5 pr-3 text-right font-semibold text-slate-900">
+                                <td className="py-2.5 pr-3 text-right font-bold text-[#2b2242]">
                                   {p.amount.toLocaleString()}원
                                 </td>
                                 <td className="py-2.5 text-right">
                                   <div className="inline-flex items-center gap-1.5">
                                     <span
-                                      className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                      className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                                         isRef
-                                          ? "bg-rose-50 text-rose-700 border border-rose-200"
-                                          : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                          ? "border-rose-200 bg-rose-50 text-rose-700"
+                                          : "border-emerald-200 bg-emerald-50 text-emerald-700"
                                       }`}
                                     >
                                       {isRef ? "취소/환불" : "결제완료"}
                                     </span>
                                     <button
                                       type="button"
-                                      onClick={async () => {
-                                        const nextStatus = isRef ? "paid" : "refunded";
-                                        const res = await fetch("/api/admin/payments", {
-                                          method: "PATCH",
-                                          headers: { "Content-Type": "application/json" },
-                                          body: JSON.stringify({ id: p.id, status: nextStatus }),
-                                        });
-                                        if (res.ok) {
-                                          window.location.reload();
-                                        }
-                                      }}
-                                      className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100 transition"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        void handleTogglePaymentStatus(
+                                          p.id,
+                                          planLabel,
+                                          p.amount,
+                                          isRef
+                                        )
+                                      }
+                                      className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-white px-2 py-0.5 text-[10px] font-bold text-[#2b2242] transition hover:bg-violet-50 disabled:opacity-50"
                                     >
-                                      {isRef ? "복구" : "환불"}
+                                      {busy ? (
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                      ) : isRef ? (
+                                        "복구"
+                                      ) : (
+                                        "환불"
+                                      )}
                                     </button>
                                   </div>
                                 </td>
@@ -1542,11 +1922,11 @@ export default function AdminPage() {
                 </div>
 
                 {/* AI Token Usage & Cost */}
-                {analytics.aiUsage && (
-                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+                {ai && (
+                  <div className="glass-card space-y-4 rounded-3xl p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h3 className="text-sm font-bold text-slate-900">
+                        <h3 className="font-serif text-sm font-black text-[#2b2242]">
                           🤖 AI 토큰 사용량 및 예상 원가 (누적)
                         </h3>
                         <p className="mt-0.5 text-xs text-slate-500">
@@ -1554,29 +1934,37 @@ export default function AdminPage() {
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2 text-xs">
-                        <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
-                          호출 {analytics.aiUsage.totalCalls.toLocaleString()}건
+                        <span className="rounded-full border border-slate-200 bg-white/80 px-3 py-1 font-bold text-slate-700">
+                          누적 호출 {ai.totalCalls.toLocaleString()}건
                         </span>
-                        <span className="rounded-lg bg-violet-50 px-2.5 py-1 font-semibold text-violet-700">
-                          총 {analytics.aiUsage.totalTokens.toLocaleString()} 토큰
+                        <span className="rounded-full border border-violet-200 bg-violet-50 px-3 py-1 font-bold text-violet-700">
+                          총 {ai.totalTokens.toLocaleString()} 토큰
                         </span>
-                        <span className="rounded-lg bg-emerald-50 px-2.5 py-1 font-bold text-emerald-700">
-                          예상 원가 ₩{analytics.aiUsage.totalCostKrw.toLocaleString()} (평균 ₩{analytics.aiUsage.avgCostKrw}/건)
+                        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-extrabold text-emerald-700">
+                          누적 원가 ₩{ai.totalCostKrw.toLocaleString()} (평균 ₩
+                          {ai.avgCostKrw}/건)
                         </span>
                       </div>
                     </div>
 
-                    {analytics.aiUsage.byModel.length > 0 && (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        {analytics.aiUsage.byModel.map((m) => (
+                    {ai.byModel.length > 0 && (
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                        {ai.byModel.map((m) => (
                           <div
                             key={m.model}
-                            className="rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 text-xs"
+                            className="rounded-2xl border border-violet-100 bg-white/80 px-3.5 py-2.5 text-xs"
                           >
-                            <div className="font-bold text-slate-800 truncate">{m.model}</div>
+                            <div className="truncate font-bold text-[#2b2242]">
+                              {m.model}
+                            </div>
                             <div className="mt-1 flex items-center justify-between text-slate-600">
-                              <span>{m.calls}건 · {m.totalTokens.toLocaleString()} tok</span>
-                              <span className="font-bold text-emerald-700">₩{m.costKrw.toLocaleString()}</span>
+                              <span>
+                                {m.calls}건 · {m.totalTokens.toLocaleString()}{" "}
+                                tok
+                              </span>
+                              <span className="font-extrabold text-emerald-700">
+                                ₩{m.costKrw.toLocaleString()}
+                              </span>
                             </div>
                           </div>
                         ))}
@@ -1584,45 +1972,62 @@ export default function AdminPage() {
                     )}
 
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
+                      <table className="w-full min-w-[540px] text-left text-xs">
                         <thead>
-                          <tr className="border-b border-slate-100 text-slate-400">
-                            <th className="py-2 pr-3 font-medium">일시</th>
-                            <th className="py-2 pr-3 font-medium">상품</th>
-                            <th className="py-2 pr-3 font-medium">모델</th>
-                            <th className="py-2 pr-3 font-medium">토큰 (입/출)</th>
-                            <th className="py-2 pr-3 font-medium">예상 원가</th>
+                          <tr className="border-b border-violet-100 text-slate-400">
+                            <th className="py-2 pr-3 font-semibold">일시</th>
+                            <th className="py-2 pr-3 font-semibold">유저</th>
+                            <th className="py-2 pr-3 font-semibold">상품</th>
+                            <th className="py-2 pr-3 font-semibold">모델</th>
+                            <th className="py-2 pr-3 font-semibold">
+                              토큰 (입/출)
+                            </th>
+                            <th className="py-2 pr-3 text-right font-semibold">
+                              예상 원가
+                            </th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-50">
-                          {analytics.aiUsage.recentLogs.length === 0 ? (
+                        <tbody className="divide-y divide-violet-50">
+                          {ai.recentLogs.length === 0 ? (
                             <tr>
-                              <td colSpan={5} className="py-6 text-center text-slate-400">
-                                아직 기록된 AI 원가 로그가 없습니다. (배포 후 생성분부터 집계됩니다)
+                              <td
+                                colSpan={6}
+                                className="py-6 text-center text-slate-400"
+                              >
+                                아직 기록된 AI 원가 로그가 없습니다.
                               </td>
                             </tr>
                           ) : (
-                            analytics.aiUsage.recentLogs.map((log) => (
-                              <tr key={log.id} className="hover:bg-slate-50/60">
-                                <td className="py-2 pr-3 text-slate-500 whitespace-nowrap">
-                                  {new Date(log.createdAt).toLocaleString("ko-KR", {
-                                    month: "2-digit",
-                                    day: "2-digit",
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                  })}
+                            ai.recentLogs.map((log) => (
+                              <tr key={log.id} className="hover:bg-white/60">
+                                <td className="whitespace-nowrap py-2 pr-3 text-slate-500">
+                                  {new Date(log.createdAt).toLocaleString(
+                                    "ko-KR",
+                                    {
+                                      month: "2-digit",
+                                      day: "2-digit",
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    }
+                                  )}
                                 </td>
-                                <td className="py-2 pr-3 font-semibold text-slate-800">
+                                <td className="py-2 pr-3 font-medium text-slate-700">
+                                  {log.userName || "익명"}
+                                </td>
+                                <td className="py-2 pr-3 font-bold text-[#2b2242]">
                                   {MENU_KR[log.menu] || log.menu}
                                 </td>
                                 <td className="py-2 pr-3 text-slate-600">
                                   {log.model}
-                                  {log.attempts > 1 ? ` (${log.attempts}차)` : ""}
+                                  {log.attempts > 1
+                                    ? ` (${log.attempts}차)`
+                                    : ""}
                                 </td>
-                                <td className="py-2 pr-3 text-slate-600 whitespace-nowrap">
-                                  {log.promptTokens.toLocaleString()} / {log.outputTokens.toLocaleString()}
+                                <td className="whitespace-nowrap py-2 pr-3 text-slate-600">
+                                  {log.promptTokens.toLocaleString()} /{" "}
+                                  {log.outputTokens.toLocaleString()}
                                 </td>
-                                <td className="py-2 pr-3 font-bold text-emerald-700 whitespace-nowrap">
+                                <td className="whitespace-nowrap py-2 pr-3 text-right font-extrabold text-emerald-700">
                                   ₩{log.estimatedCostKrw}
                                 </td>
                               </tr>
@@ -1636,14 +2041,23 @@ export default function AdminPage() {
               </div>
             );
           })()
+        ) : activeTab === "wallets" ? (
+          <AdminWalletsTab
+            key={walletSearchSeed}
+            initialQuery={walletSearchSeed}
+            onUnauthorized={handleUnauthorized}
+            onToast={showToast}
+            onWalletMutated={() => void loadAnalyticsOnly(periodDays, true)}
+          />
         ) : activeTab === "insights" && analytics ? (
           <div className="space-y-5">
             {/* Korean Keyword Cloud */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div className="glass-card rounded-3xl p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900">
-                    🔥 실시간 한글 고민 키워드 Top {analytics.worryKeywords.length}
+                  <h2 className="font-serif text-sm font-black text-[#2b2242]">
+                    🔥 실시간 한글 고민 키워드 Top{" "}
+                    {analytics.worryKeywords.length}
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500">
                     키워드를 클릭하면 아래 고민 목록이 바로 필터링됩니다.
@@ -1653,7 +2067,7 @@ export default function AdminPage() {
                   <button
                     type="button"
                     onClick={() => setWorryQuery("")}
-                    className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
+                    className="rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-800 hover:bg-violet-200"
                   >
                     필터 초기화 ({worryQuery})
                   </button>
@@ -1672,13 +2086,11 @@ export default function AdminPage() {
                       <button
                         key={kw.word}
                         type="button"
-                        onClick={() =>
-                          setWorryQuery(active ? "" : kw.word)
-                        }
-                        className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                        onClick={() => setWorryQuery(active ? "" : kw.word)}
+                        className={`rounded-full border px-3 py-1 text-xs font-bold transition ${
                           active
-                            ? "border-slate-900 bg-slate-900 text-white"
-                            : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                            ? "border-transparent bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white"
+                            : "border-violet-200/80 bg-white/85 text-[#2b2242] hover:bg-violet-50"
                         }`}
                       >
                         #{kw.word}{" "}
@@ -1691,13 +2103,13 @@ export default function AdminPage() {
             </div>
 
             {/* Marketing & BD Copy Generator */}
-            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-5 shadow-xs">
+            <div className="glass-card rounded-3xl border-violet-200/80 bg-gradient-to-br from-violet-50/75 via-white/85 to-rose-50/70 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-indigo-950">
+                  <h3 className="font-serif text-sm font-black text-[#2b2242]">
                     ✨ 키워드 기반 마케팅 · 사업개발 활용 툴
                   </h3>
-                  <p className="mt-0.5 text-xs text-indigo-700">
+                  <p className="mt-0.5 text-xs text-violet-700">
                     수집된 상위 키워드와 피크 시간대 데이터를 바탕으로 바로 쓸 수 있는 문구를 생성합니다.
                   </p>
                 </div>
@@ -1713,10 +2125,10 @@ export default function AdminPage() {
                       key={ch.key}
                       type="button"
                       onClick={() => setMarketingChannel(ch.key)}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                      className={`rounded-full px-3 py-1 text-xs font-bold transition ${
                         marketingChannel === ch.key
-                          ? "bg-indigo-600 text-white"
-                          : "bg-white text-indigo-700 hover:bg-indigo-100"
+                          ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white"
+                          : "border border-violet-200 bg-white text-violet-800 hover:bg-violet-50"
                       }`}
                     >
                       {ch.label}
@@ -1724,17 +2136,17 @@ export default function AdminPage() {
                   ))}
                 </div>
               </div>
-              <pre className="mt-3 whitespace-pre-wrap rounded-xl border border-indigo-100 bg-white p-3.5 text-xs leading-relaxed text-slate-800">
+              <pre className="mt-3 whitespace-pre-wrap rounded-2xl border border-violet-100 bg-white/90 p-4 text-xs leading-relaxed text-slate-800">
                 {generatedMarketingCopy}
               </pre>
-              <div className="mt-2.5 flex justify-end">
+              <div className="mt-3 flex justify-end">
                 <button
                   type="button"
                   onClick={() => {
                     void navigator.clipboard?.writeText(generatedMarketingCopy);
                     showToast("마케팅 문구가 클립보드에 복사되었습니다.");
                   }}
-                  className="rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                  className="rounded-full bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:brightness-110"
                 >
                   📋 문구 복사하기
                 </button>
@@ -1742,8 +2154,8 @@ export default function AdminPage() {
             </div>
 
             {/* Search & Export Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-              <p className="text-xs font-semibold text-slate-700">
+            <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4">
+              <p className="text-xs font-bold text-[#2b2242]">
                 고민 원문 목록 ({filteredWorries.length}건)
               </p>
               <div className="flex items-center gap-2">
@@ -1752,35 +2164,33 @@ export default function AdminPage() {
                   value={worryQuery}
                   onChange={(e) => setWorryQuery(e.target.value)}
                   placeholder="키워드 검색 (연애, 이직, 돈...)"
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400"
+                  className="rounded-full border border-violet-200/80 bg-white/90 px-3.5 py-1.5 text-xs text-[#2b2242] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleExportWorries}
-                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                  className="inline-flex items-center gap-1 rounded-full bg-[#2b2242] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#3f3160]"
                 >
-                  📥 CSV 다운로드
+                  <Download className="h-3.5 w-3.5" />
+                  CSV
                 </button>
               </div>
             </div>
 
             {filteredWorries.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+              <div className="glass-card rounded-3xl p-8 text-center text-sm text-slate-500">
                 조건에 맞는 고민 데이터가 없습니다.
               </div>
             ) : (
               <div className="grid gap-3 md:grid-cols-2">
                 {filteredWorries.map((w) => (
-                  <div
-                    key={w.id}
-                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
-                  >
+                  <div key={w.id} className="glass-card rounded-3xl p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
+                        <span className="rounded-full bg-violet-100/80 px-2.5 py-0.5 font-bold text-violet-800">
                           {MENU_KR[w.menu] || w.menu}
                         </span>
-                        <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700">
+                        <span className="rounded-full bg-[#fff8f0] border border-orange-200/70 px-2.5 py-0.5 font-semibold text-orange-700">
                           {w.gender} · {w.ageGroup}
                         </span>
                       </div>
@@ -1788,7 +2198,7 @@ export default function AdminPage() {
                         {new Date(w.createdAt).toLocaleDateString("ko-KR")}
                       </span>
                     </div>
-                    <p className="mt-2.5 text-sm leading-relaxed text-slate-800">
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#2b2242]">
                       “{w.worry}”
                     </p>
                   </div>
@@ -1798,7 +2208,7 @@ export default function AdminPage() {
           </div>
         ) : activeTab === "inquiries" ? (
           <>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap gap-2">
                 {(
                   [
@@ -1815,10 +2225,10 @@ export default function AdminPage() {
                       setFilterType(tab.key);
                       setResolutionFilter("all");
                     }}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                       filterType === tab.key
-                        ? "bg-slate-900 text-white"
-                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                        ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white"
+                        : "border border-violet-200/80 bg-white/85 text-slate-600 hover:bg-violet-50"
                     }`}
                   >
                     {tab.label}
@@ -1830,7 +2240,7 @@ export default function AdminPage() {
                       type="button"
                       disabled={savingId === `all-${filterType}`}
                       onClick={() => void handleConfirmAll(filterType)}
-                      className="ml-auto rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                      className="rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
                     >
                       {savingId === `all-${filterType}`
                         ? "처리 중..."
@@ -1838,15 +2248,29 @@ export default function AdminPage() {
                     </button>
                   )}
               </div>
-              {filteredInquiries.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleExportInquiries}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                >
-                  📥 문의 내역 CSV
-                </button>
-              )}
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={inquiryQuery}
+                    onChange={(e) => setInquiryQuery(e.target.value)}
+                    placeholder="제목 / 내용 / 작성자 검색"
+                    className="w-48 rounded-full border border-violet-200/80 bg-white/90 py-1.5 pl-8 pr-3 text-xs text-[#2b2242] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
+                  />
+                </div>
+                {filteredInquiries.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleExportInquiries}
+                    className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-white/90 px-3 py-1.5 text-xs font-bold text-[#2b2242] hover:bg-violet-50"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    문의 CSV
+                  </button>
+                )}
+              </div>
             </div>
 
             {(filterType === "error" || filterType === "refund") && (
@@ -1862,10 +2286,10 @@ export default function AdminPage() {
                     key={sub.key}
                     type="button"
                     onClick={() => setResolutionFilter(sub.key)}
-                    className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                    className={`rounded-full px-3 py-1 text-xs font-bold transition ${
                       resolutionFilter === sub.key
-                        ? "bg-indigo-600 text-white"
-                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        ? "bg-violet-700 text-white"
+                        : "border border-violet-200/80 bg-white/85 text-slate-600 hover:bg-violet-50"
                     }`}
                   >
                     {sub.label}
@@ -1874,82 +2298,88 @@ export default function AdminPage() {
               </div>
             )}
 
-            {filterType === "review" && (() => {
-              const reviewItems = inquiries.filter((i) => i.type === "review");
-              const rated = reviewItems.filter((i) => typeof i.rating === "number");
-              const avgRating =
-                rated.length > 0
-                  ? (
-                      rated.reduce((sum, i) => sum + (i.rating ?? 0), 0) /
-                      rated.length
-                    ).toFixed(1)
-                  : "0.0";
-              const marketingCount = reviewItems.filter(
-                (i) => i.marketing_agreed
-              ).length;
+            {filterType === "review" &&
+              (() => {
+                const reviewItems = inquiries.filter(
+                  (i) => i.type === "review"
+                );
+                const rated = reviewItems.filter(
+                  (i) => typeof i.rating === "number"
+                );
+                const avgRating =
+                  rated.length > 0
+                    ? (
+                        rated.reduce((sum, i) => sum + (i.rating ?? 0), 0) /
+                        rated.length
+                      ).toFixed(1)
+                    : "0.0";
+                const marketingCount = reviewItems.filter(
+                  (i) => i.marketing_agreed
+                ).length;
 
-              return (
-                <div className="mb-4 rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50/90 via-orange-50/70 to-rose-50/70 p-4 flex flex-wrap items-center justify-between gap-3">
-                  <div className="space-y-0.5">
-                    <p className="text-xs font-black text-slate-900">
-                      💬 달토사주 이용자 후기 구성용 요약
-                    </p>
-                    <p className="text-[11px] text-slate-600">
-                      마케팅 활용 동의된 후기를 복사해 메인 후기 카드에 바로 반영할 수 있어요.
-                    </p>
+                return (
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-orange-200/80 bg-gradient-to-r from-[#fff8f0] via-amber-50/70 to-rose-50/70 p-4">
+                    <div className="space-y-0.5">
+                      <p className="font-serif text-xs font-black text-[#2b2242]">
+                        💬 달토사주 이용자 후기 구성용 요약
+                      </p>
+                      <p className="text-[11px] text-slate-600">
+                        마케팅 활용 동의된 후기를 복사해 메인 후기 카드에 바로 반영할 수 있어요.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs font-bold">
+                      <span className="rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-amber-900">
+                        ★ 만족도 {avgRating}/5.0
+                      </span>
+                      <span className="rounded-full border border-violet-200 bg-white px-3 py-1 text-slate-700">
+                        총 {reviewItems.length}건 · 동의 {marketingCount}건
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 text-xs font-bold">
-                    <span className="rounded-full bg-amber-100 border border-amber-300 px-3 py-1 text-amber-900">
-                      ★ 만족도 {avgRating}/5.0
-                    </span>
-                    <span className="rounded-full bg-white border border-slate-200 px-3 py-1 text-slate-700">
-                      총 {reviewItems.length}건 · 동의 {marketingCount}건
-                    </span>
-                  </div>
-                </div>
-              );
-            })()}
+                );
+              })()}
 
             {filteredInquiries.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+              <div className="glass-card rounded-3xl p-8 text-center text-sm text-slate-500">
                 접수된 내역이 없습니다.
               </div>
             ) : (
               <div className="space-y-4">
                 {filteredInquiries.map((item) => {
-                  const meta = TYPE_LABEL[item.type] || TYPE_LABEL.feedback;
+                  const metaLabel =
+                    TYPE_LABEL[item.type] || TYPE_LABEL.feedback;
                   return (
                     <div
                       key={item.id}
-                      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+                      className="glass-card rounded-3xl p-5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${meta.cls}`}
+                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${metaLabel.cls}`}
                           >
-                            {meta.label}
+                            {metaLabel.label}
                           </span>
                           <span className="text-xs text-slate-400">
                             {new Date(item.created_at).toLocaleString("ko-KR")}
                           </span>
                           {typeof item.rating === "number" && (
-                            <span className="text-xs font-semibold text-amber-600">
+                            <span className="text-xs font-bold text-amber-600">
                               ★ {item.rating}점
                             </span>
                           )}
                         </div>
-                        <div className="w-full sm:w-auto text-left sm:text-right text-xs text-slate-500 space-y-0.5 min-w-0 break-all">
+                        <div className="w-full min-w-0 space-y-0.5 break-all text-left text-xs text-slate-500 sm:w-auto sm:text-right">
                           <div>{formatAdminUserLabel(item.user_email)}</div>
                           {item.contact && (
-                            <div className="font-semibold text-slate-700 break-all">
+                            <div className="break-all font-semibold text-slate-700">
                               연락처: {item.contact}
                             </div>
                           )}
                         </div>
                       </div>
 
-                      <h2 className="mt-2.5 text-base font-bold text-slate-900">
+                      <h2 className="mt-2.5 font-serif text-base font-black text-[#2b2242]">
                         {item.title}
                       </h2>
                       <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
@@ -1963,65 +2393,71 @@ export default function AdminPage() {
                               key={idx}
                               src={src}
                               alt={`첨부 이미지 ${idx + 1}`}
-                              className="h-24 w-24 rounded-lg border border-slate-200 object-cover"
+                              className="h-24 w-24 rounded-2xl border border-violet-100 object-cover"
                             />
                           ))}
                         </div>
                       )}
 
-                      {(item.type === "feedback" || item.type === "review") ? (
-                        <div className="mt-4 space-y-3 border-t border-slate-100 pt-3">
-                          {item.type === "review" && (() => {
-                            const reviewBadge =
-                              item.selected_report_labels?.[0] || "달토사주 이용자 후기";
-                            const reviewAuthor =
-                              item.title && !item.title.startsWith("별점 ")
-                                ? item.title.replace(/\s*\(\d+점\)$/, "")
-                                : item.user_email
-                                  ? `${item.user_email.split("@")[0].slice(0, 1)}** · 이용자`
-                                  : "달토사주 이용자";
-                            return (
-                              <div className="rounded-xl border border-violet-100 bg-gradient-to-b from-[#fdf6f0] to-[#fff9f3] p-3.5 space-y-2">
-                                <div className="flex items-center justify-between gap-2 flex-wrap">
-                                  <span className="text-xs text-amber-500 font-bold">
-                                    {"★".repeat(item.rating ?? 5)}
-                                    {"☆".repeat(Math.max(0, 5 - (item.rating ?? 5)))}
-                                  </span>
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="rounded-full bg-amber-100/90 border border-amber-200 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
-                                      {reviewBadge}
+                      {item.type === "feedback" || item.type === "review" ? (
+                        <div className="mt-4 space-y-3 border-t border-violet-100/80 pt-3">
+                          {item.type === "review" &&
+                            (() => {
+                              const reviewBadge =
+                                item.selected_report_labels?.[0] ||
+                                "달토사주 이용자 후기";
+                              const reviewAuthor =
+                                item.title && !item.title.startsWith("별점 ")
+                                  ? item.title.replace(/\s*\(\d+점\)$/, "")
+                                  : item.user_email
+                                    ? `${item.user_email.split("@")[0].slice(0, 1)}** · 이용자`
+                                    : "달토사주 이용자";
+                              return (
+                                <div className="space-y-2 rounded-2xl border border-violet-100 bg-gradient-to-b from-[#fdf6f0] to-[#fff9f3] p-3.5">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-xs font-bold text-amber-500">
+                                      {"★".repeat(item.rating ?? 5)}
+                                      {"☆".repeat(
+                                        Math.max(0, 5 - (item.rating ?? 5))
+                                      )}
                                     </span>
-                                    <span
-                                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${
-                                        item.marketing_agreed
-                                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                          : "bg-slate-100 text-slate-500 border-slate-200"
-                                      }`}
-                                    >
-                                      {item.marketing_agreed
-                                        ? "마케팅 활용 동의"
-                                        : "마케팅 미동의"}
-                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="rounded-full border border-amber-200 bg-amber-100/90 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
+                                        {reviewBadge}
+                                      </span>
+                                      <span
+                                        className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                                          item.marketing_agreed
+                                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                            : "border-slate-200 bg-slate-100 text-slate-500"
+                                        }`}
+                                      >
+                                        {item.marketing_agreed
+                                          ? "마케팅 활용 동의"
+                                          : "마케팅 미동의"}
+                                      </span>
+                                    </div>
                                   </div>
+                                  <p className="text-xs font-bold text-[#2b2242]">
+                                    {reviewAuthor}
+                                  </p>
+                                  <p className="text-xs leading-relaxed text-slate-700">
+                                    “{item.content}”
+                                  </p>
                                 </div>
-                                <p className="text-xs font-bold text-slate-900">
-                                  {reviewAuthor}
-                                </p>
-                                <p className="text-xs text-slate-700 leading-relaxed">
-                                  “{item.content}”
-                                </p>
-                              </div>
-                            );
-                          })()}
+                              );
+                            })()}
                           <div className="flex items-center justify-end gap-2">
                             {item.type === "review" && (
                               <button
                                 type="button"
                                 onClick={() => {
                                   const reviewBadge =
-                                    item.selected_report_labels?.[0] || "달토사주 이용자 후기";
+                                    item.selected_report_labels?.[0] ||
+                                    "달토사주 이용자 후기";
                                   const reviewAuthor =
-                                    item.title && !item.title.startsWith("별점 ")
+                                    item.title &&
+                                    !item.title.startsWith("별점 ")
                                       ? item.title.replace(/\s*\(\d+점\)$/, "")
                                       : item.user_email
                                         ? `${item.user_email.split("@")[0].slice(0, 1)}** · 이용자`
@@ -2038,9 +2474,13 @@ export default function AdminPage() {
                                   );
                                   void navigator.clipboard.writeText(snippet);
                                   setCopiedReviewId(item.id);
-                                  setTimeout(() => setCopiedReviewId(null), 1800);
+                                  showToast("후기 카드 JSON이 복사되었습니다.");
+                                  setTimeout(
+                                    () => setCopiedReviewId(null),
+                                    1800
+                                  );
                                 }}
-                                className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-100"
+                                className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-700 hover:bg-violet-100"
                               >
                                 {copiedReviewId === item.id
                                   ? "✓ 복사됨"
@@ -2048,15 +2488,17 @@ export default function AdminPage() {
                               </button>
                             )}
                             {item.status === "확인 완료" ? (
-                              <span className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+                              <span className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
                                 ✓ 확인 완료
                               </span>
                             ) : (
                               <button
                                 type="button"
                                 disabled={savingId === item.id}
-                                onClick={() => void handleConfirmInquiry(item.id)}
-                                className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                                onClick={() =>
+                                  void handleConfirmInquiry(item.id)
+                                }
+                                className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
                               >
                                 {savingId === item.id ? "처리 중..." : "확인"}
                               </button>
@@ -2064,185 +2506,7 @@ export default function AdminPage() {
                           </div>
                         </div>
                       ) : (
-                        <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
-                        <select
-                          value={statusDrafts[item.id] || "접수 완료"}
-                          onChange={(e) =>
-                            setStatusDrafts((prev) => ({
-                              ...prev,
-                              [item.id]: e.target.value,
-                            }))
-                          }
-                          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700"
-                        >
-                          {STATUS_OPTIONS.map((st) => (
-                            <option key={st} value={st}>
-                              {st}
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          type="text"
-                          value={replyDrafts[item.id] ?? ""}
-                          onChange={(e) =>
-                            setReplyDrafts((prev) => ({
-                              ...prev,
-                              [item.id]: e.target.value,
-                            }))
-                          }
-                          placeholder="관리자 메모 또는 답변 입력..."
-                          className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400"
-                        />
-                        <button
-                          type="button"
-                          disabled={savingId === item.id}
-                          onClick={() => void handleSave(item.id)}
-                          className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-                        >
-                          {savingId === item.id ? "저장 중..." : "저장"}
-                        </button>
-                      </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </>
-        ) : (() => {
-          const refundItems = inquiries.filter((i) => i.type === "refund");
-          const pendingRefunds = refundItems.filter(
-            (i) => i.status !== "환불 완료"
-          );
-          const completedRefunds = refundItems.filter(
-            (i) => i.status === "환불 완료"
-          );
-
-          const handleApproveRefund = async (
-            id: string,
-            partialAmount?: number
-          ) => {
-            setSavingId(id);
-            const targetItem = refundItems.find((r) => r.id === id);
-            const { autoReview } = targetItem
-              ? parseRefundContent(targetItem.content)
-              : { autoReview: null };
-            const estMatch = autoReview?.match(
-              /\[환불 예정 금액\]\s*([0-9,]+원)/
-            );
-            const estimatedText = estMatch ? estMatch[1] : null;
-
-            const approvalReply =
-              typeof partialAmount === "number" && partialAmount > 0
-                ? `안녕하세요, 달토사주입니다. 요청하신 결제건에 대해 부분 환불(${partialAmount.toLocaleString("ko-KR")}원)이 완료되었습니다.\n` +
-                  `[환불 근거] 결제하신 유료 당근 중 사용하신 수량을 차감한 잔여 유료 당근 기준으로 산정되었습니다. (무상 보너스 당근은 환불 대상에서 제외)\n` +
-                  `영업일 기준 2~3일 내 기존 결제 수단으로 입금/취소 처리될 예정입니다. 이용해 주셔서 감사합니다.`
-                : `안녕하세요, 달토사주입니다. 요청하신 결제건의 환불 처리가 완료되었습니다.${
-                    estimatedText ? ` (환불 금액: ${estimatedText})` : ""
-                  }\n` +
-                  `[환불 근거] 구매일로부터 7일 이내 청약철회 요건 및 미사용 유료 당근 잔여분이 확인되어 정상 승인되었습니다.\n` +
-                  `영업일 기준 2~3일 내 기존 결제 수단으로 환불 처리될 예정입니다. 이용해 주셔서 감사합니다.`;
-            try {
-              const res = await fetch("/api/inquiries", {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  id,
-                  status: "환불 완료",
-                  admin_reply: approvalReply,
-                }),
-              });
-              const data = (await res.json()) as { ok: boolean };
-              if (res.ok && data.ok) {
-                setInquiries((prev) =>
-                  prev.map((it) =>
-                    it.id === id
-                      ? { ...it, status: "환불 완료", admin_reply: approvalReply }
-                      : it
-                  )
-                );
-                setStatusDrafts((prev) => ({ ...prev, [id]: "환불 완료" }));
-                setReplyDrafts((prev) => ({ ...prev, [id]: approvalReply }));
-              }
-            } finally {
-              setSavingId(null);
-            }
-          };
-
-          return (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2">
-                {(
-                  [
-                    { key: "refund", label: `환불 요청 (${pendingRefunds.length})` },
-                    { key: "payments", label: `결제 내역 (${refundItems.length})` },
-                    { key: "refunded", label: `환불 내역 (${completedRefunds.length})` },
-                  ] as const
-                ).map((sub) => (
-                  <button
-                    key={sub.key}
-                    type="button"
-                    onClick={() => setRefundSubTab(sub.key)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                      refundSubTab === sub.key
-                        ? "bg-slate-900 text-white"
-                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
-                    }`}
-                  >
-                    {sub.label}
-                  </button>
-                ))}
-              </div>
-
-              {refundSubTab === "refund" ? (
-                pendingRefunds.length === 0 ? (
-                  <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-                    대기 중인 환불 요청이 없습니다.
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {pendingRefunds.map((item) => {
-                      const { userContent, autoReview } = parseRefundContent(
-                        item.content
-                      );
-                      return (
-                      <div
-                        key={item.id}
-                        className="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-md border px-2 py-0.5 text-xs font-semibold bg-sky-50 text-sky-700 border-sky-200">
-                              환불 요청
-                            </span>
-                            <span className="text-xs text-slate-500">
-                              {new Date(item.created_at).toLocaleString("ko-KR")}
-                            </span>
-                          </div>
-                          <div className="w-full sm:w-auto text-left sm:text-right text-xs text-slate-500 space-y-0.5 min-w-0 break-all">
-                            <div>{formatAdminUserLabel(item.user_email)}</div>
-                            {item.contact && (
-                              <div className="font-semibold text-slate-700 break-all">
-                                연락처: {item.contact}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        <h2 className="mt-2.5 text-base font-bold text-slate-900">
-                          {item.title}
-                        </h2>
-                        <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
-                          {userContent}
-                        </p>
-
-                        {autoReview && (
-                          <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs leading-relaxed text-amber-950 whitespace-pre-wrap">
-                            {autoReview}
-                          </div>
-                        )}
-
-                        <div className="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center">
+                        <div className="mt-4 flex flex-col gap-2 border-t border-violet-100/80 pt-3 sm:flex-row sm:items-center">
                           <select
                             value={statusDrafts[item.id] || "접수 완료"}
                             onChange={(e) =>
@@ -2251,7 +2515,7 @@ export default function AdminPage() {
                                 [item.id]: e.target.value,
                               }))
                             }
-                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                            className="rounded-xl border border-violet-200/80 bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-[#2b2242]"
                           >
                             {STATUS_OPTIONS.map((st) => (
                               <option key={st} value={st}>
@@ -2269,147 +2533,390 @@ export default function AdminPage() {
                               }))
                             }
                             placeholder="관리자 메모 또는 답변 입력..."
-                            className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400"
+                            className="flex-1 rounded-xl border border-violet-200/80 bg-white/90 px-3 py-1.5 text-xs text-[#2b2242] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
                           />
                           <button
                             type="button"
                             disabled={savingId === item.id}
                             onClick={() => void handleSave(item.id)}
-                            className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                            className="rounded-xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] px-4 py-1.5 text-xs font-extrabold text-white hover:brightness-110 disabled:opacity-50"
                           >
                             {savingId === item.id ? "저장 중..." : "저장"}
                           </button>
                         </div>
-                      </div>
-                      );
-                    })}
-                  </div>
-                )
-              ) : refundSubTab === "payments" ? (
-                <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-                  <h3 className="text-sm font-bold text-slate-900">
-                    결제 내역 · 환불 허가 ({refundItems.length}건)
-                  </h3>
-                  {refundItems.length === 0 ? (
-                    <p className="text-xs text-slate-500">
-                      표시할 결제 내역이 없습니다.
-                    </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        ) : (
+          (() => {
+            const refundItems = inquiries.filter((i) => i.type === "refund");
+            const pendingRefunds = refundItems.filter(
+              (i) => i.status !== "환불 완료"
+            );
+            const completedRefunds = refundItems.filter(
+              (i) => i.status === "환불 완료"
+            );
+
+            const handleApproveRefund = async (
+              id: string,
+              partialAmount?: number
+            ) => {
+              const targetItem = refundItems.find((r) => r.id === id);
+              const label = targetItem?.title || id;
+              const confirmMsg =
+                typeof partialAmount === "number" && partialAmount > 0
+                  ? `[${label}] 건을 ${partialAmount.toLocaleString("ko-KR")}원 부분 환불 승인 처리하시겠습니까?`
+                  : `[${label}] 건을 전액 환불 승인 처리하시겠습니까?`;
+              if (!window.confirm(confirmMsg)) return;
+
+              setSavingId(id);
+              const { autoReview } = targetItem
+                ? parseRefundContent(targetItem.content)
+                : { autoReview: null };
+              const estMatch = autoReview?.match(
+                /\[환불 예정 금액\]\s*([0-9,]+원)/
+              );
+              const estimatedText = estMatch ? estMatch[1] : null;
+
+              const approvalReply =
+                typeof partialAmount === "number" && partialAmount > 0
+                  ? `안녕하세요, 달토사주입니다. 요청하신 결제건에 대해 부분 환불(${partialAmount.toLocaleString("ko-KR")}원)이 완료되었습니다.\n` +
+                    `[환불 근거] 결제하신 유료 당근 중 사용하신 수량을 차감한 잔여 유료 당근 기준으로 산정되었습니다. (무상 보너스 당근은 환불 대상에서 제외)\n` +
+                    `영업일 기준 2~3일 내 기존 결제 수단으로 입금/취소 처리될 예정입니다. 이용해 주셔서 감사합니다.`
+                  : `안녕하세요, 달토사주입니다. 요청하신 결제건의 환불 처리가 완료되었습니다.${
+                      estimatedText ? ` (환불 금액: ${estimatedText})` : ""
+                    }\n` +
+                    `[환불 근거] 구매일로부터 7일 이내 청약철회 요건 및 미사용 유료 당근 잔여분이 확인되어 정상 승인되었습니다.\n` +
+                    `영업일 기준 2~3일 내 기존 결제 수단으로 환불 처리될 예정입니다. 이용해 주셔서 감사합니다.`;
+              try {
+                const res = await fetch("/api/inquiries", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    id,
+                    status: "환불 완료",
+                    admin_reply: approvalReply,
+                  }),
+                });
+                if (res.status === 401 || res.status === 403) {
+                  handleUnauthorized();
+                  return;
+                }
+                const data = (await res.json()) as {
+                  ok: boolean;
+                  error?: string;
+                };
+                if (res.ok && data.ok) {
+                  setInquiries((prev) =>
+                    prev.map((it) =>
+                      it.id === id
+                        ? {
+                            ...it,
+                            status: "환불 완료",
+                            admin_reply: approvalReply,
+                          }
+                        : it
+                    )
+                  );
+                  setStatusDrafts((prev) => ({ ...prev, [id]: "환불 완료" }));
+                  setReplyDrafts((prev) => ({ ...prev, [id]: approvalReply }));
+                  showToast("환불 완료 처리 및 안내 답변이 저장되었습니다.");
+                } else {
+                  showToast(data.error || "환불 처리에 실패했습니다.");
+                }
+              } finally {
+                setSavingId(null);
+              }
+            };
+
+            return (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  {(
+                    [
+                      {
+                        key: "refund",
+                        label: `환불 요청 (${pendingRefunds.length})`,
+                      },
+                      {
+                        key: "payments",
+                        label: `결제 내역 (${refundItems.length})`,
+                      },
+                      {
+                        key: "refunded",
+                        label: `환불 내역 (${completedRefunds.length})`,
+                      },
+                    ] as const
+                  ).map((sub) => (
+                    <button
+                      key={sub.key}
+                      type="button"
+                      onClick={() => setRefundSubTab(sub.key)}
+                      className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                        refundSubTab === sub.key
+                          ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white"
+                          : "border border-violet-200/80 bg-white/85 text-slate-600 hover:bg-violet-50"
+                      }`}
+                    >
+                      {sub.label}
+                    </button>
+                  ))}
+                </div>
+
+                {refundSubTab === "refund" ? (
+                  pendingRefunds.length === 0 ? (
+                    <div className="glass-card rounded-3xl p-10 text-center text-sm text-slate-500">
+                      대기 중인 환불 요청이 없습니다.
+                    </div>
                   ) : (
-                    <div className="divide-y divide-slate-100">
-                      {refundItems.map((item) => {
-                        const isApproved = item.status === "환불 완료";
+                    <div className="space-y-4">
+                      {pendingRefunds.map((item) => {
+                        const { userContent, autoReview } = parseRefundContent(
+                          item.content
+                        );
                         return (
                           <div
                             key={item.id}
-                            className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                            className="glass-card rounded-3xl p-5"
                           >
-                            <div className="space-y-0.5">
-                              <p className="font-bold text-slate-900">{item.title}</p>
-                              <p className="text-slate-500 break-all">
-                                {formatAdminUserLabel(item.user_email)}
-                                {item.contact ? ` · 연락처: ${item.contact}` : ""} ·{" "}
-                                {new Date(item.created_at).toLocaleString("ko-KR")}
-                              </p>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
-                                {item.status}
-                              </span>
-                              {isApproved ? (
-                                <span className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 font-semibold text-emerald-700">
-                                  ✓ 환불 완료됨
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-bold text-sky-700">
+                                  환불 요청
                                 </span>
-                              ) : (
-                                <>
-                                  <input
-                                    type="number"
-                                    min={100}
-                                    step={10}
-                                    placeholder="부분환불 금액(원)"
-                                    value={partialRefundAmounts[item.id] ?? ""}
-                                    onChange={(e) =>
-                                      setPartialRefundAmounts((prev) => ({
-                                        ...prev,
-                                        [item.id]: e.target.value,
-                                      }))
-                                    }
-                                    className="w-32 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-violet-400 focus:outline-none"
-                                  />
-                                  <button
-                                    type="button"
-                                    disabled={
-                                      savingId === item.id ||
-                                      !partialRefundAmounts[item.id] ||
-                                      Number(partialRefundAmounts[item.id]) <= 0
-                                    }
-                                    onClick={() =>
-                                      void handleApproveRefund(
-                                        item.id,
-                                        Number(partialRefundAmounts[item.id])
-                                      )
-                                    }
-                                    className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-700 disabled:opacity-40"
-                                  >
-                                    {savingId === item.id ? "처리 중..." : "부분 환불"}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={savingId === item.id}
-                                    onClick={() => void handleApproveRefund(item.id)}
-                                    className="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
-                                  >
-                                    {savingId === item.id ? "처리 중..." : "전액 환불"}
-                                  </button>
-                                </>
-                              )}
+                                <span className="text-xs text-slate-500">
+                                  {new Date(item.created_at).toLocaleString(
+                                    "ko-KR"
+                                  )}
+                                </span>
+                              </div>
+                              <div className="w-full min-w-0 space-y-0.5 break-all text-left text-xs text-slate-500 sm:w-auto sm:text-right">
+                                <div>
+                                  {formatAdminUserLabel(item.user_email)}
+                                </div>
+                                {item.contact && (
+                                  <div className="break-all font-semibold text-slate-700">
+                                    연락처: {item.contact}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            <h2 className="mt-2.5 font-serif text-base font-black text-[#2b2242]">
+                              {item.title}
+                            </h2>
+                            <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                              {userContent}
+                            </p>
+
+                            {autoReview && (
+                              <div className="mt-3 whitespace-pre-wrap rounded-2xl border border-amber-200 bg-amber-50/85 p-3.5 text-xs leading-relaxed text-amber-950">
+                                {autoReview}
+                              </div>
+                            )}
+
+                            <div className="mt-4 flex flex-col gap-2 border-t border-violet-100/80 pt-3 sm:flex-row sm:items-center">
+                              <select
+                                value={statusDrafts[item.id] || "접수 완료"}
+                                onChange={(e) =>
+                                  setStatusDrafts((prev) => ({
+                                    ...prev,
+                                    [item.id]: e.target.value,
+                                  }))
+                                }
+                                className="rounded-xl border border-violet-200/80 bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-[#2b2242]"
+                              >
+                                {STATUS_OPTIONS.map((st) => (
+                                  <option key={st} value={st}>
+                                    {st}
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                type="text"
+                                value={replyDrafts[item.id] ?? ""}
+                                onChange={(e) =>
+                                  setReplyDrafts((prev) => ({
+                                    ...prev,
+                                    [item.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder="관리자 메모 또는 답변 입력..."
+                                className="flex-1 rounded-xl border border-violet-200/80 bg-white/90 px-3 py-1.5 text-xs text-[#2b2242] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
+                              />
+                              <button
+                                type="button"
+                                disabled={savingId === item.id}
+                                onClick={() => void handleSave(item.id)}
+                                className="rounded-xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] px-4 py-1.5 text-xs font-extrabold text-white hover:brightness-110 disabled:opacity-50"
+                              >
+                                {savingId === item.id ? "저장 중..." : "저장"}
+                              </button>
                             </div>
                           </div>
                         );
                       })}
                     </div>
-                  )}
-                </div>
-              ) : (
-                <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-                  <h3 className="text-sm font-bold text-slate-900">
-                    환불 완료 내역 ({completedRefunds.length}건)
-                  </h3>
-                  {completedRefunds.length === 0 ? (
-                    <p className="text-xs text-slate-500">
-                      환불 처리된 내역이 없습니다.
-                    </p>
-                  ) : (
-                    <div className="divide-y divide-slate-100">
-                      {completedRefunds.map((item) => (
-                        <div
-                          key={item.id}
-                          className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
-                        >
-                          <div className="space-y-0.5">
-                            <p className="font-bold text-slate-900">{item.title}</p>
-                            <p className="text-slate-500 break-all">
-                              {formatAdminUserLabel(item.user_email)}
-                              {item.contact ? ` · 연락처: ${item.contact}` : ""} ·{" "}
-                              {new Date(item.created_at).toLocaleString("ko-KR")}
-                            </p>
-                            {item.admin_reply && (
-                              <p className="text-slate-600 pt-0.5">
-                                답변: {item.admin_reply}
-                              </p>
-                            )}
-                          </div>
-                          <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 font-semibold text-emerald-700">
-                            환불 완료
-                          </span>
-                        </div>
-                      ))}
+                  )
+                ) : refundSubTab === "payments" ? (
+                  <div className="glass-card space-y-3 rounded-3xl p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-serif text-sm font-black text-[#2b2242]">
+                        결제 내역 · 환불 허가 ({refundItems.length}건)
+                      </h3>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-700">
+                        <Coins className="h-3.5 w-3.5" />
+                        환불 후 유료 당근 차감은 &apos;유저 · 당근&apos; 탭에서 바로 처리하세요
+                      </span>
                     </div>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })()}
+                    {refundItems.length === 0 ? (
+                      <p className="text-xs text-slate-500">
+                        표시할 결제 내역이 없습니다.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-violet-100/70">
+                        {refundItems.map((item) => {
+                          const isApproved = item.status === "환불 완료";
+                          return (
+                            <div
+                              key={item.id}
+                              className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
+                            >
+                              <div className="space-y-0.5">
+                                <p className="font-bold text-[#2b2242]">
+                                  {item.title}
+                                </p>
+                                <p className="break-all text-slate-500">
+                                  {formatAdminUserLabel(item.user_email)}
+                                  {item.contact
+                                    ? ` · 연락처: ${item.contact}`
+                                    : ""}{" "}
+                                  ·{" "}
+                                  {new Date(item.created_at).toLocaleString(
+                                    "ko-KR"
+                                  )}
+                                </p>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="rounded-full bg-violet-50 border border-violet-200/80 px-2.5 py-1 font-bold text-violet-800">
+                                  {item.status}
+                                </span>
+                                {isApproved ? (
+                                  <span className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-bold text-emerald-700">
+                                    ✓ 환불 완료됨
+                                  </span>
+                                ) : (
+                                  <>
+                                    <input
+                                      type="number"
+                                      min={100}
+                                      step={10}
+                                      placeholder="부분환불 금액(원)"
+                                      value={
+                                        partialRefundAmounts[item.id] ?? ""
+                                      }
+                                      onChange={(e) =>
+                                        setPartialRefundAmounts((prev) => ({
+                                          ...prev,
+                                          [item.id]: e.target.value,
+                                        }))
+                                      }
+                                      className="w-32 rounded-xl border border-violet-200/80 bg-white/90 px-2.5 py-1.5 text-xs text-[#2b2242] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
+                                    />
+                                    <button
+                                      type="button"
+                                      disabled={
+                                        savingId === item.id ||
+                                        !partialRefundAmounts[item.id] ||
+                                        Number(partialRefundAmounts[item.id]) <=
+                                          0
+                                      }
+                                      onClick={() =>
+                                        void handleApproveRefund(
+                                          item.id,
+                                          Number(partialRefundAmounts[item.id])
+                                        )
+                                      }
+                                      className="rounded-xl bg-amber-600 px-3 py-1.5 font-bold text-white hover:bg-amber-700 disabled:opacity-40"
+                                    >
+                                      {savingId === item.id
+                                        ? "처리 중..."
+                                        : "부분 환불"}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={savingId === item.id}
+                                      onClick={() =>
+                                        void handleApproveRefund(item.id)
+                                      }
+                                      className="rounded-xl bg-rose-600 px-3 py-1.5 font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+                                    >
+                                      {savingId === item.id
+                                        ? "처리 중..."
+                                        : "전액 환불"}
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="glass-card space-y-3 rounded-3xl p-5">
+                    <h3 className="font-serif text-sm font-black text-[#2b2242]">
+                      환불 완료 내역 ({completedRefunds.length}건)
+                    </h3>
+                    {completedRefunds.length === 0 ? (
+                      <p className="text-xs text-slate-500">
+                        환불 처리된 내역이 없습니다.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-violet-100/70">
+                        {completedRefunds.map((item) => (
+                          <div
+                            key={item.id}
+                            className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
+                          >
+                            <div className="space-y-0.5">
+                              <p className="font-bold text-[#2b2242]">
+                                {item.title}
+                              </p>
+                              <p className="break-all text-slate-500">
+                                {formatAdminUserLabel(item.user_email)}
+                                {item.contact
+                                  ? ` · 연락처: ${item.contact}`
+                                  : ""}{" "}
+                                ·{" "}
+                                {new Date(item.created_at).toLocaleString(
+                                  "ko-KR"
+                                )}
+                              </p>
+                              {item.admin_reply && (
+                                <p className="pt-0.5 text-slate-600">
+                                  답변: {item.admin_reply}
+                                </p>
+                              )}
+                            </div>
+                            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-bold text-emerald-700">
+                              환불 완료
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()
+        )}
       </main>
     </div>
   );
