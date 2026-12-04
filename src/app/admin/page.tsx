@@ -920,9 +920,9 @@ export default function AdminPage() {
           </div>
         </div>
 
-        {/* Navigation Tabs + Period Selector */}
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 border-t border-white/10 px-4 py-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
+        {/* Navigation Tabs (full width, never collides with period selector) */}
+        <div className="mx-auto max-w-6xl border-t border-white/10 px-4 py-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
                 {
@@ -987,36 +987,43 @@ export default function AdminPage() {
               );
             })}
           </div>
+        </div>
+      </header>
 
-          {(activeTab === "analytics" ||
-            activeTab === "sales" ||
-            activeTab === "insights") && (
-            <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto">
+      <main className="mx-auto max-w-6xl px-4 py-6">
+        {(activeTab === "analytics" ||
+          activeTab === "sales" ||
+          activeTab === "insights") && (
+          <div className="glass-card mb-5 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-4 py-2.5">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-extrabold text-[#2b2242]">
+                📅 조회 기간
+              </span>
               {analyticsLoading && (
-                <span className="mr-1 text-[11px] font-semibold text-amber-200">
-                  갱신 중...
+                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  갱신 중
                 </span>
               )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
               {PERIOD_OPTIONS.map((p) => (
                 <button
                   key={p.key}
                   type="button"
                   onClick={() => setPeriodDays(p.key)}
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                  className={`rounded-full px-3 py-1 text-xs font-bold transition ${
                     periodDays === p.key
-                      ? "bg-amber-200 text-[#2b2242]"
-                      : "bg-white/10 text-purple-100/80 hover:bg-white/20"
+                      ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white shadow-xs"
+                      : "border border-violet-200/80 bg-white/85 text-slate-600 hover:bg-violet-50 hover:text-[#2b2242]"
                   }`}
                 >
                   {p.label}
                 </button>
               ))}
             </div>
-          )}
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-4 py-6">
+          </div>
+        )}
         {toast && (
           <div className="mb-4 flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50/95 px-4 py-3 text-xs font-bold text-emerald-800 shadow-sm">
             <span>✓ {toast}</span>
