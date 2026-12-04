@@ -44,8 +44,9 @@ function getAgeGroup(birthDate?: string | null): string {
   const match = birthDate.match(/(\d{4})/);
   if (!match) return "미상";
   const year = Number(match[1]);
-  if (year < 1920 || year > 2026) return "미상";
-  const age = 2026 - year;
+  const currentYear = new Date().getFullYear();
+  if (year < 1920 || year > currentYear) return "미상";
+  const age = currentYear - year;
   if (age < 20) return "10대 이하";
   if (age < 30) return "20대";
   if (age < 40) return "30대";
@@ -195,6 +196,8 @@ interface WalletRow {
 
 interface PaymentRow {
   id: string;
+  report_id?: string | null;
+  merchant_uid?: string | null;
   plan: string | null;
   amount: number | null;
   pay_method: string | null;
@@ -270,10 +273,10 @@ export async function GET(req: NextRequest) {
   } else {
     [allReports, allWallets, allPayments, allChats, allInquiries] =
       await Promise.all([
-        fetchTable<ReportRow>(
+        fetchTable<ReportRow & { ai_usage?: Record<string, unknown> | null }>(
           supabaseUrl,
           serviceKey,
-          "saju_reports?select=id,user_name,gender,birth_date,menu,dominant_element,worry,paid_plan,created_at&order=created_at.desc&limit=2000"
+          "saju_reports?select=id,user_name,gender,birth_date,menu,dominant_element,worry,paid_plan,created_at,ai_usage:report_json->aiUsage&order=created_at.desc&limit=2000"
         ),
         fetchTable<WalletRow>(
           supabaseUrl,
@@ -283,7 +286,7 @@ export async function GET(req: NextRequest) {
         fetchTable<PaymentRow>(
           supabaseUrl,
           serviceKey,
-          "saju_payments?select=id,plan,amount,pay_method,status,created_at&order=created_at.desc&limit=2000"
+          "saju_payments?select=id,report_id,merchant_uid,plan,amount,pay_method,status,created_at&order=created_at.desc&limit=2000"
         ),
         fetchTable<ChatRow>(
           supabaseUrl,
@@ -478,12 +481,15 @@ export async function GET(req: NextRequest) {
     })
     .slice(0, 12)
     .map((w) => ({
+      walletId: w.wallet_id,
       name: w.user_name || "익명",
       gender: normalizeGender(w.gender),
       ageGroup: getAgeGroup(w.birth_date),
       coins: w.coins ?? 0,
+      freeChatTickets: w.free_chat_tickets ?? 0,
       unlockedCount: (w.unlocked_themes || []).filter((t) => t !== "basic").length,
       createdAt: w.created_at,
+      updatedAt: w.updated_at || w.created_at,
     }));
 
   // Payments aggregation
@@ -558,15 +564,6 @@ export async function GET(req: NextRequest) {
   const avgOrderValue =
     paidPaymentCount > 0 ? Math.round(totalRevenue / paidPaymentCount) : 0;
 
-  const dailyRevenue = Object.entries(dailyRevenueMap)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, v]) => ({
-      date,
-      revenue: v.revenue,
-      count: v.count,
-      avgOrderValue: v.count > 0 ? Math.round(v.revenue / v.count) : 0,
-    }));
-
   const planBreakdown = Object.entries(planRevenueMap)
     .map(([name, v]) => ({
       name,
@@ -590,8 +587,10 @@ export async function GET(req: NextRequest) {
         ).hour
       : null;
 
-  const recentPayments = payments.slice(0, 50).map((p) => ({
+  const recentPayments = payments.slice(0, 100).map((p) => ({
     id: p.id,
+    reportId: p.report_id || null,
+    merchantUid: p.merchant_uid || null,
     plan: (p.plan || "기타 상품").trim(),
     amount: p.amount ?? 0,
     payMethod: p.pay_method || "기타",
@@ -616,6 +615,12 @@ export async function GET(req: NextRequest) {
   const marketingAgreedCount = inquiries.filter((i) => i.marketing_agreed).length;
   const pendingInquiries = allInquiries.filter(
     (i) => i.status === "접수 완료"
+  ).length;
+  const pendingRefunds = allInquiries.filter(
+    (i) => i.type === "refund" && i.status !== "환불 완료"
+  ).length;
+  const unresolvedErrors = allInquiries.filter(
+    (i) => i.type === "error" && i.status !== "답변 완료"
   ).length;
 
   const sortRecord = (rec: Record<string, number>) =>
@@ -658,11 +663,134 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const aiUsageRows = (allReports as Array<ReportRow & { ai_usage?: Record<string, unknown> | null }>)
+    .filter((r) => r.ai_usage && typeof r.ai_usage === "object")
+    .map((r) => {
+      const u = r.ai_usage as {
+        model?: string;
+        menu?: string;
+        promptTokens?: number;
+        outputTokens?: number;
+        thinkingTokens?: number;
+        totalTokens?: number;
+        estimatedCostUsd?: number;
+        estimatedCostKrw?: number;
+        attempts?: number;
+        loggedAt?: string;
+      };
+      return {
+        id: r.id,
+        userName: r.user_name,
+        menu: u.menu || r.menu,
+        model: u.model || "unknown",
+        promptTokens: Number(u.promptTokens) || 0,
+        outputTokens: Number(u.outputTokens) || 0,
+        thinkingTokens: Number(u.thinkingTokens) || 0,
+        totalTokens: Number(u.totalTokens) || 0,
+        estimatedCostUsd: Number(u.estimatedCostUsd) || 0,
+        estimatedCostKrw: Number(u.estimatedCostKrw) || 0,
+        attempts: Number(u.attempts) || 1,
+        createdAt: u.loggedAt || r.created_at,
+      };
+    });
+
+  const periodAiUsageRows = aiUsageRows.filter((row) => inPeriod(row.createdAt));
+  const aiPeriodCalls = periodAiUsageRows.length;
+  const aiPeriodTokens = periodAiUsageRows.reduce((s, r) => s + r.totalTokens, 0);
+  const aiPeriodCostUsd = Number(
+    periodAiUsageRows.reduce((s, r) => s + r.estimatedCostUsd, 0).toFixed(4)
+  );
+  const aiPeriodCostKrw = Math.round(
+    periodAiUsageRows.reduce((s, r) => s + r.estimatedCostKrw, 0)
+  );
+  const aiPeriodAvgCostKrw =
+    aiPeriodCalls > 0
+      ? Math.round((aiPeriodCostKrw / aiPeriodCalls) * 10) / 10
+      : 0;
+
+  const dailyAiCostMap: Record<
+    string,
+    { costKrw: number; calls: number; tokens: number }
+  > = {};
+  for (const row of periodAiUsageRows) {
+    const dk = toKstDateKey(row.createdAt);
+    if (!dk) continue;
+    if (!dailyAiCostMap[dk]) {
+      dailyAiCostMap[dk] = { costKrw: 0, calls: 0, tokens: 0 };
+    }
+    dailyAiCostMap[dk].costKrw += row.estimatedCostKrw;
+    dailyAiCostMap[dk].calls += 1;
+    dailyAiCostMap[dk].tokens += row.totalTokens;
+  }
+
+  const allDailySalesKeys = Array.from(
+    new Set([...Object.keys(dailyRevenueMap), ...Object.keys(dailyAiCostMap)])
+  ).sort((a, b) => a.localeCompare(b));
+
+  const dailyRevenueWithCost = allDailySalesKeys.map((date) => {
+    const rev = dailyRevenueMap[date] || { revenue: 0, count: 0 };
+    const ai = dailyAiCostMap[date] || { costKrw: 0, calls: 0, tokens: 0 };
+    const aiCostKrw = Math.round(ai.costKrw);
+    return {
+      date,
+      revenue: rev.revenue,
+      count: rev.count,
+      avgOrderValue: rev.count > 0 ? Math.round(rev.revenue / rev.count) : 0,
+      aiCostKrw,
+      aiCalls: ai.calls,
+      netProfitKrw: rev.revenue - aiCostKrw,
+    };
+  });
+
+  const netProfitKrw = totalRevenue - aiPeriodCostKrw;
+  const aiCostRatioPct =
+    totalRevenue > 0
+      ? Number(((aiPeriodCostKrw / totalRevenue) * 100).toFixed(1))
+      : 0;
+
+  const aiTotalCalls = aiUsageRows.length;
+  const aiTotalTokens = aiUsageRows.reduce((s, r) => s + r.totalTokens, 0);
+  const aiTotalCostUsd = Number(
+    aiUsageRows.reduce((s, r) => s + r.estimatedCostUsd, 0).toFixed(4)
+  );
+  const aiTotalCostKrw = Math.round(aiUsageRows.reduce((s, r) => s + r.estimatedCostKrw, 0));
+  const aiAvgCostKrw = aiTotalCalls > 0 ? Math.round((aiTotalCostKrw / aiTotalCalls) * 10) / 10 : 0;
+
+  const aiModelMap = new Map<
+    string,
+    { model: string; calls: number; totalTokens: number; costKrw: number }
+  >();
+  for (const row of aiUsageRows) {
+    const prev = aiModelMap.get(row.model) || {
+      model: row.model,
+      calls: 0,
+      totalTokens: 0,
+      costKrw: 0,
+    };
+    prev.calls += 1;
+    prev.totalTokens += row.totalTokens;
+    prev.costKrw = Math.round((prev.costKrw + row.estimatedCostKrw) * 100) / 100;
+    aiModelMap.set(row.model, prev);
+  }
+
   return NextResponse.json({
     ok: true,
     days: days ?? "all",
     todayKey,
     generatedAt: new Date().toISOString(),
+    runtimeMeta: {
+      geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+      geminiModel: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+      deepseekConfigured: Boolean(process.env.DEEPSEEK_API_KEY),
+      deepseekModel: process.env.DEEPSEEK_MODEL || "deepseek-flash",
+      portoneConfigured: Boolean(
+        process.env.NEXT_PUBLIC_PORTONE_STORE_ID &&
+          process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY
+      ),
+      portoneSecretConfigured: Boolean(process.env.PORTONE_API_SECRET),
+      supabaseMode: process.env.SUPABASE_SERVICE_ROLE_KEY ? "service_role" : "anon",
+      region: process.env.VERCEL_REGION || "local",
+    },
     overview: {
       totalUsers: wallets.length,
       allTimeUsers: allWallets.length,
@@ -685,6 +813,8 @@ export async function GET(req: NextRequest) {
       uniqueChatWallets,
       totalInquiries: inquiries.length,
       pendingInquiries,
+      pendingRefunds,
+      unresolvedErrors,
       avgRating,
       marketingAgreedCount,
     },
@@ -717,10 +847,27 @@ export async function GET(req: NextRequest) {
       todayRevenue,
       todayPaymentCount,
       peakRevenueHour,
-      dailyRevenue,
+      periodAiCostKrw: aiPeriodCostKrw,
+      netProfitKrw,
+      aiCostRatioPct,
+      dailyRevenue: dailyRevenueWithCost,
       hourlyRevenue: hourlyRevenueArr,
       planBreakdown,
       recentPayments,
+    },
+    aiUsage: {
+      totalCalls: aiTotalCalls,
+      totalTokens: aiTotalTokens,
+      totalCostUsd: aiTotalCostUsd,
+      totalCostKrw: aiTotalCostKrw,
+      avgCostKrw: aiAvgCostKrw,
+      periodCalls: aiPeriodCalls,
+      periodTokens: aiPeriodTokens,
+      periodCostUsd: aiPeriodCostUsd,
+      periodCostKrw: aiPeriodCostKrw,
+      periodAvgCostKrw: aiPeriodAvgCostKrw,
+      byModel: Array.from(aiModelMap.values()).sort((a, b) => b.calls - a.calls),
+      recentLogs: aiUsageRows.slice(0, 30),
     },
   });
 }

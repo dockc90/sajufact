@@ -751,11 +751,11 @@ export function MyPageDrawer({
           {view === "exchange" && (
             <div className="p-4 space-y-4 text-left">
               <div className="rounded-2xl bg-gradient-to-r from-[#fff3d6] via-[#ffe9df] to-[#fce7f3] border border-amber-200/70 p-4 text-center space-y-1">
-                <p className="text-sm font-black text-slate-900">
+                <p className="text-sm font-black text-slate-900 break-keep text-balance">
                   🥕 당근 1개 = 💬 수다 9회 교환
                 </p>
-                <p className="text-xs text-slate-600 break-keep">
-                  보유한 당근을 1:1 수다 채팅 횟수로 미리 바꿔둘 수 있어요.
+                <p className="text-xs text-slate-600 break-keep text-balance">
+                  보유한 당근을 1:1 수다 채팅 횟수로 미리 바꿔둘&nbsp;수&nbsp;있어요.
                 </p>
               </div>
 
@@ -823,7 +823,7 @@ export function MyPageDrawer({
               <h4 className="font-serif text-base font-black text-slate-900">
                 이 기기의 임시 기록을 초기화할까요?
               </h4>
-              <p className="text-xs text-slate-600 leading-relaxed break-keep">
+              <p className="text-xs text-slate-600 leading-relaxed break-keep text-balance">
                 브라우저에 저장된 프로필·최근 주문 바로가기·열람 토큰만 삭제됩니다. 서버에 보관된 주문·결과지·상담 내역은 유지되며 휴대폰 번호 + 4자리 PIN으로 언제든 다시 열람할 수 있습니다.
               </p>
               <div className="grid grid-cols-2 gap-2 pt-1">

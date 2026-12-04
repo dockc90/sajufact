@@ -167,20 +167,6 @@ export function ArchiveModal({
     return matchesUser && matchesDate;
   });
 
-  const handleUnkeepLocal = (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
-    unsaveFromLocalArchive(id);
-    setUnkeepIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-    setLocalItems(loadLocalArchive());
-  };
-
-  const handleKeepLocal = (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
-    keepInLocalArchive(id);
-    setUnkeepIds((prev) => prev.filter((x) => x !== id));
-    setLocalItems(loadLocalArchive());
-  };
-
   const handleDeleteLocal = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     if (archiveScope === "paid") {
@@ -242,7 +228,7 @@ export function ArchiveModal({
                   <h3 className="text-lg font-extrabold text-slate-900">
                     내 사주 보관함
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 break-keep">
                     열어본 리포트와 카드는 무료로 평생 보관돼요 · 언제든 다시 불러오기
                   </p>
                 </div>
@@ -397,12 +383,12 @@ export function ArchiveModal({
                   ) : (
                   <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center space-y-2">
                     <Sparkles className="mx-auto h-5 w-5 text-slate-400" />
-                    <p className="text-xs font-semibold text-slate-600">
+                    <p className="text-xs font-semibold text-slate-600 break-keep text-balance">
                       {archiveScope === "paid"
                         ? "아직 소장한 리포트·카드가 없어요."
                         : "아직 이 기기에 저장된 사주 결과가 없습니다."}
                     </p>
-                    <p className="text-[11px] text-slate-400 break-keep">
+                    <p className="text-[11px] text-slate-400 break-keep text-balance">
                       {archiveScope === "paid"
                         ? "정밀 사주 리포트나 오늘의 행운카드를 한 번 열면 이곳에 무료로 자동 보관되어, 다시 결제하지 않고 언제든 불러올 수 있어요."
                         : "사주를 1회만 분석해도 이곳과 전용 URL에 자동 보관됩니다."}
@@ -480,23 +466,6 @@ export function ArchiveModal({
                               })}
                             </span>
                             <div className="flex items-center gap-1.5">
-                              {!isFullPaid(item) && !isTodayCardPaid(item) ? (
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleKeepLocal(e, item.report.id)}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] px-2 py-1 text-[11px] font-bold text-white shadow-2xs hover:brightness-105 transition"
-                                >
-                                  ✨ 소장하기
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleUnkeepLocal(e, item.report.id)}
-                                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 transition"
-                                >
-                                  소장 해제
-                                </button>
-                              )}
                               {archiveScope !== "paid" && (
                                 <button
                                   type="button"

@@ -878,7 +878,7 @@ export function SajuChatDrawer({
                         </div>
                       </div>
 
-                      <p className="text-xs font-extrabold text-[#4c3787] leading-snug break-keep">
+                      <p className="text-xs font-extrabold text-[#4c3787] leading-snug break-keep text-balance">
                         “{persona.tagline}”
                       </p>
                       <p className="text-[11px] text-slate-600 leading-relaxed break-keep">
@@ -981,7 +981,7 @@ export function SajuChatDrawer({
                   className="space-y-3"
                 >
                   <div className="space-y-1">
-                    <h4 className="font-serif text-base font-black text-slate-900 break-keep">
+                    <h4 className="font-serif text-base font-black text-slate-900 break-keep text-balance">
                       어떤 큰 주제가 가장 궁금하신가요?
                     </h4>
                     <p className="text-xs text-slate-500">
@@ -1037,9 +1037,9 @@ export function SajuChatDrawer({
                     <span className="inline-block rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-800">
                       {activeCategory.emoji} {activeCategory.shortLabel}
                     </span>
-                    <h4 className="font-serif text-base font-black text-slate-900 break-keep">
+                    <h4 className="font-serif text-base font-black text-slate-900 break-keep text-balance">
                       세부 고민을 골라보세요{" "}
-                      <span className="text-xs font-bold text-slate-400">
+                      <span className="text-xs font-bold text-slate-400 whitespace-nowrap">
                         (최대 3개)
                       </span>
                     </h4>
@@ -1077,7 +1077,7 @@ export function SajuChatDrawer({
                   <span className="inline-block rounded-full bg-violet-100 text-violet-700 px-2.5 py-0.5 text-[10.5px] font-black">
                     Q{intakeStepIdx - 1} / {activeCategory.intakeQuestions.length}
                   </span>
-                  <h4 className="font-serif text-base font-black text-slate-900 leading-snug break-keep">
+                  <h4 className="font-serif text-base font-black text-slate-900 leading-snug break-keep text-balance">
                     {currentIntakeQuestion.question}
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1127,10 +1127,10 @@ export function SajuChatDrawer({
                   </div>
                   <label
                     htmlFor="saju-chat-custom-detail"
-                    className="font-serif text-sm sm:text-base font-black text-slate-900 block break-keep"
+                    className="font-serif text-sm sm:text-base font-black text-slate-900 block break-keep text-balance"
                   >
                     추가로 전하고 싶은 상황이나 상대방 이야기가 있나요?{" "}
-                    <span className="font-sans text-xs font-bold text-slate-400">
+                    <span className="font-sans text-xs font-bold text-slate-400 whitespace-nowrap">
                       (선택)
                     </span>
                   </label>
@@ -1391,10 +1391,9 @@ export function SajuChatDrawer({
               <h4 className="text-lg font-black text-slate-900 mt-1">
                 당근이 없어요!
               </h4>
-              <p className="text-xs sm:text-sm text-slate-600 mt-1.5 break-keep">
+              <p className="text-xs sm:text-sm text-slate-600 mt-1.5 break-keep text-balance">
                 당근 1개면{" "}
-                <strong className="text-rose-500 font-black">9번</strong> 수다떨
-                수 있어요
+                <strong className="text-rose-500 font-black">9번</strong> 수다떨&nbsp;수&nbsp;있어요
               </p>
 
               <button

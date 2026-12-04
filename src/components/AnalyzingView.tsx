@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { preventKoreanWidow } from "@/lib/text-balance";
 
 const DEFAULT_STAGES = [
   {
@@ -114,10 +115,10 @@ export function AnalyzingView({
 
       {/* 단계별 안내 카드 */}
       <div className="w-full max-w-md glass-card rounded-3xl p-6 space-y-3 border border-white/90">
-        <p className="font-serif text-base sm:text-lg font-black text-[#3b2d66]">
+        <p className="font-serif text-base sm:text-lg font-black text-[#3b2d66] leading-snug break-keep text-balance">
           {partnerName
-            ? "달토가 달에서 절구 찧으며 두 분의 궁합 분석 중... 🐇💕"
-            : "달토가 달에서 절구 찧으며 사주 분석 중... 🐇🌕"}
+            ? "달토가 달에서 절구 찧으며 두 분의 궁합 분석\u00A0중...\u00A0🐇💕"
+            : "달토가 달에서 절구 찧으며 사주 분석\u00A0중...\u00A0🐇🌕"}
         </p>
 
         <div className="flex items-center justify-center gap-2">
@@ -145,10 +146,12 @@ export function AnalyzingView({
             <p className="text-[11px] font-extrabold tracking-widest text-orange-500 mb-1">
               DALTO SCANNING · {current.step} / 03
             </p>
-            <h2 className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug mb-1">
-              {current.title}
+            <h2 className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug mb-1 break-keep text-balance">
+              {preventKoreanWidow(current.title)}
             </h2>
-            <p className="text-xs text-slate-600">{current.sub}</p>
+            <p className="text-xs text-slate-600 leading-relaxed break-keep text-balance">
+              {preventKoreanWidow(current.sub)}
+            </p>
           </motion.div>
         </AnimatePresence>
       </div>

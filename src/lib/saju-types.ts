@@ -27,6 +27,7 @@ export interface SajuInput {
   birthDate: string; // YYYY-MM-DD
   calendarType: CalendarType;
   birthHour: string; // "unknown" | "0".."23"
+  birthRegion?: string; // 출생 지역 (진태양시 보정용)
   worry: WorryTopic;
   menu: MenuCategory;
   partnerName?: string;

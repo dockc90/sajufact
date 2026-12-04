@@ -3,6 +3,10 @@ import { resolveStemVisual } from "@/lib/elementVisuals";
 import { getLuckyRankByScore } from "@/lib/luckyRanks";
 import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
 import type { SajuReport, TodayFortuneReport } from "@/lib/saju-types";
+import {
+  fitBalancedCanvasText,
+  type FittedBalancedTextResult,
+} from "@/lib/text-balance";
 
 export interface RenderDaltoCardParams {
   kind: "today" | "saju";
@@ -199,67 +203,24 @@ function truncateSingleLine(
   return `${out}…`;
 }
 
-function wrapLines(
+function drawFittedLines(
   ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  maxLines: number
-): string[] {
-  const clean = text.replace(/\s+/g, " ").trim();
-  if (!clean) return [];
-  const lines: string[] = [];
-  let current = "";
-  const chars = Array.from(clean);
-
-  for (let i = 0; i < chars.length; i += 1) {
-    const ch = chars[i];
-    const test = current + ch;
-    if (ctx.measureText(test).width <= maxWidth) {
-      current = test;
-    } else {
-      // Try breaking cleanly on the last space within current line if available
-      const lastSpace = current.lastIndexOf(" ");
-      if (lastSpace > current.length * 0.45) {
-        lines.push(current.slice(0, lastSpace).trim());
-        current = `${current.slice(lastSpace + 1)}${ch}`.trimStart();
-      } else {
-        lines.push(current.trim());
-        current = ch === " " ? "" : ch;
-      }
-      if (lines.length === maxLines - 1) {
-        const rest = `${current}${chars.slice(i + 1).join("")}`.trim();
-        if (rest) {
-          lines.push(truncateSingleLine(ctx, rest, maxWidth));
-        }
-        return lines;
-      }
-    }
-  }
-  if (current.trim()) {
-    lines.push(current.trim());
-  }
-  return lines.slice(0, maxLines);
-}
-
-function drawWrappedText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
+  fitted: FittedBalancedTextResult,
+  fontWeight: number,
+  fontFamily: string,
   x: number,
   y: number,
-  maxWidth: number,
-  lineHeight: number,
-  maxLines: number,
-  align: CanvasTextAlign = "left"
+  align: CanvasTextAlign = "center"
 ): number {
-  const lines = wrapLines(ctx, text, maxWidth, maxLines);
   ctx.save();
+  ctx.font = `${fontWeight} ${fitted.fontSize}px ${fontFamily}`;
   ctx.textAlign = align;
   ctx.textBaseline = "top";
-  lines.forEach((line, idx) => {
-    ctx.fillText(line, x, y + idx * lineHeight);
+  fitted.lines.forEach((line, idx) => {
+    ctx.fillText(line, x, y + idx * fitted.lineHeight);
   });
   ctx.restore();
-  return lines.length * lineHeight;
+  return fitted.totalHeight;
 }
 
 const TAILWIND_HEX: Record<string, string> = {
@@ -302,17 +263,6 @@ function resolveTailwindGradient(
   const start = (fromMatch && TAILWIND_HEX[fromMatch[1]]) || fallbackStart;
   const end = (toMatch && TAILWIND_HEX[toMatch[1]]) || fallbackEnd;
   return [start, end];
-}
-
-function measureWrappedTextHeight(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  lineHeight: number,
-  maxLines: number
-): number {
-  const lines = wrapLines(ctx, text, maxWidth, maxLines);
-  return Math.max(1, lines.length) * lineHeight;
 }
 
 export async function renderDaltoCardPng(
@@ -417,43 +367,49 @@ export async function renderDaltoCardPng(
 
   const padX = 56;
   const contentW = cardW - padX * 2;
+  const headlineMaxW = contentW - 40;
+  const descMaxW = is916 ? contentW - 40 : contentW - 72;
   const centerX = cardX + cardW / 2;
 
   if (kind === "today") {
-    // 1) Measure all elements to vertically center them in the panel (matching preview)
+    // 1) Measure & balance all text blocks to vertically center them cleanly
     const rankPillText = `${todayRank.emoji} ${todayRank.titleKo} · ${todayStory.score}점`;
     const dateText = todayStory.todayDateShort;
     const pillH = is916 ? 68 : 64;
-    const headlineLineH = is916 ? 70 : 64;
-    const descLineH = is916 ? 56 : 52;
     const gapAfterPill = is916 ? 38 : 30;
     const gapAfterHeadline = is916 ? 28 : 24;
     const gapBeforeFooter = is916 ? 44 : 40;
     const footerH = is916 ? 42 : 40;
 
-    ctx.font = `900 ${is916 ? 52 : 48}px ${fonts.serif}`;
-    const headlineH = measureWrappedTextHeight(
-      ctx,
-      `“${todayRank.moodHeadline}”`,
-      contentW,
-      headlineLineH,
-      2
-    );
-    ctx.font = `500 ${is916 ? 38 : 35}px ${fonts.sans}`;
-    const descH = measureWrappedTextHeight(
-      ctx,
-      todayRank.moodDesc,
-      is916 ? contentW - 16 : contentW - 60,
-      descLineH,
-      3
-    );
+    const headlineFit = fitBalancedCanvasText(ctx, `“${todayRank.moodHeadline}”`, {
+      fontWeight: 900,
+      fontFamily: fonts.serif,
+      baseFontSize: is916 ? 52 : 48,
+      minFontSize: is916 ? 40 : 36,
+      lineHeightRatio: 1.35,
+      maxWidth: headlineMaxW,
+      maxLines: 2,
+      minOrphanChars: 2,
+      preferKoreanPhrasing: true,
+    });
+    const descFit = fitBalancedCanvasText(ctx, todayRank.moodDesc, {
+      fontWeight: 500,
+      fontFamily: fonts.sans,
+      baseFontSize: is916 ? 38 : 35,
+      minFontSize: is916 ? 32 : 29,
+      lineHeightRatio: 1.48,
+      maxWidth: descMaxW,
+      maxLines: 3,
+      minOrphanChars: 2,
+      preferKoreanPhrasing: true,
+    });
 
     const totalBlockH =
       pillH +
       gapAfterPill +
-      headlineH +
+      headlineFit.totalHeight +
       gapAfterHeadline +
-      descH +
+      descFit.totalHeight +
       gapBeforeFooter +
       footerH;
     const startY =
@@ -499,33 +455,29 @@ export async function renderDaltoCardPng(
     ctx.fillText(dateText, rowStartX + pillW + rowGap, startY + pillH / 2 + 1);
     ctx.restore();
 
-    // 2) Core headline & concise atmosphere description
+    // 2) Core headline & concise atmosphere description (balanced, zero-orphan)
     const headlineY = startY + pillH + gapAfterPill;
     ctx.save();
     ctx.fillStyle = "#2b2242";
-    ctx.font = `900 ${is916 ? 52 : 48}px ${fonts.serif}`;
-    const usedH = drawWrappedText(
+    const usedH = drawFittedLines(
       ctx,
-      `“${todayRank.moodHeadline}”`,
+      headlineFit,
+      900,
+      fonts.serif,
       centerX,
       headlineY,
-      contentW,
-      headlineLineH,
-      2,
       "center"
     );
 
     const descY = headlineY + usedH + gapAfterHeadline;
     ctx.fillStyle = "#475569";
-    ctx.font = `500 ${is916 ? 38 : 35}px ${fonts.sans}`;
-    const usedDescH = drawWrappedText(
+    const usedDescH = drawFittedLines(
       ctx,
-      todayRank.moodDesc,
+      descFit,
+      500,
+      fonts.sans,
       centerX,
       descY,
-      is916 ? contentW - 16 : contentW - 60,
-      descLineH,
-      3,
       "center"
     );
     ctx.restore();
@@ -541,36 +493,40 @@ export async function renderDaltoCardPng(
   } else {
     // SAJU MODE (Minimalist 10-stem artwork + concise essence, vertically centered)
     const subH = is916 ? 44 : 42;
-    const headlineLineH = is916 ? 70 : 64;
-    const descLineH = is916 ? 56 : 52;
     const gapAfterSub = is916 ? 32 : 30;
     const gapAfterHeadline = is916 ? 28 : 24;
     const gapBeforeFooter = is916 ? 44 : 40;
     const footerH = is916 ? 42 : 40;
 
-    ctx.font = `900 ${is916 ? 52 : 48}px ${fonts.serif}`;
-    const headlineH = measureWrappedTextHeight(
-      ctx,
-      `“${cleanSajuHeadline}”`,
-      contentW,
-      headlineLineH,
-      2
-    );
-    ctx.font = `500 ${is916 ? 38 : 35}px ${fonts.sans}`;
-    const descH = measureWrappedTextHeight(
-      ctx,
-      nature.metaphorDesc,
-      is916 ? contentW - 16 : contentW - 60,
-      descLineH,
-      3
-    );
+    const headlineFit = fitBalancedCanvasText(ctx, `“${cleanSajuHeadline}”`, {
+      fontWeight: 900,
+      fontFamily: fonts.serif,
+      baseFontSize: is916 ? 52 : 48,
+      minFontSize: is916 ? 40 : 36,
+      lineHeightRatio: 1.35,
+      maxWidth: headlineMaxW,
+      maxLines: 2,
+      minOrphanChars: 2,
+      preferKoreanPhrasing: true,
+    });
+    const descFit = fitBalancedCanvasText(ctx, nature.metaphorDesc, {
+      fontWeight: 500,
+      fontFamily: fonts.sans,
+      baseFontSize: is916 ? 38 : 35,
+      minFontSize: is916 ? 32 : 29,
+      lineHeightRatio: 1.48,
+      maxWidth: descMaxW,
+      maxLines: 3,
+      minOrphanChars: 2,
+      preferKoreanPhrasing: true,
+    });
 
     const totalBlockH =
       subH +
       gapAfterSub +
-      headlineH +
+      headlineFit.totalHeight +
       gapAfterHeadline +
-      descH +
+      descFit.totalHeight +
       gapBeforeFooter +
       footerH;
     const subY =
@@ -595,29 +551,25 @@ export async function renderDaltoCardPng(
     const headlineY = subY + subH + gapAfterSub;
     ctx.save();
     ctx.fillStyle = "#2b2242";
-    ctx.font = `900 ${is916 ? 52 : 48}px ${fonts.serif}`;
-    const usedH = drawWrappedText(
+    const usedH = drawFittedLines(
       ctx,
-      `“${cleanSajuHeadline}”`,
+      headlineFit,
+      900,
+      fonts.serif,
       centerX,
       headlineY,
-      contentW,
-      headlineLineH,
-      2,
       "center"
     );
 
     const descY = headlineY + usedH + gapAfterHeadline;
     ctx.fillStyle = "#475569";
-    ctx.font = `500 ${is916 ? 38 : 35}px ${fonts.sans}`;
-    const usedDescH = drawWrappedText(
+    const usedDescH = drawFittedLines(
       ctx,
-      nature.metaphorDesc,
+      descFit,
+      500,
+      fonts.sans,
       centerX,
       descY,
-      is916 ? contentW - 16 : contentW - 60,
-      descLineH,
-      3,
       "center"
     );
     ctx.restore();

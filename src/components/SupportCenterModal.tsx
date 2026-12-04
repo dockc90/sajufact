@@ -961,10 +961,10 @@ export function SupportCenterModal({
           {view === "feedback" && (
             <div className="space-y-4">
               <div className="bg-gradient-to-r from-[#fff3d6] via-[#ffe9df] to-[#fce7f3] px-4 py-4 text-center border-b border-amber-200/70 space-y-0.5">
-                <p className="text-xs sm:text-[13px] font-black text-slate-800">
+                <p className="text-xs sm:text-[13px] font-black text-slate-800 break-keep text-balance">
                   달토사주에게 전하고 싶은 의견이 있나요?
                 </p>
-                <p className="text-xs font-semibold text-slate-600">
+                <p className="text-xs font-semibold text-slate-600 break-keep text-balance">
                   더 좋은 서비스를 만들기 위해 소중한 의견을 들려주세요.
                 </p>
               </div>
@@ -1004,14 +1004,14 @@ export function SupportCenterModal({
           {view === "review" && (
             <div className="space-y-4">
               <div className="bg-gradient-to-r from-[#fff3d6] via-[#ffe9df] to-[#fce7f3] px-4 py-4 text-center border-b border-amber-200/70 space-y-0.5">
-                <p className="text-xs sm:text-[13px] font-black text-slate-800">
+                <p className="text-xs sm:text-[13px] font-black text-slate-800 break-keep text-balance">
                   달토사주를 이용해보신 느낌은 어떠셨나요?
                 </p>
-                <p className="text-xs font-semibold text-slate-600">
+                <p className="text-xs font-semibold text-slate-600 break-keep text-balance">
                   여러분의 리뷰는 서비스 성장에 큰 힘이 됩니다.
                 </p>
-                <p className="text-[11.5px] font-black text-orange-600 pt-1">
-                  🥕 리뷰 작성 시 1주일마다 1회 당근 1개를 지급해 드려요!
+                <p className="text-[11.5px] font-black text-orange-600 pt-1 break-keep text-balance">
+                  🥕 리뷰 작성 시 1주일마다 1회 당근 1개를 지급해&nbsp;드려요!
                 </p>
               </div>
 
@@ -1148,10 +1148,10 @@ export function SupportCenterModal({
           {view === "refund" && (
             <div className="space-y-4">
               <div className="bg-gradient-to-r from-[#fff3d6] via-[#ffe9df] to-[#fce7f3] px-4 py-4 text-center border-b border-amber-200/70 space-y-0.5">
-                <p className="text-xs sm:text-[13px] font-black text-slate-800">
+                <p className="text-xs sm:text-[13px] font-black text-slate-800 break-keep text-balance">
                   당근 환불을 원하시나요?
                 </p>
-                <p className="text-xs font-semibold text-slate-600 leading-relaxed break-keep">
+                <p className="text-xs font-semibold text-slate-600 leading-relaxed break-keep text-balance">
                   유료 재화(당근)는 구매일로부터 7일 이내 미사용 잔여 수량에 한해 전액 환불 가능하며, 이미 당근을 사용하여 열람한 디지털 콘텐츠는 청약철회가 제한됩니다.
                 </p>
               </div>

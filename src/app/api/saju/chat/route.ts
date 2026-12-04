@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { ChatPersonaId } from "@/lib/saju-types";
 import { authorizeOrderAccess, maskCustomerName } from "@/lib/order-security";
-import {
-  findOrderByCode,
-  insertOrderChatMessage,
-} from "@/lib/order-db";
+import { findOrderByCode, insertOrderChatMessage } from "@/lib/order-db";
 import { generateSajuChatReply } from "@/lib/saju-chat-service";
 
 interface ChatRequestBody {

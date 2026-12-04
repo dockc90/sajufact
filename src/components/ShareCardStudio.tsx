@@ -15,6 +15,7 @@ import {
 import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
 import { ELEMENT_THEMES, calculateTodayFortune } from "@/lib/saju-engine";
 import type { SajuReport, TodayFortuneReport } from "@/lib/saju-types";
+import { preventKoreanWidow } from "@/lib/text-balance";
 
 export type { CardTierKey } from "@/lib/card-collection";
 
@@ -192,6 +193,13 @@ function RabbitIllustrationStrip({
   );
 }
 
+function createCardFileName(kind: CardKind): string {
+  const uniqueSuffix = Date.now().toString(36).slice(-5);
+  return kind === "today"
+    ? `dalto_luck_${uniqueSuffix}.png`
+    : `dalto_saju_${uniqueSuffix}.png`;
+}
+
 export function ShareCardStudio({
   report,
   liveToday,
@@ -291,11 +299,7 @@ export function ShareCardStudio({
       effectiveKind === "today" ? todayVariant : sajuVariant;
     const chosenImageSrc =
       effectiveKind === "today" ? todayRank.image : stemVisual.bgImage;
-    const uniqueSuffix = Date.now().toString(36).slice(-5);
-    const fileName =
-      effectiveKind === "today"
-        ? `dalto_luck_${uniqueSuffix}.png`
-        : `dalto_saju_${uniqueSuffix}.png`;
+    const fileName = createCardFileName(effectiveKind);
 
     try {
       const rendered = await renderDaltoCardPng({
@@ -409,12 +413,26 @@ export function ShareCardStudio({
               : `${nature.stemEmoji} ${nature.stemShortName} · ${theme.nameKo} 기운`}
           </span>
         </div>
-        <h3 className="font-serif text-base sm:text-lg font-black text-slate-900 leading-snug break-keep">
-          {effectiveKind === "today"
-            ? isTodayCardLocked
-              ? "오늘의 신분 토끼 카드"
-              : `오늘의 행운카드 · ${todayRank.emoji} ${todayRank.titleKo} (${todayStory.score}점)`
-            : `나의 사주 카드 · ${stemVisual.themeLabel}(${stemVisual.stemLabelKo})`}
+        <h3 className="font-serif text-base sm:text-lg font-black text-slate-900 leading-snug break-keep text-balance">
+          {effectiveKind === "today" ? (
+            isTodayCardLocked ? (
+              "오늘의 신분 토끼 카드"
+            ) : (
+              <>
+                오늘의 행운카드 ·{" "}
+                <span className="inline-block whitespace-nowrap">
+                  {todayRank.emoji} {todayRank.titleKo} ({todayStory.score}점)
+                </span>
+              </>
+            )
+          ) : (
+            <>
+              나의 사주 카드 ·{" "}
+              <span className="inline-block whitespace-nowrap">
+                {stemVisual.themeLabel}({stemVisual.stemLabelKo})
+              </span>
+            </>
+          )}
         </h3>
       </div>
 
@@ -424,7 +442,7 @@ export function ShareCardStudio({
           <button
             type="button"
             onClick={() => setCardKind("today")}
-            className={`py-2 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 ${
+            className={`py-2 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 whitespace-nowrap ${
               cardKind === "today"
                 ? "bg-gradient-to-r from-[#5b469c] to-[#d96b8a] text-white shadow-sm"
                 : "text-slate-600 hover:text-slate-900"
@@ -433,10 +451,11 @@ export function ShareCardStudio({
             <span>☀️ 오늘의 행운카드</span>
             {isTodayCardLocked && <Lock className="w-3 h-3 opacity-80" />}
           </button>
+
           <button
             type="button"
             onClick={() => setCardKind("saju")}
-            className={`py-2 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 ${
+            className={`py-2 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 whitespace-nowrap ${
               cardKind === "saju"
                 ? "bg-gradient-to-r from-[#5b469c] to-[#d96b8a] text-white shadow-sm"
                 : "text-slate-600 hover:text-slate-900"
@@ -500,14 +519,17 @@ export function ShareCardStudio({
                   <Lock className="w-3 h-3" />
                   🥕 당근 1개로 열기
                 </span>
-                <p className="font-serif text-sm font-black text-white drop-shadow">
-                  {todayStory.todayDateShort} · 오늘의 신분 토끼 카드가 도착했어요
+                <p className="font-serif text-sm font-black text-white drop-shadow break-keep text-balance">
+                  {preventKoreanWidow(
+                    `${todayStory.todayDateShort} · 오늘의 신분 토끼 카드가 도착했어요`
+                  )}
                 </p>
               </div>
             </div>
             <div className="p-3.5 bg-white/92 backdrop-blur-sm border-t border-white text-center space-y-2.5">
-              <p className="text-xs text-slate-600 font-semibold break-keep">
-                ✨ 오늘의 행운 지수에 맞는 조선 20단계 신분 토끼 카드 ({ratio} 사진 저장)
+              <p className="text-xs text-slate-600 font-semibold break-keep text-balance">
+                ✨ 오늘의 행운 지수에 맞는 조선 20단계 신분 토끼 카드{" "}
+                <span className="whitespace-nowrap">({ratio} 사진 저장)</span>
               </p>
               <button
                 type="button"
@@ -565,7 +587,7 @@ export function ShareCardStudio({
                     ratio === "9:16" ? "text-[14.5px]" : "text-[13px]"
                   }`}
                 >
-                  “{todayRank.moodHeadline}”
+                  “{preventKoreanWidow(todayRank.moodHeadline)}”
                 </h4>
 
                 <p
@@ -573,7 +595,7 @@ export function ShareCardStudio({
                     ratio === "9:16" ? "text-[11px]" : "text-[10px]"
                   }`}
                 >
-                  {todayRank.moodDesc}
+                  {preventKoreanWidow(todayRank.moodDesc)}
                 </p>
 
                 <div className="pt-1 flex justify-center">
@@ -606,6 +628,38 @@ export function ShareCardStudio({
               {downloading === "4:5" ? "생성 중..." : "4:5 사진 저장"}
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={async () => {
+              const shareUrl = "https://www.daltosaju.com";
+              const shareText = `${report.input.name}님의 사주 한 줄: "${report.oneLineFact}" ✨ 너도 사주 뽑고 나랑 궁합 비교해보기!`;
+              if (typeof navigator !== "undefined" && navigator.share) {
+                try {
+                  await navigator.share({
+                    title: "달토사주 · 너도 사주 뽑고 나랑 궁합 비교해보기",
+                    text: shareText,
+                    url: shareUrl,
+                  });
+                  return;
+                } catch {
+                  // 사용자가 취소한 경우 무시
+                }
+              }
+              try {
+                await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
+                setSavedToast("초대 링크가 복사되었어요! 친구에게 공유해 보세요 💌");
+              } catch {
+                setSavedToast("공유 링크: https://www.daltosaju.com");
+              }
+            }}
+            className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#fdf4fc] to-[#fff9f3] hover:brightness-98 border border-violet-200/90 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs transition"
+          >
+            <Share2 className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" />
+            <span className="break-keep text-balance">
+              💌 너도 사주 뽑고 나랑 궁합 비교해보기&nbsp;(공유)
+            </span>
+          </button>
 
           <button
             type="button"
@@ -658,14 +712,15 @@ export function ShareCardStudio({
                 <Lock className="w-3 h-3" />
                 나의 사주 카드 잠금됨
               </span>
-              <p className="font-serif text-sm font-black text-white drop-shadow">
+              <p className="font-serif text-sm font-black text-white drop-shadow break-keep text-balance">
                 {stemVisual.emoji} {stemVisual.themeLabel}({stemVisual.stemLabelKo})
               </p>
             </div>
           </div>
           <div className="p-3.5 bg-white/90 backdrop-blur-sm border-t border-white text-center space-y-2.5">
-            <p className="text-xs text-slate-600 font-semibold break-keep">
-              ✨ 나의 10천간 오행 자연 속 달토 사주 카드 ({ratio} 사진 저장)
+            <p className="text-xs text-slate-600 font-semibold break-keep text-balance">
+              ✨ 나의 10천간 오행 자연 속 달토 사주 카드{" "}
+              <span className="whitespace-nowrap">({ratio} 사진 저장)</span>
             </p>
             <button
               type="button"
@@ -716,7 +771,7 @@ export function ShareCardStudio({
                     ratio === "9:16" ? "text-[14.5px]" : "text-[13px]"
                   }`}
                 >
-                  “{cleanSajuHeadline}”
+                  “{preventKoreanWidow(cleanSajuHeadline)}”
                 </h4>
 
                 <p
@@ -724,7 +779,7 @@ export function ShareCardStudio({
                     ratio === "9:16" ? "text-[11px]" : "text-[10px]"
                   }`}
                 >
-                  {nature.metaphorDesc}
+                  {preventKoreanWidow(nature.metaphorDesc)}
                 </p>
 
                 <div className="pt-1 flex justify-center">
@@ -757,6 +812,38 @@ export function ShareCardStudio({
               {downloading === "4:5" ? "생성 중..." : "4:5 사진 저장"}
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={async () => {
+              const shareUrl = "https://www.daltosaju.com";
+              const shareText = `${report.input.name}님의 사주 한 줄: "${report.oneLineFact}" ✨ 너도 사주 뽑고 나랑 궁합 비교해보기!`;
+              if (typeof navigator !== "undefined" && navigator.share) {
+                try {
+                  await navigator.share({
+                    title: "달토사주 · 너도 사주 뽑고 나랑 궁합 비교해보기",
+                    text: shareText,
+                    url: shareUrl,
+                  });
+                  return;
+                } catch {
+                  // 사용자가 취소한 경우 무시
+                }
+              }
+              try {
+                await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
+                setSavedToast("초대 링크가 복사되었어요! 친구에게 공유해 보세요 💌");
+              } catch {
+                setSavedToast("공유 링크: https://www.daltosaju.com");
+              }
+            }}
+            className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#fdf4fc] to-[#fff9f3] hover:brightness-98 border border-violet-200/90 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs transition"
+          >
+            <Share2 className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" />
+            <span className="break-keep text-balance">
+              💌 너도 사주 뽑고 나랑 궁합 비교해보기&nbsp;(공유)
+            </span>
+          </button>
 
           <button
             type="button"

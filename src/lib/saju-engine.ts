@@ -455,22 +455,95 @@ function calculatePillars(input: SajuInput): {
   dominantElement: ElementKey;
   weakestElement: ElementKey;
 } {
+const REGION_CORRECTION_MINUTES: Record<string, number> = {
+  서울: -32,
+  경기: -32,
+  인천: -33,
+  강원: -29,
+  충북: -30,
+  충남: -31,
+  대전: -30,
+  세종: -30,
+  전북: -32,
+  전남: -33,
+  광주: -32,
+  경북: -26,
+  대구: -26,
+  경남: -25,
+  부산: -24,
+  울산: -24,
+  제주: -34,
+  "해외/기타": 0,
+};
+
+function applyTrueSolarTime(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  birthRegion?: string
+): { year: number; month: number; day: number; hour: number; minute: number } {
+  const offsetMin = REGION_CORRECTION_MINUTES[birthRegion || "서울"] ?? -32;
+  if (offsetMin === 0) {
+    return { year, month, day, hour, minute: 0 };
+  }
+  const dt = new Date(Date.UTC(year, month - 1, day, hour, 30, 0));
+  dt.setUTCMinutes(dt.getUTCMinutes() + offsetMin);
+  return {
+    year: dt.getUTCFullYear(),
+    month: dt.getUTCMonth() + 1,
+    day: dt.getUTCDate(),
+    hour: dt.getUTCHours(),
+    minute: dt.getUTCMinutes(),
+  };
+}
+
   const [yStr, mStr, dStr] = (input.birthDate || "1996-05-14").split("-");
-  const year = Math.min(2026, Math.max(1940, Number(yStr) || 1996));
-  const month = Math.min(12, Math.max(1, Number(mStr) || 5));
-  const day = Math.min(31, Math.max(1, Number(dStr) || 14));
-  const hour =
+  const rawYear = Math.min(2026, Math.max(1940, Number(yStr) || 1996));
+  const rawMonth = Math.min(12, Math.max(1, Number(mStr) || 5));
+  const rawDay = Math.min(31, Math.max(1, Number(dStr) || 14));
+  const rawHour =
     input.birthHour === "unknown" ? 12 : Math.min(23, Math.max(0, Number(input.birthHour) || 12));
+
+  const corrected =
+    input.birthHour === "unknown"
+      ? { year: rawYear, month: rawMonth, day: rawDay, hour: 12, minute: 0 }
+      : applyTrueSolarTime(rawYear, rawMonth, rawDay, rawHour, input.birthRegion);
 
   let ec;
   try {
     if (input.calendarType === "lunar") {
-      ec = Lunar.fromYmdHms(year, month, Math.min(29, day), hour, 0, 0).getEightChar();
+      ec = Lunar.fromYmdHms(
+        corrected.year,
+        corrected.month,
+        Math.min(29, corrected.day),
+        corrected.hour,
+        corrected.minute,
+        0
+      ).getEightChar();
     } else {
-      ec = Solar.fromYmdHms(year, month, day, hour, 0, 0).getLunar().getEightChar();
+      ec = Solar.fromYmdHms(
+        corrected.year,
+        corrected.month,
+        corrected.day,
+        corrected.hour,
+        corrected.minute,
+        0
+      )
+        .getLunar()
+        .getEightChar();
     }
   } catch {
-    ec = Solar.fromYmdHms(year, month, Math.min(28, day), hour, 0, 0).getLunar().getEightChar();
+    ec = Solar.fromYmdHms(
+      corrected.year,
+      corrected.month,
+      Math.min(28, corrected.day),
+      corrected.hour,
+      corrected.minute,
+      0
+    )
+      .getLunar()
+      .getEightChar();
   }
 
   const rawPillars = [
