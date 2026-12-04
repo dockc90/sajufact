@@ -3,11 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
-  Check,
   ChevronLeft,
   Edit3,
   FolderOpen,
-  LogOut,
   Plus,
   Sparkles,
   Trash2,
@@ -17,7 +15,6 @@ import {
 import { BIRTH_HOUR_OPTIONS, previewFourPillars } from "@/lib/saju-engine";
 import { WheelTimePicker, formatKoreanTimeLabel } from "./WheelTimePicker";
 import type {
-  AccountSession,
   CalendarType,
   ElementKey,
   GenderType,
@@ -91,14 +88,11 @@ function isValidBirthDate(dateStr: string): boolean {
 
 interface ProfileManagerModalProps {
   open: boolean;
-  session: AccountSession | null;
   profiles: SavedSajuProfile[];
   activeProfileId: string | null;
   initialOpenForm?: boolean;
   pendingActionLabel?: string;
   onClose: () => void;
-  onLogin: (provider: "naver" | "kakao" | "google" | "quick", label?: string) => void;
-  onLogout: () => void;
   onSelectProfile: (profile: SavedSajuProfile) => void;
   onSaveProfile: (
     profile: Omit<SavedSajuProfile, "id"> & { id?: string }
@@ -109,14 +103,11 @@ interface ProfileManagerModalProps {
 
 export function ProfileManagerModal({
   open,
-  session,
   profiles,
   activeProfileId,
   initialOpenForm = false,
   pendingActionLabel,
   onClose,
-  onLogin,
-  onLogout,
   onSelectProfile,
   onSaveProfile,
   onDeleteProfile,
@@ -137,7 +128,6 @@ export function ProfileManagerModal({
   const [knowsExactTime, setKnowsExactTime] = useState(true);
   const [exactTime, setExactTime] = useState("13:00");
   const [birthHour, setBirthHour] = useState("12");
-  const [birthCity, setBirthCity] = useState("서울");
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -194,7 +184,6 @@ export function ProfileManagerModal({
     setKnowsExactTime(true);
     setExactTime("13:00");
     setBirthHour("12");
-    setBirthCity("서울");
     setFormError(null);
     setConfirmOpen(false);
     setFormOpen(true);
@@ -213,7 +202,6 @@ export function ProfileManagerModal({
     setKnowsExactTime(Boolean(prof.exactTime));
     setExactTime(prof.exactTime || "13:00");
     setBirthHour(hasTime ? prof.birthHour : "12");
-    setBirthCity(prof.birthCity ?? "서울");
     setFormError(null);
     setConfirmOpen(false);
     setFormOpen(true);
@@ -338,59 +326,15 @@ export function ProfileManagerModal({
             </div>
           )}
 
-          {/* 로그인 상태 배너 (비폼 화면일 때 강조, 폼 화면일 땐 최소화) */}
+          {/* 비로그인 안내 배너 */}
           {!formOpen && (
             <>
-              {!session?.loggedIn ? (
-                <div className="rounded-3xl bg-[#fffaf4] border border-amber-200/80 p-4 space-y-2.5">
-                  <p className="text-xs font-extrabold text-slate-800 text-left">
-                    3초 간편 로그인으로 본인·가족·친구 사주를 안전하게 저장하세요!
-                  </p>
-                  <div className="grid grid-cols-3 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onLogin("naver", "네이버 회원")}
-                      className="py-2.5 rounded-xl bg-[#03C75A] text-white text-xs font-black"
-                    >
-                      N 네이버
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onLogin("kakao", "카카오 회원")}
-                      className="py-2.5 rounded-xl bg-[#FEE500] text-[#191919] text-xs font-black"
-                    >
-                      💬 카카오
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onLogin("google", "구글 회원")}
-                      className="py-2.5 rounded-xl bg-white border border-slate-200 text-slate-800 text-xs font-black"
-                    >
-                      G 구글
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-2xl bg-slate-50 border border-slate-200/70 px-3.5 py-2.5 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5 text-[10px] font-extrabold shrink-0">
-                      <Check className="w-3 h-3" />
-                      {({ naver: "네이버", kakao: "카카오", google: "구글", quick: "간편" }[session.provider] ?? "")} 로그인됨
-                    </span>
-                    <span className="text-xs font-extrabold text-slate-800 truncate">
-                      {session.label}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={onLogout}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-rose-600 shrink-0"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    로그아웃
-                  </button>
-                </div>
-              )}
+              <div className="rounded-2xl bg-gradient-to-r from-[#fff8f0] via-[#fdf4fc] to-[#f5efff] border border-violet-200/70 px-3.5 py-2.5 text-left">
+                <p className="text-[11.5px] font-bold text-[#3b2870] leading-relaxed break-keep">
+                  ✨ 회원가입·로그인 없이 사주를 바로 입력하고 무료 미리보기를 확인할 수 있어요. 결제 시 설정하는{" "}
+                  <strong className="font-black text-[#5c489b]">휴대폰 번호 + 4자리 PIN</strong>으로 다른 기기에서도 주문·결과지·상담 내역을 안전하게 복구할 수 있습니다.
+                </p>
+              </div>
 
               {/* 저장된 사람 목록 */}
               {profiles.length > 0 && (

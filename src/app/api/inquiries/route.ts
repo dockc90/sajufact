@@ -6,33 +6,7 @@ function getSupabaseConfig() {
   const serviceKey =
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || serviceKey;
-  return { supabaseUrl, serviceKey, anonKey };
-}
-
-async function getAuthUser(req: NextRequest) {
-  const authHeader = req.headers.get("authorization");
-  if (!authHeader?.startsWith("Bearer ")) return null;
-  const token = authHeader.slice(7).trim();
-  if (!token) return null;
-
-  const { supabaseUrl, anonKey } = getSupabaseConfig();
-  if (!supabaseUrl || !anonKey) return null;
-
-  try {
-    const res = await fetch(`${supabaseUrl}/auth/v1/user`, {
-      headers: {
-        apikey: anonKey,
-        Authorization: `Bearer ${token}`,
-      },
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
-    const user = (await res.json()) as { id?: string; email?: string | null };
-    return user?.id ? user : null;
-  } catch {
-    return null;
-  }
+  return { supabaseUrl, serviceKey };
 }
 
 function isAdminRequest(req: NextRequest): boolean {
@@ -82,17 +56,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: true, inquiries: rows });
   }
 
-  const authUser = await getAuthUser(req);
-  const accountKey = searchParams.get("accountKey")?.trim();
+  const contactKey = searchParams.get("contact")?.trim() || searchParams.get("orderCode")?.trim();
 
-  let filterQuery = "";
-  if (authUser?.id) {
-    filterQuery = `user_id=eq.${encodeURIComponent(authUser.id)}`;
-  } else if (accountKey) {
-    filterQuery = `or=(contact.eq.${encodeURIComponent(accountKey)},contact.ilike.*${encodeURIComponent(accountKey)}*)`;
-  } else {
+  if (!contactKey) {
     return NextResponse.json({ ok: true, inquiries: [] });
   }
+
+  const filterQuery = `or=(contact.eq.${encodeURIComponent(contactKey)},contact.ilike.*${encodeURIComponent(contactKey)}*)`;
 
   const res = await fetch(
     `${supabaseUrl}/rest/v1/saju_inquiries?${filterQuery}&select=*&order=created_at.desc&limit=40`,
@@ -132,8 +102,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const authUser = await getAuthUser(req);
-
   try {
     const body = (await req.json()) as {
       type: "error" | "feedback" | "review" | "refund";
@@ -142,7 +110,7 @@ export async function POST(req: NextRequest) {
       rating?: number;
       marketingAgreed?: boolean;
       contact?: string;
-      accountKey?: string;
+      orderCode?: string;
       userLabel?: string;
       selectedReportLabels?: string[];
       images?: string[];
@@ -165,7 +133,7 @@ export async function POST(req: NextRequest) {
     } | null = null;
 
     if (body.type === "refund") {
-      const walletId = authUser?.id ?? (body.accountKey || null);
+      const walletId = body.orderCode?.trim() || null;
       let remainingCoins: number | null = null;
       let within7Days: boolean | null = null;
 
@@ -348,8 +316,8 @@ export async function POST(req: NextRequest) {
     }
 
     const payload = {
-      user_id: authUser?.id ?? null,
-      user_email: authUser?.email ?? (body.userLabel ? body.userLabel.slice(0, 120) : null),
+      user_id: null,
+      user_email: body.userLabel ? body.userLabel.slice(0, 120) : null,
       type: body.type,
       title: body.title.slice(0, 200),
       content: `${body.content}${autoReviewNote}`.slice(0, 5000),
@@ -360,11 +328,11 @@ export async function POST(req: NextRequest) {
       rating: typeof body.rating === "number" ? body.rating : null,
       marketing_agreed: Boolean(body.marketingAgreed),
       contact: body.contact
-        ? !authUser?.id && body.accountKey
-          ? `${body.contact.slice(0, 120)} (${body.accountKey.slice(0, 70)})`
+        ? body.orderCode
+          ? `${body.contact.slice(0, 120)} (${body.orderCode.slice(0, 60)})`
           : body.contact.slice(0, 200)
-        : body.accountKey
-          ? body.accountKey.slice(0, 200)
+        : body.orderCode
+          ? body.orderCode.slice(0, 200)
           : null,
       selected_report_labels: body.selectedReportLabels ?? null,
       images: Array.isArray(body.images) ? body.images.slice(0, 4) : null,

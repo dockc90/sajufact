@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, Sparkles, X } from "lucide-react";
+import { Sparkles, X } from "lucide-react";
 import { generateDailyCatcherDraw } from "@/lib/saju-engine";
 import type { DailyCatcherDraw, SavedSajuProfile } from "@/lib/saju-types";
 import { FortuneCatcherDevice } from "./FortuneCatcherDevice";

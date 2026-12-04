@@ -120,19 +120,6 @@ export function resolveCardTier(tierBadge?: string): CardTierKey {
   return "S";
 }
 
-function isMobileOrSafari(): boolean {
-  if (typeof navigator === "undefined") return false;
-  const ua = navigator.userAgent || "";
-  const isIOS =
-    /iPhone|iPad|iPod/i.test(ua) ||
-    (navigator.maxTouchPoints > 1 && /MacIntel/i.test(navigator.platform || ""));
-  const isAndroidOrInApp =
-    /Android|KAKAOTALK|Instagram|NAVER|Line|FBAN|FBAV/i.test(ua);
-  const isSafari =
-    /Safari/i.test(ua) && !/Chrome|CriOS|Edg|OPR|Whale/i.test(ua);
-  return isIOS || isAndroidOrInApp || isSafari;
-}
-
 function RabbitIllustrationStrip({
   items,
   selectedId,

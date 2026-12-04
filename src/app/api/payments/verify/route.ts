@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authorizeOrderAccess, maskCustomerName } from "@/lib/order-security";
+import { findOrderByCode } from "@/lib/order-db";
 
 interface VerifyPaymentBody {
   paymentId?: string;
   expectedAmount?: number;
+  orderCode?: string;
 }
 
 export async function POST(req: NextRequest) {
@@ -16,6 +19,26 @@ export async function POST(req: NextRequest) {
         { ok: false, error: "결제 검증 요청값이 올바르지 않습니다." },
         { status: 400 }
       );
+    }
+
+    // 기존 주문 결제 시작/검증 시 주문 열람 토큰 인가 확인
+    if (body.orderCode?.trim()) {
+      const { row } = await findOrderByCode(body.orderCode.trim());
+      if (row) {
+        const auth = authorizeOrderAccess(req, row);
+        if (!auth.authorized) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error: "해당 주문의 결제를 진행하려면 열람 인증이 필요합니다.",
+              requiresPin: true,
+              orderCode: row.order_code || row.id,
+              customerNameMasked: maskCustomerName(row.user_name),
+            },
+            { status: 401 }
+          );
+        }
+      }
     }
 
     const portoneSecret = process.env.PORTONE_API_SECRET?.trim();

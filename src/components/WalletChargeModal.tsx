@@ -103,7 +103,6 @@ export function WalletChargeModal({
 
   const portoneStoreId = process.env.NEXT_PUBLIC_PORTONE_STORE_ID;
   const portoneChannelKey = process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY;
-  const isPortoneConfigured = Boolean(portoneStoreId && portoneChannelKey);
 
   const handlePay = async () => {
     setIsProcessing(true);

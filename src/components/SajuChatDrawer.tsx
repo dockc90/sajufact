@@ -25,6 +25,7 @@ import type {
   SajuReport,
   WalletProfile,
 } from "@/lib/saju-types";
+import { buildOrderAuthHeaders } from "@/lib/order-client";
 
 export interface ChatConsumptionReceipt {
   kind: "followup" | "ticket" | "coin";
@@ -36,6 +37,8 @@ export interface ChatConsumptionReceipt {
 
 interface SajuChatDrawerProps {
   open: boolean;
+  orderCode?: string | null;
+  initialServerMessages?: ChatMessage[];
   walletId: string;
   profile: WalletProfile;
   coins: number;
@@ -47,6 +50,8 @@ interface SajuChatDrawerProps {
   onConsumeForChat: () => ChatConsumptionReceipt | null;
   onRefundForChat?: (receipt: ChatConsumptionReceipt) => void;
   onOpenChargeModal: () => void;
+  onMessagesSynced?: (messages: ChatMessage[]) => void;
+  onUnauthorized?: () => void;
 }
 
 type ChatStep = "select-model" | "select-topic" | "chat";
@@ -300,6 +305,8 @@ function loadPersonaMessages(
 
 export function SajuChatDrawer({
   open,
+  orderCode = null,
+  initialServerMessages,
   walletId,
   profile,
   coins,
@@ -311,6 +318,8 @@ export function SajuChatDrawer({
   onConsumeForChat,
   onRefundForChat,
   onOpenChargeModal,
+  onMessagesSynced,
+  onUnauthorized,
 }: SajuChatDrawerProps) {
   const [step, setStep] = useState<ChatStep>("select-model");
   const [intakeStepIdx, setIntakeStepIdx] = useState(0);
@@ -353,7 +362,12 @@ export function SajuChatDrawer({
   useEffect(() => {
     if (!open) return;
     queueMicrotask(() => {
-      setStep("select-model");
+      // 주문 연계 1:1 상담에서 서버 대화 기록이 있으면 바로 채팅 화면으로 복원
+      if (orderCode && initialServerMessages && initialServerMessages.length > 0) {
+        setStep("chat");
+      } else {
+        setStep("select-model");
+      }
       setIntakeStepIdx(0);
       setSelectedSubTopics([]);
       setIntakeAnswers({});
@@ -369,11 +383,57 @@ export function SajuChatDrawer({
     }, 60000);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, walletId, initialContext]);
+  }, [open, walletId, initialContext, orderCode]);
 
   useEffect(() => {
     if (!open) return;
-    queueMicrotask(() => {
+    let cancelled = false;
+
+    const loadMessages = async () => {
+      // 주문 번호가 연결된 경우 서버 DB(saju_chat_messages)에서 영구 대화 내역 우선 로드
+      if (orderCode) {
+        try {
+          const res = await fetch(
+            `/api/orders/${encodeURIComponent(orderCode)}/chat?personaId=${encodeURIComponent(selectedPersonaId)}`,
+            {
+              headers: buildOrderAuthHeaders(orderCode),
+              credentials: "include",
+              cache: "no-store",
+            }
+          );
+          if (res.status === 401) {
+            if (!cancelled) onUnauthorized?.();
+            return;
+          }
+          if (res.ok) {
+            const data = (await res.json()) as {
+              ok?: boolean;
+              messages?: ChatMessage[];
+            };
+            if (!cancelled && data.ok && Array.isArray(data.messages)) {
+              if (data.messages.length > 0) {
+                setMessages(data.messages);
+                onMessagesSynced?.(data.messages);
+                return;
+              }
+            }
+          }
+        } catch {
+          // fallback to initial/local messages
+        }
+
+        if (
+          !cancelled &&
+          selectedPersonaId === "fact" &&
+          initialServerMessages &&
+          initialServerMessages.length > 0
+        ) {
+          setMessages(initialServerMessages);
+          return;
+        }
+      }
+
+      if (cancelled) return;
       const saved = loadPersonaMessages(walletId, selectedPersonaId);
       if (saved.length > 0) {
         setMessages(saved);
@@ -389,8 +449,14 @@ export function SajuChatDrawer({
           },
         ]);
       }
-    });
-  }, [open, walletId, selectedPersonaId, profile.name, profile.birthDate]);
+    };
+
+    void loadMessages();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, orderCode, walletId, selectedPersonaId, profile.name, profile.birthDate]);
 
   useEffect(() => {
     if (step === "chat") {
@@ -461,10 +527,17 @@ export function SajuChatDrawer({
     setIsSending(true);
 
     try {
-      const res = await fetch("/api/saju/chat", {
+      const endpoint = orderCode
+        ? `/api/orders/${encodeURIComponent(orderCode)}/chat`
+        : "/api/saju/chat";
+      const res = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildOrderAuthHeaders(orderCode, {
+          "Content-Type": "application/json",
+        }),
+        credentials: "include",
         body: JSON.stringify({
+          ...(orderCode ? { orderCode } : {}),
           message: clean,
           history: nextHistory.slice(-6).map((m) => ({
             role: m.role,
@@ -480,6 +553,11 @@ export function SajuChatDrawer({
           topicDetail: overrides?.topicDetail ?? selectedSubTopics.join(", "),
         }),
       });
+      if (res.status === 401) {
+        onRefundForChat?.(receipt);
+        onUnauthorized?.();
+        return;
+      }
       const data = (await res.json().catch(() => ({}))) as {
         reply?: string;
         suggestions?: string[];
@@ -496,6 +574,9 @@ export function SajuChatDrawer({
       const updated = [...nextHistory, assistantMsg];
       setMessages(updated);
       persistMessages(targetPersonaId, updated);
+      if (orderCode) {
+        onMessagesSynced?.(updated);
+      }
     } catch {
       onRefundForChat?.(receipt);
       setRefundNotice(

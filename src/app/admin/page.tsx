@@ -4,7 +4,36 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 type InquiryType = "error" | "feedback" | "review" | "refund";
-type AdminTab = "analytics" | "sales" | "insights" | "inquiries" | "refunds";
+type AdminTab =
+  | "orders"
+  | "analytics"
+  | "sales"
+  | "insights"
+  | "inquiries"
+  | "refunds";
+
+interface AdminOrderItem {
+  orderCode: string;
+  id: string;
+  userName: string;
+  gender: string;
+  birthDate: string;
+  menu: string;
+  paidPlan: string | null;
+  keeperPhone: string;
+  phoneDigits: string;
+  hasPin: boolean;
+  isLegacy: boolean;
+  parentOrderCode: string | null;
+  orderStatus: string;
+  amount: number | null;
+  payMethod: string | null;
+  createdAt: string;
+  updatedAt: string;
+  isLocked: boolean;
+  failedCount: number;
+  lockedUntil: string | null;
+}
 
 function formatAdminUserLabel(raw?: string | null) {
   if (!raw) return "비로그인";
@@ -285,6 +314,17 @@ export default function AdminPage() {
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [adminOrders, setAdminOrders] = useState<AdminOrderItem[]>([]);
+  const [orderSearchQuery, setOrderSearchQuery] = useState("");
+  const [orderPinFilter, setOrderPinFilter] = useState<
+    "all" | "pin" | "legacy" | "locked"
+  >("all");
+  const [resetTargetOrder, setResetTargetOrder] =
+    useState<AdminOrderItem | null>(null);
+  const [resetNewPin, setResetNewPin] = useState("");
+  const [showResetPin, setShowResetPin] = useState(false);
+  const [resettingPin, setResettingPin] = useState(false);
+  const [resetPinError, setResetPinError] = useState<string | null>(null);
   const [inquiries, setInquiries] = useState<AdminInquiry[]>([]);
   const [filterType, setFilterType] = useState<"all" | InquiryType>("all");
   const [resolutionFilter, setResolutionFilter] = useState<
@@ -340,18 +380,24 @@ export default function AdminPage() {
       setErrorMsg(null);
       try {
         const refreshQuery = forceRefresh ? "&refresh=1" : "";
-        const [inqRes, anaRes] = await Promise.all([
+        const [inqRes, anaRes, ordRes] = await Promise.all([
           fetch("/api/inquiries?admin=1", { cache: "no-store" }),
           fetch(`/api/admin/analytics?days=${days}${refreshQuery}`, {
             cache: "no-store",
           }),
+          fetch("/api/admin/orders?limit=300", { cache: "no-store" }),
         ]);
 
-        if (inqRes.status === 403 || anaRes.status === 403) {
+        if (
+          inqRes.status === 403 ||
+          anaRes.status === 403 ||
+          ordRes.status === 403
+        ) {
           setIsAuthorized(false);
           inquiriesLoadedRef.current = false;
           setInquiries([]);
           setAnalytics(null);
+          setAdminOrders([]);
           return;
         }
 
@@ -361,9 +407,16 @@ export default function AdminPage() {
           inquiries?: AdminInquiry[];
         };
         const anaData = (await anaRes.json()) as AnalyticsData;
+        const ordData = (await ordRes.json()) as {
+          ok?: boolean;
+          orders?: AdminOrderItem[];
+        };
 
         setIsAuthorized(true);
         inquiriesLoadedRef.current = true;
+        if (ordRes.ok && ordData.ok && Array.isArray(ordData.orders)) {
+          setAdminOrders(ordData.orders);
+        }
         if (inqRes.ok && inqData.ok) {
           const list = inqData.inquiries || [];
           setInquiries(list);
@@ -430,6 +483,75 @@ export default function AdminPage() {
     setIsAuthorized(false);
     setInquiries([]);
     setAnalytics(null);
+    setAdminOrders([]);
+  };
+
+  const filteredOrders = useMemo(() => {
+    const q = orderSearchQuery.trim().toLowerCase();
+    const digitsQ = q.replace(/\D/g, "");
+    return adminOrders.filter((o) => {
+      if (orderPinFilter === "pin" && !o.hasPin) return false;
+      if (orderPinFilter === "legacy" && o.hasPin) return false;
+      if (orderPinFilter === "locked" && !o.isLocked) return false;
+      if (!q) return true;
+      return (
+        o.orderCode.toLowerCase().includes(q) ||
+        o.userName.toLowerCase().includes(q) ||
+        o.keeperPhone.toLowerCase().includes(q) ||
+        (digitsQ.length > 0 && o.phoneDigits.includes(digitsQ)) ||
+        (MENU_KR[o.menu] || o.menu).toLowerCase().includes(q)
+      );
+    });
+  }, [adminOrders, orderSearchQuery, orderPinFilter]);
+
+  const handleResetOrderPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTargetOrder) return;
+    if (!/^\d{4}$/.test(resetNewPin)) {
+      setResetPinError("새 PIN은 숫자 4자리로 입력해 주세요.");
+      return;
+    }
+    setResettingPin(true);
+    setResetPinError(null);
+    try {
+      const res = await fetch(
+        `/api/admin/orders/${encodeURIComponent(resetTargetOrder.orderCode)}/reset-pin`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ newPin: resetNewPin }),
+        }
+      );
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setResetPinError(data.error || "PIN 재설정에 실패했습니다.");
+        return;
+      }
+      const targetCode = resetTargetOrder.orderCode;
+      setAdminOrders((prev) =>
+        prev.map((item) =>
+          item.orderCode === targetCode
+            ? {
+                ...item,
+                hasPin: true,
+                isLegacy: false,
+                isLocked: false,
+                failedCount: 0,
+                lockedUntil: null,
+              }
+            : item
+        )
+      );
+      setResetTargetOrder(null);
+      setResetNewPin("");
+      showToast(
+        `주문 ${targetCode}의 PIN이 재설정되었습니다. (기존 토큰 무효화 · 입력 잠금 해제 완료)`
+      );
+    } catch {
+      setResetPinError("네트워크 오류가 발생했습니다.");
+    } finally {
+      setResettingPin(false);
+    }
   };
 
   const filteredInquiries = useMemo(() => {
@@ -686,6 +808,10 @@ export default function AdminPage() {
             <div className="flex gap-1">
               {(
                 [
+                  {
+                    key: "orders",
+                    label: `🔐 주문 · PIN 관리 (${adminOrders.length})`,
+                  },
                   { key: "analytics", label: "📊 분석 · 통계" },
                   {
                     key: "sales",
@@ -720,7 +846,7 @@ export default function AdminPage() {
               ))}
             </div>
 
-            {activeTab !== "inquiries" && (
+            {activeTab !== "inquiries" && activeTab !== "orders" && (
               <div className="flex items-center gap-1 py-1.5">
                 {analyticsLoading && (
                   <span className="mr-1.5 text-[11px] font-medium text-slate-400">
@@ -810,6 +936,265 @@ export default function AdminPage() {
               </button>
             </div>
           </form>
+        ) : activeTab === "orders" ? (
+          <div className="space-y-4">
+            {/* 주문 · PIN 관리 상단 요약 & 검색바 */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    🔐 비로그인 주문 · PIN 보호 및 재설정 관리
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    관리자 세션으로 고객 PIN 없이 모든 결과지를 즉시 열람할 수 있으며, 분실 시 새 4자리 PIN으로 재설정(기존 토큰 무효화 + 잠금 해제)할 수 있습니다.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                  {(
+                    [
+                      {
+                        key: "all",
+                        label: `전체 (${adminOrders.length})`,
+                      },
+                      {
+                        key: "pin",
+                        label: `🔒 PIN 보호 (${adminOrders.filter((o) => o.hasPin).length})`,
+                      },
+                      {
+                        key: "legacy",
+                        label: `🔓 PIN 미설정 (${adminOrders.filter((o) => !o.hasPin).length})`,
+                      },
+                      {
+                        key: "locked",
+                        label: `⛔ 입력 잠금 (${adminOrders.filter((o) => o.isLocked).length})`,
+                      },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.key}
+                      type="button"
+                      onClick={() => setOrderPinFilter(f.key)}
+                      className={`rounded-full px-3 py-1 transition ${
+                        orderPinFilter === f.key
+                          ? "bg-slate-900 text-white"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={orderSearchQuery}
+                  onChange={(e) => setOrderSearchQuery(e.target.value)}
+                  placeholder="주문번호, 고객명, 휴대폰 번호, 메뉴 검색..."
+                  className="flex-1 min-w-[220px] rounded-xl border border-slate-200 px-3.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+                />
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[780px] text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-100 text-[11px] text-slate-400">
+                      <th className="py-2.5 pr-3 font-medium">주문번호 · 일시</th>
+                      <th className="py-2.5 pr-3 font-medium">고객 · 연락처</th>
+                      <th className="py-2.5 pr-3 font-medium">상품 · 결제</th>
+                      <th className="py-2.5 pr-3 font-medium">PIN 보안 상태</th>
+                      <th className="py-2.5 font-medium text-right">운영 액션</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredOrders.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="py-10 text-center text-slate-400"
+                        >
+                          조건에 맞는 주문이 없습니다.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredOrders.map((o) => (
+                        <tr key={o.id} className="hover:bg-slate-50/80">
+                          <td className="py-3 pr-3 align-top">
+                            <p className="font-mono font-bold text-slate-900">
+                              {o.orderCode}
+                            </p>
+                            {o.parentOrderCode && (
+                              <p className="text-[10.5px] font-semibold text-violet-600">
+                                ↪ 추가주문 (기준: {o.parentOrderCode})
+                              </p>
+                            )}
+                            <p className="text-[10.5px] text-slate-400 mt-0.5">
+                              {new Date(o.createdAt).toLocaleString("ko-KR")}
+                            </p>
+                          </td>
+                          <td className="py-3 pr-3 align-top">
+                            <p className="font-semibold text-slate-900">
+                              {o.userName}{" "}
+                              <span className="font-normal text-slate-500">
+                                ({o.birthDate})
+                              </span>
+                            </p>
+                            <p className="text-[11px] text-slate-600 mt-0.5">
+                              {o.keeperPhone || "연락처 미기재"}
+                            </p>
+                          </td>
+                          <td className="py-3 pr-3 align-top">
+                            <p className="font-semibold text-slate-800">
+                              {MENU_KR[o.menu] || o.menu}
+                            </p>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              {o.paidPlan
+                                ? PLAN_KR[o.paidPlan] || o.paidPlan
+                                : "미결제/무료"}
+                              {typeof o.amount === "number"
+                                ? ` · ${o.amount.toLocaleString()}원`
+                                : ""}
+                            </p>
+                          </td>
+                          <td className="py-3 pr-3 align-top">
+                            <div className="flex flex-col items-start gap-1">
+                              {o.hasPin ? (
+                                <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-700">
+                                  🔒 PIN 보호
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[10.5px] font-bold text-amber-800">
+                                  🔓 PIN 미설정
+                                </span>
+                              )}
+                              {o.isLocked && (
+                                <span className="inline-flex items-center rounded-full bg-rose-50 border border-rose-200 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                                  ⛔ 잠금 중 ({o.failedCount}회 오입력)
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 text-right align-top">
+                            <div className="inline-flex items-center gap-1.5">
+                              <Link
+                                href={`/result/${encodeURIComponent(o.orderCode)}`}
+                                target="_blank"
+                                className="rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-[11px] font-bold text-violet-800 hover:bg-violet-100 whitespace-nowrap"
+                              >
+                                결과지 열람 ↗
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setResetTargetOrder(o);
+                                  setResetNewPin("");
+                                  setShowResetPin(false);
+                                  setResetPinError(null);
+                                }}
+                                className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800 whitespace-nowrap"
+                              >
+                                PIN 재설정
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* 어드민 PIN 재설정 모달 */}
+            {resetTargetOrder && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
+                onClick={() => setResetTargetOrder(null)}
+              >
+                <form
+                  onSubmit={(e) => void handleResetOrderPin(e)}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 text-left"
+                >
+                  <div className="space-y-1">
+                    <span className="inline-block rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10px] font-extrabold">
+                      관리자 PIN 재설정
+                    </span>
+                    <h3 className="text-base font-bold text-slate-900">
+                      {resetTargetOrder.userName}님 주문 PIN 지정
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      주문번호:{" "}
+                      <span className="font-mono font-bold text-slate-800">
+                        {resetTargetOrder.orderCode}
+                      </span>
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-[11.5px] text-amber-900 leading-relaxed">
+                    • 새 4자리 PIN을 저장하면 <strong>기존 기기에 저장된 열람 토큰이 즉시 무효화</strong>됩니다.
+                    <br />• 5회 오입력으로 인한 10분 잠금 상태도 함께 해제됩니다.
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 block">
+                      새 열람 비밀번호 (숫자 4자리)
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showResetPin ? "text" : "password"}
+                        inputMode="numeric"
+                        maxLength={4}
+                        autoComplete="off"
+                        value={resetNewPin}
+                        onChange={(e) => {
+                          setResetNewPin(
+                            e.target.value.replace(/\D/g, "").slice(0, 4)
+                          );
+                          setResetPinError(null);
+                        }}
+                        placeholder="숫자 4자리 입력"
+                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 pr-16 text-sm font-black tracking-[0.3em] text-slate-900 placeholder:tracking-normal placeholder:font-normal focus:border-slate-900 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowResetPin((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-500 hover:bg-slate-100"
+                      >
+                        {showResetPin ? "숨기기" : "보기"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {resetPinError && (
+                    <p className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700">
+                      ⚠️ {resetPinError}
+                    </p>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setResetTargetOrder(null)}
+                      className="rounded-xl bg-slate-100 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-200"
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={resettingPin || resetNewPin.length < 4}
+                      className="rounded-xl bg-slate-900 py-2.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      {resettingPin ? "저장 중..." : "PIN 재설정 완료"}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+          </div>
         ) : activeTab === "analytics" && analytics && ov ? (
           <div className="space-y-6">
             {errorMsg && (

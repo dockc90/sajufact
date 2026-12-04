@@ -5,28 +5,26 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Calendar,
   FolderOpen,
-  Search,
   Sparkles,
   Trash2,
   X,
 } from "lucide-react";
 import { ELEMENT_THEMES, MENU_ITEMS } from "@/lib/saju-engine";
-import type { ElementKey, PaymentPlan, SajuReport } from "@/lib/saju-types";
+import type { PaymentPlan, SajuReport } from "@/lib/saju-types";
+import { OrderLookupPanel } from "@/components/OrderLookupPanel";
 
 import {
-  clearGuestArchive,
+  clearDeviceArchive,
   getArchiveStorageKey,
   loadLocalArchive,
   removeFromLocalArchive,
-  setArchiveAccountKey,
   upsertLocalArchive,
   type SavedReportRecord,
 } from "@/lib/client-storage";
 export {
-  clearGuestArchive,
+  clearDeviceArchive,
   loadLocalArchive,
   removeFromLocalArchive,
-  setArchiveAccountKey,
   upsertLocalArchive,
   type SavedReportRecord,
 };
@@ -116,10 +114,6 @@ export function ArchiveModal({
   unlockedReportIds = [],
 }: ArchiveModalProps) {
   const [localItems, setLocalItems] = useState<SavedReportRecord[]>([]);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [cloudItems, setCloudItems] = useState<SavedReportRecord[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
   const [selectedUserFilter, setSelectedUserFilter] = useState<string>("all");
   const [selectedDateFilter, setSelectedDateFilter] = useState<DateFilter>("all");
   const [customDate, setCustomDate] = useState<string>("");
@@ -172,40 +166,6 @@ export function ArchiveModal({
     );
     return matchesUser && matchesDate;
   });
-
-  const handleCloudSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = searchQuery.trim();
-    if (!q) return;
-    setIsSearching(true);
-    setHasSearched(true);
-    try {
-      const res = await fetch(`/api/reports?user=${encodeURIComponent(q)}`);
-      if (res.ok) {
-        const data = (await res.json()) as {
-          ok: boolean;
-          items?: Array<{
-            id: string;
-            paidPlan: PaymentPlan | null;
-            keeperPhone?: string;
-            createdAt: string;
-            report: SajuReport | null;
-          }>;
-        };
-        const mapped = (data.items || [])
-          .filter((x): x is typeof x & { report: SajuReport } => Boolean(x.report))
-          .map((x) => ({
-            report: x.report,
-            paidPlan: x.paidPlan,
-            keeperPhone: x.keeperPhone,
-            savedAt: x.createdAt,
-          }));
-        setCloudItems(mapped);
-      }
-    } finally {
-      setIsSearching(false);
-    }
-  };
 
   const handleUnkeepLocal = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
@@ -296,101 +256,9 @@ export function ArchiveModal({
               </button>
             </div>
 
-            {/* 클라우드 검색 폼 */}
-            <form onSubmit={handleCloudSearch} className="mb-4 flex gap-2">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="다른 기기 기록 찾기: 이름 또는 휴대폰 번호"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-xs font-medium text-slate-900 outline-none focus:border-slate-900 focus:bg-white"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={isSearching}
-                className="shrink-0 rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60"
-              >
-                {isSearching ? "조회 중..." : "서버 조회"}
-              </button>
-            </form>
-
             <div className="flex-1 space-y-5 overflow-y-auto pr-1">
-              {/* 서버 조회 결과 */}
-              {hasSearched && (
-                <div>
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-xs font-bold text-indigo-700">
-                      ☁️ 서버 보관함 검색 결과 ({cloudItems.length})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setHasSearched(false);
-                        setCloudItems([]);
-                      }}
-                      className="text-[11px] font-semibold text-slate-400 hover:text-slate-600"
-                    >
-                      닫기
-                    </button>
-                  </div>
-                  {cloudItems.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500">
-                      일치하는 서버 기록이 없습니다. 결제 시 입력한 번호나 정확한 이름을 확인해 주세요.
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {cloudItems.map((item) => {
-                        const elTheme =
-                          ELEMENT_THEMES[
-                            (item.report.dominantElement as ElementKey) || "fire"
-                          ];
-                        return (
-                          <div
-                            key={`cloud-${item.report.id}`}
-                            onClick={() => {
-                              upsertLocalArchive(
-                                item.report,
-                                item.paidPlan,
-                                item.keeperPhone
-                              );
-                              onSelectReport(
-                                item.report,
-                                item.paidPlan,
-                                item.keeperPhone
-                              );
-                              onClose();
-                            }}
-                            className="cursor-pointer rounded-2xl border border-indigo-200 bg-indigo-50/50 p-3.5 transition hover:border-indigo-400 hover:bg-indigo-50"
-                          >
-                            <div className="mb-1.5 flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5">
-                                <span
-                                  className="h-2.5 w-2.5 rounded-full"
-                                  style={{ backgroundColor: elTheme.accentColor }}
-                                />
-                                <span className="text-xs font-extrabold text-slate-900">
-                                  {item.report.input.name}
-                                </span>
-                                <span className="text-[11px] text-slate-500">
-                                  {item.report.input.birthDate}
-                                </span>
-                              </div>
-                                {getItemBadge(item, true)}
-                            </div>
-                            <p className="line-clamp-2 break-keep leading-snug text-xs font-semibold text-slate-700">
-                              [{getMenuLabel(item.report.input.menu)}]{" "}
-                              {item.report.oneLineFact}
-                            </p>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
+              {/* 보안 주문 조회 (휴대폰 번호+4자리 PIN / 주문번호+PIN) 및 최근 20건 바로가기 */}
+              <OrderLookupPanel onNavigateStart={onClose} compact />
 
               {/* 소장한 리포트 / 전체 기록 전환 탭 + 사용자별 필터 칩 */}
               <div>

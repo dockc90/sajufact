@@ -16,8 +16,9 @@ export function verifyAdminCredentials(id: string, password: string): boolean {
 
 function getSigningSecret(): string {
   return (
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NAVER_CLIENT_SECRET ||
+    process.env.ADMIN_TOKEN_SECRET?.trim() ||
+    process.env.ORDER_TOKEN_SECRET?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
     "sajufact-admin-fallback-secret"
   );
 }

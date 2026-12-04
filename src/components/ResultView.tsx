@@ -11,12 +11,10 @@ import {
   Clock,
   Coins,
   Compass,
-  FolderOpen,
   Heart,
   Lock,
   RotateCcw,
   ShieldAlert,
-  Sparkles,
   Sun,
   TrendingUp,
 } from "lucide-react";
@@ -31,9 +29,10 @@ import {
 import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
 import type { PaymentPlan, SajuReport } from "@/lib/saju-types";
 import { upsertLocalArchive } from "./ArchiveModal";
-import { PaymentModal } from "./PaymentModal";
+import { PaymentModal, type CompletedOrderResult } from "./PaymentModal";
 import { ShareCardStudio } from "./ShareCardStudio";
 import { FiveElementRadarSvg, TalismanSealSvg } from "./OrientalArtSvg";
+import { buildOrderAuthHeaders } from "@/lib/order-client";
 
 interface ResultViewProps {
   initialReport: SajuReport;
@@ -41,6 +40,7 @@ interface ResultViewProps {
   initialTodayCardUnlocked?: boolean;
   initialTab?: MainTab;
   initialPhone?: string;
+  existingOrderCode?: string | null;
   isInvitedFriendMode?: boolean;
   walletCoins?: number;
   freeChatTickets?: number;
@@ -50,6 +50,7 @@ interface ResultViewProps {
   onOpenChargeModal?: () => void;
   onOpenChat?: (contextText?: string) => void;
   onPaidPlanChange?: (plan: PaymentPlan, phone?: string) => void;
+  onOrderCreated?: (result: CompletedOrderResult) => void;
   onOpenArchive?: () => void;
   onOpenNewCompat?: () => void;
   onResetHome: () => void;
@@ -76,6 +77,7 @@ export function ResultView({
   initialTodayCardUnlocked = false,
   initialTab,
   initialPhone = "",
+  existingOrderCode = null,
   isInvitedFriendMode = false,
   walletCoins = 1,
   freeChatTickets = 0,
@@ -85,7 +87,7 @@ export function ResultView({
   onOpenChargeModal,
   onOpenChat,
   onPaidPlanChange,
-  onOpenArchive,
+  onOrderCreated,
   onOpenNewCompat,
   onResetHome,
   onGoDeepTab,
@@ -188,83 +190,25 @@ export function ResultView({
   };
 
   const handleUnlockByCoins = () => {
-    if (!onUnlockWithCoins) {
-      openPayModal("allinone");
-      return;
-    }
-    // 오늘의 행운카드(무료 진입) 화면에서 열 때는 별도 unlock 키로 당근 차감 강제
-    const unlockKey =
-      report.input.menu === "today" ? `unlock_today_${report.id}` : report.id;
-    const unlocked = onUnlockWithCoins(unlockKey, coinCost);
-    if (!unlocked) {
-      onOpenChargeModal?.();
-      return;
-    }
-    setLocalPaidPlan("allinone");
-    onPaidPlanChange?.("allinone", keeperPhone || undefined);
-    upsertLocalArchive(report, "allinone", keeperPhone || undefined);
-    void fetch("/api/reports", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: report.id,
-        paidPlan: "allinone",
-        keeperPhone: keeperPhone || null,
-        report,
-      }),
-    }).catch(() => {});
-    showToast(
-      report.input.menu === "lifetime"
-        ? `🥕 당근 ${coinCost}개로 전체 리포트 & 달토 사주 카드가 열렸습니다!`
-        : `🥕 당근 ${coinCost}개로 전체 정밀 리포트가 열렸습니다!`
-    );
+    // 비로그인 주문/보관 시스템: 결제 직전 휴대폰 번호 + 숫자 4자리 PIN 설정 모달을 항상 통해 주문을 생성
+    openPayModal("allinone");
   };
 
-  const handlePaymentComplete = (
-    plan: PaymentPlan,
-    phone?: string,
-    paidAmount?: 990 | 1910 | 2900,
-    payMethod?: "kakao" | "toss" | "naver" | "card"
-  ) => {
-    setLocalPaidPlan(plan);
-    if (phone) setKeeperPhone(phone);
+  const handlePaymentComplete = (result: CompletedOrderResult) => {
+    setLocalPaidPlan(result.plan);
+    setReport(result.order.report);
+    if (result.phone) setKeeperPhone(result.phone);
     setPayModalOpen(false);
-    onPaidPlanChange?.(plan, phone);
+    onPaidPlanChange?.(result.plan, result.phone);
+    onOrderCreated?.(result);
 
-    const nextPhone = phone || keeperPhone || undefined;
-    upsertLocalArchive(report, plan, nextPhone);
-    try {
-      localStorage.setItem(
-        `sajufact_report_${report.id}`,
-        JSON.stringify({ report, plan, phone: nextPhone })
-      );
-    } catch {
-      // ignore storage quota
-    }
-
-    const amount: 990 | 1910 | 2900 =
-      paidAmount ?? (plan === "allinone" ? 2900 : 990);
-    void fetch("/api/reports", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: report.id,
-        paidPlan: plan,
-        keeperPhone: nextPhone ?? null,
-        report,
-        payment: {
-          plan,
-          amount,
-          payMethod: payMethod ?? "kakao",
-          merchantUid: `sf-${report.id}-${Date.now()}`,
-        },
-      }),
-    }).catch(() => {});
+    const nextPhone = result.phone || keeperPhone || undefined;
+    upsertLocalArchive(result.order.report, result.plan, nextPhone);
 
     showToast(
-      amount === 1910
+      result.paidAmount === 1910
         ? "차액 1,910원 결제로 올인원 업그레이드가 완료되었습니다!"
-        : "전체 리포트 잠금이 해제되었습니다!"
+        : `주문(${result.orderCode})이 생성되어 전체 리포트 잠금이 해제되었습니다!`
     );
   };
 
@@ -300,6 +244,16 @@ export function ResultView({
     const nextReport = { ...report, compatibility: compat };
     setReport(nextReport);
     upsertLocalArchive(nextReport, paidPlan, keeperPhone || undefined);
+    if (existingOrderCode) {
+      void fetch(`/api/orders/${encodeURIComponent(existingOrderCode)}`, {
+        method: "PATCH",
+        headers: buildOrderAuthHeaders(existingOrderCode, {
+          "Content-Type": "application/json",
+        }),
+        credentials: "include",
+        body: JSON.stringify({ report: nextReport }),
+      }).catch(() => {});
+    }
     setDeepSubTab("compat");
     showToast(`🥕 당근 1개로 ${compat.partnerName}님과의 오행 보완 궁합 스캔 완료!`);
   };
@@ -1944,7 +1898,6 @@ export function ResultView({
               </div>
 
               {(() => {
-                const isTodayCardUnlocked = Boolean(todayCardUnlocked);
                 const allSignals = [
                   { title: "재물", item: liveToday.signals.wealth },
                   { title: "연애·대인", item: liveToday.signals.love },
@@ -2364,9 +2317,24 @@ export function ResultView({
       <PaymentModal
         key={`${payModalOpen}-${modalInitialPlan}-${paidPlan ?? "free"}`}
         open={payModalOpen}
+        report={report}
         initialPlan={modalInitialPlan}
         currentPaidPlan={paidPlan}
+        existingOrderCode={existingOrderCode}
         defaultPhone={keeperPhone}
+        walletCoins={walletCoins}
+        coinCost={coinCost}
+        onUseCoins={
+          onUnlockWithCoins
+            ? () => {
+                const unlockKey =
+                  report.input.menu === "today"
+                    ? `unlock_today_${report.id}`
+                    : report.id;
+                return onUnlockWithCoins(unlockKey, coinCost);
+              }
+            : undefined
+        }
         onClose={() => setPayModalOpen(false)}
         onComplete={handlePaymentComplete}
       />

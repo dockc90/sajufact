@@ -232,13 +232,6 @@ export interface SavedSajuProfile extends WalletProfile {
   birthCity?: string;
 }
 
-export interface AccountSession {
-  loggedIn: boolean;
-  provider: "naver" | "kakao" | "google" | "quick";
-  label: string;
-  accountKey: string;
-}
-
 export interface DailyCatcherDraw {
   dateKey: string;
   dateDisplay: string;

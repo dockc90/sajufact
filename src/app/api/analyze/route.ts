@@ -1,49 +1,10 @@
-import { after, NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { buildNatureStory } from "@/lib/nature-story";
 import { generateSajuReport } from "@/lib/saju-engine";
 import { calculateDetailedSaju } from "@/lib/sajuCalculator";
 import type { SajuInput, SajuReport } from "@/lib/saju-types";
 
 const REPORT_CACHE = new Map<string, SajuReport>();
-
-async function saveReportToSupabase(
-  report: ReturnType<typeof generateSajuReport>,
-  input: SajuInput
-): Promise<boolean> {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  if (!supabaseUrl || !supabaseKey) return false;
-
-  try {
-    const res = await fetch(`${supabaseUrl}/rest/v1/saju_reports`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: supabaseKey,
-        Authorization: `Bearer ${supabaseKey}`,
-        Prefer: "resolution=ignore-duplicates,return=minimal",
-      },
-      body: JSON.stringify({
-        id: report.id,
-        user_name: report.input.name,
-        gender: input.gender,
-        birth_date: input.birthDate,
-        calendar_type: input.calendarType,
-        birth_hour: input.birthHour,
-        worry: input.worry,
-        menu: input.menu,
-        dominant_element: report.dominantElement,
-        report_json: report,
-      }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
 
 export async function POST(req: NextRequest) {
   try {

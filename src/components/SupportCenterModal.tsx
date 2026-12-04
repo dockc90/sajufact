@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { MENU_ITEMS } from "@/lib/saju-engine";
-import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
+import { loadOrderDraft, loadRecentOrderBookmarks } from "@/lib/order-client";
 import { loadLocalArchive, type SavedReportRecord } from "./ArchiveModal";
 import {
   loadPaymentHistory,
@@ -297,22 +297,15 @@ export function SupportCenterModal({
 
       void (async () => {
         try {
-          const supabase = getSupabaseBrowserClient();
-          const sessionRes = supabase ? await supabase.auth.getSession() : null;
-          const accessToken = sessionRes?.data?.session?.access_token;
-          let accountKey = "";
-          try {
-            const rawAcc = window.localStorage.getItem("sajufact_account_session_v1");
-            if (rawAcc) {
-              const parsed = JSON.parse(rawAcc) as { accountKey?: string };
-              accountKey = parsed.accountKey || "";
-            }
-          } catch {}
-
-          if (!accessToken && !accountKey) return;
-          const qs = accountKey ? `?accountKey=${encodeURIComponent(accountKey)}` : "";
-          const res = await fetch(`/api/inquiries${qs}`, {
-            headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+          const draftPhone = loadOrderDraft().phone?.trim() || "";
+          const latestOrderCode = loadRecentOrderBookmarks()[0]?.orderCode || "";
+          const queryParam = draftPhone
+            ? `?contact=${encodeURIComponent(draftPhone)}`
+            : latestOrderCode
+              ? `?orderCode=${encodeURIComponent(latestOrderCode)}`
+              : "";
+          if (!queryParam) return;
+          const res = await fetch(`/api/inquiries${queryParam}`, {
             cache: "no-store",
           });
           if (!res.ok) return;
@@ -443,37 +436,17 @@ export function SupportCenterModal({
 
     void (async () => {
       try {
-        const supabase = getSupabaseBrowserClient();
-        const sessionRes = supabase ? await supabase.auth.getSession() : null;
-        const accessToken = sessionRes?.data?.session?.access_token;
-        let accountKey = "";
-        let userLabel = "";
-        try {
-          const rawAcc = window.localStorage.getItem("sajufact_account_session_v1");
-          if (rawAcc) {
-            const parsed = JSON.parse(rawAcc) as {
-              accountKey?: string;
-              label?: string;
-              provider?: string;
-            };
-            accountKey = parsed.accountKey || "";
-            if (parsed.label) {
-              const pName =
-                parsed.provider === "naver"
-                  ? "네이버"
-                  : parsed.provider === "kakao"
-                    ? "카카오"
-                    : "구글";
-              userLabel = `${parsed.label} (${pName})`;
-            }
-          }
-        } catch {}
+        const draftPhone = loadOrderDraft().phone?.trim() || "";
+        const latestOrder = loadRecentOrderBookmarks()[0];
+        const orderCode = latestOrder?.orderCode || "";
+        const userLabel = latestOrder?.userName
+          ? `${latestOrder.userName} (비로그인 주문)`
+          : "비로그인 고객";
 
         await fetch("/api/inquiries", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
           },
           body: JSON.stringify({
             type: rec.type,
@@ -481,8 +454,8 @@ export function SupportCenterModal({
             content: rec.content,
             rating: rec.rating,
             marketingAgreed: rec.marketingAgreed,
-            contact: rec.contact,
-            accountKey,
+            contact: rec.contact || draftPhone || undefined,
+            orderCode: orderCode || undefined,
             userLabel,
             selectedReportLabels: rec.selectedReportLabels,
             images: rec.images,

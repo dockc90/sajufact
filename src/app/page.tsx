@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
@@ -27,7 +28,6 @@ import {
   getNext23KstCountdown,
 } from "@/lib/saju-engine";
 import type {
-  AccountSession,
   DailyCatcherDraw,
   MenuCategory,
   PaymentPlan,
@@ -37,10 +37,6 @@ import type {
   WalletProfile,
   WalletState,
 } from "@/lib/saju-types";
-import {
-  signInWithSupabaseOAuth,
-  signOutSupabase,
-} from "@/lib/supabase-browser";
 import { AuraBackground } from "@/components/AuraBackground";
 import { getLuckyRankByScore } from "@/lib/luckyRanks";
 import { TEN_STEM_BG_THEMES, getStemBgImage, type StemBgTheme } from "@/lib/elementVisuals";
@@ -48,12 +44,12 @@ import {
   PAYMENT_HISTORY_STORAGE_KEY,
   REDEEMED_COUPONS_STORAGE_KEY,
   appendPaymentHistory,
-  clearGuestArchive,
+  clearDeviceArchive,
   createProfileId,
   loadLocalArchive,
-  setArchiveAccountKey,
   upsertLocalArchive,
 } from "@/lib/client-storage";
+import { clearDeviceOrderCaches } from "@/lib/order-client";
 import type { ChatConsumptionReceipt } from "@/components/SajuChatDrawer";
 
 const ArchiveModal = dynamic(
@@ -91,10 +87,6 @@ const SajuChatDrawer = dynamic(
   () => import("@/components/SajuChatDrawer").then((m) => m.SajuChatDrawer),
   { ssr: false }
 );
-const SocialLoginModal = dynamic(
-  () => import("@/components/SocialLoginModal").then((m) => m.SocialLoginModal),
-  { ssr: false }
-);
 const SupportCenterModal = dynamic(
   () =>
     import("@/components/SupportCenterModal").then(
@@ -114,13 +106,6 @@ const WALLET_STORAGE_KEY = "sajufact_wallet_v1";
 const PAYWALL_SCHEMA_VERSION = 2;
 const PROFILES_STORAGE_KEY = "sajufact_saved_profiles_v1";
 const ACTIVE_PROFILE_STORAGE_KEY = "sajufact_active_profile_id_v1";
-const getProfilesStorageKey = (accountKey?: string | null) =>
-  accountKey ? `${PROFILES_STORAGE_KEY}_${accountKey}` : PROFILES_STORAGE_KEY;
-const getActiveProfileStorageKey = (accountKey?: string | null) =>
-  accountKey
-    ? `${ACTIVE_PROFILE_STORAGE_KEY}_${accountKey}`
-    : ACTIVE_PROFILE_STORAGE_KEY;
-const SESSION_STORAGE_KEY = "sajufact_account_session_v1";
 const DAILY_DRAW_STORAGE_KEY = "sajufact_daily_draw_v1";
 
 const SAJU_CATALOG_ITEMS: Array<{
@@ -256,17 +241,12 @@ type PendingAction =
   | null;
 
 export default function HomePage() {
+  const router = useRouter();
   const [phase, setPhase] = useState<ScreenPhase>("home");
 
-  // 저장된 다중 사주 프로필 & 로그인 세션 (본인·가족·연인·친구·지인·직장동료)
+  // 저장된 다중 사주 프로필 (비로그인 · 기기 로컬 보관)
   const [savedProfiles, setSavedProfiles] = useState<SavedSajuProfile[]>([]);
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
-  const [accountSession, setAccountSession] = useState<AccountSession | null>(
-    null
-  );
-  useEffect(() => {
-    setArchiveAccountKey(accountSession?.accountKey ?? null);
-  }, [accountSession]);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
 
@@ -309,14 +289,16 @@ export default function HomePage() {
   );
 
   useEffect(() => {
-    const randomScore = Math.floor(Math.random() * 101);
-    const stemThemes = Object.values(TEN_STEM_BG_THEMES);
-    const randomTheme =
-      stemThemes[Math.floor(Math.random() * stemThemes.length)];
-    setPreviewLuckyScore(randomScore);
-    if (randomTheme) {
-      setPreviewStemTheme(randomTheme);
-    }
+    queueMicrotask(() => {
+      const randomScore = Math.floor(Math.random() * 101);
+      const stemThemes = Object.values(TEN_STEM_BG_THEMES);
+      const randomTheme =
+        stemThemes[Math.floor(Math.random() * stemThemes.length)];
+      setPreviewLuckyScore(randomScore);
+      if (randomTheme) {
+        setPreviewStemTheme(randomTheme);
+      }
+    });
   }, []);
 
   const previewLuckyRank = getLuckyRankByScore(previewLuckyScore);
@@ -339,7 +321,6 @@ export default function HomePage() {
   const [chatOpen, setChatOpen] = useState(false);
   const [chatContext, setChatContext] = useState<string | undefined>(undefined);
   const [isRestoringUrl, setIsRestoringUrl] = useState(false);
-  const [socialLoginOpen, setSocialLoginOpen] = useState(false);
   const [profileInitialForm, setProfileInitialForm] = useState(false);
   const [catcherModalOpen, setCatcherModalOpen] = useState(false);
   const [dailyDraw, setDailyDraw] = useState<DailyCatcherDraw | null>(null);
@@ -356,7 +337,6 @@ export default function HomePage() {
     (chargeOpen ? 1 : 0) +
     (archiveOpen ? 1 : 0) +
     (catcherModalOpen ? 1 : 0) +
-    (socialLoginOpen ? 1 : 0) +
     (profileModalOpen ? 1 : 0) +
     (chatOpen ? 1 : 0) +
     (compatSheetOpen ? 1 : 0);
@@ -372,7 +352,6 @@ export default function HomePage() {
     chargeOpen,
     archiveOpen,
     catcherModalOpen,
-    socialLoginOpen,
     profileModalOpen,
     chatOpen,
     compatSheetOpen,
@@ -387,7 +366,6 @@ export default function HomePage() {
       chargeOpen,
       archiveOpen,
       catcherModalOpen,
-      socialLoginOpen,
       profileModalOpen,
       chatOpen,
       compatSheetOpen,
@@ -417,8 +395,6 @@ export default function HomePage() {
         setArchiveOpen(false);
       } else if (cur.catcherModalOpen) {
         setCatcherModalOpen(false);
-      } else if (cur.socialLoginOpen) {
-        setSocialLoginOpen(false);
       } else if (cur.profileModalOpen) {
         setProfileModalOpen(false);
         setProfileInitialForm(false);
@@ -610,82 +586,50 @@ export default function HomePage() {
         // ignore invalid wallet storage
       }
 
-      // 2) 저장된 프로필 수첩 & 로그인 세션 로드
+      // 2) 저장된 프로필 수첩 로드 (비로그인 기기 로컬 저장, 기존 로그인 키 하위 호환 마이그레이션 포함)
       try {
-        let loadedSession: AccountSession | null = null;
-        const rawSession = localStorage.getItem(SESSION_STORAGE_KEY);
-        if (rawSession) {
-          const parsedSession = JSON.parse(rawSession) as AccountSession;
-          if (parsedSession?.loggedIn) {
-            loadedSession = parsedSession;
-            setAccountSession(parsedSession);
+        let localProfs: SavedSajuProfile[] = [];
+        const rawProfs = localStorage.getItem(PROFILES_STORAGE_KEY);
+        if (rawProfs) {
+          const parsedProfs = JSON.parse(rawProfs) as SavedSajuProfile[];
+          if (Array.isArray(parsedProfs)) {
+            localProfs = parsedProfs;
           }
         }
-
-        if (loadedSession?.accountKey) {
-          const accKey = loadedSession.accountKey;
-          const rawProfs = localStorage.getItem(
-            getProfilesStorageKey(accKey)
-          );
-          let localProfs: SavedSajuProfile[] = [];
-          if (rawProfs) {
-            const parsedProfs = JSON.parse(rawProfs) as SavedSajuProfile[];
-            if (Array.isArray(parsedProfs)) {
-              localProfs = parsedProfs;
-              setSavedProfiles(parsedProfs);
-            }
-          }
-          const savedActiveId = localStorage.getItem(
-            getActiveProfileStorageKey(accKey)
-          );
-          if (savedActiveId) setActiveProfileId(savedActiveId);
-
-          void fetch(
-            `/api/profiles?accountKey=${encodeURIComponent(accKey)}`,
-            { cache: "no-store" }
-          )
-            .then((r) => (r.ok ? r.json() : null))
-            .then((data: { ok?: boolean; profiles?: SavedSajuProfile[] } | null) => {
-              const serverProfs = Array.isArray(data?.profiles)
-                ? data.profiles
-                : [];
-              if (serverProfs.length > 0) {
-                const merged = [...serverProfs];
-                for (const lp of localProfs) {
-                  if (!merged.some((sp) => sp.id === lp.id)) {
-                    merged.push(lp);
+        // 기존 간편로그인 세션에 저장되어 있던 로컬 프로필이 있으면 비로그인 수첩으로 자동 통합
+        if (localProfs.length === 0) {
+          const rawOldSession = localStorage.getItem("sajufact_account_session_v1");
+          if (rawOldSession) {
+            try {
+              const oldAcc = (JSON.parse(rawOldSession) as { accountKey?: string })
+                ?.accountKey;
+              if (oldAcc) {
+                const rawOldProfs = localStorage.getItem(
+                  `${PROFILES_STORAGE_KEY}_${oldAcc}`
+                );
+                if (rawOldProfs) {
+                  const parsedOld = JSON.parse(rawOldProfs) as SavedSajuProfile[];
+                  if (Array.isArray(parsedOld) && parsedOld.length > 0) {
+                    localProfs = parsedOld;
+                    localStorage.setItem(
+                      PROFILES_STORAGE_KEY,
+                      JSON.stringify(parsedOld)
+                    );
                   }
                 }
-                setSavedProfiles(merged);
-                try {
-                  localStorage.setItem(
-                    getProfilesStorageKey(accKey),
-                    JSON.stringify(merged)
-                  );
-                } catch {}
-                if (!savedActiveId && merged[0]) {
-                  setActiveProfileId(merged[0].id);
-                  try {
-                    localStorage.setItem(
-                      getActiveProfileStorageKey(accKey),
-                      merged[0].id
-                    );
-                  } catch {}
-                }
-                setProfileModalOpen(false);
-                setProfileInitialForm(false);
-              } else if (localProfs.length > 0) {
-                void fetch("/api/profiles", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    accountKey: accKey,
-                    profiles: localProfs,
-                  }),
-                }).catch(() => {});
               }
-            })
-            .catch(() => {});
+            } catch {}
+            localStorage.removeItem("sajufact_account_session_v1");
+          }
+        }
+        if (localProfs.length > 0) {
+          setSavedProfiles(localProfs);
+        }
+        const savedActiveId = localStorage.getItem(ACTIVE_PROFILE_STORAGE_KEY);
+        if (savedActiveId) {
+          setActiveProfileId(savedActiveId);
+        } else if (localProfs[0]) {
+          setActiveProfileId(localProfs[0].id);
         }
 
         const kst = new Date(Date.now() + 9 * 3600000);
@@ -703,30 +647,8 @@ export default function HomePage() {
         // ignore invalid saved profiles
       }
 
-      // 3) URL 파라미터(?auth= / ?auth_error= / ?inviter= / ?saved=) 복원
+      // 3) URL 파라미터(?inviter= / ?saved=) 처리
       const params = new URLSearchParams(window.location.search);
-      const authStatus = params.get("auth");
-      const authError = params.get("auth_error");
-      if (authStatus === "ok" || authError) {
-        if (authStatus === "ok") {
-          setSocialLoginOpen(false);
-          try {
-            const accKey = (
-              JSON.parse(
-                localStorage.getItem(SESSION_STORAGE_KEY) || "null"
-              ) as AccountSession | null
-            )?.accountKey;
-            const hasSavedProfs = JSON.parse(
-              localStorage.getItem(getProfilesStorageKey(accKey)) || "[]"
-            ) as SavedSajuProfile[];
-            if (!Array.isArray(hasSavedProfs) || hasSavedProfs.length === 0) {
-              setProfileInitialForm(true);
-              setProfileModalOpen(true);
-            }
-          } catch {}
-        }
-        window.history.replaceState({}, "", window.location.pathname);
-      }
       const inviter = params.get("inviter");
       const inviterBirth = params.get("inviterBirth");
       const savedId = params.get("saved");
@@ -738,69 +660,15 @@ export default function HomePage() {
         setCompatSheetOpen(true);
         setHomeTab("reports");
       } else if (savedId) {
+        // 기존 ?saved=<id> 공유 링크도 PIN 보호가 적용된 /result/<orderCode>로 안전하게 이동
         setIsRestoringUrl(true);
-        let readUnlockedIds: string[] = [];
-        try {
-          const rw = localStorage.getItem(WALLET_STORAGE_KEY);
-          if (rw) {
-            const parsedWallet = JSON.parse(rw) as WalletState;
-            readUnlockedIds =
-              parsedWallet.paywallVersion === PAYWALL_SCHEMA_VERSION
-                ? (parsedWallet.unlockedReportIds ?? [])
-                : [];
-          }
-        } catch {}
-
-        const resolveSafePlan = (rep: SajuReport): PaymentPlan | null => {
-          if (rep.input.menu === "today") {
-            return readUnlockedIds.includes(`unlock_today_${rep.id}`)
-              ? "allinone"
-              : null;
-          }
-          return readUnlockedIds.includes(rep.id) ? "allinone" : null;
-        };
-
-        const localHit = loadLocalArchive().find((x) => x.report.id === savedId);
-        if (localHit) {
-          setReport(localHit.report);
-          setPaidPlan(resolveSafePlan(localHit.report));
-          setKeeperPhone(localHit.keeperPhone ?? "");
-          setPhase("result");
-        }
-
-        fetch(`/api/reports?id=${encodeURIComponent(savedId)}`)
-          .then(async (res) => {
-            if (!res.ok) return null;
-            return (await res.json()) as {
-              ok: boolean;
-              report?: SajuReport;
-              paidPlan?: PaymentPlan | null;
-              keeperPhone?: string;
-            };
-          })
-          .then((data) => {
-            if (!active || !data?.ok || !data.report) return;
-            const safePlan = resolveSafePlan(data.report);
-            setReport(data.report);
-            setPaidPlan(safePlan);
-            if (data.keeperPhone) setKeeperPhone(data.keeperPhone);
-            upsertLocalArchive(
-              data.report,
-              safePlan,
-              data.keeperPhone ?? localHit?.keeperPhone
-            );
-            setPhase("result");
-          })
-          .catch(() => {})
-          .finally(() => {
-            if (active) setIsRestoringUrl(false);
-          });
+        router.replace(`/result/${encodeURIComponent(savedId)}`);
       }
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [router]);
 
   const activateSavedProfile = (prof: SavedSajuProfile) => {
     setActiveProfileId(prof.id);
@@ -811,10 +679,7 @@ export default function HomePage() {
     setCompatSheetOpen(false);
     setCompatError(null);
     try {
-      localStorage.setItem(
-        getActiveProfileStorageKey(accountSession?.accountKey),
-        prof.id
-      );
+      localStorage.setItem(ACTIVE_PROFILE_STORAGE_KEY, prof.id);
     } catch {}
 
     const walletProfile: WalletProfile = {
@@ -852,12 +717,8 @@ export default function HomePage() {
     const targetProf = overrideProfile ?? activeProfile;
     if (!targetProf || !targetProf.name.trim()) {
       setPendingAction({ type: "menu", menu });
-      if (!accountSession?.loggedIn) {
-        setSocialLoginOpen(true);
-      } else {
-        setProfileInitialForm(true);
-        setProfileModalOpen(true);
-      }
+      setProfileInitialForm(true);
+      setProfileModalOpen(true);
       return;
     }
 
@@ -1001,12 +862,8 @@ export default function HomePage() {
     const targetProf = overrideProfile ?? activeProfile;
     if (!targetProf || !targetProf.name.trim()) {
       setPendingAction({ type: "chat", context: contextText });
-      if (!accountSession?.loggedIn) {
-        setSocialLoginOpen(true);
-      } else {
-        setProfileInitialForm(true);
-        setProfileModalOpen(true);
-      }
+      setProfileInitialForm(true);
+      setProfileModalOpen(true);
       return;
     }
     setChatContext(contextText);
@@ -1197,42 +1054,7 @@ export default function HomePage() {
     };
   };
 
-  const handleLogout = () => {
-    setAccountSession(null);
-    setArchiveAccountKey(null);
-    clearGuestArchive();
-    setActiveProfileId(null);
-    setSavedProfiles([]);
-    setProfileModalOpen(false);
-    setProfileInitialForm(false);
-    const cycleKey = getKst23ResetCycleKey();
-    const freshGuestWallet: WalletState = {
-      walletId: "w_guest_1996-05-14_unknown",
-      profile: {
-        name: "",
-        gender: "female",
-        birthDate: "1996-05-14",
-        calendarType: "solar",
-        birthHour: "unknown",
-      },
-      coins: 0,
-      freeChatTickets: 1,
-      chatFollowUpCredits: 0,
-      lastFreeResetKey: cycleKey,
-      unlockedReportIds: [],
-      paywallVersion: PAYWALL_SCHEMA_VERSION,
-    };
-    setWallet(freshGuestWallet);
-    void signOutSupabase();
-    try {
-      localStorage.removeItem(WALLET_STORAGE_KEY);
-      localStorage.removeItem(SESSION_STORAGE_KEY);
-    } catch {}
-    setMenuOpen(false);
-  };
-
-  const handleWithdraw = () => {
-    void signOutSupabase();
+  const handleClearDeviceCache = () => {
     const cycleKey = getKst23ResetCycleKey();
     const freshWallet: WalletState = {
       walletId: "w_guest_1996-05-14_unknown",
@@ -1250,12 +1072,13 @@ export default function HomePage() {
       unlockedReportIds: [],
       paywallVersion: PAYWALL_SCHEMA_VERSION,
     };
+    clearDeviceArchive();
+    clearDeviceOrderCaches();
     try {
       [
         WALLET_STORAGE_KEY,
         PROFILES_STORAGE_KEY,
         ACTIVE_PROFILE_STORAGE_KEY,
-        SESSION_STORAGE_KEY,
         DAILY_DRAW_STORAGE_KEY,
         "sajufact_reports_v1",
         "sajufact_support_inquiries_v1",
@@ -1267,7 +1090,6 @@ export default function HomePage() {
     setWallet(freshWallet);
     setSavedProfiles([]);
     setActiveProfileId(null);
-    setAccountSession(null);
     setDailyDraw(null);
     setReport(null);
     setPaidPlan(null);
@@ -1331,7 +1153,6 @@ export default function HomePage() {
     setHomeTab("today");
     setProfileModalOpen(false);
     setProfileInitialForm(false);
-    setSocialLoginOpen(false);
     setCatcherModalOpen(false);
     setArchiveOpen(false);
     setChargeOpen(false);
@@ -1405,37 +1226,30 @@ export default function HomePage() {
               type="button"
               onClick={() => {
                 setPendingAction(null);
-                if (!accountSession?.loggedIn && !activeProfile) {
-                  setSocialLoginOpen(true);
-                } else {
-                  setProfileInitialForm(false);
-                  setProfileModalOpen(true);
-                }
+                setProfileInitialForm(!activeProfile);
+                setProfileModalOpen(true);
               }}
               className={
-                accountSession?.loggedIn || activeProfile
+                activeProfile
                   ? "inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-[10px] sm:text-[11px] font-extrabold transition whitespace-nowrap shadow-2xs"
-                  : "inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-full bg-[#ffe46b] hover:bg-[#ffd93d] text-slate-900 text-[10px] sm:text-[11px] font-black transition whitespace-nowrap shadow-2xs"
+                  : "inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-[10px] sm:text-[11px] font-black transition whitespace-nowrap shadow-2xs"
               }
             >
-              {accountSession?.loggedIn || activeProfile ? (
+              {activeProfile ? (
                 <>
                   <UserRound className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-violet-500 shrink-0" />
                   <span className="whitespace-nowrap">
-                    {activeProfile ? (
-                      <>
-                        {activeProfile.name}
-                        <span className="hidden sm:inline">
-                          ({activeProfile.relation})
-                        </span>
-                      </>
-                    ) : (
-                      accountSession?.label
-                    )}
+                    {activeProfile.name}
+                    <span className="hidden sm:inline">
+                      ({activeProfile.relation})
+                    </span>
                   </span>
                 </>
               ) : (
-                <span>로그인</span>
+                <>
+                  <UserRound className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                  <span>사주 입력</span>
+                </>
               )}
             </button>
             <button
@@ -1545,6 +1359,9 @@ export default function HomePage() {
                   }
             );
           }}
+          onOrderCreated={(result) => {
+            router.push(`/result/${encodeURIComponent(result.orderCode)}`);
+          }}
           onOpenArchive={() => setArchiveOpen(true)}
           onOpenNewCompat={() => {
             setPartnerName("");
@@ -1624,13 +1441,7 @@ export default function HomePage() {
             <div className="grid grid-cols-2 gap-2.5 sm:gap-4 max-w-2xl mx-auto">
               <button
                 type="button"
-                onClick={() => {
-                  if (!accountSession?.loggedIn && !activeProfile) {
-                    setSocialLoginOpen(true);
-                  } else {
-                    void runAnalysis("today", activeProfile ?? undefined);
-                  }
-                }}
+                onClick={() => void runAnalysis("today", activeProfile ?? undefined)}
                 className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#faf5ff] text-[#2b2242] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:border-amber-200 active:border-amber-200 hover:ring-2 hover:ring-amber-200/60 active:ring-2 active:ring-amber-200/60 hover:shadow-[0_0_24px_rgba(251,191,36,0.32),0_16px_36px_rgba(12,8,30,0.45)] active:shadow-[0_0_24px_rgba(251,191,36,0.32),0_16px_36px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition-[box-shadow,border-color] duration-200"
               >
                 <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0]">
@@ -1660,13 +1471,7 @@ export default function HomePage() {
 
               <button
                 type="button"
-                onClick={() => {
-                  if (!accountSession?.loggedIn && !activeProfile) {
-                    setSocialLoginOpen(true);
-                  } else {
-                    void runAnalysis("lifetime", activeProfile ?? undefined);
-                  }
-                }}
+                onClick={() => void runAnalysis("lifetime", activeProfile ?? undefined)}
                 className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#f5f3ff] text-[#2b2242] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:border-violet-200 active:border-violet-200 hover:ring-2 hover:ring-violet-200/60 active:ring-2 active:ring-violet-200/60 hover:shadow-[0_0_24px_rgba(196,181,253,0.35),0_16px_36px_rgba(12,8,30,0.45)] active:shadow-[0_0_24px_rgba(196,181,253,0.35),0_16px_36px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition-[box-shadow,border-color] duration-200"
               >
                 <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0]">
@@ -1701,26 +1506,14 @@ export default function HomePage() {
             <div className="grid grid-cols-2 gap-2.5 max-w-2xl mx-auto">
               <button
                 type="button"
-                onClick={() => {
-                  if (!accountSession?.loggedIn && !activeProfile) {
-                    setSocialLoginOpen(true);
-                  } else {
-                    void runAnalysis("today", activeProfile ?? undefined);
-                  }
-                }}
+                onClick={() => void runAnalysis("today", activeProfile ?? undefined)}
                 className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#ff7a90] to-[#a855f7] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition whitespace-nowrap"
               >
                 ☀️ 오늘 행운카드 보기
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (!accountSession?.loggedIn && !activeProfile) {
-                    setSocialLoginOpen(true);
-                  } else {
-                    void runAnalysis("lifetime", activeProfile ?? undefined);
-                  }
-                }}
+                onClick={() => void runAnalysis("lifetime", activeProfile ?? undefined)}
                 className="py-3 px-3 rounded-2xl bg-white text-[#2a1d4f] hover:bg-amber-50 text-xs sm:text-sm font-black shadow-md transition whitespace-nowrap"
               >
                 🎴 내 사주 카드 만들기
@@ -2241,12 +2034,8 @@ export default function HomePage() {
               type="button"
               onClick={() => {
                 setPendingAction(null);
-                if (!accountSession?.loggedIn && !activeProfile) {
-                  setSocialLoginOpen(true);
-                } else {
-                  setProfileInitialForm(false);
-                  setProfileModalOpen(true);
-                }
+                setProfileInitialForm(!activeProfile);
+                setProfileModalOpen(true);
               }}
               className="flex flex-col items-center justify-center gap-0.5 text-slate-500 hover:text-violet-700"
             >
@@ -2509,7 +2298,6 @@ export default function HomePage() {
 
       <ProfileManagerModal
         open={profileModalOpen}
-        session={accountSession}
         profiles={savedProfiles}
         activeProfileId={activeProfile?.id ?? null}
         initialOpenForm={profileInitialForm}
@@ -2528,16 +2316,6 @@ export default function HomePage() {
           setProfileInitialForm(false);
           setPendingAction(null);
         }}
-        onLogin={async (provider) => {
-          if (provider === "naver") {
-            window.location.href = "/api/auth/naver";
-            return;
-          }
-          if (provider === "kakao" || provider === "google") {
-            await signInWithSupabaseOAuth(provider);
-          }
-        }}
-        onLogout={handleLogout}
         onSelectProfile={(prof) => {
           const hasPending = Boolean(pendingAction);
           activateSavedProfile(prof);
@@ -2571,20 +2349,10 @@ export default function HomePage() {
           setSavedProfiles(nextList);
           try {
             localStorage.setItem(
-              getProfilesStorageKey(accountSession?.accountKey),
+              PROFILES_STORAGE_KEY,
               JSON.stringify(nextList)
             );
           } catch {}
-          if (accountSession?.accountKey) {
-            void fetch("/api/profiles", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                accountKey: accountSession.accountKey,
-                profiles: nextList,
-              }),
-            }).catch(() => {});
-          }
 
           activateSavedProfile(savedItem);
           setProfileModalOpen(false);
@@ -2596,71 +2364,24 @@ export default function HomePage() {
           setSavedProfiles(nextList);
           try {
             localStorage.setItem(
-              getProfilesStorageKey(accountSession?.accountKey),
+              PROFILES_STORAGE_KEY,
               JSON.stringify(nextList)
             );
           } catch {}
-          if (accountSession?.accountKey) {
-            void fetch("/api/profiles", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                accountKey: accountSession.accountKey,
-                profiles: nextList,
-              }),
-            }).catch(() => {});
-          }
           if (activeProfileId === id) {
             const fallbackId = nextList[0]?.id ?? null;
             setActiveProfileId(fallbackId);
             try {
               if (fallbackId) {
-                localStorage.setItem(
-                  getActiveProfileStorageKey(accountSession?.accountKey),
-                  fallbackId
-                );
+                localStorage.setItem(ACTIVE_PROFILE_STORAGE_KEY, fallbackId);
               } else {
-                localStorage.removeItem(
-                  getActiveProfileStorageKey(accountSession?.accountKey)
-                );
+                localStorage.removeItem(ACTIVE_PROFILE_STORAGE_KEY);
               }
             } catch {}
           }
         }}
         onOpenArchive={() => setArchiveOpen(true)}
       />
-
-      {socialLoginOpen && (
-        <SocialLoginModal
-          open={socialLoginOpen}
-          onClose={() => setSocialLoginOpen(false)}
-          onSelectProvider={(provider, label) => {
-            const nextSession: AccountSession = {
-              loggedIn: true,
-              provider,
-              label,
-              accountKey: `${provider}_user`,
-            };
-            setAccountSession(nextSession);
-            try {
-              localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(nextSession));
-            } catch {}
-            setSocialLoginOpen(false);
-
-            if (savedProfiles.length === 0) {
-              setProfileInitialForm(true);
-              setProfileModalOpen(true);
-            } else {
-              const currentProf =
-                savedProfiles.find((p) => p.id === activeProfileId) ??
-                savedProfiles[0];
-              if (currentProf) {
-                runPendingWithProfile(currentProf);
-              }
-            }
-          }}
-        />
-      )}
 
       {catcherModalOpen && (
         <FortuneCatcherModal
@@ -2684,7 +2405,6 @@ export default function HomePage() {
       )}
 
       <ArchiveModal
-        key={accountSession?.accountKey ?? "guest"}
         open={archiveOpen}
         currentReportId={report?.id}
         unlockedReportIds={wallet.unlockedReportIds}
@@ -2816,12 +2536,12 @@ export default function HomePage() {
                 <>
                   <p>
                     <strong>1. 수집하는 개인정보 항목</strong><br />
-                    • 필수: 이름(또는 닉네임), 성별, 생년월일(양력/음력), 태어난 시간, 지갑 식별 키 및 서비스 이용·결제 기록<br />
-                    • 선택: 리포트 보관용 연락처, 궁합 상대방 생년월일·성별, 1:1 고객 문의 내용
+                    • 필수: 이름(또는 닉네임), 성별, 생년월일(양력/음력), 태어난 시간, 주문·결과지 조회용 휴대폰 번호 및 암호화된 4자리 열람 비밀번호(PIN 해시), 결제 기록<br />
+                    • 선택: 궁합 상대방 생년월일·성별, 1:1 상담 및 고객 문의 내용
                   </p>
                   <p>
                     <strong>2. 개인정보의 이용 목적</strong><br />
-                    ① 정밀 만세력 사주 계산 및 AI 상담 답변 생성, ② 유료 재화(당근)·수다권 잔액 동기화 및 보관함 리포트 복원, ③ 결제 확인·환불 처리 및 고객 문의 응대 목적으로만 사용됩니다.
+                    ① 정밀 만세력 사주 계산 및 1:1 AI 상담 답변 생성, ② 비로그인 기반 주문·결과지·상담 내역 영구 보관 및 기기 변경 시 복구 열람, ③ 결제 확인·환불 처리 및 고객 문의 응대 목적으로만 사용됩니다.
                   </p>
                   <p>
                     <strong>3. 보유 및 파기 절차</strong><br />
@@ -2870,22 +2590,13 @@ export default function HomePage() {
 
       <MyPageDrawer
         open={menuOpen}
-        session={accountSession}
         activeProfile={activeProfile}
         wallet={wallet}
         onClose={() => setMenuOpen(false)}
-        onOpenLogin={() => {
-          setPendingAction(null);
-          setSocialLoginOpen(true);
-        }}
         onOpenProfileManager={() => {
           setPendingAction(null);
-          if (!accountSession?.loggedIn && !activeProfile) {
-            setSocialLoginOpen(true);
-          } else {
-            setProfileInitialForm(false);
-            setProfileModalOpen(true);
-          }
+          setProfileInitialForm(!activeProfile);
+          setProfileModalOpen(true);
         }}
         onOpenChargeModal={() => setChargeOpen(true)}
         onOpenSupport={() => setSupportOpen(true)}
@@ -2893,8 +2604,7 @@ export default function HomePage() {
         onExchangeCarrotForChats={handleExchangeCarrotForChats}
         onGiftCarrots={handleGiftCarrots}
         onRedeemCoupon={handleRedeemCoupon}
-        onLogout={handleLogout}
-        onWithdraw={handleWithdraw}
+        onClearDeviceCache={handleClearDeviceCache}
         onOpenPolicy={(type) => setPolicyModal(type)}
       />
     </>

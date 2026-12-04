@@ -22,6 +22,7 @@ export async function GET() {
       supabaseServiceRoleConfigured: Boolean(
         process.env.SUPABASE_SERVICE_ROLE_KEY
       ),
+      orderTokenSecretConfigured: Boolean(process.env.ORDER_TOKEN_SECRET),
       portoneConfigured: Boolean(
         process.env.NEXT_PUBLIC_PORTONE_STORE_ID &&
           process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY

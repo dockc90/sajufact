@@ -11,19 +11,15 @@ import {
   Copy,
   Gift,
   HelpCircle,
-  LogOut,
   Receipt,
   Send,
   Star,
   Ticket,
-  UserRound,
+  Trash2,
   X,
 } from "lucide-react";
-import type {
-  AccountSession,
-  SavedSajuProfile,
-  WalletState,
-} from "@/lib/saju-types";
+import type { SavedSajuProfile, WalletState } from "@/lib/saju-types";
+import { OrderLookupPanel } from "@/components/OrderLookupPanel";
 
 import {
   PAYMENT_HISTORY_STORAGE_KEY,
@@ -44,11 +40,9 @@ type MyPageView = "main" | "payments" | "gift" | "coupon" | "exchange";
 
 interface MyPageDrawerProps {
   open: boolean;
-  session: AccountSession | null;
   activeProfile: SavedSajuProfile | null;
   wallet: WalletState;
   onClose: () => void;
-  onOpenLogin: () => void;
   onOpenProfileManager: () => void;
   onOpenChargeModal: () => void;
   onOpenSupport: () => void;
@@ -60,17 +54,9 @@ interface MyPageDrawerProps {
     message: string
   ) => string | null;
   onRedeemCoupon: (code: string) => { ok: boolean; message: string };
-  onLogout: () => void;
-  onWithdraw: () => void;
+  onClearDeviceCache: () => void;
   onOpenPolicy: (type: "terms" | "privacy") => void;
 }
-
-const PROVIDER_LOGIN_LABEL: Record<AccountSession["provider"], string> = {
-  naver: "네이버로 로그인했습니다.",
-  kakao: "카카오로 로그인했습니다.",
-  google: "구글로 로그인했습니다.",
-  quick: "간편 프로필로 이용 중입니다.",
-};
 
 const HISTORY_BADGE_MAP: Record<
   PaymentHistoryRecord["kind"],
@@ -104,11 +90,9 @@ const HISTORY_BADGE_MAP: Record<
 
 export function MyPageDrawer({
   open,
-  session,
   activeProfile,
   wallet,
   onClose,
-  onOpenLogin,
   onOpenProfileManager,
   onOpenChargeModal,
   onOpenSupport,
@@ -116,8 +100,7 @@ export function MyPageDrawer({
   onExchangeCarrotForChats,
   onGiftCarrots,
   onRedeemCoupon,
-  onLogout,
-  onWithdraw,
+  onClearDeviceCache,
   onOpenPolicy,
 }: MyPageDrawerProps) {
   const [view, setView] = useState<MyPageView>("main");
@@ -238,8 +221,8 @@ export function MyPageDrawer({
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-[390px] h-full bg-white shadow-2xl border-l border-rose-100 flex flex-col overflow-hidden"
       >
-        {/* 상단 파스텔 로즈 헤더 (첨부 스타일 + 달토 톤앤매너) */}
-        <div className="bg-gradient-to-r from-[#ea7da6] via-[#e46c97] to-[#9b59b6] px-4 py-3.5 flex items-center justify-between text-white shrink-0">
+        {/* 상단 파스텔 문라이트 헤더 */}
+        <div className="bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] px-4 py-3.5 flex items-center justify-between text-white shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             {view !== "main" && (
               <button
@@ -276,28 +259,9 @@ export function MyPageDrawer({
         <div className="flex-1 overflow-y-auto bg-[#fdfaff]">
           {view === "main" && (
             <div className="divide-y divide-violet-100/80">
-              {/* 1) 로그인 상태 */}
-              <div className="bg-white px-4 py-3.5 flex items-center justify-between gap-2 text-left">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-700 min-w-0">
-                  <UserRound className="w-4 h-4 text-slate-400 shrink-0" />
-                  <span className="truncate">
-                    {session?.loggedIn
-                      ? PROVIDER_LOGIN_LABEL[session.provider]
-                      : "게스트로 이용 중입니다."}
-                  </span>
-                </div>
-                {!session?.loggedIn && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenLogin();
-                    }}
-                    className="shrink-0 rounded-lg bg-[#ffe46b] hover:bg-[#ffd93d] px-2.5 py-1 text-[11px] font-black text-slate-900 transition"
-                  >
-                    로그인
-                  </button>
-                )}
+              {/* 1) 비로그인 주문 조회 (휴대폰 번호+PIN / 주문번호+PIN) & 최근 주문 20건 */}
+              <div className="bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-white px-4 py-4">
+                <OrderLookupPanel onNavigateStart={onClose} compact />
               </div>
 
               {/* 2) 대표프로필 */}
@@ -495,27 +459,15 @@ export function MyPageDrawer({
                 </button>
               </div>
 
-              {/* 5) 로그아웃 / 회원탈퇴 & 약관 */}
+              {/* 5) 이 기기 임시 기록 초기화 & 약관 */}
               <div className="bg-white divide-y divide-slate-100 text-left">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onLogout();
-                    showToast("로그아웃되었습니다.");
-                  }}
-                  className="w-full px-4 py-3.5 hover:bg-slate-50 flex items-center gap-2.5 text-xs font-bold text-slate-500 transition"
-                >
-                  <LogOut className="w-4 h-4 shrink-0" />
-                  <span>로그아웃</span>
-                </button>
-
                 <button
                   type="button"
                   onClick={() => setConfirmWithdrawOpen(true)}
                   className="w-full px-4 py-3.5 hover:bg-rose-50/50 flex items-center gap-2.5 text-xs font-bold text-slate-400 hover:text-rose-500 transition"
                 >
-                  <X className="w-4 h-4 shrink-0" />
-                  <span>회원탈퇴</span>
+                  <Trash2 className="w-4 h-4 shrink-0" />
+                  <span>이 기기 임시 기록 초기화</span>
                 </button>
               </div>
 
@@ -858,21 +810,21 @@ export function MyPageDrawer({
           )}
         </div>
 
-        {/* 회원탈퇴 2단계 확인 오버레이 */}
+        {/* 이 기기 임시 캐시 초기화 2단계 확인 오버레이 */}
         {confirmWithdrawOpen && (
           <div
             onClick={() => setConfirmWithdrawOpen(false)}
-            className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/45 backdrop-blur-[2px] p-5"
+            className="absolute inset-0 z-[60] flex items-center justify-center bg-[#1b1334]/45 backdrop-blur-[2px] p-5"
           >
             <div
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-[310px] rounded-3xl bg-white p-5 shadow-2xl border border-rose-100 text-center space-y-3"
             >
-              <h4 className="text-base font-black text-slate-900">
-                정말 탈퇴하시겠어요?
+              <h4 className="font-serif text-base font-black text-slate-900">
+                이 기기의 임시 기록을 초기화할까요?
               </h4>
               <p className="text-xs text-slate-600 leading-relaxed break-keep">
-                탈퇴하면 저장된 사주 프로필, 보관함 리포트, 보유 당근 및 문의 내역이 이 기기에서 모두 삭제됩니다.
+                브라우저에 저장된 프로필·최근 주문 바로가기·열람 토큰만 삭제됩니다. 서버에 보관된 주문·결과지·상담 내역은 유지되며 휴대폰 번호 + 4자리 PIN으로 언제든 다시 열람할 수 있습니다.
               </p>
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <button
@@ -886,11 +838,11 @@ export function MyPageDrawer({
                   type="button"
                   onClick={() => {
                     setConfirmWithdrawOpen(false);
-                    onWithdraw();
+                    onClearDeviceCache();
                   }}
                   className="py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-xs font-extrabold text-white"
                 >
-                  탈퇴하기
+                  초기화
                 </button>
               </div>
             </div>

@@ -8,13 +8,8 @@ export interface SavedReportRecord {
 }
 
 const STORAGE_KEY_PREFIX = "sajufact_reports_v1";
-let currentArchiveAccountKey: string | null = null;
 
-export function setArchiveAccountKey(accountKey: string | null) {
-  currentArchiveAccountKey = accountKey;
-}
-
-export function clearGuestArchive() {
+export function clearDeviceArchive() {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.removeItem(`${STORAGE_KEY_PREFIX}_guest`);
@@ -25,17 +20,17 @@ export function clearGuestArchive() {
 }
 
 export function getArchiveStorageKey(): string {
-  return currentArchiveAccountKey
-    ? `${STORAGE_KEY_PREFIX}_${currentArchiveAccountKey}`
-    : `${STORAGE_KEY_PREFIX}_guest`;
+  return STORAGE_KEY_PREFIX;
 }
 
 export function loadLocalArchive(): SavedReportRecord[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem(getArchiveStorageKey());
-    if (!raw) return [];
-    const map = JSON.parse(raw) as Record<
+    const rawPrimary = window.localStorage.getItem(STORAGE_KEY_PREFIX);
+    const rawLegacyGuest = window.localStorage.getItem(
+      `${STORAGE_KEY_PREFIX}_guest`
+    );
+    const mergedMap: Record<
       string,
       {
         report: SajuReport;
@@ -44,8 +39,14 @@ export function loadLocalArchive(): SavedReportRecord[] {
         keeperPhone?: string;
         savedAt?: string;
       }
-    >;
-    return Object.values(map)
+    > = {};
+    if (rawLegacyGuest) {
+      Object.assign(mergedMap, JSON.parse(rawLegacyGuest));
+    }
+    if (rawPrimary) {
+      Object.assign(mergedMap, JSON.parse(rawPrimary));
+    }
+    return Object.values(mergedMap)
       .filter((v) => v && v.report && v.report.id)
       .map((v) => ({
         report: v.report,
