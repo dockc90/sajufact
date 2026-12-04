@@ -799,11 +799,11 @@ export function MyPageDrawer({
           {view === "exchange" && (
             <div className="p-4 space-y-4 text-left">
               <div className="rounded-2xl bg-gradient-to-r from-[#fff3d6] via-[#ffe9df] to-[#fce7f3] border border-amber-200/70 p-4 text-center space-y-1">
-                <p className="text-sm font-black text-slate-900">
+                <p className="text-sm font-black text-slate-900 break-keep text-balance">
                   🥕 당근 1개 = 💬 수다 9회 교환
                 </p>
-                <p className="text-xs text-slate-600 break-keep">
-                  보유한 당근을 1:1 수다 채팅 횟수로 미리 바꿔둘 수 있어요.
+                <p className="text-xs text-slate-600 break-keep text-balance">
+                  보유한 당근을 1:1 수다 채팅 횟수로 미리 바꿔둘&nbsp;수&nbsp;있어요.
                 </p>
               </div>
 
@@ -871,7 +871,7 @@ export function MyPageDrawer({
               <h4 className="text-base font-black text-slate-900">
                 정말 탈퇴하시겠어요?
               </h4>
-              <p className="text-xs text-slate-600 leading-relaxed break-keep">
+              <p className="text-xs text-slate-600 leading-relaxed break-keep text-balance">
                 탈퇴하면 저장된 사주 프로필, 보관함 리포트, 보유 당근 및 문의 내역이 이 기기에서 모두 삭제됩니다.
               </p>
               <div className="grid grid-cols-2 gap-2 pt-1">

@@ -270,10 +270,10 @@ export async function GET(req: NextRequest) {
   } else {
     [allReports, allWallets, allPayments, allChats, allInquiries] =
       await Promise.all([
-        fetchTable<ReportRow>(
+        fetchTable<ReportRow & { ai_usage?: Record<string, unknown> | null }>(
           supabaseUrl,
           serviceKey,
-          "saju_reports?select=id,user_name,gender,birth_date,menu,dominant_element,worry,paid_plan,created_at&order=created_at.desc&limit=2000"
+          "saju_reports?select=id,user_name,gender,birth_date,menu,dominant_element,worry,paid_plan,created_at,ai_usage:report_json->aiUsage&order=created_at.desc&limit=2000"
         ),
         fetchTable<WalletRow>(
           supabaseUrl,
@@ -658,6 +658,62 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const aiUsageRows = (allReports as Array<ReportRow & { ai_usage?: Record<string, unknown> | null }>)
+    .filter((r) => r.ai_usage && typeof r.ai_usage === "object")
+    .map((r) => {
+      const u = r.ai_usage as {
+        model?: string;
+        menu?: string;
+        promptTokens?: number;
+        outputTokens?: number;
+        thinkingTokens?: number;
+        totalTokens?: number;
+        estimatedCostUsd?: number;
+        estimatedCostKrw?: number;
+        attempts?: number;
+        loggedAt?: string;
+      };
+      return {
+        id: r.id,
+        userName: r.user_name,
+        menu: u.menu || r.menu,
+        model: u.model || "unknown",
+        promptTokens: Number(u.promptTokens) || 0,
+        outputTokens: Number(u.outputTokens) || 0,
+        thinkingTokens: Number(u.thinkingTokens) || 0,
+        totalTokens: Number(u.totalTokens) || 0,
+        estimatedCostUsd: Number(u.estimatedCostUsd) || 0,
+        estimatedCostKrw: Number(u.estimatedCostKrw) || 0,
+        attempts: Number(u.attempts) || 1,
+        createdAt: u.loggedAt || r.created_at,
+      };
+    });
+
+  const aiTotalCalls = aiUsageRows.length;
+  const aiTotalTokens = aiUsageRows.reduce((s, r) => s + r.totalTokens, 0);
+  const aiTotalCostUsd = Number(
+    aiUsageRows.reduce((s, r) => s + r.estimatedCostUsd, 0).toFixed(4)
+  );
+  const aiTotalCostKrw = Math.round(aiUsageRows.reduce((s, r) => s + r.estimatedCostKrw, 0));
+  const aiAvgCostKrw = aiTotalCalls > 0 ? Math.round((aiTotalCostKrw / aiTotalCalls) * 10) / 10 : 0;
+
+  const aiModelMap = new Map<
+    string,
+    { model: string; calls: number; totalTokens: number; costKrw: number }
+  >();
+  for (const row of aiUsageRows) {
+    const prev = aiModelMap.get(row.model) || {
+      model: row.model,
+      calls: 0,
+      totalTokens: 0,
+      costKrw: 0,
+    };
+    prev.calls += 1;
+    prev.totalTokens += row.totalTokens;
+    prev.costKrw = Math.round((prev.costKrw + row.estimatedCostKrw) * 100) / 100;
+    aiModelMap.set(row.model, prev);
+  }
+
   return NextResponse.json({
     ok: true,
     days: days ?? "all",
@@ -721,6 +777,15 @@ export async function GET(req: NextRequest) {
       hourlyRevenue: hourlyRevenueArr,
       planBreakdown,
       recentPayments,
+    },
+    aiUsage: {
+      totalCalls: aiTotalCalls,
+      totalTokens: aiTotalTokens,
+      totalCostUsd: aiTotalCostUsd,
+      totalCostKrw: aiTotalCostKrw,
+      avgCostKrw: aiAvgCostKrw,
+      byModel: Array.from(aiModelMap.values()).sort((a, b) => b.calls - a.calls),
+      recentLogs: aiUsageRows.slice(0, 20),
     },
   });
 }

@@ -229,11 +229,11 @@ export function WalletChargeModal({
           </div>
 
           <div className="rounded-2xl bg-white/10 border border-white/15 px-3 py-2.5 text-center space-y-0.5">
-            <p className="text-[11px] font-bold text-violet-100 leading-snug break-keep">
-              충전한 당근으로 정밀 사주 리포트를 열거나, 수다채팅에서 당근 1개를 수다 9회로 교환해 쓸 수 있어요
+            <p className="text-[11px] font-bold text-violet-100 leading-snug break-keep text-balance">
+              충전한 당근으로 정밀 사주 리포트를 열거나, 수다채팅에서 당근 1개를 수다 9회로 교환해 쓸&nbsp;수&nbsp;있어요
             </p>
-            <p className="text-[10.5px] font-semibold text-amber-200/90 leading-snug break-keep">
-              무료 수다권은 매일 밤 11시 1장씩 자동 충전돼요 🐇
+            <p className="text-[10.5px] font-semibold text-amber-200/90 leading-snug break-keep text-balance">
+              무료 수다권은 매일 밤 11시 1장씩 자동&nbsp;충전돼요&nbsp;🐇
             </p>
           </div>
         </div>
@@ -361,9 +361,9 @@ export function WalletChargeModal({
           테스트용 즉시 충전 (+{selectedPack.totalCoins}당근 바로 받기)
         </button>
 
-        <p className="text-[11px] text-slate-400 text-center mt-2.5 flex items-center justify-center gap-1 break-keep">
+        <p className="text-[11px] text-slate-400 text-center mt-2.5 flex items-center justify-center gap-1 break-keep text-balance">
           <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-          당근을 충전해 사주 리포트를 열거나, 수다채팅에서 당근 1개를 수다 9회로 교환해 보세요!
+          당근을 충전해 사주 리포트를 열거나, 수다채팅에서 당근 1개를 수다 9회로 교환해&nbsp;보세요!
         </p>
 
         {/* PG 심사용 서비스 제공기간 및 교환·환불·취소 규정 */}

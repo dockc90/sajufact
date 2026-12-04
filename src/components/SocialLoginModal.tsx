@@ -118,8 +118,8 @@ export function SocialLoginModal({
               <span className="inline-block rounded-full bg-rose-100 text-rose-700 px-2 py-0.5 text-[10px] font-extrabold mb-1">
                 3초 간편 로그인
               </span>
-              <h3 className="text-base sm:text-lg font-black text-slate-900 leading-tight">
-                달토사주 보름달 켜기 🐇✨
+              <h3 className="text-base sm:text-lg font-black text-slate-900 leading-tight break-keep text-balance">
+                달토사주 보름달 켜기&nbsp;🐇✨
               </h3>
             </div>
           </div>
@@ -249,8 +249,8 @@ export function SocialLoginModal({
           )}
         </div>
 
-        <p className="text-[10.5px] text-slate-400 text-center">
-          로그인 즉시 오늘 일진 무료 · 매일 무료 수다권 1장 &amp; 결과 영구 보관함을 이용할 수 있어요.
+        <p className="text-[10.5px] text-slate-400 text-center break-keep text-balance">
+          로그인 즉시 오늘 일진 무료 · 매일 무료 수다권 1장 &amp; 결과 영구 보관함을 이용할&nbsp;수&nbsp;있어요.
         </p>
       </motion.div>
     </div>

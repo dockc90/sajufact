@@ -134,6 +134,33 @@ interface AnalyticsData {
       createdAt: string;
     }>;
   };
+  aiUsage?: {
+    totalCalls: number;
+    totalTokens: number;
+    totalCostUsd: number;
+    totalCostKrw: number;
+    avgCostKrw: number;
+    byModel: Array<{
+      model: string;
+      calls: number;
+      totalTokens: number;
+      costKrw: number;
+    }>;
+    recentLogs: Array<{
+      id: string;
+      userName: string;
+      menu: string;
+      model: string;
+      promptTokens: number;
+      outputTokens: number;
+      thinkingTokens: number;
+      totalTokens: number;
+      estimatedCostUsd: number;
+      estimatedCostKrw: number;
+      attempts: number;
+      createdAt: string;
+    }>;
+  };
 }
 
 const PERIOD_OPTIONS: Array<{ key: PeriodDays; label: string }> = [
@@ -1476,15 +1503,34 @@ export default function AdminPage() {
                                   {p.amount.toLocaleString()}원
                                 </td>
                                 <td className="py-2.5 text-right">
-                                  <span
-                                    className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                      isRef
-                                        ? "bg-rose-50 text-rose-700 border border-rose-200"
-                                        : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                    }`}
-                                  >
-                                    {isRef ? "취소/환불" : "결제완료"}
-                                  </span>
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <span
+                                      className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                        isRef
+                                          ? "bg-rose-50 text-rose-700 border border-rose-200"
+                                          : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                      }`}
+                                    >
+                                      {isRef ? "취소/환불" : "결제완료"}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        const nextStatus = isRef ? "paid" : "refunded";
+                                        const res = await fetch("/api/admin/payments", {
+                                          method: "PATCH",
+                                          headers: { "Content-Type": "application/json" },
+                                          body: JSON.stringify({ id: p.id, status: nextStatus }),
+                                        });
+                                        if (res.ok) {
+                                          window.location.reload();
+                                        }
+                                      }}
+                                      className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100 transition"
+                                    >
+                                      {isRef ? "복구" : "환불"}
+                                    </button>
+                                  </div>
                                 </td>
                               </tr>
                             );
@@ -1494,6 +1540,99 @@ export default function AdminPage() {
                     </table>
                   </div>
                 </div>
+
+                {/* AI Token Usage & Cost */}
+                {analytics.aiUsage && (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">
+                          🤖 AI 토큰 사용량 및 예상 원가 (누적)
+                        </h3>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          상품별 모델 라우팅(저비용/프리미엄) 및 건당 원가 추적
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2 text-xs">
+                        <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
+                          호출 {analytics.aiUsage.totalCalls.toLocaleString()}건
+                        </span>
+                        <span className="rounded-lg bg-violet-50 px-2.5 py-1 font-semibold text-violet-700">
+                          총 {analytics.aiUsage.totalTokens.toLocaleString()} 토큰
+                        </span>
+                        <span className="rounded-lg bg-emerald-50 px-2.5 py-1 font-bold text-emerald-700">
+                          예상 원가 ₩{analytics.aiUsage.totalCostKrw.toLocaleString()} (평균 ₩{analytics.aiUsage.avgCostKrw}/건)
+                        </span>
+                      </div>
+                    </div>
+
+                    {analytics.aiUsage.byModel.length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        {analytics.aiUsage.byModel.map((m) => (
+                          <div
+                            key={m.model}
+                            className="rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 text-xs"
+                          >
+                            <div className="font-bold text-slate-800 truncate">{m.model}</div>
+                            <div className="mt-1 flex items-center justify-between text-slate-600">
+                              <span>{m.calls}건 · {m.totalTokens.toLocaleString()} tok</span>
+                              <span className="font-bold text-emerald-700">₩{m.costKrw.toLocaleString()}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-100 text-slate-400">
+                            <th className="py-2 pr-3 font-medium">일시</th>
+                            <th className="py-2 pr-3 font-medium">상품</th>
+                            <th className="py-2 pr-3 font-medium">모델</th>
+                            <th className="py-2 pr-3 font-medium">토큰 (입/출)</th>
+                            <th className="py-2 pr-3 font-medium">예상 원가</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-50">
+                          {analytics.aiUsage.recentLogs.length === 0 ? (
+                            <tr>
+                              <td colSpan={5} className="py-6 text-center text-slate-400">
+                                아직 기록된 AI 원가 로그가 없습니다. (배포 후 생성분부터 집계됩니다)
+                              </td>
+                            </tr>
+                          ) : (
+                            analytics.aiUsage.recentLogs.map((log) => (
+                              <tr key={log.id} className="hover:bg-slate-50/60">
+                                <td className="py-2 pr-3 text-slate-500 whitespace-nowrap">
+                                  {new Date(log.createdAt).toLocaleString("ko-KR", {
+                                    month: "2-digit",
+                                    day: "2-digit",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}
+                                </td>
+                                <td className="py-2 pr-3 font-semibold text-slate-800">
+                                  {MENU_KR[log.menu] || log.menu}
+                                </td>
+                                <td className="py-2 pr-3 text-slate-600">
+                                  {log.model}
+                                  {log.attempts > 1 ? ` (${log.attempts}차)` : ""}
+                                </td>
+                                <td className="py-2 pr-3 text-slate-600 whitespace-nowrap">
+                                  {log.promptTokens.toLocaleString()} / {log.outputTokens.toLocaleString()}
+                                </td>
+                                <td className="py-2 pr-3 font-bold text-emerald-700 whitespace-nowrap">
+                                  ₩{log.estimatedCostKrw}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })()

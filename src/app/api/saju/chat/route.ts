@@ -524,6 +524,8 @@ ${persona.systemPromptStyle}
       : `[내담자의 질문 — 반드시 이 질문에 직접·구체적으로 답하라]\n${message}`;
 
     const apiKey = process.env.GEMINI_API_KEY;
+    const deepseekApiKey = process.env.DEEPSEEK_API_KEY;
+    const deepseekModel = process.env.DEEPSEEK_MODEL || "deepseek-flash";
     let engine = "manseryeok-fallback";
     let result: GeminiChatOutput | null = null;
 
@@ -586,6 +588,59 @@ ${persona.systemPromptStyle}
           clearTimeout(tid);
           console.warn(`[SajuChat] ${modelName} failed:`, err);
         }
+      }
+    }
+
+    if (!result && deepseekApiKey) {
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 15000);
+      try {
+        const dsRes = await fetch("https://api.deepseek.com/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${deepseekApiKey}`,
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            model: deepseekModel,
+            messages: [
+              {
+                role: "system",
+                content: `${systemInstruction}\n\n반드시 유효한 JSON 객체만 출력하라. 필수 키: {"reply": "문자열", "suggestions": ["심화질문1", "심화질문2", "심화질문3"]}. 중국어·일본어 문장을 섞지 말고 한국어만 사용하라.`,
+              },
+              { role: "user", content: prompt },
+            ],
+            temperature: 0.8,
+            max_tokens: 1800,
+            response_format: { type: "json_object" },
+            thinking: { type: "disabled" },
+          }),
+        });
+        clearTimeout(tid);
+        if (dsRes.ok) {
+          const data = await dsRes.json();
+          const rawText = data?.choices?.[0]?.message?.content as string | undefined;
+          if (rawText) {
+            const parsed = JSON.parse(rawText) as GeminiChatOutput;
+            if (
+              parsed.reply?.trim() &&
+              !/[\u3040-\u30ff]/.test(parsed.reply) &&
+              !/[\u4e00-\u9fff]{6,}/.test(parsed.reply)
+            ) {
+              result = parsed;
+              engine = deepseekModel;
+            }
+          }
+        } else {
+          const errText = await dsRes.text().catch(() => "");
+          console.warn(
+            `[SajuChat] deepseek:${deepseekModel} HTTP ${dsRes.status}: ${errText.slice(0, 200)}`
+          );
+        }
+      } catch (err) {
+        clearTimeout(tid);
+        console.warn(`[SajuChat] deepseek:${deepseekModel} failed:`, err);
       }
     }
 

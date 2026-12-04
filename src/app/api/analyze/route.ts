@@ -55,6 +55,7 @@ export async function POST(req: NextRequest) {
       birthDate: body.birthDate || "1996-05-14",
       calendarType: body.calendarType === "lunar" ? "lunar" : "solar",
       birthHour: body.birthHour || "unknown",
+      birthRegion: body.birthRegion || "서울",
       worry: body.worry || "wealth",
       menu: body.menu || "newyear2027",
       partnerName: body.partnerName?.slice(0, 20),
@@ -100,9 +101,12 @@ export async function POST(req: NextRequest) {
       partnerGender: input.partnerGender,
     });
 
-    // 2단계: 고속 Flash 모델 + 5초 타임아웃으로 문구 고도화
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (apiKey) {
+    // 2단계: 상품별 모델 라우팅 (저비용: DeepSeek Flash 우선 / 프리미엄: Gemini 우선 + 타사 폴백)
+    const geminiApiKey = process.env.GEMINI_API_KEY;
+    const deepseekApiKey = process.env.DEEPSEEK_API_KEY;
+    const deepseekModel = process.env.DEEPSEEK_MODEL || "deepseek-flash";
+
+    if (geminiApiKey || deepseekApiKey) {
       const nature = buildNatureStory(baseReport);
       const topMonths = [...baseReport.monthlyFlow]
         .sort((a, b) => b.score - a.score)
@@ -154,97 +158,308 @@ export async function POST(req: NextRequest) {
       };
 
       const envModel = process.env.GEMINI_MODEL;
-      const candidateModels = Array.from(
-        new Set([
-          ...(envModel ? [envModel] : []),
-          "gemini-4-hydrogen",
-          "gemini-3.5-flash-lite",
-          "gemini-3.8-flash",
-        ])
-      );
-
+      const isLowCostMenu =
+        String(input.menu) === "today" || String(input.menu) === "lifetime";
       const isPremiumMenu = String(input.menu) !== "today";
 
-      for (const modelName of candidateModels) {
+      type ModelCandidate = { provider: "deepseek" | "gemini"; model: string };
+      const rawCandidates: ModelCandidate[] = isLowCostMenu
+        ? [
+            ...(deepseekApiKey ? [{ provider: "deepseek" as const, model: deepseekModel }] : []),
+            ...(geminiApiKey
+              ? [
+                  { provider: "gemini" as const, model: "gemini-3.5-flash-lite" },
+                  { provider: "gemini" as const, model: "gemini-3.8-flash" },
+                  { provider: "gemini" as const, model: "gemini-4-hydrogen" },
+                ]
+              : []),
+          ]
+        : [
+            ...(geminiApiKey
+              ? [
+                  ...(envModel ? [{ provider: "gemini" as const, model: envModel }] : []),
+                  { provider: "gemini" as const, model: "gemini-4-hydrogen" },
+                  { provider: "gemini" as const, model: "gemini-3.5-flash-lite" },
+                  { provider: "gemini" as const, model: "gemini-3.8-flash" },
+                ]
+              : []),
+            ...(deepseekApiKey ? [{ provider: "deepseek" as const, model: deepseekModel }] : []),
+          ];
+
+      const seen = new Set<string>();
+      const candidateModels = rawCandidates.filter((c) => {
+        const key = `${c.provider}:${c.model}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+
+      const baseSystemPrompt = isPremiumMenu
+        ? "모든 답변은 반드시 한국어로, 사주 원국의 오행분포, 십성, 용신(희신·기신)을 근거로 작성하라. oneLineFact는 공백 포함 18자 이내로 간결하게 쓰고, 나머지 상세 필드(dangerDetail, dangerActionRule, moneyDetail, temperamentDetail, moneyLeakDetail, healthDetail, lovePrescription, todayHeadline)는 결제 즉시 제공되는 정밀사주·사주카드 구성에 걸맞게 각 필드를 매우 상세하고 깊이 있는 다문단으로 구체적인 월(Month)·오행·십성·용신 개운법·실전 행동 지침을 담아 정성껏 작성하라."
+        : "모든 답변은 반드시 한국어로, 사주 원국의 오행분포, 십성, 용신(희신·기신)을 근거로 작성하라. oneLineFact는 공백 포함 18자 이내로 간결하게 쓰고, 나머지 상세 필드(dangerDetail, moneyDetail, temperamentDetail, moneyLeakDetail, healthDetail)는 각 2~4문장(160~280자)으로 구체적인 월(Month)·원국·실전 행동 지침을 담아 정성껏 작성하라.";
+
+      const deepseekJsonInstruction = `${baseSystemPrompt}
+반드시 유효한 JSON 객체만 출력하라(마크다운 코드블록 금지). 중국어·일본어 문장을 절대 섞지 말고 자연스러운 한국어만 사용하라.
+필수 JSON 키: oneLineFact, mistakeTitle, dangerDetail, dangerActionRule, moneyDetail, temperamentDetail, moneyLeakDetail, healthDetail, lovePrescription, todayHeadline (모두 문자열).`;
+
+      const calcDeepSeekCostUsd = (
+        model: string,
+        cacheHit: number,
+        cacheMiss: number,
+        output: number
+      ): number => {
+        const nowUtc = new Date();
+        const dayUtc = nowUtc.getUTCDay(); // 1..5 Mon-Fri
+        const hourUtc = nowUtc.getUTCHours();
+        const isPeak =
+          dayUtc >= 1 &&
+          dayUtc <= 5 &&
+          ((hourUtc >= 1 && hourUtc < 4) || (hourUtc >= 6 && hourUtc < 10));
+        const isPro = model.includes("pro");
+        const hitRate = isPro ? (isPeak ? 0.044 : 0.022) : isPeak ? 0.006 : 0.003;
+        const missRate = isPro ? (isPeak ? 1.32 : 0.66) : isPeak ? 0.3 : 0.15;
+        const outRate = isPro ? (isPeak ? 3.96 : 1.98) : isPeak ? 1.2 : 0.6;
+        return (
+          (cacheHit / 1_000_000) * hitRate +
+          (cacheMiss / 1_000_000) * missRate +
+          (output / 1_000_000) * outRate
+        );
+      };
+
+      const calcGeminiCostUsd = (
+        model: string,
+        promptTok: number,
+        outTok: number,
+        thinkTok: number
+      ): number => {
+        const isLite = model.includes("lite");
+        const isHydrogen = model.includes("hydrogen");
+        const inputRatePerM = isLite ? 0.075 : isHydrogen ? 0.5 : 0.15;
+        const outputRatePerM = isLite ? 0.3 : isHydrogen ? 2.0 : 0.6;
+        return (
+          (promptTok / 1_000_000) * inputRatePerM +
+          ((outTok + thinkTok) / 1_000_000) * outputRatePerM
+        );
+      };
+
+      let attempts = 0;
+      let cumulativeCostUsd = 0;
+
+      for (const candidate of candidateModels) {
+        const { provider, model: modelName } = candidate;
+        attempts += 1;
         let succeeded = false;
         try {
           const controller = new AbortController();
-          const tid = setTimeout(() => controller.abort(), isPremiumMenu ? 22000 : 8000);
-          const geminiRes = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
-            {
+          const tid = setTimeout(
+            () => controller.abort(),
+            isPremiumMenu ? 25000 : 10000
+          );
+
+          let rawText: string | undefined;
+          let promptTokens = 0;
+          let outputTokens = 0;
+          let thinkingTokens = 0;
+          let cachedTokens = 0;
+          let totalTokens = 0;
+          let attemptCostUsd = 0;
+
+          if (provider === "deepseek" && deepseekApiKey) {
+            const dsRes = await fetch("https://api.deepseek.com/chat/completions", {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${deepseekApiKey}`,
+              },
               signal: controller.signal,
               body: JSON.stringify({
-                systemInstruction: {
-                  parts: [
-                    {
-                      text: isPremiumMenu
-                        ? "모든 답변은 반드시 사주 원국의 오행분포, 십성, 용신(희신·기신)을 근거로 작성하라. oneLineFact는 공백 포함 18자 이내로 간결하게 쓰고, 나머지 상세 필드(dangerDetail, dangerActionRule, moneyDetail, temperamentDetail, moneyLeakDetail, healthDetail, lovePrescription, todayHeadline)는 결제 즉시 제공되는 2만자 분량의 프리미엄 정밀사주·사주카드 구성에 걸맞게 각 필드를 매우 상세하고 깊이 있는 다문단(총합 최대 2만자 분량)으로 구체적인 월(Month)·오행·십성·용신 개운법·실전 행동 지침을 담아 정성껏 작성하라."
-                        : "모든 답변은 반드시 사주 원국의 오행분포, 십성, 용신(희신·기신)을 근거로 작성하라. oneLineFact는 공백 포함 18자 이내로 간결하게 쓰고, 나머지 상세 필드(dangerDetail, moneyDetail, temperamentDetail, moneyLeakDetail, healthDetail)는 각 2~4문장(160~280자)으로 구체적인 월(Month)·원국·실전 행동 지침을 담아 정성껏 작성하라.",
-                    },
-                  ],
-                },
-                contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: {
-                  temperature: 0.85,
-                  maxOutputTokens: isPremiumMenu ? 16384 : 1500,
-                  responseMimeType: "application/json",
-                  responseSchema: schema,
-                  ...(modelName.includes("hydrogen")
-                    ? { thinkingConfig: { thinkingLevel: "low" } }
-                    : {}),
-                },
+                model: modelName,
+                messages: [
+                  { role: "system", content: deepseekJsonInstruction },
+                  { role: "user", content: prompt },
+                ],
+                temperature: 0.85,
+                max_tokens: isPremiumMenu ? 8192 : 1500,
+                response_format: { type: "json_object" },
+                thinking: { type: "disabled" },
               }),
-            }
-          );
-          clearTimeout(tid);
+            });
+            clearTimeout(tid);
 
-          if (geminiRes.ok) {
-            const data = await geminiRes.json();
-            const parts = (data?.candidates?.[0]?.content?.parts ?? []) as Array<{
-              text?: string;
-              thought?: boolean;
-            }>;
-            const text =
-              parts.find((p) => !p.thought && typeof p.text === "string")?.text ??
-              parts[parts.length - 1]?.text;
-            if (text) {
-              const parsed = JSON.parse(text) as {
-                oneLineFact?: string;
-                mistakeTitle?: string;
-                dangerDetail?: string;
-                dangerActionRule?: string;
-                moneyDetail?: string;
-                temperamentDetail?: string;
-                moneyLeakDetail?: string;
-                healthDetail?: string;
-                lovePrescription?: string;
-                todayHeadline?: string;
+            if (dsRes.ok) {
+              const data = await dsRes.json();
+              rawText = data?.choices?.[0]?.message?.content;
+              const usage = (data?.usage ?? {}) as {
+                prompt_tokens?: number;
+                completion_tokens?: number;
+                total_tokens?: number;
+                prompt_cache_hit_tokens?: number;
+                prompt_cache_miss_tokens?: number;
+                prompt_tokens_details?: { cached_tokens?: number };
               };
-              if (parsed.oneLineFact) baseReport.oneLineFact = parsed.oneLineFact;
-              if (parsed.mistakeTitle) baseReport.criticalMistake2027.title = parsed.mistakeTitle;
-              if (parsed.dangerDetail) baseReport.criticalMistake2027.detail = parsed.dangerDetail;
-              if (parsed.dangerActionRule) baseReport.criticalMistake2027.actionRule = parsed.dangerActionRule;
-              if (parsed.moneyDetail) baseReport.windfallTiming.detail = parsed.moneyDetail;
-              if (parsed.temperamentDetail) baseReport.coreFactReport.temperament = parsed.temperamentDetail;
-              if (parsed.moneyLeakDetail) baseReport.coreFactReport.moneyLeakHabit = parsed.moneyLeakDetail;
-              if (parsed.healthDetail) baseReport.healthReport.burnoutPattern = parsed.healthDetail;
-              if (parsed.lovePrescription && baseReport.loveReport) {
-                baseReport.loveReport.lovePrescription = parsed.lovePrescription;
+              promptTokens = usage.prompt_tokens ?? 0;
+              outputTokens = usage.completion_tokens ?? 0;
+              cachedTokens =
+                usage.prompt_cache_hit_tokens ??
+                usage.prompt_tokens_details?.cached_tokens ??
+                0;
+              const cacheMissTokens =
+                usage.prompt_cache_miss_tokens ?? Math.max(0, promptTokens - cachedTokens);
+              totalTokens = usage.total_tokens ?? promptTokens + outputTokens;
+              attemptCostUsd = calcDeepSeekCostUsd(
+                modelName,
+                cachedTokens,
+                cacheMissTokens,
+                outputTokens
+              );
+              cumulativeCostUsd += attemptCostUsd;
+            } else {
+              const errBody = await dsRes.text().catch(() => "");
+              console.warn(
+                `[Analyze] deepseek:${modelName} HTTP ${dsRes.status}: ${errBody.slice(0, 200)}`
+              );
+            }
+          } else if (provider === "gemini" && geminiApiKey) {
+            const geminiRes = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiApiKey}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                signal: controller.signal,
+                body: JSON.stringify({
+                  systemInstruction: {
+                    parts: [{ text: baseSystemPrompt }],
+                  },
+                  contents: [{ parts: [{ text: prompt }] }],
+                  generationConfig: {
+                    temperature: 0.85,
+                    maxOutputTokens: isPremiumMenu ? 16384 : 1500,
+                    responseMimeType: "application/json",
+                    responseSchema: schema,
+                    ...(modelName.includes("hydrogen")
+                      ? { thinkingConfig: { thinkingLevel: "low" } }
+                      : {}),
+                  },
+                }),
               }
-              if (parsed.todayHeadline && baseReport.todayReport) {
-                baseReport.todayReport.headline = parsed.todayHeadline;
-              }
-              succeeded = true;
+            );
+            clearTimeout(tid);
+
+            if (geminiRes.ok) {
+              const data = await geminiRes.json();
+              const parts = (data?.candidates?.[0]?.content?.parts ?? []) as Array<{
+                text?: string;
+                thought?: boolean;
+              }>;
+              rawText =
+                parts.find((p) => !p.thought && typeof p.text === "string")?.text ??
+                parts[parts.length - 1]?.text;
+              const usage = (data?.usageMetadata ?? {}) as {
+                promptTokenCount?: number;
+                candidatesTokenCount?: number;
+                thoughtsTokenCount?: number;
+                cachedContentTokenCount?: number;
+                totalTokenCount?: number;
+              };
+              promptTokens = usage.promptTokenCount ?? 0;
+              outputTokens = usage.candidatesTokenCount ?? 0;
+              thinkingTokens = usage.thoughtsTokenCount ?? 0;
+              cachedTokens = usage.cachedContentTokenCount ?? 0;
+              totalTokens =
+                usage.totalTokenCount ?? promptTokens + outputTokens + thinkingTokens;
+              attemptCostUsd = calcGeminiCostUsd(
+                modelName,
+                promptTokens,
+                outputTokens,
+                thinkingTokens
+              );
+              cumulativeCostUsd += attemptCostUsd;
+            } else {
+              const errBody = await geminiRes.text().catch(() => "");
+              console.warn(
+                `[Analyze] gemini:${modelName} HTTP ${geminiRes.status}: ${errBody.slice(0, 200)}`
+              );
             }
           } else {
-            const errBody = await geminiRes.text().catch(() => "");
-            console.warn(`[Analyze] ${modelName} HTTP ${geminiRes.status}: ${errBody.slice(0, 200)}`);
+            clearTimeout(tid);
+          }
+
+          if (rawText) {
+            const parsed = JSON.parse(rawText) as {
+              oneLineFact?: string;
+              mistakeTitle?: string;
+              dangerDetail?: string;
+              dangerActionRule?: string;
+              moneyDetail?: string;
+              temperamentDetail?: string;
+              moneyLeakDetail?: string;
+              healthDetail?: string;
+              lovePrescription?: string;
+              todayHeadline?: string;
+            };
+
+            const minLen = isPremiumMenu ? 50 : 20;
+            const coreFields = [
+              parsed.dangerDetail,
+              parsed.moneyDetail,
+              parsed.temperamentDetail,
+            ];
+            const hasMissingOrTooShort =
+              !parsed.oneLineFact?.trim() ||
+              coreFields.some((f) => !f || f.trim().length < minLen);
+            const combinedText = coreFields.filter(Boolean).join(" ");
+            const hasForeignScript =
+              /[\u3040-\u30ff]/.test(combinedText) ||
+              /[\u4e00-\u9fff]{6,}/.test(combinedText);
+
+            if (hasMissingOrTooShort || hasForeignScript) {
+              console.warn(
+                `[Analyze Quality] ${provider}:${modelName} rejected: missingOrShort=${hasMissingOrTooShort}, foreignScript=${hasForeignScript}`
+              );
+              continue;
+            }
+
+            if (parsed.oneLineFact) baseReport.oneLineFact = parsed.oneLineFact;
+            if (parsed.mistakeTitle) baseReport.criticalMistake2027.title = parsed.mistakeTitle;
+            if (parsed.dangerDetail) baseReport.criticalMistake2027.detail = parsed.dangerDetail;
+            if (parsed.dangerActionRule) baseReport.criticalMistake2027.actionRule = parsed.dangerActionRule;
+            if (parsed.moneyDetail) baseReport.windfallTiming.detail = parsed.moneyDetail;
+            if (parsed.temperamentDetail) baseReport.coreFactReport.temperament = parsed.temperamentDetail;
+            if (parsed.moneyLeakDetail) baseReport.coreFactReport.moneyLeakHabit = parsed.moneyLeakDetail;
+            if (parsed.healthDetail) baseReport.healthReport.burnoutPattern = parsed.healthDetail;
+            if (parsed.lovePrescription && baseReport.loveReport) {
+              baseReport.loveReport.lovePrescription = parsed.lovePrescription;
+            }
+            if (parsed.todayHeadline && baseReport.todayReport) {
+              baseReport.todayReport.headline = parsed.todayHeadline;
+            }
+
+            const estimatedCostUsd = Number(cumulativeCostUsd.toFixed(6));
+            const estimatedCostKrw = Math.round(estimatedCostUsd * 1400 * 100) / 100;
+
+            (baseReport as SajuReport & { aiUsage?: Record<string, unknown> }).aiUsage = {
+              provider,
+              model: modelName,
+              menu: input.menu,
+              promptTokens,
+              outputTokens,
+              thinkingTokens,
+              cachedTokens,
+              totalTokens,
+              estimatedCostUsd,
+              estimatedCostKrw,
+              attempts,
+              loggedAt: new Date().toISOString(),
+            };
+
+            console.info(
+              `[Analyze Usage] menu=${input.menu} provider=${provider} model=${modelName} attempts=${attempts} in=${promptTokens} out=${outputTokens} cache=${cachedTokens} think=${thinkingTokens} cost=$${estimatedCostUsd} (₩${estimatedCostKrw})`
+            );
+
+            succeeded = true;
           }
         } catch (err) {
-          console.warn(`[Analyze] ${modelName} failed:`, err);
+          console.warn(`[Analyze] ${provider}:${modelName} failed:`, err);
         }
         if (succeeded) break;
       }

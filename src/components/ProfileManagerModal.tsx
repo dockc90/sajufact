@@ -516,6 +516,36 @@ export function ProfileManagerModal({
           {/* 새로운 사주 추가 폼 (벤치마킹 2번 화면 정밀 구현) */}
           {formOpen && (
             <form onSubmit={handleOpenConfirm} className="space-y-4 text-left">
+              {/* 달토 페르소나 실시간 반응 말풍선 */}
+              {(() => {
+                const hasName = name.trim().length > 0;
+                const hasBirth = isValidBirthDate(birthDate);
+                const bubbleText = !hasName
+                  ? "안녕! 네 사주를 읽어줄 달토야. 먼저 어떻게 불러줄지 이름부터 알려줄래?"
+                  : !hasBirth
+                    ? `반가워, ${name.trim()}! 이제 태어난 날짜(8자리)를 알려줘.`
+                    : !knowsTime
+                      ? "좋아! 태어난 시간까지 알면 오행 기운이 훨씬 선명하게 보여. (모르면 '모름'도 괜찮아!)"
+                      : "준비 끝! 이제 달토가 사주 원국을 정밀하게 풀어줄게 ✨";
+                const isReady = hasName && hasBirth;
+                return (
+                  <div
+                    className={`sticky top-0 z-10 flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 shadow-sm transition-all ${
+                      isReady
+                        ? "border-violet-200 bg-gradient-to-r from-[#fdf4fc] to-[#fff9f3]"
+                        : "border-amber-200/80 bg-[#fffdf5]"
+                    }`}
+                  >
+                    <span className="text-xl shrink-0" aria-hidden="true">
+                      🌙
+                    </span>
+                    <p className="text-xs font-bold text-slate-700 leading-snug">
+                      {bubbleText}
+                    </p>
+                  </div>
+                );
+              })()}
+
               {/* 이름 */}
               <div className="space-y-1.5">
                 <div className="rounded-xl bg-slate-100/80 px-3 py-1.5 text-xs font-extrabold text-slate-700">
@@ -769,9 +799,15 @@ export function ProfileManagerModal({
                 </button>
                 <button
                   type="submit"
-                  className="col-span-8 py-3.5 rounded-full bg-[#e35b96] hover:brightness-105 text-white text-sm font-black shadow-md transition"
+                  className={`col-span-8 py-3.5 rounded-full text-white text-sm font-black shadow-md transition-all ${
+                    name.trim().length > 0 && isValidBirthDate(birthDate)
+                      ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 scale-[1.01]"
+                      : "bg-[#e35b96] hover:brightness-105"
+                  }`}
                 >
-                  저장하기
+                  {name.trim().length > 0 && isValidBirthDate(birthDate)
+                    ? "✨ 준비 완료! 저장하기"
+                    : "저장하기"}
                 </button>
               </div>
             </form>
@@ -787,10 +823,10 @@ export function ProfileManagerModal({
               className="w-full max-w-[360px] rounded-3xl bg-white p-6 shadow-2xl space-y-4 text-center"
             >
               <div className="space-y-1">
-                <h4 className="text-lg font-black text-slate-900">
+                <h4 className="text-lg font-black text-slate-900 break-keep text-balance">
                   입력하신 내용이 맞나요?
                 </h4>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 break-keep text-balance">
                   정확한 사주 풀이를 위해 다시 한 번 확인해 주세요! ( ˘ ³˘)♥
                 </p>
               </div>
@@ -826,7 +862,7 @@ export function ProfileManagerModal({
                 </div>
               </div>
 
-              <p className="text-[11px] text-slate-400 leading-relaxed">
+              <p className="text-[11px] text-slate-400 leading-relaxed break-keep text-balance">
                 등록한 생년월일과 출생시간은 정확할수록 사주 해석이 잘 맞아요. 한 번 더 확인해 주세요.
               </p>
 

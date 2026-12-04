@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Check, Sparkles, X } from "lucide-react";
 import { generateDailyCatcherDraw } from "@/lib/saju-engine";
 import type { DailyCatcherDraw, SavedSajuProfile } from "@/lib/saju-types";
+import { preventKoreanWidow } from "@/lib/text-balance";
 import { FortuneCatcherDevice } from "./FortuneCatcherDevice";
 
 interface FortuneCatcherModalProps {
@@ -105,8 +106,8 @@ export function FortuneCatcherModal({
                 <Sparkles className="w-3 h-3" />
                 {profile.name}님의 오늘 운세
               </span>
-              <h2 className="font-serif text-xl sm:text-2xl font-black text-white">
-                오늘의 달빛 운세를 열어볼까요? 🐇
+              <h2 className="font-serif text-xl sm:text-2xl font-black text-white break-keep text-balance">
+                오늘의 달빛 운세를 열어볼까요?&nbsp;🐇
               </h2>
             </div>
 
@@ -128,8 +129,8 @@ export function FortuneCatcherModal({
               <span className="inline-block rounded-full bg-white/15 border border-white/25 px-3 py-1 text-[11px] font-extrabold text-amber-200 shadow-2xs">
                 만세력 오늘 일진 매칭 중
               </span>
-              <h2 className="font-serif text-xl font-black text-white">
-                달토가 오늘 기운을 읽는 중... 🐇✨
+              <h2 className="font-serif text-xl font-black text-white break-keep text-balance">
+                달토가 오늘 기운을 읽는&nbsp;중...&nbsp;🐇✨
               </h2>
             </div>
 
@@ -161,7 +162,7 @@ export function FortuneCatcherModal({
                 🍀 {draw.dateDisplay} · {profile.name}님
               </p>
               <h2 className="font-serif text-xl sm:text-2xl font-black text-white leading-snug break-keep text-balance">
-                “{draw.quote}”
+                “{preventKoreanWidow(draw.quote)}”
               </h2>
               <p className="text-xs font-bold text-violet-200">— {draw.quoteSub}</p>
             </motion.div>
@@ -181,8 +182,8 @@ export function FortuneCatcherModal({
 
             {/* 행운 숫자 / 행운 컬러 / 행운 아이템 3칸 */}
             <div className="w-full space-y-1.5">
-              <p className="text-[11px] font-extrabold text-amber-200">
-                ✨ 내 사주의 부족한 기운을 채워주는 오늘의 행운 처방
+              <p className="text-[11px] font-extrabold text-amber-200 break-keep text-balance">
+                {preventKoreanWidow("✨ 내 사주의 부족한 기운을 채워주는 오늘의 행운 처방")}
               </p>
               <div className="w-full grid grid-cols-[0.75fr_1.1fr_1.15fr] items-center rounded-2xl bg-white/95 border border-amber-200/70 shadow-sm divide-x divide-amber-100 py-3 px-1">
                 <div className="px-1.5 space-y-0.5">

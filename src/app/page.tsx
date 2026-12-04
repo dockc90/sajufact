@@ -44,6 +44,7 @@ import {
 import { AuraBackground } from "@/components/AuraBackground";
 import { getLuckyRankByScore } from "@/lib/luckyRanks";
 import { TEN_STEM_BG_THEMES, getStemBgImage, type StemBgTheme } from "@/lib/elementVisuals";
+import { preventKoreanWidow } from "@/lib/text-balance";
 import {
   PAYMENT_HISTORY_STORAGE_KEY,
   REDEEMED_COUPONS_STORAGE_KEY,
@@ -904,6 +905,7 @@ export default function HomePage() {
       birthDate: targetProf.birthDate,
       calendarType: targetProf.calendarType,
       birthHour: targetProf.birthHour,
+      birthRegion: targetProf.birthCity || "서울",
       worry: worryByMenu[menu],
       menu,
       partnerName:
@@ -1441,12 +1443,13 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setArchiveOpen(true)}
-              aria-label="내 보관함 열기"
-              title="열어본 리포트·카드 무료 평생 보관함"
-              className="inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-amber-50 border border-amber-200/80 text-[10px] sm:text-[11px] font-extrabold text-slate-800 transition whitespace-nowrap shadow-2xs"
+              aria-label="내 결과 다시 보기"
+              title="내 사주 결과 다시 보기"
+              className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-amber-50 border border-amber-200/80 text-[10px] sm:text-[11px] font-extrabold text-slate-800 transition whitespace-nowrap shadow-2xs"
             >
               <FolderOpen className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              <span className="hidden sm:inline">보관함</span>
+              <span className="sm:hidden">내 결과</span>
+              <span className="hidden sm:inline">내 결과 다시 보기</span>
             </button>
             <button
               type="button"
@@ -1611,12 +1614,14 @@ export default function HomePage() {
           <section className="moonlight-atelier-bg rounded-[32px] p-5 sm:p-7 text-white shadow-[0_24px_60px_rgba(32,20,68,0.28)] border border-violet-300/20 overflow-hidden space-y-5">
             {/* 상단 헤더 */}
             <div className="space-y-2 text-center sm:text-left">
-              <h1 className="font-serif text-[22px] sm:text-3xl font-black leading-tight text-white tracking-tight break-keep">
+              <h1 className="font-serif text-[22px] sm:text-3xl font-black leading-tight text-white tracking-tight break-keep text-balance">
                 내 사주와 오늘 운세를{" "}
-                <span className="text-amber-200">한 장의 달토 카드로</span>
+                <span className="text-amber-200 inline-block">한 장의 달토 카드로</span>
               </h1>
-              <p className="text-xs sm:text-sm text-violet-100/90 leading-snug break-keep">
-                생년월일만 입력하면 내 오행 사주 카드와 오늘 신분 행운카드가 완성돼요.
+              <p className="text-xs sm:text-sm text-violet-100/90 leading-snug break-keep text-balance">
+                {preventKoreanWidow(
+                  "생년월일만 입력하면 내 오행 사주 카드와 오늘 신분 행운카드가 완성돼요."
+                )}
               </p>
             </div>
 
@@ -1631,9 +1636,9 @@ export default function HomePage() {
                     void runAnalysis("today", activeProfile ?? undefined);
                   }
                 }}
-                className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#faf5ff] text-[#2b2242] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:border-amber-200 active:border-amber-200 hover:ring-2 hover:ring-amber-200/60 active:ring-2 active:ring-amber-200/60 hover:shadow-[0_0_24px_rgba(251,191,36,0.32),0_16px_36px_rgba(12,8,30,0.45)] active:shadow-[0_0_24px_rgba(251,191,36,0.32),0_16px_36px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition-[box-shadow,border-color] duration-200"
+                className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#faf5ff] text-[#2b2242] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:border-amber-200 active:border-amber-200 hover:ring-2 hover:ring-amber-200/60 active:ring-2 active:ring-amber-200/60 hover:shadow-[0_0_24px_rgba(251,191,36,0.32),0_16px_36px_rgba(12,8,30,0.45)] active:shadow-[0_0_24px_rgba(251,191,36,0.32),0_16px_36px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition-[box-shadow,border-color] duration-200 flex flex-col"
               >
-                <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0]">
+                <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0] shrink-0">
                   <img
                     src={previewLuckyRank.image}
                     alt={`오늘의 행운카드 ${previewLuckyRank.titleKo} 등급 예시`}
@@ -1641,7 +1646,7 @@ export default function HomePage() {
                   />
                   <div className="absolute inset-x-0 -bottom-px h-8 bg-gradient-to-t from-[#fffaf0] to-transparent pointer-events-none" />
                 </div>
-                <div className="px-2.5 pb-2.5 pt-1 text-center space-y-1">
+                <div className="flex-1 px-2.5 pb-2.5 pt-1 text-center flex flex-col justify-between gap-1">
                   <div className="flex items-center justify-center">
                     <span
                       className={`inline-flex items-center gap-1 rounded-full ${previewLuckyRank.pillBg} px-2 py-0.5 text-[9px] sm:text-[10px] font-black shadow-2xs whitespace-nowrap`}
@@ -1649,8 +1654,8 @@ export default function HomePage() {
                       {previewLuckyRank.emoji} {previewLuckyRank.titleKo} · {previewLuckyScore}점
                     </span>
                   </div>
-                  <p className="font-serif text-[11px] sm:text-[13px] font-black leading-tight text-[#2b2242] truncate">
-                    “{previewLuckyRank.moodHeadline}”
+                  <p className="font-serif text-[10.5px] sm:text-[12.5px] font-black leading-snug text-[#2b2242] break-keep text-balance line-clamp-2 min-h-[2.7em] flex items-center justify-center">
+                    “{preventKoreanWidow(previewLuckyRank.moodHeadline)}”
                   </p>
                   <p className="text-[9px] sm:text-[10px] font-bold text-slate-500">
                     오늘의 행운카드 (예시)
@@ -1667,9 +1672,9 @@ export default function HomePage() {
                     void runAnalysis("lifetime", activeProfile ?? undefined);
                   }
                 }}
-                className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#f5f3ff] text-[#2b2242] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:border-violet-200 active:border-violet-200 hover:ring-2 hover:ring-violet-200/60 active:ring-2 active:ring-violet-200/60 hover:shadow-[0_0_24px_rgba(196,181,253,0.35),0_16px_36px_rgba(12,8,30,0.45)] active:shadow-[0_0_24px_rgba(196,181,253,0.35),0_16px_36px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition-[box-shadow,border-color] duration-200"
+                className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#f5f3ff] text-[#2b2242] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:border-violet-200 active:border-violet-200 hover:ring-2 hover:ring-violet-200/60 active:ring-2 active:ring-violet-200/60 hover:shadow-[0_0_24px_rgba(196,181,253,0.35),0_16px_36px_rgba(12,8,30,0.45)] active:shadow-[0_0_24px_rgba(196,181,253,0.35),0_16px_36px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition-[box-shadow,border-color] duration-200 flex flex-col"
               >
-                <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0]">
+                <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0] shrink-0">
                   <img
                     src={
                       activeProfile?.gender
@@ -1681,14 +1686,14 @@ export default function HomePage() {
                   />
                   <div className="absolute inset-x-0 -bottom-px h-8 bg-gradient-to-t from-[#fffaf0] to-transparent pointer-events-none" />
                 </div>
-                <div className="px-2.5 pb-2.5 pt-1 text-center space-y-1">
+                <div className="flex-1 px-2.5 pb-2.5 pt-1 text-center flex flex-col justify-between gap-1">
                   <div className="flex items-center justify-center">
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold whitespace-nowrap">
                       {previewStemTheme.emoji} {previewStemTheme.themeLabel}({previewStemTheme.stemLabelKo})
                     </span>
                   </div>
-                  <p className="font-serif text-[11px] sm:text-[13px] font-black leading-tight text-[#2b2242] truncate">
-                    “{previewStemTheme.stemLabelKo}의 기운이 담긴 카드”
+                  <p className="font-serif text-[10.5px] sm:text-[12.5px] font-black leading-snug text-[#2b2242] break-keep text-balance line-clamp-2 min-h-[2.7em] flex items-center justify-center">
+                    “{preventKoreanWidow(`${previewStemTheme.stemLabelKo}의 기운이 담긴 카드`)}”
                   </p>
                   <p className="text-[9px] sm:text-[10px] font-bold text-slate-500">
                     내 사주 카드 (예시)
@@ -1708,7 +1713,7 @@ export default function HomePage() {
                     void runAnalysis("today", activeProfile ?? undefined);
                   }
                 }}
-                className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#ff7a90] to-[#a855f7] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition whitespace-nowrap"
+                className="py-3 px-2 sm:px-3 rounded-2xl bg-gradient-to-r from-[#ff7a90] to-[#a855f7] hover:brightness-105 text-white text-[11.5px] sm:text-sm font-black shadow-md transition whitespace-nowrap"
               >
                 ☀️ 오늘 행운카드 보기
               </button>
@@ -1721,7 +1726,7 @@ export default function HomePage() {
                     void runAnalysis("lifetime", activeProfile ?? undefined);
                   }
                 }}
-                className="py-3 px-3 rounded-2xl bg-white text-[#2a1d4f] hover:bg-amber-50 text-xs sm:text-sm font-black shadow-md transition whitespace-nowrap"
+                className="py-3 px-2 sm:px-3 rounded-2xl bg-white text-[#2a1d4f] hover:bg-amber-50 text-[11.5px] sm:text-sm font-black shadow-md transition whitespace-nowrap"
               >
                 🎴 내 사주 카드 만들기
               </button>
@@ -1814,8 +1819,8 @@ export default function HomePage() {
                   <span className="inline-block rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10px] font-black">
                     🔮 정밀 사주 리포트
                   </span>
-                  <p className="text-xs sm:text-sm font-black text-[#2b2242] break-keep">
-                    평생 사주 · 연애 · 재물 · 궁합까지 더 깊이 볼까요?
+                  <p className="text-xs sm:text-sm font-black text-[#2b2242] break-keep text-balance">
+                    {preventKoreanWidow("평생 사주 · 연애 · 재물 · 궁합까지 더 깊이 볼까요?")}
                   </p>
                   <p className="text-[11px] text-slate-500 break-keep">
                     모든 리포트 앞부분 30%는 무료로 먼저 확인할 수 있어요
@@ -1912,11 +1917,11 @@ export default function HomePage() {
                   </div>
                   <div className="px-0.5 space-y-1 flex-1 flex flex-col justify-between">
                     <div className="space-y-1">
-                      <h3 className="text-[14px] sm:text-base font-black text-slate-900 leading-snug break-keep">
-                        {item.title}
+                      <h3 className="text-[14px] sm:text-base font-black text-slate-900 leading-snug break-keep text-balance">
+                        {preventKoreanWidow(item.title)}
                       </h3>
                       <p className="text-[11.5px] sm:text-xs text-slate-600 leading-snug break-keep">
-                        {item.subtitle}
+                        {preventKoreanWidow(item.subtitle)}
                       </p>
                     </div>
                   </div>
@@ -1935,8 +1940,8 @@ export default function HomePage() {
               <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10.5px] font-black">
                 ✨ 처음 오셨나요? · 30초 이용 가이드
               </span>
-              <h2 className="font-serif text-base sm:text-lg font-black text-[#2b2242]">
-                생년월일만 넣으면, 내 사주가 한눈에 보여요
+              <h2 className="font-serif text-base sm:text-lg font-black text-[#2b2242] break-keep text-balance">
+                {preventKoreanWidow("생년월일만 넣으면, 내 사주가 한눈에 보여요")}
               </h2>
               <p className="text-xs text-slate-600 leading-relaxed break-keep">
                 어려운 한자 몰라도 괜찮아요. 달토가 쉬운 자연 비유와 예쁜 카드로 풀어드릴게요.
@@ -2004,8 +2009,8 @@ export default function HomePage() {
                         {g.tag}
                       </span>
                     </div>
-                    <h3 className="text-xs sm:text-sm font-black text-slate-900">
-                      {g.title}
+                    <h3 className="text-xs sm:text-sm font-black text-slate-900 break-keep text-balance">
+                      {preventKoreanWidow(g.title)}
                     </h3>
                     <p className="text-[11.5px] text-slate-600 leading-relaxed break-keep">
                       {g.desc}
