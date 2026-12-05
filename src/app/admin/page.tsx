@@ -116,7 +116,7 @@ interface AnalyticsData {
     deepseekModel: string;
     grobleWebhookConfigured: boolean;
     groblePackagesConfiguredCount: number;
-    solapiOtpMode?: "alimtalk_and_sms" | "sms_only" | "unconfigured";
+    solapiOtpMode?: "alimtalk_and_sms" | "alimtalk_only" | "sms_only" | "unconfigured";
     supabaseMode: "service_role" | "anon";
     region: string;
   };
@@ -1036,13 +1036,15 @@ export default function AdminPage() {
                   </strong>
                 </span>
                 <span>
-                  문자 OTP:{" "}
+                  OTP 인증:{" "}
                   <strong className="text-white">
                     {meta.solapiOtpMode === "alimtalk_and_sms"
                       ? "솔라피(알림톡+SMS)"
-                      : meta.solapiOtpMode === "sms_only"
-                        ? "솔라피(SMS)"
-                        : "솔라피 키 대기"}
+                      : meta.solapiOtpMode === "alimtalk_only"
+                        ? "솔라피(카카오 알림톡)"
+                        : meta.solapiOtpMode === "sms_only"
+                          ? "솔라피(SMS)"
+                          : "알림톡 설정 대기"}
                   </strong>
                 </span>
                 <span>

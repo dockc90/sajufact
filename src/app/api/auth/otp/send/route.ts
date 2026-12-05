@@ -42,13 +42,13 @@ export async function POST(req: NextRequest) {
       process.env.NODE_ENV !== "production" &&
       process.env.OTP_TEST_MODE === "true";
 
-    if (!solapiStatus.smsConfigured && !isTestMode) {
+    if (!solapiStatus.ready && !isTestMode) {
       return NextResponse.json(
         {
           ok: false,
           notConfigured: true,
           error:
-            "문자 인증(솔라피) 발신 설정이 준비 중입니다. 설정 완료 후 바로 휴대폰 6자리 인증을 이용하실 수 있습니다.",
+            "카카오 알림톡 인증 설정이 준비 중입니다. 설정 완료 후 바로 휴대폰 6자리 인증을 이용하실 수 있습니다.",
         },
         { status: 503 }
       );

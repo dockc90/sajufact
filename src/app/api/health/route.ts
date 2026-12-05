@@ -89,6 +89,8 @@ export async function GET() {
         orderTokenSecretConfigured: Boolean(process.env.ORDER_TOKEN_SECRET),
         grobleWebhookConfigured: Boolean(process.env.GROBLE_WEBHOOK_SECRET),
         groblePackagesConfiguredCount,
+        solapiKeyConfigured: solapi.apiKeyConfigured,
+        solapiReady: solapi.ready,
         solapiSmsConfigured: solapi.smsConfigured,
         solapiAlimtalkConfigured: solapi.alimtalkConfigured,
         solapiOtpMode: solapi.mode,
