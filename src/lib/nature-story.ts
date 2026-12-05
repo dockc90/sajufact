@@ -1,4 +1,5 @@
 import type { ElementKey, PillarInfo, SajuReport, TodayFortuneReport } from "./saju-types";
+import { withParticle } from "./korean";
 
 export interface StemNatureMeta {
   emoji: string;
@@ -444,7 +445,7 @@ export function buildNatureStory(report: SajuReport): NatureStoryProfile {
   }
 
   const carryAdviceOneLine = `부족한 ${weakEl.shortKo} 보완: ${weakEl.luckyColorShort} · 숫자 ${weakEl.luckyNumbers} (${weakEl.carryItemsShort})`;
-  const carryAdviceLong = `내 사주에서 ${weakEl.nameKo} 기운이 ${weakPct}%로 부족하므로, 행운 숫자(${weakEl.luckyNumbers})나 ${weakEl.luckyColorShort} 계열의 ${weakEl.carryItemsFull}을(를) 평소 가방이나 손에 지니고 다니면 기운의 빈틈이 자연스럽게 채워져요.`;
+  const carryAdviceLong = `내 사주에서 ${weakEl.nameKo} 기운이 ${weakPct}%로 부족하므로, 행운 숫자(${weakEl.luckyNumbers})나 ${weakEl.luckyColorShort} 계열의 ${withParticle(weakEl.carryItemsFull, "을/를")} 평소 가방이나 손에 지니고 다니면 기운의 빈틈이 자연스럽게 채워져요.`;
 
   return {
     stemEmoji: stem.emoji,

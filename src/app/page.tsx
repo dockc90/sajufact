@@ -21,12 +21,18 @@ import {
   X,
 } from "lucide-react";
 import {
-  BENCHMARK_REVIEWS,
   BIRTH_HOUR_OPTIONS,
   generateSajuReport,
   getKst23ResetCycleKey,
   getNext23KstCountdown,
 } from "@/lib/saju-engine";
+import {
+  BUSINESS_INFO,
+  LEGAL_NOTICES,
+  OVERSEAS_TRANSFER_PROVIDERS,
+} from "@/lib/legal";
+import { HomeMicroDemoSection } from "@/components/HomeMicroDemoSection";
+import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
 import type {
   DailyCatcherDraw,
   MenuCategory,
@@ -914,7 +920,7 @@ export default function HomePage() {
       gender: targetProf.gender,
       birthDate: targetProf.birthDate,
       calendarType: targetProf.calendarType,
-      birthHour: targetProf.birthHour,
+      birthHour: targetProf.exactTime || targetProf.birthHour,
       birthRegion: targetProf.birthCity || "서울",
       worry: worryByMenu[menu],
       menu,
@@ -2001,48 +2007,11 @@ export default function HomePage() {
             </div>
           </section>
 
-          {/* ⑤ 달토사주 이용자 후기 롤링 배너 */}
-          <section className="space-y-2.5 overflow-hidden">
-            <div className="flex items-center justify-between gap-2 px-1 flex-wrap">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs sm:text-sm font-extrabold text-slate-900">
-                  💬 달토사주 이용자 후기
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-200 text-amber-800 px-2.5 py-0.5 text-[10.5px] font-extrabold">
-                  ⭐ 만족도 4.9/5.0
-                </span>
-              </div>
-              <span className="text-[11px] text-slate-500">
-                누적 사주 카드 생성 148,200+
-              </span>
-            </div>
-
-            <div className="relative overflow-hidden py-1">
-              <div className="animate-marquee flex gap-3">
-                {[...BENCHMARK_REVIEWS, ...BENCHMARK_REVIEWS].map((rev, idx) => (
-                  <div
-                    key={`${rev.user}-${idx}`}
-                    className="w-[270px] sm:w-[300px] shrink-0 glass-card rounded-3xl p-3.5 text-left space-y-1.5 border border-white/90"
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-amber-400 text-xs tracking-tight leading-none">
-                        ★★★★★
-                      </span>
-                      <span className="rounded-full bg-orange-100 text-orange-800 px-2 py-0.5 text-[10px] font-bold">
-                        {rev.tag}
-                      </span>
-                    </div>
-                    <p className="text-[10.5px] font-extrabold text-slate-900">
-                      {rev.user}
-                    </p>
-                    <p className="text-[11.5px] text-slate-700 leading-relaxed break-keep">
-                      “{rev.text}”
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
+          {/* ⑤ 1초 달토 맛보기 인터랙티브 체험 + 정직한 기능 프리뷰 */}
+          <HomeMicroDemoSection
+            onRunMenu={(menu) => void runAnalysis(menu)}
+            onOpenChat={(context) => handleOpenChat(context)}
+          />
             </>
           )}
 
@@ -2176,20 +2145,31 @@ export default function HomePage() {
             </div>
             <div className="text-[10.5px] text-slate-400 leading-relaxed space-y-0.5 max-w-xl mx-auto">
               <p>
-                상호명: 주식회사 새벽시간 | 대표자: 김갑수 | 사업자등록번호: 826-81-02447
+                상호명: {BUSINESS_INFO.companyName} | 대표자: {BUSINESS_INFO.ceoName} | 사업자등록번호: {BUSINESS_INFO.businessRegNo}{" "}
+                <a
+                  href={BUSINESS_INFO.businessInfoVerifyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-violet-600"
+                >
+                  [사업자정보확인]
+                </a>
               </p>
               <p>
-                통신판매업신고번호: 제2026-경기남양주-0000호
+                통신판매업신고번호: {BUSINESS_INFO.ecommerceRegNo}
               </p>
               <p>
-                사업장 소재지: 경기도 남양주시 진접읍 해밀예당1로 50-47, 506호 에이59(리첸타워)
+                사업장 소재지: {BUSINESS_INFO.address}
               </p>
               <p>
-                고객센터: 070-4519-8604 | 이메일: dawn-corp@naver.com
+                고객센터: {BUSINESS_INFO.phone} | 이메일: {BUSINESS_INFO.email}
+              </p>
+              <p className="pt-1 text-[10px] text-slate-400/90 break-keep">
+                {LEGAL_NOTICES.aiDisclosureShort}
               </p>
             </div>
             <p className="font-serif tracking-widest text-violet-700 font-bold">
-              🐇 daltosaju.com · © 주식회사 새벽시간 All rights reserved.
+              🐇 {BUSINESS_INFO.domain} · © {BUSINESS_INFO.companyName} All rights reserved.
             </p>
           </footer>
 
@@ -2296,7 +2276,11 @@ export default function HomePage() {
                 <span className="text-[11px] font-extrabold text-pink-700 block">
                   ⚡ 저장된 프로필에서 바로 선택
                 </span>
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <HorizontalScrollStrip
+                  ariaLabel="저장된 프로필 선택"
+                  showChevrons={false}
+                  contentClassName="flex items-center gap-1.5 pb-0.5"
+                >
                   {savedProfiles
                     .filter((p) => p.id !== activeProfile?.id)
                     .map((p) => (
@@ -2329,7 +2313,7 @@ export default function HomePage() {
                         {p.name} ({p.relation})
                       </button>
                     ))}
-                </div>
+                </HorizontalScrollStrip>
               </div>
             )}
 
@@ -2642,7 +2626,14 @@ export default function HomePage() {
             gender: activeProfile?.gender || wallet.profile.gender,
             birthDate: activeProfile?.birthDate || wallet.profile.birthDate,
             calendarType: activeProfile?.calendarType || wallet.profile.calendarType,
-            birthHour: activeProfile?.birthHour || wallet.profile.birthHour,
+            birthHour:
+              activeProfile?.exactTime ||
+              activeProfile?.birthHour ||
+              wallet.profile.birthHour,
+            birthRegion:
+              activeProfile?.birthCity ||
+              wallet.profile.birthRegion ||
+              "서울",
           }}
           coins={wallet.coins}
           freeChatTickets={wallet.freeChatTickets}
@@ -2714,8 +2705,8 @@ export default function HomePage() {
                     본 약관은 주식회사 새벽시간(이하 &ldquo;회사&rdquo;)이 운영하는 달토사주(DaltoSaju) 웹사이트 및 관련 제반 서비스의 이용 조건과 절차, 회사와 이용자의 권리·의무를 규정함을 목적으로 합니다.
                   </p>
                   <p>
-                    <strong>제2조 (서비스의 내용)</strong><br />
-                    회사는 이용자가 입력한 생년월일시 및 성별 정보를 바탕으로 만세력 명리 분석 리포트, 오행 물상 카드, AI 사주 상담 등의 디지털 콘텐츠를 제공합니다. 본 서비스의 분석 결과는 참고용 콘텐츠이며, 법률·의료·투자 등 전문적 자문을 대체하지 않습니다.
+                    <strong>제2조 (이용 연령 · 생성형 AI 고지 · 서비스 성격)</strong><br />
+                    본 서비스는 만 14세 이상 이용자를 대상으로 하며, {LEGAL_NOTICES.aiDisclosureShort} {LEGAL_NOTICES.fortuneDisclaimerShort}
                   </p>
                   <p>
                     <strong>제3조 (서비스 제공 방법 및 이용 기간)</strong><br />
@@ -2726,20 +2717,20 @@ export default function HomePage() {
                   <p>
                     <strong>제4조 (유료 재화 및 청약철회·환불)</strong><br />
                     1. 유료 재화(당근)는 결제일로부터 7일 이내에 전혀 사용하지 않은 잔여 수량에 한하여 전액 환불(청약철회)이 가능합니다.<br />
-                    2. 전자상거래 등에서의 소비자보호에 관한 법률에 따라, 당근을 사용하여 즉시 열람·생성된 디지털 콘텐츠는 콘텐츠 제공이 개시된 이후 청약철회가 제한됩니다.<br />
+                    2. 전자상거래 등에서의 소비자보호에 관한 법률 제17조 제2항·제6항에 따라, 당근을 사용하여 즉시 열람·생성된 디지털 콘텐츠는 콘텐츠 제공이 개시된 이후 청약철회가 제한됩니다.<br />
                     3. 시스템 오류 또는 중복 결제 등 회사의 귀책사유로 정상적인 서비스 이용이 불가능한 경우, 확인 후 지체 없이 환불 또는 재화 복구 조치를 진행합니다.<br />
                     4. 청약철회 및 환불 신청은 고객센터(이메일 또는 전화)를 통해 접수할 수 있으며, 접수일로부터 영업일 기준 3일 이내에 결제 수단과 동일한 방법으로 환불을 진행합니다.
                   </p>
                   <p>
                     <strong>제5조 (사업자 정보 및 고객센터)</strong><br />
-                    상호명: 주식회사 새벽시간 | 고객센터: dawn-corp@naver.com / 070-4519-8604 (시행일: 2026.12.02)
+                    상호명: {BUSINESS_INFO.companyName} | 대표자: {BUSINESS_INFO.ceoName} | 사업자등록번호: {BUSINESS_INFO.businessRegNo} | 통신판매업신고번호: {BUSINESS_INFO.ecommerceRegNo} | 고객센터: {BUSINESS_INFO.email} / {BUSINESS_INFO.phone} (시행일: {BUSINESS_INFO.termsEffectiveDate})
                   </p>
                 </>
               ) : (
                 <>
                   <p>
                     <strong>1. 수집하는 개인정보 항목</strong><br />
-                    • 필수: 이름(또는 닉네임), 성별, 생년월일(양력/음력), 태어난 시간, 휴대폰 문자 인증(OTP)용 휴대폰 번호 및 결제 기록<br />
+                    • 필수: 이름(또는 닉네임), 성별, 생년월일(양력/음력), 태어난 시간·출생 지역, 휴대폰 문자 인증(OTP)용 휴대폰 번호 및 결제·동의 기록<br />
                     • 선택: 궁합 상대방 생년월일·성별, 1:1 상담 및 고객 문의 내용
                   </p>
                   <p>
@@ -2747,12 +2738,16 @@ export default function HomePage() {
                     ① 정밀 만세력 사주 계산 및 1:1 AI 상담 답변 생성, ② 휴대폰 6자리 문자 인증(180일 장기 쿠키 세션) 기반 당근 지갑·결과지·상담 내역 보관 및 기기 변경 시 복구 열람, ③ 결제 확인·환불 처리 및 고객 문의 응대 목적으로만 사용됩니다.
                   </p>
                   <p>
-                    <strong>3. 보유 및 파기 절차</strong><br />
+                    <strong>3. 개인정보의 국외 이전 (개인정보 보호법 제28조의8)</strong><br />
+                    {OVERSEAS_TRANSFER_PROVIDERS.map((p) => `${p.company}(${p.country})`).join(", ")}의 API 및 클라우드를 암호화 통신으로 이용합니다.
+                  </p>
+                  <p>
+                    <strong>4. 보유 및 파기 절차</strong><br />
                     이용자의 삭제·탈퇴 요청 또는 이용 목적 달성 시 지체 없이 파기합니다. 단, 전자상거래 등에서의 소비자보호에 관한 법률 등 관계 법령에 따라 보존할 필요가 있는 결제·계약 기록은 법정 보존 기간 동안 보관 후 파기합니다.
                   </p>
                   <p>
-                    <strong>4. 개인정보 보호책임자 및 문의처</strong><br />
-                    개인정보 보호책임자: 김갑수 | 운영사: 주식회사 새벽시간 | 이메일: dawn-corp@naver.com | 전화: 070-4519-8604 (시행일: 2026.11.27)
+                    <strong>5. 개인정보 보호책임자 및 문의처</strong><br />
+                    개인정보 보호책임자: {BUSINESS_INFO.privacyOfficer} | 운영사: {BUSINESS_INFO.companyName} | 이메일: {BUSINESS_INFO.email} | 전화: {BUSINESS_INFO.phone} (시행일: {BUSINESS_INFO.privacyEffectiveDate})
                   </p>
                 </>
               )}

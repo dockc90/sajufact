@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateSajuReport } from "@/lib/saju-engine";
-import type { MenuCategory, PaymentPlan, SajuInput, SajuReport } from "@/lib/saju-types";
+import type {
+  MenuCategory,
+  PaymentPlan,
+  SajuInput,
+  SajuReport,
+} from "@/lib/saju-types";
 import {
   authorizeOrderAccess,
   createOrderAccessToken,
@@ -15,10 +20,29 @@ import {
   sanitizeOrderRow,
   type OrderDbRow,
 } from "@/lib/order-db";
+import { getPhoneSessionFromRequest } from "@/lib/phone-session";
+import {
+  findWalletById,
+  findWalletByPhoneDigits,
+  sanitizeWalletRow,
+  updateWalletFields,
+  type WalletDbRow,
+} from "@/lib/wallet-db";
+import {
+  parseWalletTokenSubject,
+  verifyWalletAccessToken,
+  WALLET_TOKEN_HEADER,
+} from "@/lib/wallet-security";
+
+function getMenuCarrotCost(menu: MenuCategory): number {
+  return menu === "daeun" ? 2 : 1;
+}
 
 /**
  * 추가 주문(교차판매) 전용 엔드포인트:
- * 기존 주문의 생년월일·휴대폰 번호·pin_hash를 자동 승계하고 새 주문번호 + 새 accessToken을 발급합니다.
+ * - 기존 주문 접근 인가 + 휴대폰 당근 지갑 인증(180일 OTP 쿠키 또는 X-Wallet-Token) 필수
+ * - 실제 보유 당근(대운 2개, 그 외 1개)을 서버에서 검증·차감한 뒤에만 새 결과지 발급
+ * - 매출 이중 집계를 막기 위해 saju_payments에 가짜 현금 결제 행을 추가하지 않는다
  */
 export async function POST(
   req: NextRequest,
@@ -64,12 +88,49 @@ export async function POST(
     );
   }
 
+  // 휴대폰 당근 지갑 인증 확인 (실제 잔액 차감용)
+  let walletRow: WalletDbRow | null = null;
+  const phoneSession = getPhoneSessionFromRequest(req);
+  if (phoneSession) {
+    walletRow = await findWalletByPhoneDigits(phoneSession.phoneDigits);
+  }
+  if (!walletRow) {
+    const headerToken = req.headers.get(WALLET_TOKEN_HEADER)?.trim();
+    if (headerToken) {
+      const subjectWalletId = parseWalletTokenSubject(headerToken);
+      if (subjectWalletId) {
+        const existing = await findWalletById(subjectWalletId);
+        if (
+          existing &&
+          existing.pin_hash &&
+          verifyWalletAccessToken(
+            headerToken,
+            existing.wallet_id,
+            existing.pin_hash
+          )
+        ) {
+          walletRow = existing;
+        }
+      }
+    }
+  }
+
+  if (!walletRow) {
+    return NextResponse.json(
+      {
+        ok: false,
+        requiresWalletAuth: true,
+        error:
+          "추가 테마를 열려면 당근 지갑 연동(휴대폰 6자리 문자 인증)이 필요합니다.",
+      },
+      { status: 401 }
+    );
+  }
+
   try {
     const body = (await req.json()) as {
       menu?: MenuCategory;
       paidPlan?: PaymentPlan;
-      amount?: number;
-      payMethod?: "kakao" | "toss" | "naver" | "card";
       partnerName?: string;
       partnerBirthDate?: string;
       partnerBirthHour?: string;
@@ -80,16 +141,21 @@ export async function POST(
     const menu: MenuCategory = body.menu || "newyear2027";
     const paidPlan: PaymentPlan =
       body.paidPlan === "single" ? "single" : "allinone";
-    const payMethod: "kakao" | "toss" | "naver" | "card" =
-      body.payMethod === "toss" ||
-      body.payMethod === "naver" ||
-      body.payMethod === "card"
-        ? body.payMethod
-        : "kakao";
-    const amount =
-      typeof body.amount === "number" && body.amount >= 0
-        ? Math.round(body.amount)
-        : 990;
+    const requiredCoins = getMenuCarrotCost(menu);
+    const currentCoins = Math.max(0, Number(walletRow.coins ?? 0));
+
+    if (currentCoins < requiredCoins) {
+      return NextResponse.json(
+        {
+          ok: false,
+          insufficientCoins: true,
+          requiredCoins,
+          coins: currentCoins,
+          error: `보유 당근이 부족해요 (필요: 🥕 ${requiredCoins}개 · 보유: 🥕 ${currentCoins}개). 당근 충전 후 바로 열 수 있어요.`,
+        },
+        { status: 402 }
+      );
+    }
 
     const childInput: SajuInput = {
       name: parentRow.user_name,
@@ -97,6 +163,7 @@ export async function POST(
       birthDate: parentRow.birth_date,
       calendarType: parentRow.calendar_type,
       birthHour: parentRow.birth_hour,
+      birthRegion: parentRow.report_json?.input?.birthRegion || "서울",
       worry: (parentRow.worry as SajuInput["worry"]) || "wealth",
       menu,
       partnerName: body.partnerName?.slice(0, 20),
@@ -114,8 +181,31 @@ export async function POST(
       createdAt: new Date().toISOString(),
     };
 
+    // 서버 원장에서 당근 선차감 + unlocked_themes 동기화
+    const nextUnlocked = Array.from(
+      new Set([
+        ...(Array.isArray(walletRow.unlocked_themes)
+          ? walletRow.unlocked_themes
+          : []),
+        generated.id,
+        childOrderCode,
+      ])
+    );
+    const updatedWallet = await updateWalletFields(walletRow.wallet_id, {
+      coins: currentCoins - requiredCoins,
+      unlocked_themes: nextUnlocked,
+    });
+    if (!updatedWallet) {
+      return NextResponse.json(
+        { ok: false, error: "당근 차감 처리에 실패했습니다. 다시 시도해 주세요." },
+        { status: 500 }
+      );
+    }
+
     const inheritedDigits = normalizePhoneDigits(
-      parentRow.phone_digits || parentRow.keeper_phone
+      walletRow.phone_digits ||
+        parentRow.phone_digits ||
+        parentRow.keeper_phone
     );
     const inheritedPhone = inheritedDigits
       ? formatPhoneNumber(inheritedDigits)
@@ -141,8 +231,8 @@ export async function POST(
       pin_hash: inheritedPinHash,
       parent_order_code: parentOrderCode,
       order_status: "paid",
-      amount,
-      pay_method: payMethod,
+      amount: requiredCoins * 990,
+      pay_method: "carrot",
       created_at: nowIso,
       updated_at: nowIso,
     };
@@ -160,33 +250,19 @@ export async function POST(
     });
 
     if (!insertRes.ok) {
+      // 결과지 저장 실패 시 차감한 당근 자동 환불
+      await updateWalletFields(walletRow.wallet_id, {
+        coins: currentCoins,
+      }).catch(() => {});
       return NextResponse.json(
-        { ok: false, error: "추가 주문 생성에 실패했습니다." },
+        { ok: false, error: "추가 주문 생성에 실패해 당근을 자동 복구했습니다." },
         { status: 500 }
       );
     }
 
     const insertedRows = (await insertRes.json()) as OrderDbRow[];
-    const savedRow = insertedRows[0] ?? (insertPayload as unknown as OrderDbRow);
-
-    await fetch(`${supabaseUrl}/rest/v1/saju_payments`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: supabaseKey,
-        Authorization: `Bearer ${supabaseKey}`,
-        Prefer: "return=minimal",
-      },
-      body: JSON.stringify({
-        report_id: childOrderCode,
-        merchant_uid: `sf-cs-${childOrderCode}-${Date.now()}`,
-        plan: paidPlan,
-        amount,
-        pay_method: payMethod,
-        status: "paid",
-      }),
-      cache: "no-store",
-    }).catch(() => {});
+    const savedRow =
+      insertedRows[0] ?? (insertPayload as unknown as OrderDbRow);
 
     const accessToken = createOrderAccessToken(childOrderCode, inheritedPinHash);
     return NextResponse.json(
@@ -195,6 +271,8 @@ export async function POST(
         orderCode: childOrderCode,
         parentOrderCode,
         accessToken,
+        spentCoins: requiredCoins,
+        wallet: sanitizeWalletRow(updatedWallet),
         order: sanitizeOrderRow(savedRow),
       },
       { status: 201 }

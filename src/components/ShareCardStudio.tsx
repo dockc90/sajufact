@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Camera, Check, Download, Lock, RefreshCw, Share2, X } from "lucide-react";
+import { useState } from "react";
+import { Camera, Check, Download, Lock, RefreshCw, Share2, Smartphone, X } from "lucide-react";
 import { renderDaltoCardPng } from "@/lib/card-canvas-renderer";
 import { OhaengSajuCard } from "@/components/OhaengSajuCard";
+import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
 import { resolveStemVisual } from "@/lib/elementVisuals";
 import { getLuckyRankByScore } from "@/lib/luckyRanks";
 import {
@@ -128,9 +129,6 @@ function RabbitIllustrationStrip({
   items: Array<{ id: number; src: string; label: string }>;
   selectedId: number;
 }) {
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const dragState = useRef({ isDown: false, startX: 0, scrollLeft: 0 });
-
   return (
     <div className="rounded-2xl bg-white/80 border border-[#e9d5ff]/80 px-2.5 py-2 shadow-2xs">
       <div className="flex items-center justify-between mb-1.5 px-0.5">
@@ -141,37 +139,16 @@ function RabbitIllustrationStrip({
           좌우로 드래그 · 슬라이드
         </span>
       </div>
-      <div
-        ref={scrollRef}
-        onMouseDown={(e) => {
-          const el = scrollRef.current;
-          if (!el) return;
-          dragState.current = {
-            isDown: true,
-            startX: e.pageX - el.offsetLeft,
-            scrollLeft: el.scrollLeft,
-          };
-        }}
-        onMouseLeave={() => {
-          dragState.current.isDown = false;
-        }}
-        onMouseUp={() => {
-          dragState.current.isDown = false;
-        }}
-        onMouseMove={(e) => {
-          const el = scrollRef.current;
-          if (!el || !dragState.current.isDown) return;
-          e.preventDefault();
-          const x = e.pageX - el.offsetLeft;
-          el.scrollLeft = dragState.current.scrollLeft - (x - dragState.current.startX);
-        }}
-        className="flex items-center gap-2 overflow-x-auto p-0.5 pb-1 cursor-grab active:cursor-grabbing select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      <HorizontalScrollStrip
+        ariaLabel="토끼 일러스트 미리보기"
+        contentClassName="flex items-center gap-2 p-0.5 pb-1"
       >
         {items.map((item) => {
           const isSelected = item.id === selectedId;
           return (
             <div
               key={item.id}
+              data-active={isSelected ? "true" : undefined}
               className={`relative w-[calc((100%-16px)/2.2)] sm:w-[calc((100%-24px)/3.2)] aspect-square rounded-xl overflow-hidden shrink-0 border-2 transition ${
                 isSelected
                   ? "border-[#8b5cf6] ring-2 ring-[#8b5cf6]/25 shadow-sm"
@@ -188,7 +165,7 @@ function RabbitIllustrationStrip({
             </div>
           );
         })}
-      </div>
+      </HorizontalScrollStrip>
     </div>
   );
 }
@@ -215,6 +192,7 @@ export function ShareCardStudio({
 }: ShareCardStudioProps) {
   const [cardKind, setCardKind] = useState<CardKind>("today");
   const [ratio, setRatio] = useState<CardRatio>("9:16");
+  const [showLockClock, setShowLockClock] = useState(false);
   const [downloading, setDownloading] = useState<CardRatio | null>(null);
   const [savedToast, setSavedToast] = useState<string | null>(null);
   const [savePreview, setSavePreview] = useState<SavePreviewState | null>(null);
@@ -467,30 +445,54 @@ export function ShareCardStudio({
         </div>
       )}
 
-      {/* 2차 탭: 9:16 / 4:5 비율 전환 */}
-      <div className="grid grid-cols-2 gap-2 p-1 bg-orange-100/60 rounded-2xl">
-        <button
-          type="button"
-          onClick={() => setRatio("9:16")}
-          className={`py-1.5 rounded-xl text-xs font-extrabold transition ${
-            ratio === "9:16"
-              ? "bg-white text-orange-700 shadow-sm"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          9:16 (스토리·릴스)
-        </button>
-        <button
-          type="button"
-          onClick={() => setRatio("4:5")}
-          className={`py-1.5 rounded-xl text-xs font-extrabold transition ${
-            ratio === "4:5"
-              ? "bg-white text-orange-700 shadow-sm"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          4:5 (피드용)
-        </button>
+      {/* 2차 탭: 9:16 / 4:5 비율 전환 + 잠금화면 시계 미리보기 */}
+      <div className="space-y-1.5">
+        <div className="grid grid-cols-2 gap-2 p-1 bg-orange-100/60 rounded-2xl">
+          <button
+            type="button"
+            onClick={() => setRatio("9:16")}
+            className={`py-1.5 rounded-xl text-xs font-extrabold transition ${
+              ratio === "9:16"
+                ? "bg-white text-orange-700 shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            9:16 (스토리·잠금화면)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setRatio("4:5");
+              setShowLockClock(false);
+            }}
+            className={`py-1.5 rounded-xl text-xs font-extrabold transition ${
+              ratio === "4:5"
+                ? "bg-white text-orange-700 shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            4:5 (피드용)
+          </button>
+        </div>
+
+        {ratio === "9:16" &&
+          ((effectiveKind === "today" && !isTodayCardLocked) ||
+            (effectiveKind === "saju" && !isSajuCardLocked)) && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowLockClock((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[10.5px] font-extrabold border transition ${
+                  showLockClock
+                    ? "bg-[#2a1d4f] text-white border-transparent shadow-xs"
+                    : "bg-white/90 text-[#4c3787] border-violet-200 hover:bg-violet-50"
+                }`}
+              >
+                <Smartphone className="w-3 h-3" />
+                {showLockClock ? "잠금화면 시계 미리보기 ON" : "잠금화면 시계 미리보기"}
+              </button>
+            </div>
+          )}
       </div>
 
       {/* 카드 프리뷰 / 저장 영역 */}
@@ -564,6 +566,17 @@ export function ShareCardStudio({
                 objectPositionClass="object-[50%_52%]"
                 heightClassName={ratio === "9:16" ? "h-[58%]" : "h-[61%]"}
               />
+
+              {ratio === "9:16" && showLockClock && (
+                <div className="pointer-events-none absolute inset-x-0 top-5 z-20 text-center text-white drop-shadow-[0_2px_10px_rgba(27,19,52,0.55)]">
+                  <p className="text-[10px] font-bold tracking-wide opacity-90">
+                    {todayStory.todayDateShort}
+                  </p>
+                  <p className="font-serif text-[42px] font-black leading-none tracking-tight mt-0.5">
+                    09:00
+                  </p>
+                </div>
+              )}
 
               {/* 하단 미니멀 핵심 분위기 설명 */}
               <div
@@ -755,6 +768,17 @@ export function ShareCardStudio({
                 objectPositionClass="object-[50%_58%]"
                 heightClassName={ratio === "9:16" ? "h-[58%]" : "h-[61%]"}
               />
+
+              {ratio === "9:16" && showLockClock && (
+                <div className="pointer-events-none absolute inset-x-0 top-5 z-20 text-center text-white drop-shadow-[0_2px_10px_rgba(27,19,52,0.55)]">
+                  <p className="text-[10px] font-bold tracking-wide opacity-90">
+                    {todayStory.todayDateShort}
+                  </p>
+                  <p className="font-serif text-[42px] font-black leading-none tracking-tight mt-0.5">
+                    09:00
+                  </p>
+                </div>
+              )}
 
               {/* 2) 하단 미니멀 사주 핵심 분위기 설명 */}
               <div

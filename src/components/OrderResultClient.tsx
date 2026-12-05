@@ -23,9 +23,11 @@ import {
   type ChatConsumptionReceipt,
 } from "@/components/SajuChatDrawer";
 import { PhoneOtpAuthBox } from "@/components/PhoneOtpAuthBox";
+import { WalletChargeModal } from "@/components/WalletChargeModal";
 import { MENU_ITEMS } from "@/lib/saju-engine";
 import type { ChatMessage, MenuCategory } from "@/lib/saju-types";
 import type { SanitizedOrder } from "@/lib/order-db";
+import { buildWalletAuthHeaders } from "@/lib/wallet-client";
 import {
   buildOrderAuthHeaders,
   removeOrderAccessToken,
@@ -42,37 +44,37 @@ const CROSS_SELL_CANDIDATES: Array<{
   id: MenuCategory;
   title: string;
   subtitle: string;
-  price: number;
+  coinCost: number;
 }> = [
   {
     id: "newyear2027",
     title: "2027 정미년 신년운세",
     subtitle: "월별 상승·주의 타이밍 총정리",
-    price: 990,
+    coinCost: 1,
   },
   {
     id: "love",
     title: "연애·도화살 운세",
     subtitle: "인연 피크·끌림 포인트·연애 처방",
-    price: 990,
+    coinCost: 1,
   },
   {
     id: "daeun",
     title: "인생 10년 대운 풀이",
     subtitle: "황금기와 인생 전환점 심층 스캔",
-    price: 990,
+    coinCost: 2,
   },
   {
     id: "taekil",
     title: "계약·이직·고백 길일",
     subtitle: "내 일주와 합이 맞는 대박 날짜 3선",
-    price: 990,
+    coinCost: 1,
   },
   {
     id: "exam",
     title: "시험·합격운",
     subtitle: "합격 타이밍·공부 루틴·주의 함정",
-    price: 990,
+    coinCost: 1,
   },
 ];
 
@@ -96,6 +98,8 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
   const [unlocking, setUnlocking] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [lockedSeconds, setLockedSeconds] = useState(0);
+  const [walletCoins, setWalletCoins] = useState(0);
+  const [chargeModalOpen, setChargeModalOpen] = useState(false);
 
   // 공유/복사 & 채팅 & 교차판매 상태
   const [copiedUrl, setCopiedUrl] = useState(false);
@@ -266,7 +270,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
     setTimeout(() => setCopiedUrl(false), 2000);
   };
 
-  const handleCrossSellOrder = async (targetMenu: MenuCategory, price: number) => {
+  const handleCrossSellOrder = async (targetMenu: MenuCategory) => {
     if (!order || crossSellLoadingMenu) return;
     setCrossSellLoadingMenu(targetMenu);
     setCrossSellError(null);
@@ -275,15 +279,15 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
         `/api/orders/${encodeURIComponent(order.orderCode)}/cross-sell`,
         {
           method: "POST",
-          headers: buildOrderAuthHeaders(order.orderCode, {
-            "Content-Type": "application/json",
-          }),
+          headers: buildWalletAuthHeaders(
+            buildOrderAuthHeaders(order.orderCode, {
+              "Content-Type": "application/json",
+            })
+          ),
           credentials: "include",
           body: JSON.stringify({
             menu: targetMenu,
             paidPlan: "allinone",
-            amount: price,
-            payMethod: "kakao",
           }),
         }
       );
@@ -294,12 +298,32 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
         accessToken?: string;
         order?: SanitizedOrder;
         requiresPin?: boolean;
+        requiresWalletAuth?: boolean;
+        insufficientCoins?: boolean;
+        coins?: number;
         error?: string;
       };
 
       if (res.status === 401 && data.requiresPin) {
         removeOrderAccessToken(order.orderCode);
         setStatus("locked");
+        return;
+      }
+
+      if (res.status === 401 && data.requiresWalletAuth) {
+        setCrossSellError(
+          data.error || "당근 지갑 연동을 위해 휴대폰 인증 후 이용해 주세요."
+        );
+        setChargeModalOpen(true);
+        return;
+      }
+
+      if (res.status === 402 || data.insufficientCoins) {
+        if (typeof data.coins === "number") setWalletCoins(data.coins);
+        setCrossSellError(
+          data.error || "보유 당근이 부족해요. 당근을 충전해 주세요."
+        );
+        setChargeModalOpen(true);
         return;
       }
 
@@ -617,15 +641,14 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
           <div className="space-y-1">
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-900 px-2.5 py-0.5 text-[10px] font-extrabold">
               <Sparkles className="w-3 h-3" />
-              정보 재입력 없음 · 기존 PIN 자동 승계
+              생년월일 재입력 없음 · 당근으로 즉시 열기
             </span>
             <h2 className="font-serif text-base sm:text-lg font-black text-[#2b2242]">
               {order.userName}님 사주로 다른 테마도 바로 열어볼까요?
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed break-keep">
-              생년월일·휴대폰 번호·4자리 PIN을 다시 입력하지 않고 기존 주문(
-              {order.orderCode})의 정보를 그대로 이어받아 즉시 새 결과지를 발급해
-              드려요.
+              생년월일을 다시 입력하지 않고 기존 주문({order.orderCode})의 정보를
+              그대로 이어받아 보유 당근으로 즉시 새 결과지를 발급해 드려요.
             </p>
           </div>
 
@@ -643,7 +666,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
                   key={item.id}
                   type="button"
                   disabled={crossSellLoadingMenu !== null}
-                  onClick={() => void handleCrossSellOrder(item.id, item.price)}
+                  onClick={() => void handleCrossSellOrder(item.id)}
                   className="rounded-2xl bg-white/95 hover:bg-violet-50/70 border border-violet-100 hover:border-violet-300 p-3.5 text-left flex items-center justify-between gap-2.5 transition disabled:opacity-60 shadow-2xs"
                 >
                   <div className="min-w-0 space-y-0.5">
@@ -655,7 +678,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
                     </p>
                   </div>
                   <span className="shrink-0 rounded-full bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white px-3 py-1.5 text-[11px] font-black whitespace-nowrap">
-                    {busy ? "생성 중..." : `${item.price.toLocaleString()}원`}
+                    {busy ? "생성 중..." : `🥕 ${item.coinCost}개`}
                   </span>
                 </button>
               );
@@ -676,21 +699,38 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
             birthDate: order.birthDate,
             calendarType: order.calendarType,
             birthHour: order.birthHour,
+            birthRegion: order.report?.input?.birthRegion || "서울",
           }}
-          coins={0}
+          coins={walletCoins}
           freeChatTickets={1}
-          followUpCredits={99}
+          followUpCredits={20}
           initialContext={chatContext}
           activeReport={order.report}
           onClose={() => setChatOpen(false)}
           onConsumeForChat={handleOrderChatConsume}
-          onOpenChargeModal={() => setChatOpen(false)}
+          onOpenChargeModal={() => setChargeModalOpen(true)}
           onMessagesSynced={(nextMsgs) => setPersistedMessages(nextMsgs)}
           onUnauthorized={() => {
             removeOrderAccessToken(order.orderCode);
             setChatOpen(false);
             setStatus("locked");
           }}
+        />
+      )}
+
+      {chargeModalOpen && (
+        <WalletChargeModal
+          open={chargeModalOpen}
+          currentCoins={walletCoins}
+          profile={{
+            name: order.userName,
+            birthDate: order.birthDate,
+            gender: order.gender,
+            calendarType: order.calendarType,
+            birthHour: order.birthHour,
+          }}
+          onClose={() => setChargeModalOpen(false)}
+          onWalletSynced={(w) => setWalletCoins(w.coins)}
         />
       )}
     </>

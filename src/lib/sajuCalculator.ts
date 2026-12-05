@@ -1,4 +1,5 @@
 import { Lunar, Solar } from "lunar-javascript";
+import { applyTrueSolarTime, parseBirthTimeParts } from "@/lib/solar-time";
 
 export type ElementKey = "wood" | "fire" | "earth" | "metal" | "water";
 export type AuraTheme =
@@ -22,6 +23,7 @@ export interface SajuCalcInput {
   birthDate: string; // YYYY-MM-DD
   calendarType: "solar" | "lunar";
   birthTime: string; // "unknown" | "0".."23" | "HH:mm"
+  birthRegion?: string; // 출생 지역 (진태양시 보정용)
   partnerName?: string;
   partnerBirthDate?: string;
   partnerBirthTime?: string;
@@ -154,18 +156,6 @@ function toHangul(hanja: string): string {
     .join("");
 }
 
-function parseBirthHour(birthTime: string): number | "unknown" {
-  const trimmed = (birthTime || "").trim().toLowerCase();
-  if (!trimmed || trimmed === "unknown" || trimmed === "모름") return "unknown";
-  if (trimmed.includes(":")) {
-    const h = Number(trimmed.split(":")[0]);
-    if (!Number.isNaN(h)) return Math.min(23, Math.max(0, h));
-  }
-  const num = Number(trimmed);
-  if (!Number.isNaN(num)) return Math.min(23, Math.max(0, num));
-  return "unknown";
-}
-
 function classifyTenGod(
   dayStem: string,
   targetStem: string
@@ -182,32 +172,67 @@ function classifyTenGod(
 function computeEightChar(
   birthDate: string,
   calendarType: "solar" | "lunar",
-  birthTime: string
+  birthTime: string,
+  birthRegion?: string
 ) {
   const [yStr, mStr, dStr] = (birthDate || "1996-05-14").split("-");
-  const year = Math.min(2026, Math.max(1940, Number(yStr) || 1996));
-  const month = Math.min(12, Math.max(1, Number(mStr) || 5));
-  const day = Math.min(31, Math.max(1, Number(dStr) || 14));
-  const parsedHour = parseBirthHour(birthTime);
-  const calcHour = parsedHour === "unknown" ? 12 : parsedHour;
+  const rawYear = Math.min(2026, Math.max(1940, Number(yStr) || 1996));
+  const rawMonth = Math.min(12, Math.max(1, Number(mStr) || 5));
+  const rawDay = Math.min(31, Math.max(1, Number(dStr) || 14));
+  const parsed = parseBirthTimeParts(birthTime);
+
+  const corrected =
+    parsed === "unknown"
+      ? { year: rawYear, month: rawMonth, day: rawDay, hour: 12, minute: 0 }
+      : applyTrueSolarTime(
+          rawYear,
+          rawMonth,
+          rawDay,
+          parsed.hour,
+          birthRegion,
+          parsed.minute
+        );
 
   try {
     if (calendarType === "lunar") {
       return {
-        ec: Lunar.fromYmdHms(year, month, Math.min(29, day), calcHour, 0, 0).getEightChar(),
-        isHourUnknown: parsedHour === "unknown",
+        ec: Lunar.fromYmdHms(
+          corrected.year,
+          corrected.month,
+          Math.min(29, corrected.day),
+          corrected.hour,
+          corrected.minute,
+          0
+        ).getEightChar(),
+        isHourUnknown: parsed === "unknown",
       };
     }
     return {
-      ec: Solar.fromYmdHms(year, month, day, calcHour, 0, 0).getLunar().getEightChar(),
-      isHourUnknown: parsedHour === "unknown",
+      ec: Solar.fromYmdHms(
+        corrected.year,
+        corrected.month,
+        corrected.day,
+        corrected.hour,
+        corrected.minute,
+        0
+      )
+        .getLunar()
+        .getEightChar(),
+      isHourUnknown: parsed === "unknown",
     };
   } catch {
     return {
-      ec: Solar.fromYmdHms(year, month, Math.min(28, day), calcHour, 0, 0)
+      ec: Solar.fromYmdHms(
+        corrected.year,
+        corrected.month,
+        Math.min(28, corrected.day),
+        corrected.hour,
+        corrected.minute,
+        0
+      )
         .getLunar()
         .getEightChar(),
-      isHourUnknown: parsedHour === "unknown",
+      isHourUnknown: parsed === "unknown",
     };
   }
 }
@@ -239,7 +264,8 @@ export function calculateDetailedSaju(input: SajuCalcInput): DetailedSajuResult 
   const { ec, isHourUnknown } = computeEightChar(
     input.birthDate,
     input.calendarType,
-    input.birthTime
+    input.birthTime,
+    input.birthRegion
   );
 
   const yearGz = ec.getYear();

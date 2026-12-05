@@ -13,6 +13,10 @@ import {
   normalizePhoneDigits,
 } from "@/lib/order-security";
 import {
+  ADMIN_COOKIE_NAME,
+  verifyAdminCookieToken,
+} from "@/lib/admin-auth";
+import {
   findOrderByCode,
   getSupabaseConfig,
   sanitizeOrderRow,
@@ -45,6 +49,20 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  // 보안 강화: 일반 사용자 유료 주문 생성은 반드시 서버 당근 차감(/api/wallet/spend)을 통해서만 허용.
+  // 레거시 POST /api/orders 직접 호출은 관리자 세션 쿠키가 있을 때만 허용해 무결제 주문 위조를 원천 차단한다.
+  const adminToken = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
+  if (!verifyAdminCookieToken(adminToken)) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          "결제 검증 없이 직접 주문을 생성할 수 없습니다. 당근 충전 후 결과지 열기(/api/wallet/spend)를 이용해 주세요.",
+      },
+      { status: 403 }
+    );
+  }
+
   const { supabaseUrl, supabaseKey } = getSupabaseConfig();
   if (!supabaseUrl || !supabaseKey) {
     return NextResponse.json(

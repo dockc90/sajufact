@@ -138,12 +138,22 @@ export function parseGrobleWebhookPayload(
     return "";
   };
 
-  const rawAmount = obj.amount ?? obj.paidAmount ?? obj.totalAmount;
+  const rawAmount =
+    obj.amount ??
+    obj.paidAmount ??
+    obj.totalAmount ??
+    obj.finalPrice ??
+    obj.totalPrice ??
+    obj.price;
+  const cleanedAmountStr =
+    typeof rawAmount === "string"
+      ? rawAmount.replace(/,/g, "").trim()
+      : "";
   const parsedAmount =
     typeof rawAmount === "number" && Number.isFinite(rawAmount)
       ? Math.round(rawAmount)
-      : typeof rawAmount === "string" && /^\d+(\.\d+)?$/.test(rawAmount.trim())
-        ? Math.round(Number(rawAmount.trim()))
+      : cleanedAmountStr && /^\d+(\.\d+)?$/.test(cleanedAmountStr)
+        ? Math.round(Number(cleanedAmountStr))
         : null;
 
   return {

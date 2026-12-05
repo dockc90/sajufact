@@ -195,8 +195,15 @@ export async function POST(req: NextRequest) {
           payload: rawJson,
         });
         return NextResponse.json(
-          { ok: false, error: "Amount mismatch" },
-          { status: 422 }
+          {
+            ok: true,
+            matched: true,
+            amountMismatch: true,
+            refCode: intent.ref_code,
+            expectedAmount: intent.expected_amount,
+            paidAmount: evt.amount,
+          },
+          { status: 200 }
         );
       }
 

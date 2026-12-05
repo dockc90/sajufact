@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 import { getGrobleConfiguredPackageCount } from "@/lib/carrot-packages";
+import { getSupabaseConfig } from "@/lib/order-db";
 import { getSolapiConfigStatus } from "@/lib/solapi";
 
 const fallbackDomain =
@@ -8,31 +9,91 @@ const fallbackDomain =
     ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
     : "https://daltosaju.vercel.app");
 
+async function pingSupabase(): Promise<{
+  dbReady: boolean;
+  dbLatencyMs: number | null;
+  dbError?: string;
+}> {
+  const { supabaseUrl, supabaseKey } = getSupabaseConfig();
+  if (!supabaseUrl || !supabaseKey) {
+    return {
+      dbReady: false,
+      dbLatencyMs: null,
+      dbError: "Supabase env not configured",
+    };
+  }
+
+  const startedAt = Date.now();
+  const controller = new AbortController();
+  const tid = setTimeout(() => controller.abort(), 3500);
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/saju_reports?select=id&limit=1`,
+      {
+        headers: {
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+        },
+        signal: controller.signal,
+        cache: "no-store",
+      }
+    );
+    clearTimeout(tid);
+    const dbLatencyMs = Date.now() - startedAt;
+    if (!res.ok) {
+      return {
+        dbReady: false,
+        dbLatencyMs,
+        dbError: `HTTP ${res.status}`,
+      };
+    }
+    return { dbReady: true, dbLatencyMs };
+  } catch (err) {
+    clearTimeout(tid);
+    return {
+      dbReady: false,
+      dbLatencyMs: Date.now() - startedAt,
+      dbError: err instanceof Error ? err.message : "DB ping failed",
+    };
+  }
+}
+
 export async function GET() {
   await connection();
   const groblePackagesConfiguredCount = getGrobleConfiguredPackageCount();
   const solapi = getSolapiConfigStatus();
-  return NextResponse.json({
-    ok: true,
-    service: "sajufact",
-    domain: fallbackDomain,
-    region: process.env.VERCEL_REGION || "local",
-    env: {
-      geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-      deepseekConfigured: Boolean(process.env.DEEPSEEK_API_KEY),
-      supabaseConfigured: Boolean(
-        process.env.NEXT_PUBLIC_SUPABASE_URL &&
-          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-      ),
-      supabaseServiceRoleConfigured: Boolean(
-        process.env.SUPABASE_SERVICE_ROLE_KEY
-      ),
-      orderTokenSecretConfigured: Boolean(process.env.ORDER_TOKEN_SECRET),
-      grobleWebhookConfigured: Boolean(process.env.GROBLE_WEBHOOK_SECRET),
-      groblePackagesConfiguredCount,
-      solapiSmsConfigured: solapi.smsConfigured,
-      solapiAlimtalkConfigured: solapi.alimtalkConfigured,
-      solapiOtpMode: solapi.mode,
+  const dbPing = await pingSupabase();
+
+  return NextResponse.json(
+    {
+      ok: dbPing.dbReady,
+      service: "sajufact",
+      domain: fallbackDomain,
+      region: process.env.VERCEL_REGION || "local",
+      dbReady: dbPing.dbReady,
+      dbLatencyMs: dbPing.dbLatencyMs,
+      ...(dbPing.dbError ? { dbError: dbPing.dbError } : {}),
+      env: {
+        geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+        geminiVertexExpress: Boolean(
+          process.env.GEMINI_API_KEY?.trim().startsWith("AQ.")
+        ),
+        deepseekConfigured: Boolean(process.env.DEEPSEEK_API_KEY),
+        supabaseConfigured: Boolean(
+          process.env.NEXT_PUBLIC_SUPABASE_URL &&
+            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+        ),
+        supabaseServiceRoleConfigured: Boolean(
+          process.env.SUPABASE_SERVICE_ROLE_KEY
+        ),
+        orderTokenSecretConfigured: Boolean(process.env.ORDER_TOKEN_SECRET),
+        grobleWebhookConfigured: Boolean(process.env.GROBLE_WEBHOOK_SECRET),
+        groblePackagesConfiguredCount,
+        solapiSmsConfigured: solapi.smsConfigured,
+        solapiAlimtalkConfigured: solapi.alimtalkConfigured,
+        solapiOtpMode: solapi.mode,
+      },
     },
-  });
+    { status: dbPing.dbReady ? 200 : 503 }
+  );
 }

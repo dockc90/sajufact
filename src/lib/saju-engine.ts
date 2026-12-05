@@ -1,4 +1,10 @@
 import { Lunar, Solar } from "lunar-javascript";
+import {
+  applyTrueSolarTime,
+  BIRTH_REGION_OPTIONS,
+  parseBirthTimeParts,
+  REGION_CORRECTION_MINUTES,
+} from "./solar-time";
 import type {
   CalendarType,
   CompatibilityReport,
@@ -21,6 +27,8 @@ import type {
   WorryTopic,
   YeonunYearItem,
 } from "./saju-types";
+
+export { BIRTH_REGION_OPTIONS, REGION_CORRECTION_MINUTES, applyTrueSolarTime };
 
 export const MENU_ITEMS: Array<{
   id: MenuCategory;
@@ -455,60 +463,23 @@ function calculatePillars(input: SajuInput): {
   dominantElement: ElementKey;
   weakestElement: ElementKey;
 } {
-const REGION_CORRECTION_MINUTES: Record<string, number> = {
-  서울: -32,
-  경기: -32,
-  인천: -33,
-  강원: -29,
-  충북: -30,
-  충남: -31,
-  대전: -30,
-  세종: -30,
-  전북: -32,
-  전남: -33,
-  광주: -32,
-  경북: -26,
-  대구: -26,
-  경남: -25,
-  부산: -24,
-  울산: -24,
-  제주: -34,
-  "해외/기타": 0,
-};
-
-function applyTrueSolarTime(
-  year: number,
-  month: number,
-  day: number,
-  hour: number,
-  birthRegion?: string
-): { year: number; month: number; day: number; hour: number; minute: number } {
-  const offsetMin = REGION_CORRECTION_MINUTES[birthRegion || "서울"] ?? -32;
-  if (offsetMin === 0) {
-    return { year, month, day, hour, minute: 0 };
-  }
-  const dt = new Date(Date.UTC(year, month - 1, day, hour, 30, 0));
-  dt.setUTCMinutes(dt.getUTCMinutes() + offsetMin);
-  return {
-    year: dt.getUTCFullYear(),
-    month: dt.getUTCMonth() + 1,
-    day: dt.getUTCDate(),
-    hour: dt.getUTCHours(),
-    minute: dt.getUTCMinutes(),
-  };
-}
-
   const [yStr, mStr, dStr] = (input.birthDate || "1996-05-14").split("-");
   const rawYear = Math.min(2026, Math.max(1940, Number(yStr) || 1996));
   const rawMonth = Math.min(12, Math.max(1, Number(mStr) || 5));
   const rawDay = Math.min(31, Math.max(1, Number(dStr) || 14));
-  const rawHour =
-    input.birthHour === "unknown" ? 12 : Math.min(23, Math.max(0, Number(input.birthHour) || 12));
+  const parsedTime = parseBirthTimeParts(input.birthHour);
 
   const corrected =
-    input.birthHour === "unknown"
+    parsedTime === "unknown"
       ? { year: rawYear, month: rawMonth, day: rawDay, hour: 12, minute: 0 }
-      : applyTrueSolarTime(rawYear, rawMonth, rawDay, rawHour, input.birthRegion);
+      : applyTrueSolarTime(
+          rawYear,
+          rawMonth,
+          rawDay,
+          parsedTime.hour,
+          input.birthRegion,
+          parsedTime.minute
+        );
 
   let ec;
   try {
@@ -2100,7 +2071,8 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
 export function previewFourPillars(
   birthDate: string,
   calendarType: CalendarType,
-  birthHour: string
+  birthHour: string,
+  birthRegion?: string
 ): PillarInfo[] {
   const calc = calculatePillars({
     name: "미리보기",
@@ -2108,6 +2080,7 @@ export function previewFourPillars(
     birthDate: birthDate || "1996-05-14",
     calendarType,
     birthHour: birthHour || "unknown",
+    birthRegion: birthRegion || "서울",
     worry: "wealth",
     menu: "lifetime",
   });
@@ -2133,7 +2106,8 @@ export function generateDailyCatcherDraw(
       gender: profile.gender,
       birthDate: profile.birthDate,
       calendarType: profile.calendarType,
-      birthHour: profile.birthHour,
+      birthHour: profile.exactTime || profile.birthHour,
+      birthRegion: profile.birthCity || "서울",
       worry: "wealth",
       menu: "today",
     },

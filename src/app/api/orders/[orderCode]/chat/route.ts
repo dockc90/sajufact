@@ -8,6 +8,8 @@ import {
 } from "@/lib/order-db";
 import { generateSajuChatReply } from "@/lib/saju-chat-service";
 
+const MAX_ORDER_CHAT_TURNS = 20;
+
 export async function GET(
   req: NextRequest,
   ctx: RouteContext<"/api/orders/[orderCode]/chat">
@@ -132,6 +134,22 @@ export async function POST(
         ? body.personaId
         : "fact";
 
+    // 주문당 서버 측 상담 턴 상한 검증 (전체 페르소나 합산 20턴 초과 시 무한 AI 호출 방지)
+    const allOrderMessages = await fetchOrderChatMessages(resolvedCode);
+    const usedTurns = allOrderMessages.filter((m) => m.role === "user").length;
+    if (usedTurns >= MAX_ORDER_CHAT_TURNS) {
+      return NextResponse.json(
+        {
+          ok: false,
+          quotaExceeded: true,
+          quotaTotal: MAX_ORDER_CHAT_TURNS,
+          quotaUsed: usedTurns,
+          error: `이 결과지의 주문 전용 1:1 상담 횟수(${MAX_ORDER_CHAT_TURNS}회)를 모두 사용했어요. 홈의 달토 1:1 상담실에서 매일 무료 수다권이나 당근으로 이어서 상담할 수 있어요.`,
+        },
+        { status: 429 }
+      );
+    }
+
     // DB에 저장된 기존 대화 내역을 우선 참조 (기기 변경 시에도 문맥 유지)
     const dbHistory = await fetchOrderChatMessages(resolvedCode, personaId);
     const mergedHistory =
@@ -155,7 +173,9 @@ export async function POST(
         birthDate: row.birth_date,
         calendarType: row.calendar_type,
         birthHour: row.birth_hour,
+        birthRegion: row.report_json?.input?.birthRegion || "서울",
       },
+      orderCode: resolvedCode,
       reportContext:
         body.reportContext ||
         `[주문 ${resolvedCode} · ${row.menu}] ${row.report_json?.oneLineFact || ""}`,
@@ -181,6 +201,8 @@ export async function POST(
       engine: chatResult.engine,
       personaId: chatResult.personaId,
       dayIlju: chatResult.dayIlju,
+      quotaTotal: MAX_ORDER_CHAT_TURNS,
+      quotaUsed: usedTurns + 1,
       userMessage: userMsg,
       assistantMessage: assistantMsg,
     });

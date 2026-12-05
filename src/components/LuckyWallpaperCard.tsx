@@ -1,0 +1,151 @@
+"use client";
+
+import { useState } from "react";
+import { Check, Download, Smartphone } from "lucide-react";
+import type { SajuReport } from "@/lib/saju-types";
+import { buildNatureStory } from "@/lib/nature-story";
+import { renderLuckyWallpaperPng } from "@/lib/card-canvas-renderer";
+
+interface LuckyWallpaperCardProps {
+  report: SajuReport;
+}
+
+export function LuckyWallpaperCard({ report }: LuckyWallpaperCardProps) {
+  const [showClockOverlay, setShowClockOverlay] = useState(true);
+  const [downloading, setDownloading] = useState(false);
+  const [doneToast, setDoneToast] = useState<string | null>(null);
+  const nature = buildNatureStory(report);
+
+  const handleSaveWallpaper = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const rendered = await renderLuckyWallpaperPng({ report });
+      const canShareFile =
+        typeof navigator !== "undefined" &&
+        typeof navigator.share === "function" &&
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [rendered.file] });
+
+      if (canShareFile) {
+        try {
+          await navigator.share({
+            files: [rendered.file],
+            title: `${report.input.name}님 개운 잠금화면`,
+          });
+          setDoneToast("잠금화면 이미지를 공유·저장했어요!");
+          setTimeout(() => setDoneToast(null), 2600);
+          return;
+        } catch {
+          // 사용자가 공유 취소 시 일반 다운로드 폴백
+        }
+      }
+
+      const a = document.createElement("a");
+      a.href = rendered.dataUrl;
+      a.download = rendered.fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setDoneToast("9:16 고화질 잠금화면 PNG를 저장했어요!");
+      setTimeout(() => setDoneToast(null), 2600);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  return (
+    <section className="glass-card rounded-3xl p-4 sm:p-5 border border-violet-200/80 space-y-3.5 text-left">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="space-y-0.5">
+          <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-[#4c3787] px-2.5 py-0.5 text-[10px] font-black">
+            📱 9:16 감성 개운 잠금화면
+          </span>
+          <h3 className="font-serif text-sm sm:text-base font-black text-[#2b2242]">
+            {nature.missingNameKo} 보완 미니멀 배경화면 미리보기
+          </h3>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowClockOverlay((v) => !v)}
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold border transition ${
+            showClockOverlay
+              ? "bg-[#2a1d4f] text-white border-transparent"
+              : "bg-white text-[#4c3787] border-violet-200 hover:bg-violet-50"
+          }`}
+        >
+          <Smartphone className="w-3 h-3" />
+          {showClockOverlay ? "잠금화면 시계 ON" : "잠금화면 시계 OFF"}
+        </button>
+      </div>
+
+      {/* 9:16 잠금화면 미리보기 프레임 */}
+      <div className="flex justify-center">
+        <div className="relative w-[220px] sm:w-[240px] aspect-[9/16] rounded-[30px] border-4 border-white shadow-[0_18px_42px_rgba(92,72,155,0.2)] overflow-hidden bg-gradient-to-b from-[#fdf6f0] via-[#f5efff] to-[#fff9f3] flex flex-col justify-between p-4 text-center select-none">
+          {/* 상단 시계 Safe Area */}
+          <div className="pt-3 min-h-[78px] flex flex-col items-center justify-start">
+            {showClockOverlay ? (
+              <div className="text-[#2b2242]/85 drop-shadow-xs">
+                <p className="text-[9px] font-bold tracking-wide opacity-75">
+                  월요일 · 12월 5일
+                </p>
+                <p className="font-serif text-4xl font-black leading-none tracking-tight mt-0.5">
+                  09:00
+                </p>
+              </div>
+            ) : (
+              <span className="text-[9.5px] font-bold text-slate-400">
+                상단 시계 안전 여백
+              </span>
+            )}
+          </div>
+
+          {/* 중앙 오행 엠블럼 */}
+          <div className="w-16 h-16 mx-auto rounded-full bg-white/85 border border-violet-200/70 shadow-sm flex items-center justify-center text-3xl">
+            {nature.missingEmoji}
+          </div>
+
+          {/* 하단 개운 만트라 카드 */}
+          <div className="rounded-2xl bg-white/85 backdrop-blur-xs border border-white p-3 space-y-1.5 shadow-xs">
+            <p className="text-[9.5px] font-extrabold text-[#5c489b]">
+              {report.talisman.talismanTitle}
+            </p>
+            <p className="font-serif text-[10.5px] font-black text-[#2b2242] leading-snug break-keep">
+              “{report.talisman.talismanMantra}”
+            </p>
+            <p className="text-[9px] font-bold text-slate-500">
+              {nature.missingColorShort} · 숫자 {nature.missingNumbers} ·{" "}
+              {report.talisman.luckyDirection}
+            </p>
+            <p className="font-serif text-[9px] font-black tracking-widest text-[#55447a]/75 pt-0.5">
+              🐇 daltosaju.com
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        disabled={downloading}
+        onClick={() => void handleSaveWallpaper()}
+        className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-xs font-black shadow-md flex items-center justify-center gap-1.5 transition disabled:opacity-60"
+      >
+        {doneToast ? (
+          <>
+            <Check className="w-4 h-4 text-amber-200" />
+            <span>{doneToast}</span>
+          </>
+        ) : (
+          <>
+            <Download className="w-4 h-4" />
+            <span>
+              {downloading
+                ? "9:16 고화질 생성 중..."
+                : "9:16 감성 개운 잠금화면 저장하기"}
+            </span>
+          </>
+        )}
+      </button>
+    </section>
+  );
+}

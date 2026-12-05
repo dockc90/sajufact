@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   CalendarCheck,
+  CalendarPlus,
   Check,
   Clock,
   Coins,
@@ -16,7 +17,6 @@ import {
   RotateCcw,
   ShieldAlert,
   Sun,
-  TrendingUp,
 } from "lucide-react";
 import {
   BIRTH_HOUR_OPTIONS,
@@ -32,7 +32,14 @@ import { preventKoreanWidow } from "@/lib/text-balance";
 import { upsertLocalArchive } from "./ArchiveModal";
 import { ShareCardStudio } from "./ShareCardStudio";
 import { FiveElementRadarSvg, TalismanSealSvg } from "./OrientalArtSvg";
+import { MonthlyWaveChart } from "./MonthlyWaveChart";
+import { DestinyMatchCard } from "./DestinyMatchCard";
+import { LuckyWallpaperCard } from "./LuckyWallpaperCard";
+import { InteractiveReflectionCut } from "./InteractiveReflectionCut";
 import { buildOrderAuthHeaders } from "@/lib/order-client";
+import { downloadTaekilDatesIcs } from "@/lib/ics-generator";
+import { withParticle } from "@/lib/korean";
+import { LEGAL_NOTICES } from "@/lib/legal";
 
 interface ResultViewProps {
   initialReport: SajuReport;
@@ -688,12 +695,22 @@ export function ResultView({
                       <p className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-bold text-rose-900">
                         ⚠️ 피할 날: {report.taekilReport.avoidDatesNote}
                       </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          downloadTaekilDatesIcs(report);
+                        }}
+                        className="w-full py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-[#fff8f0] via-[#fdf3fa] to-[#f5efff] hover:brightness-98 border border-emerald-200/90 text-emerald-900 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs transition"
+                      >
+                        <CalendarPlus className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>📅 추천 길일 3선 폰 캘린더(.ics)에 원터치 저장</span>
+                      </button>
                       <div className="rounded-2xl bg-white/90 border border-emerald-200/80 p-3.5 space-y-1 text-xs">
                         <p className="font-extrabold text-emerald-800">
                           📋 길일 당일 실행 체크리스트
                         </p>
                         <p className="text-slate-700 leading-relaxed break-keep">
-                          길일 당일에는 {nature.missingColorShort} 컬러 포인트나 {nature.missingCarryShort}을 몸에 지니고, 가장 좋은 시간({liveToday.luckyTime})에 첫 메일·계약·고백 메시지를 보내면 운의 체결력이 배가됩니다.
+                          길일 당일에는 {nature.missingColorShort} 컬러 포인트나 {withParticle(nature.missingCarryShort, "을/를")} 몸에 지니고, 가장 좋은 시간({liveToday.luckyTime})에 첫 메일·계약·고백 메시지를 보내면 운의 체결력이 배가됩니다.
                         </p>
                       </div>
 
@@ -755,6 +772,22 @@ export function ResultView({
                         </div>
                       </div>
                     </section>
+                  )}
+
+                  {deepSubTab === "love" && report.loveReport && (
+                    <div className="space-y-3">
+                      <DestinyMatchCard report={report} />
+                      <InteractiveReflectionCut
+                        variant="love"
+                        userName={report.input.name}
+                        missingElementKo={nature.missingNameKo}
+                        bestMonthLabel={
+                          [...report.monthlyFlow].sort((a, b) => b.score - a.score)[0]
+                            ?.label || "올해"
+                        }
+                        onAskDalto={onOpenChat}
+                      />
+                    </div>
                   )}
 
                   {deepSubTab === "exam" && report.examReport && (
@@ -911,6 +944,16 @@ export function ResultView({
                           </div>
                         </div>
                       </section>
+                      <InteractiveReflectionCut
+                        variant="risk"
+                        userName={report.input.name}
+                        missingElementKo={nature.missingNameKo}
+                        bestMonthLabel={
+                          [...report.monthlyFlow].sort((a, b) => b.score - a.score)[0]
+                            ?.label || "올해"
+                        }
+                        onAskDalto={onOpenChat}
+                      />
                     </div>
                   )}
 
@@ -978,6 +1021,19 @@ export function ResultView({
                         </div>
                       </div>
                     </section>
+                  )}
+
+                  {deepSubTab === "temperament" && (
+                    <InteractiveReflectionCut
+                      variant="temperament"
+                      userName={report.input.name}
+                      missingElementKo={nature.missingNameKo}
+                      bestMonthLabel={
+                        [...report.monthlyFlow].sort((a, b) => b.score - a.score)[0]
+                          ?.label || "올해"
+                      }
+                      onAskDalto={onOpenChat}
+                    />
                   )}
 
                   {deepSubTab === "health" && (
@@ -1255,68 +1311,30 @@ export function ResultView({
                                 </div>
                               </div>
 
-                              {/* 12개월 막대 차트 + 선택 월 심층 브리핑 */}
-                              <section className="glass-card rounded-3xl p-5 space-y-3 text-left">
-                                <div className="flex items-center justify-between">
-                                  <h3 className="font-serif text-base font-black text-slate-900 flex items-center gap-1.5">
-                                    <TrendingUp className="w-4 h-4 text-indigo-600 shrink-0" />
-                                    <span>2027년 12개월 운세 흐름</span>
-                                  </h3>
-                                  <span className="text-[11px] text-slate-500">
-                                    월을 클릭해 상세 보기
+                              {/* 12개월 SVG 파동 곡선 + .ics 캘린더 + 선택 월 심층 브리핑 */}
+                              <MonthlyWaveChart
+                                report={report}
+                                selectedMonth={selectedMonth}
+                                onSelectMonth={setSelectedMonth}
+                                badgeText="월을 눌러 상세 보기"
+                              />
+
+                              <div className="rounded-2xl bg-slate-900 text-white p-4 text-left space-y-2">
+                                <div className="flex items-center justify-between text-xs">
+                                  <span className="font-extrabold text-amber-300">
+                                    2027년 {activeMonthObj.label} · {activeMonthObj.tag}
+                                  </span>
+                                  <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-extrabold text-amber-200">
+                                    {activeMonthObj.score}점
                                   </span>
                                 </div>
-
-                                <div className="grid grid-cols-12 gap-1.5 items-end h-28 pt-3 pb-1 px-1 bg-white/60 rounded-2xl border border-white">
-                                  {report.monthlyFlow.map((m) => {
-                                    const isSelected = m.month === selectedMonth;
-                                    const barColor =
-                                      m.score >= 85
-                                        ? "bg-emerald-500"
-                                        : m.score <= 55
-                                        ? "bg-rose-500"
-                                        : "bg-slate-800";
-                                    return (
-                                      <button
-                                        key={m.month}
-                                        type="button"
-                                        onClick={() => setSelectedMonth(m.month)}
-                                        className="flex flex-col items-center justify-end h-full"
-                                      >
-                                        <span className="text-[9px] font-bold text-slate-600 mb-0.5">
-                                          {m.score}
-                                        </span>
-                                        <div
-                                          style={{ height: `${Math.max(18, m.score * 0.72)}%` }}
-                                          className={`w-full rounded-t-md transition-all ${barColor} ${
-                                            isSelected ? "ring-2 ring-amber-400" : "opacity-80"
-                                          }`}
-                                        />
-                                        <span className="text-[10px] mt-1 font-bold text-slate-700">
-                                          {m.month}
-                                        </span>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-
-                                <div className="rounded-2xl bg-slate-900 text-white p-4 text-left space-y-2">
-                                  <div className="flex items-center justify-between text-xs">
-                                    <span className="font-extrabold text-amber-300">
-                                      2027년 {activeMonthObj.label} · {activeMonthObj.tag}
-                                    </span>
-                                    <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-extrabold text-amber-200">
-                                      {activeMonthObj.score}점
-                                    </span>
-                                  </div>
-                                  <p className="text-xs text-slate-100 leading-relaxed">
-                                    {activeMonthObj.note}
-                                  </p>
-                                  <p className="text-[11px] text-amber-200/95 bg-white/10 rounded-xl px-3 py-2 leading-relaxed">
-                                    💡 <strong>실행 가이드:</strong> {selectedActionRule}
-                                  </p>
-                                </div>
-                              </section>
+                                <p className="text-xs text-slate-100 leading-relaxed">
+                                  {activeMonthObj.note}
+                                </p>
+                                <p className="text-[11px] text-amber-200/95 bg-white/10 rounded-xl px-3 py-2 leading-relaxed">
+                                  💡 <strong>실행 가이드:</strong> {selectedActionRule}
+                                </p>
+                              </div>
 
                               {/* 분기별 운세 요약 */}
                               <section className="glass-card rounded-3xl p-5 space-y-3 text-left">
@@ -1481,7 +1499,7 @@ export function ResultView({
                                 </p>
                                 <p className="text-slate-600 leading-relaxed break-keep">
                                   {nature.missingColorShort} 컬러 포인트 소품이나{" "}
-                                  {nature.missingCarryShort}을(를) 몸에 지니고, 행운 방위(
+                                  {withParticle(nature.missingCarryShort, "을/를")} 몸에 지니고, 행운 방위(
                                   {report.talisman.luckyDirection}) 쪽 좌석이나 창가 자리를 선택해 기운의 중심을 잡으세요.
                                 </p>
                               </div>
@@ -1504,6 +1522,9 @@ export function ResultView({
                               </div>
                             </div>
                           </section>
+
+                          {/* 9:16 감성 개운 잠금화면 배경 미리보기 & 저장 */}
+                          <LuckyWallpaperCard report={report} />
 
                           <section className="glass-card rounded-3xl p-4 sm:p-5 border border-rose-200/80 bg-gradient-to-br from-rose-50/80 via-white to-amber-50/50 space-y-3 text-left">
                             <div className="space-y-1">
@@ -1688,50 +1709,12 @@ export function ResultView({
                     </div>
                   </div>
 
-                  <section className="glass-card rounded-3xl p-5 space-y-3 text-left">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <h3 className="font-serif text-base font-black text-slate-900 flex items-center gap-1.5">
-                        <TrendingUp className="w-4 h-4 text-indigo-600 shrink-0" />
-                        <span>2027년 12개월 운세 흐름</span>
-                      </h3>
-                      <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[10px] font-black">
-                        무료 공개 · 월을 눌러 확인
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-12 gap-1.5 items-end h-28 pt-3 pb-1 px-1 bg-white/60 rounded-2xl border border-white">
-                      {report.monthlyFlow.map((m) => {
-                        const isSelected = m.month === selectedMonth;
-                        const barColor =
-                          m.score >= 85
-                            ? "bg-emerald-500"
-                            : m.score <= 55
-                            ? "bg-rose-500"
-                            : "bg-slate-800";
-                        return (
-                          <button
-                            key={m.month}
-                            type="button"
-                            onClick={() => setSelectedMonth(m.month)}
-                            className="flex flex-col items-center justify-end h-full"
-                          >
-                            <span className="text-[9px] font-bold text-slate-600 mb-0.5">
-                              {m.score}
-                            </span>
-                            <div
-                              style={{ height: `${Math.max(18, m.score * 0.72)}%` }}
-                              className={`w-full rounded-t-md transition-all ${barColor} ${
-                                isSelected ? "ring-2 ring-amber-400" : "opacity-80"
-                              }`}
-                            />
-                            <span className="text-[10px] mt-1 font-bold text-slate-700">
-                              {m.month}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
+                  <MonthlyWaveChart
+                    report={report}
+                    selectedMonth={selectedMonth}
+                    onSelectMonth={setSelectedMonth}
+                    badgeText="무료 공개 · 월을 눌러 확인"
+                  />
 
                   {/* 부분유료 영역: 월별 상세 브리핑 · 분기별 요약 · 전체 타임라인 */}
                   <div
@@ -2299,7 +2282,10 @@ export function ResultView({
 
       <div className="flex flex-col items-center gap-3 pt-4 pb-6">
         <p className="text-[11px] text-slate-400 text-center px-4 break-keep text-balance">
-          ※ 본 서비스는 자정(00:00) 기준으로 일주를 변경하며, 출생 지역에 따른 진태양시 보정이 적용됩니다.
+          ※ 본 서비스는 자정(00:00) 기준으로 일주를 변경하며, 출생 지역({report.input.birthRegion || "서울"})에 따른 진태양시 보정이 적용됩니다.
+        </p>
+        <p className="text-[10.5px] text-slate-400 text-center px-4 max-w-xl leading-relaxed break-keep">
+          {LEGAL_NOTICES.aiDisclosureShort} {LEGAL_NOTICES.fortuneDisclaimerShort}
         </p>
         <p className="text-[11px] font-medium text-slate-500 text-center px-4 break-keep text-balance">
           990원 기본사주 · 2027 신년운세 · 연애·궁합 · 10년 대운 · 재물·직업·시험운

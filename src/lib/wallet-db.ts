@@ -271,6 +271,7 @@ export async function createChargeIntent(params: {
   packId: CarrotPackId;
   expectedAmount: number;
   expectedCoins: number;
+  rawPayload?: Record<string, unknown> | null;
 }): Promise<{ row: ChargeIntentDbRow | null; error?: string }> {
   const { supabaseUrl, supabaseKey } = getSupabaseConfig();
   if (!supabaseUrl || !supabaseKey) {
@@ -286,6 +287,7 @@ export async function createChargeIntent(params: {
     expected_coins: params.expectedCoins,
     status: "pending" as const,
     credited_coins: 0,
+    raw_payload: params.rawPayload ?? null,
     created_at: new Date().toISOString(),
   };
 
@@ -411,4 +413,38 @@ export async function recordGrobleWebhookEvent(params: {
     cache: "no-store",
   });
   return res.ok;
+}
+
+/**
+ * 만료된 미결제(pending) 충전 대기 주문을 자동으로 failed 처리 (기본 30분 경과)
+ * - 결제창을 열었다가 닫은 미결제 잔여 행이 쌓이지 않도록 비동기 정리
+ */
+export async function cleanupExpiredPendingChargeIntents(
+  maxAgeMinutes = 30
+): Promise<number> {
+  const { supabaseUrl, supabaseKey } = getSupabaseConfig();
+  if (!supabaseUrl || !supabaseKey) return 0;
+
+  try {
+    const cutoffIso = new Date(
+      Date.now() - Math.max(5, maxAgeMinutes) * 60_000
+    ).toISOString();
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/carrot_charge_intents?status=eq.pending&created_at=lt.${encodeURIComponent(cutoffIso)}`,
+      {
+        method: "PATCH",
+        headers: authHeaders(supabaseKey, {
+          "Content-Type": "application/json",
+          Prefer: "return=representation",
+        }),
+        body: JSON.stringify({ status: "failed" }),
+        cache: "no-store",
+      }
+    );
+    if (!res.ok) return 0;
+    const updated = (await res.json()) as Array<{ ref_code: string }>;
+    return Array.isArray(updated) ? updated.length : 0;
+  } catch {
+    return 0;
+  }
 }

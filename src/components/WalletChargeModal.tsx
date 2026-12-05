@@ -16,6 +16,12 @@ import {
   PhoneOtpAuthBox,
   type OtpVerifiedPayload,
 } from "@/components/PhoneOtpAuthBox";
+import {
+  CheckoutConsentBox,
+  isCheckoutConsentComplete,
+  type CheckoutConsentState,
+} from "@/components/CheckoutConsentBox";
+import { BUSINESS_INFO, POLICY_VERSION } from "@/lib/legal";
 import type { SanitizedWallet } from "@/lib/wallet-db";
 import {
   buildWalletAuthHeaders,
@@ -56,6 +62,10 @@ export function WalletChargeModal({
   const [showChangePhone, setShowChangePhone] = useState(false);
 
   const [isProcessing, setIsProcessing] = useState(false);
+  const [consent, setConsent] = useState<CheckoutConsentState>({
+    termsPrivacyAge: false,
+    digitalWithdrawal: false,
+  });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pendingConfigInfo, setPendingConfigInfo] = useState<{
     refCode: string;
@@ -65,6 +75,12 @@ export function WalletChargeModal({
 
   useEffect(() => {
     if (!open) return;
+    // 모바일 Safari / 인앱 브라우저에서 외부 결제창 뒤로가기(bfcache) 시 버튼 잠김 즉시 해제
+    const handlePageShow = () => {
+      setIsProcessing(false);
+    };
+    window.addEventListener("pageshow", handlePageShow);
+
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
@@ -72,6 +88,7 @@ export function WalletChargeModal({
       setShowChangePhone(false);
       setErrorMsg(null);
       setPendingConfigInfo(null);
+      setIsProcessing(false);
       setCheckingSession(true);
 
       void fetch("/api/auth/otp/session", {
@@ -102,6 +119,7 @@ export function WalletChargeModal({
     });
     return () => {
       cancelled = true;
+      window.removeEventListener("pageshow", handlePageShow);
     };
   }, [open, authenticatedPhoneMasked, onWalletSynced]);
 
@@ -110,6 +128,7 @@ export function WalletChargeModal({
   const selectedPack =
     CARROT_PACKAGES.find((p) => p.id === selectedPackId) ?? CARROT_PACKAGES[1];
   const isAuthenticated = Boolean(sessionPhoneMasked) && !showChangePhone;
+  const isConsented = isCheckoutConsentComplete(consent);
 
   const handleOtpVerified = (result: OtpVerifiedPayload) => {
     setSessionPhoneMasked(result.phoneMasked || "인증 완료");
@@ -140,6 +159,13 @@ export function WalletChargeModal({
       return;
     }
 
+    if (!isConsented) {
+      setErrorMsg(
+        "결제 필수 동의 항목(이용약관·개인정보 및 청약철회 제한)을 체크해 주세요."
+      );
+      return;
+    }
+
     setIsProcessing(true);
     try {
       const res = await fetch("/api/wallet/charge-intent", {
@@ -148,6 +174,8 @@ export function WalletChargeModal({
         credentials: "include",
         body: JSON.stringify({
           packId: selectedPack.id,
+          consented: true,
+          policyVersion: POLICY_VERSION,
           profile,
         }),
       });
@@ -405,6 +433,15 @@ export function WalletChargeModal({
           )}
         </div>
 
+        {/* 결제 필수 약관·청약철회 동의 박스 */}
+        <CheckoutConsentBox
+          value={consent}
+          onChange={(next) => {
+            setConsent(next);
+            if (isCheckoutConsentComplete(next)) setErrorMsg(null);
+          }}
+        />
+
         {/* 그로블 간편결제 안내 */}
         <div className="mb-4 rounded-2xl bg-violet-50/75 border border-violet-200/70 px-3.5 py-2.5 flex items-center justify-between gap-2 text-left">
           <div className="min-w-0">
@@ -446,16 +483,18 @@ export function WalletChargeModal({
           type="button"
           whileHover={{ scale: 1.01 }}
           whileTap={{ scale: 0.98 }}
-          disabled={isProcessing || !isAuthenticated}
+          disabled={isProcessing || !isAuthenticated || !isConsented}
           onClick={() => void handleProceedGroble()}
           className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white font-black text-sm shadow-lg transition disabled:opacity-50 flex items-center justify-center gap-1.5"
         >
           <Sparkles className="w-4 h-4 text-amber-200" />
           {isProcessing
             ? "그로블 결제창으로 이동 준비 중..."
-            : isAuthenticated
-              ? `${selectedPack.name} 결제하기 · ${selectedPack.priceText}`
-              : "먼저 휴대폰 6자리 문자 인증을 완료해 주세요"}
+            : !isAuthenticated
+              ? "먼저 휴대폰 6자리 문자 인증을 완료해 주세요"
+              : !isConsented
+                ? "결제 필수 사항에 동의해 주세요"
+                : `${selectedPack.name} 결제하기 · ${selectedPack.priceText}`}
         </motion.button>
 
         <p className="text-[11px] text-slate-400 text-center mt-2.5 flex items-center justify-center gap-1 break-keep text-balance">
@@ -478,7 +517,7 @@ export function WalletChargeModal({
             <span className="font-semibold text-slate-600">
               교환·환불·취소 규정:
             </span>{" "}
-            미사용 당근은 결제일로부터 7일 이내 고객센터(070-4519-8604) 또는 문의하기를 통해 전액 환불(결제 취소)이 가능합니다. 단, 당근을 사용하여 디지털 콘텐츠를 열람·이용한 이후에는 청약철회가 제한됩니다.
+            미사용 당근은 결제일로부터 7일 이내 고객센터({BUSINESS_INFO.phone}) 또는 문의하기를 통해 전액 환불(결제 취소)이 가능합니다. 단, 당근을 사용하여 디지털 콘텐츠를 열람·이용한 이후에는 전자상거래법 제17조에 따라 청약철회가 제한됩니다.
           </p>
         </div>
       </motion.div>

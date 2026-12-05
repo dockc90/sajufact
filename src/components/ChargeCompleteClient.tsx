@@ -193,6 +193,22 @@ export function ChargeCompleteClient() {
     };
   }, [searchParams, checkStatus]);
 
+  // 모바일 외부 결제앱(카카오페이·토스·그로블) 완료 후 브라우저 복귀 시 자동 재확인
+  useEffect(() => {
+    if (phase !== "pending" || !refCode) return;
+    const recheck = () => {
+      if (document.visibilityState === "visible") {
+        void checkStatus(refCode);
+      }
+    };
+    window.addEventListener("focus", recheck);
+    document.addEventListener("visibilitychange", recheck);
+    return () => {
+      window.removeEventListener("focus", recheck);
+      document.removeEventListener("visibilitychange", recheck);
+    };
+  }, [phase, refCode, checkStatus]);
+
   const handleOtpRecovered = (result: OtpVerifiedPayload) => {
     if (result.wallet) {
       setWallet(result.wallet);
@@ -289,7 +305,10 @@ export function ChargeCompleteClient() {
                 결제 완료 알림을 기다리고 있어요
               </h1>
               <p className="text-xs text-slate-600 leading-relaxed break-keep">
-                그로블 결제가 방금 끝났다면 몇 초 안에 자동으로 당근이 적립됩니다. 아래 버튼으로 바로 다시 확인할 수 있어요.
+                그로블 결제가 방금 끝났다면 몇 초 안에 자동으로 당근이 적립됩니다. 결제 앱에서 막 돌아오셨다면 자동으로 다시 확인하며, 아래 버튼으로도 바로 확인할 수 있어요.
+              </p>
+              <p className="text-[11px] text-slate-400 leading-relaxed break-keep">
+                ※ 카카오톡·인스타 인앱 브라우저에서 Safari/Chrome으로 전환된 경우 휴대폰 6자리 문자 인증으로 즉시 동기화됩니다.
               </p>
             </div>
 

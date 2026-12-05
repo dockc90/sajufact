@@ -10,6 +10,7 @@ import {
   shouldRefreshPhoneSession,
 } from "@/lib/phone-session";
 import {
+  cleanupExpiredPendingChargeIntents,
   createChargeIntent,
   createPhoneWallet,
   findWalletById,
@@ -17,6 +18,7 @@ import {
   sanitizeWalletRow,
   type WalletDbRow,
 } from "@/lib/wallet-db";
+import { POLICY_VERSION } from "@/lib/legal";
 import {
   generateChargeRefCode,
   parseWalletTokenSubject,
@@ -26,6 +28,8 @@ import {
 
 interface ChargeIntentRequestBody {
   packId?: string;
+  consented?: boolean;
+  policyVersion?: string;
   profile?: {
     name?: string;
     birthDate?: string;
@@ -54,6 +58,17 @@ export async function POST(req: NextRequest) {
     if (!pkg) {
       return NextResponse.json(
         { ok: false, error: "올바른 당근 패키지를 선택해 주세요." },
+        { status: 400 }
+      );
+    }
+
+    if (body.consented !== true) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "결제 필수 약관(이용약관·개인정보·청약철회 제한)에 동의해 주세요.",
+        },
         { status: 400 }
       );
     }
@@ -111,6 +126,14 @@ export async function POST(req: NextRequest) {
     }
 
     const refCode = generateChargeRefCode();
+    const policyVersion =
+      typeof body.policyVersion === "string" && body.policyVersion.trim()
+        ? body.policyVersion.trim().slice(0, 32)
+        : POLICY_VERSION;
+
+    // 30분 이상 방치된 미결제 pending 인텐트 백그라운드 정리
+    void cleanupExpiredPendingChargeIntents(30);
+
     const createdIntent = await createChargeIntent({
       refCode,
       walletId: walletRow.wallet_id,
@@ -118,6 +141,13 @@ export async function POST(req: NextRequest) {
       packId: pkg.id,
       expectedAmount: pkg.price,
       expectedCoins: pkg.totalCoins,
+      rawPayload: {
+        consent: {
+          consented: true,
+          policyVersion,
+          consentedAt: new Date().toISOString(),
+        },
+      },
     });
 
     if (!createdIntent.row) {

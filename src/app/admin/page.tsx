@@ -216,6 +216,15 @@ interface AnalyticsData {
     }>;
   };
   aiUsage?: {
+    usingDedicatedLogTable?: boolean;
+    validationFailedCount?: number;
+    errorCount?: number;
+    byOperation?: Array<{
+      operation: string;
+      calls: number;
+      costKrw: number;
+      totalTokens: number;
+    }>;
     totalCalls: number;
     totalTokens: number;
     totalCostUsd: number;
@@ -235,6 +244,8 @@ interface AnalyticsData {
     recentLogs: Array<{
       id: string;
       userName: string | null;
+      operation?: string;
+      status?: string;
       menu: string;
       model: string;
       promptTokens: number;
@@ -420,6 +431,7 @@ export default function AdminPage() {
   const [showResetPin, setShowResetPin] = useState(false);
   const [resettingPin, setResettingPin] = useState(false);
   const [resetPinError, setResetPinError] = useState<string | null>(null);
+  const [regeneratingOrderCode, setRegeneratingOrderCode] = useState<string | null>(null);
   const [inquiries, setInquiries] = useState<AdminInquiry[]>([]);
   const [filterType, setFilterType] = useState<"all" | InquiryType>("all");
   const [resolutionFilter, setResolutionFilter] = useState<
@@ -580,6 +592,42 @@ export default function AdminPage() {
       );
     });
   }, [adminOrders, orderSearchQuery, orderPinFilter]);
+
+  const handleRegenerateOrder = async (order: AdminOrderItem) => {
+    const ok = window.confirm(
+      `주문 ${order.orderCode} (${order.userName}님 · ${MENU_KR[order.menu] || order.menu})의 사주 결과지를 AI로 새로 생성해 덮어쓰시겠습니까?`
+    );
+    if (!ok) return;
+    setRegeneratingOrderCode(order.orderCode);
+    try {
+      const res = await fetch(
+        `/api/admin/orders/${encodeURIComponent(order.orderCode)}/regenerate`,
+        { method: "POST" }
+      );
+      if (res.status === 401 || res.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+      const data = (await res.json()) as {
+        ok?: boolean;
+        model?: string;
+        estimatedCostKrw?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        showToast(data.error || "AI 결과지 재생성에 실패했습니다.");
+        return;
+      }
+      showToast(
+        `주문 ${order.orderCode} AI 재생성 완료 (${data.model || "fallback"} · ₩${data.estimatedCostKrw ?? 0})`
+      );
+      await loadAnalyticsOnly(periodDays, true);
+    } catch {
+      showToast("네트워크 오류로 AI 재생성에 실패했습니다.");
+    } finally {
+      setRegeneratingOrderCode(null);
+    }
+  };
 
   const handleResetOrderPin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1323,6 +1371,16 @@ export default function AdminPage() {
                               >
                                 결과지 열람 ↗
                               </Link>
+                              <button
+                                type="button"
+                                disabled={regeneratingOrderCode !== null}
+                                onClick={() => void handleRegenerateOrder(o)}
+                                className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100 whitespace-nowrap disabled:opacity-50"
+                              >
+                                {regeneratingOrderCode === o.orderCode
+                                  ? "재생성 중..."
+                                  : "AI 재생성"}
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2328,7 +2386,16 @@ export default function AdminPage() {
                           🤖 AI 토큰 사용량 및 예상 원가 (누적)
                         </h3>
                         <p className="mt-0.5 text-xs text-slate-500">
-                          상품별 모델 라우팅(저비용/프리미엄) 및 건당 원가 추적
+                          상품별 모델 라우팅(저비용/프리미엄) · 사주 분석 + 1:1 상담 + 재생성 원가 추적{" "}
+                          {ai.usingDedicatedLogTable ? (
+                            <span className="ml-1 inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                              전용 원장 활성
+                            </span>
+                          ) : (
+                            <span className="ml-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                              리포트 폴백 집계
+                            </span>
+                          )}
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2 text-xs">
@@ -2342,8 +2409,36 @@ export default function AdminPage() {
                           누적 원가 ₩{ai.totalCostKrw.toLocaleString()} (평균 ₩
                           {ai.avgCostKrw}/건)
                         </span>
+                        {((ai.validationFailedCount ?? 0) > 0 ||
+                          (ai.errorCount ?? 0) > 0) && (
+                          <span className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 font-bold text-rose-700">
+                            재시도·오류 {(ai.validationFailedCount ?? 0) + (ai.errorCount ?? 0)}건
+                          </span>
+                        )}
                       </div>
                     </div>
+
+                    {ai.byOperation && ai.byOperation.length > 0 && (
+                      <div className="flex flex-wrap gap-2 text-[11px]">
+                        {ai.byOperation.map((op) => {
+                          const opLabel =
+                            op.operation === "chat"
+                              ? "💬 1:1 상담"
+                              : op.operation === "regenerate"
+                              ? "🔄 관리자 재생성"
+                              : "🔮 사주 분석";
+                          return (
+                            <span
+                              key={op.operation}
+                              className="rounded-full border border-violet-200/80 bg-violet-50/70 px-3 py-1 font-bold text-[#4c3787]"
+                            >
+                              {opLabel}: {op.calls.toLocaleString()}건 · ₩
+                              {op.costKrw.toLocaleString()}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     {ai.byModel.length > 0 && (
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">

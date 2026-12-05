@@ -12,7 +12,12 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import { BIRTH_HOUR_OPTIONS, previewFourPillars } from "@/lib/saju-engine";
+import {
+  BIRTH_HOUR_OPTIONS,
+  BIRTH_REGION_OPTIONS,
+  previewFourPillars,
+} from "@/lib/saju-engine";
+import { withVocative } from "@/lib/korean";
 import { WheelTimePicker, formatKoreanTimeLabel } from "./WheelTimePicker";
 import type {
   CalendarType,
@@ -128,6 +133,7 @@ export function ProfileManagerModal({
   const [knowsExactTime, setKnowsExactTime] = useState(true);
   const [exactTime, setExactTime] = useState("13:00");
   const [birthHour, setBirthHour] = useState("12");
+  const [birthCity, setBirthCity] = useState("서울");
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -160,9 +166,10 @@ export function ProfileManagerModal({
       previewFourPillars(
         isValidBirthDate(birthDate) ? birthDate : "1996-05-14",
         calendarType,
-        resolvedBirthHour
+        knowsTime && knowsExactTime ? exactTime : resolvedBirthHour,
+        birthCity
       ),
-    [birthDate, calendarType, resolvedBirthHour]
+    [birthDate, calendarType, knowsTime, knowsExactTime, exactTime, resolvedBirthHour, birthCity]
   );
 
   if (!open) return null;
@@ -184,6 +191,7 @@ export function ProfileManagerModal({
     setKnowsExactTime(true);
     setExactTime("13:00");
     setBirthHour("12");
+    setBirthCity("서울");
     setFormError(null);
     setConfirmOpen(false);
     setFormOpen(true);
@@ -202,6 +210,7 @@ export function ProfileManagerModal({
     setKnowsExactTime(Boolean(prof.exactTime));
     setExactTime(prof.exactTime || "13:00");
     setBirthHour(hasTime ? prof.birthHour : "12");
+    setBirthCity(prof.birthCity || "서울");
     setFormError(null);
     setConfirmOpen(false);
     setFormOpen(true);
@@ -233,7 +242,7 @@ export function ProfileManagerModal({
       calendarType,
       birthHour: resolvedBirthHour,
       exactTime: knowsTime && knowsExactTime ? exactTime : undefined,
-      birthCity: undefined,
+      birthCity: birthCity || "서울",
     });
     setConfirmOpen(false);
     setFormOpen(false);
@@ -331,8 +340,8 @@ export function ProfileManagerModal({
             <>
               <div className="rounded-2xl bg-gradient-to-r from-[#fff8f0] via-[#fdf4fc] to-[#f5efff] border border-violet-200/70 px-3.5 py-2.5 text-left">
                 <p className="text-[11.5px] font-bold text-[#3b2870] leading-relaxed break-keep">
-                  ✨ 회원가입·로그인 없이 사주를 바로 입력하고 무료 미리보기를 확인할 수 있어요. 결제 시 설정하는{" "}
-                  <strong className="font-black text-[#5c489b]">휴대폰 번호 + 4자리 PIN</strong>으로 다른 기기에서도 주문·결과지·상담 내역을 안전하게 복구할 수 있습니다.
+                  ✨ 회원가입·로그인 없이 사주를 바로 입력하고 무료 미리보기를 확인할 수 있어요. 당근 충전·기록 복구 시{" "}
+                  <strong className="font-black text-[#5c489b]">휴대폰 6자리 문자 인증</strong> 한 번으로 최대 180일간 로그인 유지 및 다른 기기 100% 복구가 가능합니다.
                 </p>
               </div>
 
@@ -467,7 +476,7 @@ export function ProfileManagerModal({
                 const bubbleText = !hasName
                   ? "안녕! 네 사주를 읽어줄 달토야. 먼저 어떻게 불러줄지 이름부터 알려줄래?"
                   : !hasBirth
-                    ? `반가워, ${name.trim()}! 이제 태어난 날짜(8자리)를 알려줘.`
+                    ? `반가워, ${withVocative(name.trim())}! 이제 태어난 날짜(8자리)를 알려줘.`
                     : !knowsTime
                       ? "좋아! 태어난 시간까지 알면 오행 기운이 훨씬 선명하게 보여. (모르면 '모름'도 괜찮아!)"
                       : "준비 끝! 이제 달토가 사주 원국을 정밀하게 풀어줄게 ✨";
@@ -693,6 +702,30 @@ export function ProfileManagerModal({
                 )}
               </div>
 
+              {/* 출생 지역 (진태양시 자동 보정) */}
+              <div className="space-y-1.5">
+                <div className="rounded-xl bg-slate-100/80 px-3 py-1.5 text-xs font-extrabold text-slate-700 flex items-center justify-between gap-2">
+                  <span>출생 지역</span>
+                  <span className="text-[10px] font-bold text-violet-600">
+                    진태양시 자동 보정
+                  </span>
+                </div>
+                <select
+                  value={birthCity}
+                  onChange={(e) => setBirthCity(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-900 outline-none focus:border-amber-400"
+                >
+                  {BIRTH_REGION_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10.5px] text-slate-400 px-0.5 break-keep">
+                  한국 표준시(동경 135°)와 실제 출생 지역 경도 차이를 반영해 시주를 정밀 계산합니다.
+                </p>
+              </div>
+
               {/* 🔮 실시간 만세력 미리보기 🔮 */}
               <div className="pt-1 space-y-2 text-center">
                 <p className="text-xs font-extrabold text-violet-700">
@@ -796,6 +829,12 @@ export function ProfileManagerModal({
                   <span className="text-slate-400 font-semibold">태어난 시간</span>
                   <span className="font-black text-slate-900">
                     {timeDisplayText}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-400 font-semibold">출생 지역</span>
+                  <span className="font-black text-slate-900">
+                    {birthCity} (진태양시)
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">

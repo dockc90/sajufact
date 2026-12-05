@@ -199,6 +199,7 @@ export interface WalletProfile {
   birthDate: string;
   calendarType: CalendarType;
   birthHour: string;
+  birthRegion?: string;
 }
 
 export interface WalletState {

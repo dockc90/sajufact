@@ -26,6 +26,8 @@ import type {
   WalletProfile,
 } from "@/lib/saju-types";
 import { buildOrderAuthHeaders } from "@/lib/order-client";
+import { withParticle } from "@/lib/korean";
+import { LEGAL_NOTICES } from "@/lib/legal";
 
 export interface ChatConsumptionReceipt {
   kind: "followup" | "ticket" | "coin";
@@ -561,15 +563,31 @@ export function SajuChatDrawer({
       const data = (await res.json().catch(() => ({}))) as {
         reply?: string;
         suggestions?: string[];
+        quotaExceeded?: boolean;
         error?: string;
       };
+      if (res.status === 429 || data.quotaExceeded) {
+        onRefundForChat?.(receipt);
+        const limitMsg = createChatMessage(
+          "assistant",
+          data.error ||
+            "이 결과지의 주문 전용 상담 횟수를 모두 사용했어요. 홈의 달토 1:1 상담실에서 이어서 상담하실 수 있어요! 🐇",
+          []
+        );
+        const updated = [...nextHistory, limitMsg];
+        setMessages(updated);
+        persistMessages(targetPersonaId, updated);
+        return;
+      }
       if (!res.ok || !data.reply) {
         throw new Error(data.error || `HTTP ${res.status}`);
       }
       const assistantMsg = createChatMessage(
         "assistant",
         data.reply,
-        data.suggestions ?? targetPersona.defaultSuggestions
+        Array.isArray(data.suggestions)
+          ? data.suggestions
+          : targetPersona.defaultSuggestions
       );
       const updated = [...nextHistory, assistantMsg];
       setMessages(updated);
@@ -580,12 +598,12 @@ export function SajuChatDrawer({
     } catch {
       onRefundForChat?.(receipt);
       setRefundNotice(
-        `🔄 오류로 차감된 ${receipt.label}을(를) 즉시 돌려드렸어요!`
+        `🔄 오류로 차감된 ${withParticle(receipt.label, "을/를")} 즉시 돌려드렸어요!`
       );
       setTimeout(() => setRefundNotice(null), 5000);
       const errMsg = createChatMessage(
         "assistant",
-        `네트워크 연결이 잠깐 흔들렸어요. 차감된 **${receipt.label}**은(는) 다시 돌려드렸으니 걱정 마시고 잠시 후 다시 질문 버튼을 눌러주세요! 🐇`
+        `네트워크 연결이 잠깐 흔들렸어요. 차감된 **${withParticle(receipt.label, "은/는")}** 다시 돌려드렸으니 걱정 마시고 잠시 후 다시 질문 버튼을 눌러주세요! 🐇`
       );
       const updated = [...nextHistory, errMsg];
       setMessages(updated);
@@ -1244,6 +1262,9 @@ export function SajuChatDrawer({
         {/* STEP 3: 실시간 사주 수다 채팅 */}
         {step === "chat" && (
           <>
+            <div className="bg-amber-50/85 border-b border-amber-200/70 px-4 py-1.5 text-[10.5px] font-semibold text-amber-900/90 leading-snug shrink-0 break-keep">
+              ✨ {LEGAL_NOTICES.aiChatNotice}
+            </div>
             {activeReport && (
               <div className="bg-violet-50/95 border-b border-violet-100 px-4 py-1.5 text-[11px] font-bold text-[#4c3787] flex items-center gap-1.5 shrink-0">
                 <span>📎 연동된 사주 DB:</span>

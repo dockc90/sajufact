@@ -1,4 +1,17 @@
 import { getChatPersona } from "@/lib/chat-personas";
+import {
+  buildCrisisSupportReply,
+  buildFallbackFollowUpQuestions,
+  isCrisisUserMessage,
+  mergeFollowUpQuestions,
+} from "@/lib/chat-followups";
+import {
+  callDeepSeekApi,
+  callGeminiApi,
+  hasForeignLeakage,
+  parseChatReplyPayload,
+} from "@/lib/ai-utils";
+import { logAiUsage } from "@/lib/ai-usage-db";
 import { buildNatureStory } from "@/lib/nature-story";
 import { generateSajuReport } from "@/lib/saju-engine";
 import type { ChatPersonaId, SajuReport } from "@/lib/saju-types";
@@ -16,7 +29,9 @@ export interface SajuChatInput {
     birthDate?: string;
     calendarType?: "solar" | "lunar";
     birthHour?: string;
+    birthRegion?: string;
   };
+  orderCode?: string;
   reportContext?: string;
   reportMenu?: string;
   personaId?: ChatPersonaId;
@@ -437,9 +452,22 @@ export async function generateSajuChatReply(
         ? ("lunar" as const)
         : ("solar" as const),
     birthHour: body.profile?.birthHour || "unknown",
+    birthRegion: body.profile?.birthRegion || "서울",
   };
 
-  const calcCacheKey = `${profile.name}|${profile.gender}|${profile.birthDate}|${profile.calendarType}|${profile.birthHour}`;
+  // [안전 가드레일] 자해·극단적 선택 등 심리 위기 신호 감지 시 사주 해석을 즉시 중단하고 전문 위기상담 기관 안내
+  if (isCrisisUserMessage(message)) {
+    const crisis = buildCrisisSupportReply(profile.name);
+    return {
+      reply: crisis.reply,
+      suggestions: [],
+      engine: "safety-guardrail",
+      personaId: persona.id,
+      dayIlju: "",
+    };
+  }
+
+  const calcCacheKey = `${profile.name}|${profile.gender}|${profile.birthDate}|${profile.calendarType}|${profile.birthHour}|${profile.birthRegion}`;
   let cachedSaju = SAJU_CALC_CACHE.get(calcCacheKey);
   if (!cachedSaju) {
     const calc = calculateDetailedSaju({
@@ -448,6 +476,7 @@ export async function generateSajuChatReply(
       birthDate: profile.birthDate,
       calendarType: profile.calendarType,
       birthTime: profile.birthHour,
+      birthRegion: profile.birthRegion,
     });
 
     const fullReport = generateSajuReport({
@@ -456,6 +485,7 @@ export async function generateSajuChatReply(
       birthDate: profile.birthDate,
       calendarType: profile.calendarType,
       birthHour: profile.birthHour,
+      birthRegion: profile.birthRegion,
       worry: "wealth",
       menu: "newyear2027",
     });
@@ -489,7 +519,11 @@ ${persona.systemPromptStyle}
 
 [분량 & 꼬리질문]
 - 공백 포함 **850~1,250자**, 모바일 가독성 좋게 단락·줄바꿈.
-- suggestions: 심화 질문 **3개**(각 24자 이내).
+- suggestions: 이전 질문과 중복되지 않는 심화 질문 **3개**(각 24자 이내).
+
+[안전 가드레일 — 최우선 준수]
+- 의료·법률·투자 결정은 사주로 단정하지 말고 전문가 상담과 본인 판단을 우선하도록 안내하라.
+- 자해, 극단적 선택, 극심한 절망·생명 위협 신호가 느껴지면 사주 풀이를 즉시 중단하고 따뜻하게 공감한 뒤 자살예방상담전화 **109** 및 정신건강상담전화 **1577-0199**(24시간 무료)를 안내하며, suggestions는 반드시 빈 배열 \`[]\`로 반환하라.
 
 [내담자 사주 데이터]
 - 이름/성별: ${profile.name} (${profile.gender === "male" ? "남" : "여"})
@@ -527,11 +561,12 @@ ${persona.systemPromptStyle}
     ? `[이전 대화]\n${historyText}\n\n[내담자의 새 질문 — 반드시 이 질문에 직접·구체적으로 답하라]\n${message}`
     : `[내담자의 질문 — 반드시 이 질문에 직접·구체적으로 답하라]\n${message}`;
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  const deepseekApiKey = process.env.DEEPSEEK_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY?.trim() || "";
+  const deepseekApiKey = process.env.DEEPSEEK_API_KEY?.trim() || "";
   const deepseekModel = process.env.DEEPSEEK_MODEL || "deepseek-flash";
   let engine = "manseryeok-fallback";
   let result: GeminiChatOutput | null = null;
+  let attempts = 0;
 
   if (apiKey) {
     const envModel = process.env.GEMINI_MODEL;
@@ -545,106 +580,145 @@ ${persona.systemPromptStyle}
     );
 
     for (const modelName of candidateModels) {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
-      const controller = new AbortController();
-      const tid = setTimeout(() => controller.abort(), 12000);
-      try {
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemInstruction }] },
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.8,
-              maxOutputTokens: 1600,
-              responseMimeType: "application/json",
-              responseSchema: CHAT_RESPONSE_SCHEMA,
-              ...(modelName.includes("hydrogen")
-                ? { thinkingConfig: { thinkingLevel: "low" } }
-                : {}),
-            },
-          }),
+      attempts += 1;
+      const callRes = await callGeminiApi({
+        apiKey,
+        model: modelName,
+        systemInstruction,
+        userPrompt: prompt,
+        temperature: 0.8,
+        maxOutputTokens: 1600,
+        responseSchema: CHAT_RESPONSE_SCHEMA,
+        timeoutMs: 12000,
+      });
+
+      if (!callRes.ok || !callRes.rawText) {
+        console.warn(
+          `[SajuChat] gemini:${modelName} failed (${callRes.errorMessage || "unknown"})`
+        );
+        void logAiUsage({
+          operation: "chat",
+          provider: "gemini",
+          model: modelName,
+          menu: body.reportMenu || persona.id,
+          orderCode: body.orderCode ?? null,
+          userName: profile.name,
+          attempt: attempts,
+          status: "error",
+          ...callRes.usage,
+          estimatedCostUsd: callRes.costUsd,
+          latencyMs: callRes.latencyMs,
+          errorMessage: callRes.errorMessage || "Gemini chat call failed",
         });
-        clearTimeout(tid);
-        if (res.ok) {
-          const data = await res.json();
-          const parts = (data?.candidates?.[0]?.content?.parts ?? []) as Array<{
-            text?: string;
-            thought?: boolean;
-          }>;
-          const rawText =
-            parts.find((p) => !p.thought && typeof p.text === "string")?.text ??
-            parts[parts.length - 1]?.text;
-          if (rawText) {
-            result = JSON.parse(rawText) as GeminiChatOutput;
-            engine = modelName;
-            break;
-          }
-        } else {
-          const errText = await res.text().catch(() => "");
-          console.warn(
-            `[SajuChat] ${modelName} HTTP ${res.status}: ${errText.slice(0, 200)}`
-          );
-        }
-      } catch (err) {
-        clearTimeout(tid);
-        console.warn(`[SajuChat] ${modelName} failed:`, err);
+        continue;
       }
+
+      const parsed = parseChatReplyPayload(callRes.rawText);
+      if (!parsed || !parsed.reply.trim() || hasForeignLeakage(parsed.reply)) {
+        const reason = !parsed?.reply?.trim()
+          ? "JSON 파싱/reply 복구 실패"
+          : "외국어 누수 감지";
+        console.warn(`[SajuChat] gemini:${modelName} rejected: ${reason}`);
+        void logAiUsage({
+          operation: "chat",
+          provider: "gemini",
+          model: modelName,
+          menu: body.reportMenu || persona.id,
+          orderCode: body.orderCode ?? null,
+          userName: profile.name,
+          attempt: attempts,
+          status: "validation_failed",
+          ...callRes.usage,
+          estimatedCostUsd: callRes.costUsd,
+          latencyMs: callRes.latencyMs,
+          errorMessage: reason,
+        });
+        continue;
+      }
+
+      result = parsed;
+      engine = modelName;
+      void logAiUsage({
+        operation: "chat",
+        provider: "gemini",
+        model: modelName,
+        menu: body.reportMenu || persona.id,
+        orderCode: body.orderCode ?? null,
+        userName: profile.name,
+        attempt: attempts,
+        status: "success",
+        ...callRes.usage,
+        estimatedCostUsd: callRes.costUsd,
+        latencyMs: callRes.latencyMs,
+      });
+      break;
     }
   }
 
   if (!result && deepseekApiKey) {
-    const controller = new AbortController();
-    const tid = setTimeout(() => controller.abort(), 15000);
-    try {
-      const dsRes = await fetch("https://api.deepseek.com/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${deepseekApiKey}`,
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model: deepseekModel,
-          messages: [
-            {
-              role: "system",
-              content: `${systemInstruction}\n\n반드시 유효한 JSON 객체만 출력하라. 필수 키: {"reply": "문자열", "suggestions": ["심화질문1", "심화질문2", "심화질문3"]}. 중국어·일본어 문장을 섞지 말고 한국어만 사용하라.`,
-            },
-            { role: "user", content: prompt },
-          ],
-          temperature: 0.8,
-          max_tokens: 1800,
-          response_format: { type: "json_object" },
-          thinking: { type: "disabled" },
-        }),
+    attempts += 1;
+    const callRes = await callDeepSeekApi({
+      apiKey: deepseekApiKey,
+      model: deepseekModel,
+      systemInstruction: `${systemInstruction}\n\n반드시 유효한 JSON 객체만 출력하라. 필수 키: {"reply": "문자열", "suggestions": ["심화질문1", "심화질문2", "심화질문3"]}. 중국어·일본어·영어 문장을 섞지 말고 한국어만 사용하라.`,
+      userPrompt: prompt,
+      temperature: 0.8,
+      maxTokens: 1800,
+      timeoutMs: 15000,
+    });
+
+    if (!callRes.ok || !callRes.rawText) {
+      console.warn(
+        `[SajuChat] deepseek:${deepseekModel} failed (${callRes.errorMessage || "unknown"})`
+      );
+      void logAiUsage({
+        operation: "chat",
+        provider: "deepseek",
+        model: deepseekModel,
+        menu: body.reportMenu || persona.id,
+        orderCode: body.orderCode ?? null,
+        userName: profile.name,
+        attempt: attempts,
+        status: "error",
+        ...callRes.usage,
+        estimatedCostUsd: callRes.costUsd,
+        latencyMs: callRes.latencyMs,
+        errorMessage: callRes.errorMessage || "DeepSeek chat call failed",
       });
-      clearTimeout(tid);
-      if (dsRes.ok) {
-        const data = await dsRes.json();
-        const rawText = data?.choices?.[0]?.message?.content as string | undefined;
-        if (rawText) {
-          const parsed = JSON.parse(rawText) as GeminiChatOutput;
-          if (
-            parsed.reply?.trim() &&
-            !/[\u3040-\u30ff]/.test(parsed.reply) &&
-            !/[\u4e00-\u9fff]{6,}/.test(parsed.reply)
-          ) {
-            result = parsed;
-            engine = deepseekModel;
-          }
-        }
+    } else {
+      const parsed = parseChatReplyPayload(callRes.rawText);
+      if (parsed && parsed.reply.trim() && !hasForeignLeakage(parsed.reply)) {
+        result = parsed;
+        engine = deepseekModel;
+        void logAiUsage({
+          operation: "chat",
+          provider: "deepseek",
+          model: deepseekModel,
+          menu: body.reportMenu || persona.id,
+          orderCode: body.orderCode ?? null,
+          userName: profile.name,
+          attempt: attempts,
+          status: "success",
+          ...callRes.usage,
+          estimatedCostUsd: callRes.costUsd,
+          latencyMs: callRes.latencyMs,
+        });
       } else {
-        const errText = await dsRes.text().catch(() => "");
-        console.warn(
-          `[SajuChat] deepseek:${deepseekModel} HTTP ${dsRes.status}: ${errText.slice(0, 200)}`
-        );
+        void logAiUsage({
+          operation: "chat",
+          provider: "deepseek",
+          model: deepseekModel,
+          menu: body.reportMenu || persona.id,
+          orderCode: body.orderCode ?? null,
+          userName: profile.name,
+          attempt: attempts,
+          status: "validation_failed",
+          ...callRes.usage,
+          estimatedCostUsd: callRes.costUsd,
+          latencyMs: callRes.latencyMs,
+          errorMessage: "JSON 파싱 실패 또는 외국어 누수",
+        });
       }
-    } catch (err) {
-      clearTimeout(tid);
-      console.warn(`[SajuChat] deepseek:${deepseekModel} failed:`, err);
     }
   }
 
@@ -662,9 +736,28 @@ ${persona.systemPromptStyle}
     );
   }
 
+  const askedQuestions = [
+    ...(body.history || [])
+      .filter((m) => m.role === "user")
+      .map((m) => m.content),
+    message,
+  ];
+  const fallbackSuggestions = buildFallbackFollowUpQuestions({
+    bestMonthLabel: sortedHigh[0].label,
+    worstMonthLabel: sortedLow[0].label,
+    missingElementKo: nature.missingNameKo,
+  });
+
+  const mergedSuggestions = mergeFollowUpQuestions({
+    reply: result.reply,
+    modelSuggestions: result.suggestions,
+    askedQuestions,
+    fallbackCandidates: fallbackSuggestions,
+  });
+
   return {
     reply: result.reply,
-    suggestions: (result.suggestions || []).slice(0, 3),
+    suggestions: mergedSuggestions,
     engine,
     personaId: persona.id,
     dayIlju: calc.dayIlju,

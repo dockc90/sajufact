@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
+import { fetchAiUsageLogs, type AiUsageLogRow } from "@/lib/ai-usage-db";
 import { getGrobleConfiguredPackageCount } from "@/lib/carrot-packages";
 import { getSolapiConfigStatus } from "@/lib/solapi";
 
@@ -231,6 +232,7 @@ let ANALYTICS_RAW_CACHE: {
   allPayments: PaymentRow[];
   allChats: ChatRow[];
   allInquiries: InquiryRow[];
+  allAiLogs: AiUsageLogRow[] | null;
 } | null = null;
 
 export async function GET(req: NextRequest) {
@@ -264,16 +266,17 @@ export async function GET(req: NextRequest) {
   let allPayments: PaymentRow[];
   let allChats: ChatRow[];
   let allInquiries: InquiryRow[];
+  let allAiLogs: AiUsageLogRow[] | null;
 
   if (
     !forceRefresh &&
     ANALYTICS_RAW_CACHE &&
     now - ANALYTICS_RAW_CACHE.fetchedAt < ANALYTICS_CACHE_TTL_MS
   ) {
-    ({ allReports, allWallets, allPayments, allChats, allInquiries } =
+    ({ allReports, allWallets, allPayments, allChats, allInquiries, allAiLogs } =
       ANALYTICS_RAW_CACHE);
   } else {
-    [allReports, allWallets, allPayments, allChats, allInquiries] =
+    [allReports, allWallets, allPayments, allChats, allInquiries, allAiLogs] =
       await Promise.all([
         fetchTable<ReportRow & { ai_usage?: Record<string, unknown> | null }>(
           supabaseUrl,
@@ -300,6 +303,7 @@ export async function GET(req: NextRequest) {
           serviceKey,
           "saju_inquiries?select=id,type,status,rating,marketing_agreed,created_at&order=created_at.desc&limit=1000"
         ),
+        fetchAiUsageLogs(2000),
       ]);
     ANALYTICS_RAW_CACHE = {
       fetchedAt: now,
@@ -308,6 +312,7 @@ export async function GET(req: NextRequest) {
       allPayments,
       allChats,
       allInquiries,
+      allAiLogs,
     };
   }
 
@@ -665,36 +670,81 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const aiUsageRows = (allReports as Array<ReportRow & { ai_usage?: Record<string, unknown> | null }>)
-    .filter((r) => r.ai_usage && typeof r.ai_usage === "object")
-    .map((r) => {
-      const u = r.ai_usage as {
-        model?: string;
-        menu?: string;
-        promptTokens?: number;
-        outputTokens?: number;
-        thinkingTokens?: number;
-        totalTokens?: number;
-        estimatedCostUsd?: number;
-        estimatedCostKrw?: number;
-        attempts?: number;
-        loggedAt?: string;
-      };
-      return {
-        id: r.id,
-        userName: r.user_name,
-        menu: u.menu || r.menu,
-        model: u.model || "unknown",
-        promptTokens: Number(u.promptTokens) || 0,
-        outputTokens: Number(u.outputTokens) || 0,
-        thinkingTokens: Number(u.thinkingTokens) || 0,
-        totalTokens: Number(u.totalTokens) || 0,
-        estimatedCostUsd: Number(u.estimatedCostUsd) || 0,
-        estimatedCostKrw: Number(u.estimatedCostKrw) || 0,
-        attempts: Number(u.attempts) || 1,
-        createdAt: u.loggedAt || r.created_at,
-      };
-    });
+  const usingDedicatedLogTable = Array.isArray(allAiLogs) && allAiLogs.length > 0;
+  const aiUsageRows = usingDedicatedLogTable
+    ? allAiLogs!.map((log) => ({
+        id: log.id,
+        userName: log.user_name,
+        operation: log.operation || "analyze",
+        status: log.status || "success",
+        menu: log.menu || log.operation || "analyze",
+        model: log.model || "unknown",
+        promptTokens: Number(log.prompt_tokens) || 0,
+        outputTokens: Number(log.output_tokens) || 0,
+        thinkingTokens: Number(log.thinking_tokens) || 0,
+        totalTokens: Number(log.total_tokens) || 0,
+        estimatedCostUsd: Number(log.estimated_cost_usd) || 0,
+        estimatedCostKrw: Number(log.estimated_cost_krw) || 0,
+        attempts: Number(log.attempt) || 1,
+        createdAt: log.created_at,
+      }))
+    : (
+        allReports as Array<
+          ReportRow & { ai_usage?: Record<string, unknown> | null }
+        >
+      )
+        .filter((r) => r.ai_usage && typeof r.ai_usage === "object")
+        .map((r) => {
+          const u = r.ai_usage as {
+            model?: string;
+            menu?: string;
+            promptTokens?: number;
+            outputTokens?: number;
+            thinkingTokens?: number;
+            totalTokens?: number;
+            estimatedCostUsd?: number;
+            estimatedCostKrw?: number;
+            attempts?: number;
+            loggedAt?: string;
+          };
+          return {
+            id: r.id,
+            userName: r.user_name,
+            operation: "analyze",
+            status: "success",
+            menu: u.menu || r.menu || "lifetime",
+            model: u.model || "unknown",
+            promptTokens: Number(u.promptTokens) || 0,
+            outputTokens: Number(u.outputTokens) || 0,
+            thinkingTokens: Number(u.thinkingTokens) || 0,
+            totalTokens: Number(u.totalTokens) || 0,
+            estimatedCostUsd: Number(u.estimatedCostUsd) || 0,
+            estimatedCostKrw: Number(u.estimatedCostKrw) || 0,
+            attempts: Number(u.attempts) || 1,
+            createdAt: u.loggedAt || r.created_at,
+          };
+        });
+
+  const aiOpMap = new Map<
+    string,
+    { operation: string; calls: number; costKrw: number; totalTokens: number }
+  >();
+  let aiValidationFailedCount = 0;
+  let aiErrorCount = 0;
+  for (const row of aiUsageRows) {
+    if (row.status === "validation_failed") aiValidationFailedCount += 1;
+    if (row.status === "error") aiErrorCount += 1;
+    const prev = aiOpMap.get(row.operation) || {
+      operation: row.operation,
+      calls: 0,
+      costKrw: 0,
+      totalTokens: 0,
+    };
+    prev.calls += 1;
+    prev.totalTokens += row.totalTokens;
+    prev.costKrw = Math.round((prev.costKrw + row.estimatedCostKrw) * 100) / 100;
+    aiOpMap.set(row.operation, prev);
+  }
 
   const periodAiUsageRows = aiUsageRows.filter((row) => inPeriod(row.createdAt));
   const aiPeriodCalls = periodAiUsageRows.length;
@@ -856,6 +906,10 @@ export async function GET(req: NextRequest) {
       recentPayments,
     },
     aiUsage: {
+      usingDedicatedLogTable,
+      validationFailedCount: aiValidationFailedCount,
+      errorCount: aiErrorCount,
+      byOperation: Array.from(aiOpMap.values()).sort((a, b) => b.calls - a.calls),
       totalCalls: aiTotalCalls,
       totalTokens: aiTotalTokens,
       totalCostUsd: aiTotalCostUsd,

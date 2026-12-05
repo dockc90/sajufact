@@ -15,6 +15,7 @@ interface ChatRequestBody {
     birthDate?: string;
     calendarType?: "solar" | "lunar";
     birthHour?: string;
+    birthRegion?: string;
   };
   reportContext?: string;
   reportMenu?: string;
@@ -64,6 +65,7 @@ export async function POST(req: NextRequest) {
           birthDate: row.birth_date,
           calendarType: row.calendar_type,
           birthHour: row.birth_hour,
+          birthRegion: row.report_json?.input?.birthRegion || "서울",
         };
         resolvedReportMenu = resolvedReportMenu ?? row.menu;
       }
@@ -94,6 +96,7 @@ export async function POST(req: NextRequest) {
       personaId,
       topicCategory: body.topicCategory,
       topicDetail: body.topicDetail,
+      orderCode: authorizedOrderCode || undefined,
     });
 
     if (authorizedOrderCode) {
