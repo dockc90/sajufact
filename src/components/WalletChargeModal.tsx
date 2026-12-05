@@ -247,18 +247,18 @@ export function WalletChargeModal({
       <motion.div
         initial={{ opacity: 0, y: 36, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="w-full max-w-[460px] rounded-t-[32px] sm:rounded-[32px] bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-[#fff9f3] p-5 sm:p-6 shadow-[0_24px_60px_rgba(42,29,79,0.25)] border border-white/90 max-h-[92vh] overflow-y-auto"
+        className="w-full max-w-[460px] rounded-t-[32px] sm:rounded-[32px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] p-5 sm:p-6 shadow-[0_24px_60px_rgba(42,29,79,0.25)] border border-white/90 max-h-[92vh] overflow-y-auto"
       >
         {/* 상단 달토 아틀리에 헤더 */}
         <div className="flex items-center justify-between gap-2 mb-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="min-w-0 text-left">
-              <h3 className="font-serif text-base sm:text-lg font-black text-[#2b2242] leading-snug">
+              <h3 className="font-serif text-base sm:text-lg font-black text-[#261e3c] leading-snug">
                 달토의 당근 충전소
               </h3>
               <p className="text-[11px] font-bold text-slate-500">
                 현재 보유{" "}
-                <span className="text-orange-600 font-black">
+                <span className="text-[#c2410c] font-black">
                   🥕 {currentCoins}개
                 </span>{" "}
                 · 1당근 = 990원
@@ -333,7 +333,7 @@ export function WalletChargeModal({
                 }}
                 className={`w-full text-left p-3.5 rounded-2xl border-2 transition relative ${
                   active
-                    ? "border-[#7c5cb8] bg-gradient-to-r from-[#fff8f0] via-[#fdf3fa] to-[#f5efff] ring-1 ring-violet-200 shadow-md"
+                    ? "border-[#7c5cb8] bg-gradient-to-r from-[#fff4e8] via-[#fdf3fa] to-[#f5efff] ring-1 ring-violet-200 shadow-md"
                     : "border-violet-100/90 bg-white/85 hover:border-violet-300"
                 }`}
               >
@@ -341,8 +341,8 @@ export function WalletChargeModal({
                   <span
                     className={`absolute -top-2.5 left-3 px-2.5 py-0.5 rounded-full text-white text-[10px] font-black shadow-xs ${
                       pack.badge === "BEST!"
-                        ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a]"
-                        : "bg-gradient-to-r from-amber-500 to-orange-500"
+                        ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872]"
+                        : "bg-gradient-to-r from-[#b45309] to-[#c2410c]"
                     }`}
                   >
                     {pack.badge}
@@ -357,13 +357,13 @@ export function WalletChargeModal({
                       </span>
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-black text-[#2b2242] break-keep">
+                      <p className="text-sm font-black text-[#261e3c] break-keep">
                         {pack.name}
                       </p>
                       <p className="text-[11px] font-bold text-slate-600 mt-0.5 break-keep">
                         {pack.baseCoins}당근
                         {pack.bonusCoins > 0 && (
-                          <span className="text-orange-600 font-black">
+                          <span className="text-[#c2410c] font-black">
                             {" "}+ {pack.bonusCoins}당근 보너스
                           </span>
                         )}
@@ -445,7 +445,7 @@ export function WalletChargeModal({
         {/* 그로블 간편결제 안내 */}
         <div className="mb-4 rounded-2xl bg-violet-50/75 border border-violet-200/70 px-3.5 py-2.5 flex items-center justify-between gap-2 text-left">
           <div className="min-w-0">
-            <p className="text-[11.5px] font-black text-[#2b2242]">
+            <p className="text-[11.5px] font-black text-[#261e3c]">
               그로블(Groble) 간편결제로 안전하게 결제돼요
             </p>
             <p className="text-[10.5px] text-slate-500 mt-0.5">
@@ -485,7 +485,7 @@ export function WalletChargeModal({
           whileTap={{ scale: 0.98 }}
           disabled={isProcessing || !isAuthenticated || !isConsented}
           onClick={() => void handleProceedGroble()}
-          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white font-black text-sm shadow-lg transition disabled:opacity-50 flex items-center justify-center gap-1.5"
+          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white font-black text-sm shadow-lg transition disabled:opacity-50 flex items-center justify-center gap-1.5"
         >
           <Sparkles className="w-4 h-4 text-amber-200" />
           {isProcessing

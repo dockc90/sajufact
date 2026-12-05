@@ -68,7 +68,7 @@ export function DestinyMatchCard({ report }: DestinyMatchCardProps) {
               {profile.emoji} {profile.archetypeBadge}
             </span>
           </div>
-          <h4 className="font-serif text-base font-black text-[#2b2242] break-keep">
+          <h4 className="font-serif text-base font-black text-[#261e3c] break-keep">
             “{profile.title}”
           </h4>
         </div>
@@ -125,7 +125,7 @@ export function DestinyMatchCard({ report }: DestinyMatchCardProps) {
         type="button"
         disabled={saving}
         onClick={() => void handleSaveCard()}
-        className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-xs font-black shadow-sm flex items-center justify-center gap-1.5 transition disabled:opacity-60"
+        className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-xs font-black shadow-sm flex items-center justify-center gap-1.5 transition disabled:opacity-60"
       >
         {savedMsg ? (
           <>

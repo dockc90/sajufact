@@ -18,10 +18,10 @@ export default function ResultOrderPage({
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-[#fff9f3] flex items-center justify-center p-4">
+        <div className="min-h-screen bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] flex items-center justify-center p-4">
           <div className="glass-card rounded-[32px] p-8 max-w-sm w-full text-center space-y-2">
             <p className="text-2xl">🌕</p>
-            <p className="font-serif text-base font-black text-[#2b2242]">
+            <p className="font-serif text-base font-black text-[#261e3c]">
               결과지를 준비하고 있어요...
             </p>
           </div>

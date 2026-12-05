@@ -459,7 +459,7 @@ export async function renderDaltoCardPng(
     // 2) Core headline & concise atmosphere description (balanced, zero-orphan)
     const headlineY = startY + pillH + gapAfterPill;
     ctx.save();
-    ctx.fillStyle = "#2b2242";
+    ctx.fillStyle = "#261e3c";
     const usedH = drawFittedLines(
       ctx,
       headlineFit,
@@ -551,7 +551,7 @@ export async function renderDaltoCardPng(
 
     const headlineY = subY + subH + gapAfterSub;
     ctx.save();
-    ctx.fillStyle = "#2b2242";
+    ctx.fillStyle = "#261e3c";
     const usedH = drawFittedLines(
       ctx,
       headlineFit,
@@ -758,7 +758,7 @@ export async function renderLuckyWallpaperPng(params: {
     minOrphanChars: 2,
     preferKoreanPhrasing: true,
   });
-  ctx.fillStyle = "#2b2242";
+  ctx.fillStyle = "#261e3c";
   const usedTitleH = drawFittedLines(
     ctx,
     titleFit,
@@ -813,7 +813,7 @@ export async function renderLuckyWallpaperPng(params: {
     ctx.fillStyle = "#6d28d9";
     ctx.fillText(chip.label, px + pillW / 2, pillY + 30);
     ctx.font = `900 30px ${fonts.sans}`;
-    ctx.fillStyle = "#2b2242";
+    ctx.fillStyle = "#261e3c";
     ctx.fillText(
       truncateSingleLine(ctx, chip.val, pillW - 24),
       px + pillW / 2,
@@ -908,9 +908,9 @@ export async function renderDestinyMatchCardPng(params: {
   // 아키타입 배지 + 케미 점수
   drawRoundedRectPath(ctx, centerX - 240, cardY + 136, 480, 68, 34);
   const pillGrad = ctx.createLinearGradient(centerX - 240, 0, centerX + 240, 0);
-  pillGrad.addColorStop(0, "#5c489b");
-  pillGrad.addColorStop(0.5, "#8b5cf6");
-  pillGrad.addColorStop(1, "#d96b8a");
+  pillGrad.addColorStop(0, "#4e3a8f");
+  pillGrad.addColorStop(0.5, "#6d42c7");
+  pillGrad.addColorStop(1, "#b54872");
   ctx.fillStyle = pillGrad;
   ctx.fill();
   ctx.font = `900 34px ${fonts.sans}`;
@@ -933,7 +933,7 @@ export async function renderDestinyMatchCardPng(params: {
     minOrphanChars: 2,
     preferKoreanPhrasing: true,
   });
-  ctx.fillStyle = "#2b2242";
+  ctx.fillStyle = "#261e3c";
   const titleH = drawFittedLines(
     ctx,
     titleFit,

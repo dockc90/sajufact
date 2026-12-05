@@ -101,7 +101,7 @@ export function HomeMicroDemoSection({
               로그인 없이 바로 눌러보기
             </span>
           </div>
-          <h2 className="font-serif text-base sm:text-lg font-black text-[#2b2242] break-keep text-balance">
+          <h2 className="font-serif text-base sm:text-lg font-black text-[#261e3c] break-keep text-balance">
             {preventKoreanWidow("지금 마음속에서 가장 걸리는 주제를 눌러보세요")}
           </h2>
         </div>
@@ -116,8 +116,8 @@ export function HomeMicroDemoSection({
                 onClick={() => setSelectedMood(item.id)}
                 className={`rounded-2xl px-2.5 py-2.5 text-center border transition ${
                   active
-                    ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white border-transparent shadow-sm"
-                    : "bg-white/90 text-[#2b2242] border-violet-100 hover:border-violet-300"
+                    ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white border-transparent shadow-sm"
+                    : "bg-white/90 text-[#261e3c] border-violet-100 hover:border-violet-300"
                 }`}
               >
                 <span className="block text-base leading-none mb-1">
@@ -136,7 +136,7 @@ export function HomeMicroDemoSection({
             Q. “{activeItem.question}”
           </p>
           <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed break-keep">
-            🐇 <strong className="text-[#2b2242]">달토의 한마디:</strong>{" "}
+            🐇 <strong className="text-[#261e3c]">달토의 한마디:</strong>{" "}
             {activeItem.daltoReply}
           </p>
           <p className="rounded-xl bg-amber-50/90 border border-amber-200/70 px-3 py-2 text-[11px] font-semibold text-amber-900 break-keep">
@@ -146,7 +146,7 @@ export function HomeMicroDemoSection({
             <button
               type="button"
               onClick={() => onRunMenu(activeItem.targetMenu)}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white px-3.5 py-2.5 text-xs font-black shadow-xs transition"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white px-3.5 py-2.5 text-xs font-black shadow-xs transition"
             >
               {activeItem.ctaLabel}
               <ArrowRight className="w-3.5 h-3.5" />
@@ -165,7 +165,7 @@ export function HomeMicroDemoSection({
       {/* 정직한 기능 미리보기 3카드 (허위 후기·가짜 별점 대신 실제 제공 기능 안내) */}
       <div className="space-y-2">
         <div className="flex items-center justify-between px-1">
-          <span className="text-xs sm:text-sm font-extrabold text-[#2b2242]">
+          <span className="text-xs sm:text-sm font-extrabold text-[#261e3c]">
             🌙 이런 순간에 달토사주를 열어보세요
           </span>
           <span className="text-[10.5px] font-bold text-slate-400">
@@ -184,7 +184,7 @@ export function HomeMicroDemoSection({
                   {scene.badge}
                 </span>
               </div>
-              <p className="text-xs font-black text-[#2b2242] break-keep">
+              <p className="text-xs font-black text-[#261e3c] break-keep">
                 {scene.title}
               </p>
               <p className="text-[11px] text-slate-600 leading-relaxed break-keep">

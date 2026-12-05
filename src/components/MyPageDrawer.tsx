@@ -224,10 +224,10 @@ export function MyPageDrawer({
         initial={{ x: 340, opacity: 0.9 }}
         animate={{ x: 0, opacity: 1 }}
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-[390px] h-full bg-white shadow-2xl border-l border-rose-100 flex flex-col overflow-hidden"
+        className="relative w-full max-w-[390px] h-full bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] shadow-2xl border-l border-[#e9dff2] flex flex-col overflow-hidden"
       >
         {/* 상단 파스텔 문라이트 헤더 */}
-        <div className="bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] px-4 py-3.5 flex items-center justify-between text-white shrink-0">
+        <div className="bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-4 py-3.5 flex items-center justify-between text-white shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             {view !== "main" && (
               <button
@@ -750,7 +750,7 @@ export function MyPageDrawer({
                 type="button"
                 disabled={!couponInput.trim()}
                 onClick={handleCouponSubmit}
-                className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#5c489b] to-[#d96b8a] hover:brightness-105 text-white text-sm font-black shadow-md transition disabled:opacity-45"
+                className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4e3a8f] to-[#b54872] hover:brightness-105 text-white text-sm font-black shadow-md transition disabled:opacity-45"
               >
                 쿠폰 등록하기
               </button>

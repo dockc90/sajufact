@@ -116,7 +116,7 @@ export function FortuneCatcherModal({
             <button
               type="button"
               onClick={startDraw}
-              className="rounded-full bg-gradient-to-r from-[#ff7a90] to-[#a855f7] text-white px-7 py-3 text-sm font-black shadow-lg hover:brightness-105 transition"
+              className="rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white px-7 py-3 text-sm font-black shadow-lg hover:brightness-105 transition"
             >
               달빛 행운지수 열기 ✨
             </button>
@@ -218,7 +218,7 @@ export function FortuneCatcherModal({
               <button
                 type="button"
                 onClick={onViewMore}
-                className="w-full py-3.5 rounded-full bg-[#e35b96] hover:brightness-105 text-white text-sm font-black shadow-md transition"
+                className="w-full py-3.5 rounded-full bg-[#9f2d5e] hover:brightness-105 text-white text-sm font-black shadow-md transition"
               >
                 운세 더보기
               </button>

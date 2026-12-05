@@ -253,9 +253,9 @@ export function VermilionSealSvg({
  */
 export function FiveElementRadarSvg({
   elements,
-  accentColor = "#0f172a",
-  fillColor = "rgba(212, 175, 55, 0.28)",
-  strokeColor = "#c59b38",
+  accentColor = "#261e3c",
+  fillColor = "rgba(109, 66, 199, 0.2)",
+  strokeColor = "#6d42c7",
   className = "w-40 h-40",
 }: {
   elements: ElementStat[];
@@ -296,7 +296,7 @@ export function FiveElementRadarSvg({
       {ringLevels.map((lvl) => {
         const pts = Array.from({ length: 5 }, (_, i) => pointAt(i, maxR * lvl));
         const d = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ") + " Z";
-        return <path key={lvl} d={d} stroke="#94a3b8" strokeOpacity="0.35" strokeWidth="1" />;
+        return <path key={lvl} d={d} stroke="#8c7fa6" strokeOpacity="0.35" strokeWidth="1" />;
       })}
 
       {/* 축선 */}
@@ -309,7 +309,7 @@ export function FiveElementRadarSvg({
             y1={cy}
             x2={outer.x}
             y2={outer.y}
-            stroke="#94a3b8"
+            stroke="#8c7fa6"
             strokeOpacity="0.3"
             strokeWidth="1"
           />

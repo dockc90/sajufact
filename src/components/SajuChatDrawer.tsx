@@ -688,7 +688,7 @@ export function SajuChatDrawer({
       <motion.div
         initial={{ opacity: 0, y: 36 }}
         animate={{ opacity: 1, y: 0 }}
-        className="relative w-full max-w-[540px] h-[92vh] sm:h-[85vh] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-[#fff9f3] flex flex-col overflow-hidden shadow-2xl border border-white"
+        className="relative w-full max-w-[540px] h-[92vh] sm:h-[85vh] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] flex flex-col overflow-hidden shadow-2xl border border-white"
       >
         {/* 상단 헤더 */}
         <div className="bg-white/95 border-b border-violet-100 px-4 py-3 flex items-center justify-between gap-2 shrink-0">
@@ -980,7 +980,7 @@ export function SajuChatDrawer({
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-violet-100 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#5c489b] via-[#a855f7] to-[#e84b8a] transition-all duration-300"
+                    className="h-full rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] transition-all duration-300"
                     style={{
                       width: `${Math.round(
                         ((intakeStepIdx + 1) / totalWizardSteps) * 100
@@ -1072,7 +1072,7 @@ export function SajuChatDrawer({
                           onClick={() => handleToggleSubTopic(sub)}
                           className={`rounded-full px-3.5 py-2 text-xs font-extrabold border transition break-keep ${
                             picked
-                              ? "bg-gradient-to-r from-[#5c489b] to-[#d96b8a] text-white border-transparent shadow-2xs"
+                              ? "bg-gradient-to-r from-[#4e3a8f] to-[#b54872] text-white border-transparent shadow-2xs"
                               : "bg-[#fdfaff] text-slate-700 border-violet-200/80 hover:bg-violet-50"
                           }`}
                         >
@@ -1170,7 +1170,7 @@ export function SajuChatDrawer({
                 <button
                   type="button"
                   onClick={() => setIntakeStepIdx(1)}
-                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#5c489b] to-[#c96a8b] hover:brightness-105 text-white text-xs font-black shadow-sm transition"
+                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] to-[#b54872] hover:brightness-105 text-white text-xs font-black shadow-sm transition"
                 >
                   다음 질문 →
                 </button>
@@ -1194,7 +1194,7 @@ export function SajuChatDrawer({
                         Math.min(prev + 1, totalWizardSteps - 1)
                       )
                     }
-                    className="py-3 rounded-2xl bg-gradient-to-r from-[#5c489b] to-[#c96a8b] hover:brightness-105 text-white text-xs font-black shadow-sm transition"
+                    className="py-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] to-[#b54872] hover:brightness-105 text-white text-xs font-black shadow-sm transition"
                   >
                     {(intakeStepIdx === 1 && selectedSubTopics.length > 0) ||
                     (currentIntakeQuestion &&
@@ -1372,7 +1372,7 @@ export function SajuChatDrawer({
               <button
                 type="submit"
                 disabled={isSending || !input.trim()}
-                className="h-10 px-4 rounded-2xl bg-gradient-to-r from-[#5c489b] to-[#d96b8a] hover:brightness-105 text-white text-xs font-extrabold flex items-center gap-1 shrink-0 disabled:opacity-50 transition shadow-sm"
+                className="h-10 px-4 rounded-2xl bg-gradient-to-r from-[#4e3a8f] to-[#b54872] hover:brightness-105 text-white text-xs font-extrabold flex items-center gap-1 shrink-0 disabled:opacity-50 transition shadow-sm"
               >
                 <Send className="w-3.5 h-3.5" />
                 질문

@@ -114,7 +114,7 @@ export function AdminLoginView({ onLoginSuccess }: AdminLoginViewProps) {
           <button
             type="submit"
             disabled={submitting || !password.trim()}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] py-3.5 text-sm font-extrabold text-white shadow-[0_12px_28px_rgba(139,92,246,0.35)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-55"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] py-3.5 text-sm font-extrabold text-white shadow-[0_12px_28px_rgba(139,92,246,0.35)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-55"
           >
             {submitting ? (
               <>

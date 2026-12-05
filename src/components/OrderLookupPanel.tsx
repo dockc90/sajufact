@@ -220,7 +220,7 @@ export function OrderLookupPanel({
       {/* 2탭 전환: ① 휴대폰 문자 인증(로그인·복구) / ② 주문번호로 찾기 */}
       <div className="rounded-3xl bg-gradient-to-b from-[#fffaf5] via-[#fdf5fb] to-white border border-violet-200/80 p-3.5 sm:p-4 shadow-xs space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <p className="font-serif text-sm font-black text-[#2b2242] flex items-center gap-1.5">
+          <p className="font-serif text-sm font-black text-[#261e3c] flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-[#5c489b] shrink-0" />
             <span>내 당근 지갑 · 결과지 불러오기</span>
           </p>
@@ -241,8 +241,8 @@ export function OrderLookupPanel({
             onClick={() => setTab("phone")}
             className={`py-2 px-2 rounded-xl text-[11.5px] font-black transition whitespace-nowrap ${
               tab === "phone"
-                ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white shadow-xs"
-                : "text-slate-600 hover:text-[#2b2242]"
+                ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white shadow-xs"
+                : "text-slate-600 hover:text-[#261e3c]"
             }`}
           >
             휴대폰 문자 인증
@@ -257,8 +257,8 @@ export function OrderLookupPanel({
             }}
             className={`py-2 px-2 rounded-xl text-[11.5px] font-black transition whitespace-nowrap ${
               tab === "orderCode"
-                ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white shadow-xs"
-                : "text-slate-600 hover:text-[#2b2242]"
+                ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white shadow-xs"
+                : "text-slate-600 hover:text-[#261e3c]"
             }`}
           >
             주문번호로 찾기
@@ -325,7 +325,7 @@ export function OrderLookupPanel({
                         className="w-full text-left rounded-2xl bg-white hover:bg-violet-50/70 border border-violet-200/90 p-3 shadow-2xs transition flex items-center justify-between gap-2"
                       >
                         <div className="min-w-0 space-y-0.5">
-                          <p className="text-xs font-black text-[#2b2242] truncate">
+                          <p className="text-xs font-black text-[#261e3c] truncate">
                             {item.userName} · {getMenuLabel(item.menu)}
                           </p>
                           <p className="text-[10.5px] font-mono text-slate-500 truncate">
@@ -372,7 +372,7 @@ export function OrderLookupPanel({
               <button
                 type="submit"
                 disabled={isLoadingOrder}
-                className="shrink-0 whitespace-nowrap px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 disabled:opacity-55 text-white text-xs sm:text-sm font-black shadow-sm transition"
+                className="shrink-0 whitespace-nowrap px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 disabled:opacity-55 text-white text-xs sm:text-sm font-black shadow-sm transition"
               >
                 {isLoadingOrder ? "조회 중..." : "조회"}
               </button>
@@ -398,7 +398,7 @@ export function OrderLookupPanel({
                     className="w-full text-left rounded-2xl bg-white hover:bg-violet-50/70 border border-violet-200/90 p-3 shadow-2xs transition flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0 space-y-0.5">
-                      <p className="text-xs font-black text-[#2b2242] truncate">
+                      <p className="text-xs font-black text-[#261e3c] truncate">
                         {item.userName} · {getMenuLabel(item.menu)}
                       </p>
                       <p className="text-[10.5px] font-mono text-slate-500 truncate">
@@ -417,7 +417,7 @@ export function OrderLookupPanel({
       {/* 이 기기에서 최근 열어본 주문 (최대 20건 바로가기) */}
       <div className="rounded-3xl bg-white border border-violet-100 p-3.5 sm:p-4 space-y-2.5 shadow-2xs">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-black text-[#2b2242] flex items-center gap-1.5">
+          <p className="text-xs font-black text-[#261e3c] flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" />
             <span>이 기기에서 최근 만든 주문 ({recentBookmarks.length}/20)</span>
           </p>
@@ -436,7 +436,7 @@ export function OrderLookupPanel({
                 className="cursor-pointer rounded-2xl bg-[#fdfaff] hover:bg-violet-50/80 border border-violet-100 p-2.5 flex items-center justify-between gap-2 transition"
               >
                 <div className="min-w-0">
-                  <p className="text-xs font-black text-[#2b2242] truncate">
+                  <p className="text-xs font-black text-[#261e3c] truncate">
                     {bm.userName} · {getMenuLabel(bm.menu)}
                   </p>
                   <p className="text-[10px] font-mono text-slate-400 truncate">

@@ -122,7 +122,7 @@ export function InteractiveReflectionCut({
           <Sparkles className="w-3 h-3" />
           달토의 1초 질문 컷 · 지금 내 마음 체크
         </span>
-        <p className="font-serif text-sm font-black text-[#2b2242] break-keep">
+        <p className="font-serif text-sm font-black text-[#261e3c] break-keep">
           {config.question}
         </p>
       </div>
@@ -137,8 +137,8 @@ export function InteractiveReflectionCut({
               onClick={() => setPickedId(opt.id)}
               className={`rounded-2xl px-3 py-2.5 text-left border transition text-xs font-extrabold flex items-center gap-2 break-keep ${
                 active
-                  ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white border-transparent shadow-sm"
-                  : "bg-white/95 text-[#2b2242] border-violet-100 hover:border-violet-300"
+                  ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white border-transparent shadow-sm"
+                  : "bg-white/95 text-[#261e3c] border-violet-100 hover:border-violet-300"
               }`}
             >
               <span className="text-base shrink-0">{opt.emoji}</span>

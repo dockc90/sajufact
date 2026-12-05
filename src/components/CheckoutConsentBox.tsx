@@ -51,7 +51,7 @@ export function CheckoutConsentBox({
           aria-pressed={allChecked}
           className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 border transition text-left ${
             allChecked
-              ? "bg-gradient-to-r from-[#fff8f0] via-[#fdf3fa] to-[#f5efff] border-[#7c5cb8] text-[#2b2242]"
+              ? "bg-gradient-to-r from-[#fff4e8] via-[#fdf3fa] to-[#f5efff] border-[#7c5cb8] text-[#261e3c]"
               : "bg-slate-50/90 border-violet-100 text-slate-700 hover:border-violet-300"
           }`}
         >
@@ -59,7 +59,7 @@ export function CheckoutConsentBox({
             <span
               className={`w-4.5 h-4.5 rounded-md flex items-center justify-center border transition shrink-0 ${
                 allChecked
-                  ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] border-transparent text-white"
+                  ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] border-transparent text-white"
                   : "bg-white border-violet-300 text-transparent"
               }`}
             >
@@ -171,7 +171,7 @@ export function CheckoutConsentBox({
                     onClick={() => setModalTab(t.id)}
                     className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold transition ${
                       modalTab === t.id
-                        ? "bg-[#2a1d4f] text-white"
+                        ? "bg-[#291c4d] text-white"
                         : "bg-violet-50 text-slate-600 hover:bg-violet-100"
                     }`}
                   >
@@ -296,7 +296,7 @@ export function CheckoutConsentBox({
             <button
               type="button"
               onClick={() => setModalTab(null)}
-              className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white text-xs font-extrabold"
+              className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white text-xs font-extrabold"
             >
               확인하고 결제창으로 돌아가기
             </button>

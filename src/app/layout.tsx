@@ -76,7 +76,7 @@ export default function RootLayout({
       lang="ko"
       className={`${notoSansKr.variable} ${notoSerifKr.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#fdf6f0] text-slate-900 font-sans selection:bg-violet-200/70 selection:text-slate-900">
+      <body className="min-h-full bg-[#fdf7f2] text-[#261e3c] font-sans selection:bg-violet-200/70 selection:text-[#261e3c]">
         <main className="min-h-screen w-full flex flex-col relative overflow-x-clip">
           {children}
         </main>

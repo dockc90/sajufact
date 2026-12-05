@@ -231,7 +231,7 @@ export function PhoneOtpAuthBox({
     <div className={compact ? "space-y-2.5 text-left" : "space-y-3 text-left"}>
       {title && (
         <div className="flex items-center justify-between gap-2">
-          <p className="font-serif text-xs sm:text-sm font-black text-[#2b2242] flex items-center gap-1.5">
+          <p className="font-serif text-xs sm:text-sm font-black text-[#261e3c] flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-[#5c489b] shrink-0" />
             <span>{title}</span>
           </p>
@@ -242,8 +242,8 @@ export function PhoneOtpAuthBox({
       )}
 
       {showGuidance && (
-        <div className="rounded-2xl bg-gradient-to-r from-[#fff8f0] via-[#fdf3fa] to-[#f5efff] border border-violet-200/80 p-3 text-[11px] text-slate-700 leading-relaxed space-y-1 break-keep">
-          <p className="font-black text-[#2b2242] flex items-center gap-1">
+        <div className="rounded-2xl bg-gradient-to-r from-[#fff4e8] via-[#fdf3fa] to-[#f5efff] border border-violet-200/80 p-3 text-[11px] text-slate-700 leading-relaxed space-y-1 break-keep">
+          <p className="font-black text-[#261e3c] flex items-center gap-1">
             <Info className="w-3.5 h-3.5 text-[#5c489b] shrink-0" />
             <span>달토사주 간편 로그인 · 자동 유지 안내</span>
           </p>
@@ -336,7 +336,7 @@ export function PhoneOtpAuthBox({
               <button
                 type="submit"
                 disabled={verifying || code.length < 6 || expiresLeft === 0}
-                className="shrink-0 whitespace-nowrap px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 disabled:opacity-50 text-white text-xs sm:text-sm font-black shadow-sm transition"
+                className="shrink-0 whitespace-nowrap px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 disabled:opacity-50 text-white text-xs sm:text-sm font-black shadow-sm transition"
               >
                 {verifying ? "확인 중..." : submitLabel}
               </button>

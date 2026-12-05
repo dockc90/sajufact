@@ -87,7 +87,7 @@ export function MonthlyWaveChart({
   return (
     <section className="glass-card rounded-3xl p-4 sm:p-5 space-y-3 text-left">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h3 className="font-serif text-base font-black text-[#2b2242] flex items-center gap-1.5">
+        <h3 className="font-serif text-base font-black text-[#261e3c] flex items-center gap-1.5">
           <TrendingUp className="w-4 h-4 text-[#7c5cb8] shrink-0" />
           <span>2027년 12개월 운세 파동 곡선</span>
         </h3>
@@ -112,9 +112,9 @@ export function MonthlyWaveChart({
               x2="0"
               y2="1"
             >
-              <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.28" />
-              <stop offset="55%" stopColor="#d96b8a" stopOpacity="0.12" />
-              <stop offset="100%" stopColor="#fdf6f0" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="#6d42c7" stopOpacity="0.26" />
+              <stop offset="55%" stopColor="#b54872" stopOpacity="0.12" />
+              <stop offset="100%" stopColor="#fdf7f2" stopOpacity="0.02" />
             </linearGradient>
             <linearGradient
               id={`waveStroke-${report.id}`}
@@ -123,9 +123,9 @@ export function MonthlyWaveChart({
               x2="1"
               y2="0"
             >
-              <stop offset="0%" stopColor="#5c489b" />
-              <stop offset="50%" stopColor="#8b5cf6" />
-              <stop offset="100%" stopColor="#d96b8a" />
+              <stop offset="0%" stopColor="#4e3a8f" />
+              <stop offset="50%" stopColor="#6d42c7" />
+              <stop offset="100%" stopColor="#b54872" />
             </linearGradient>
           </defs>
 
@@ -164,10 +164,10 @@ export function MonthlyWaveChart({
             const isBest = item.score === bestScore;
             const isWorst = item.score === worstScore;
             const dotColor = isBest
-              ? "#10b981"
+              ? "#047857"
               : isWorst
-              ? "#f43f5e"
-              : "#7c5cb8";
+              ? "#be123c"
+              : "#4e3a8f";
 
             return (
               <g
@@ -253,7 +253,7 @@ export function MonthlyWaveChart({
               onClick={() => onSelectMonth(m.month)}
               className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold border transition whitespace-nowrap ${
                 active
-                  ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white border-transparent shadow-xs"
+                  ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white border-transparent shadow-xs"
                   : isBest
                   ? "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
                   : isWorst
@@ -271,7 +271,7 @@ export function MonthlyWaveChart({
       <button
         type="button"
         onClick={handleDownloadIcs}
-        className="w-full py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-[#fff8f0] via-[#fdf3fa] to-[#f5efff] hover:brightness-98 border border-violet-200/90 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs transition"
+        className="w-full py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-[#fff4e8] via-[#fdf3fa] to-[#f5efff] hover:brightness-98 border border-violet-200/90 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs transition"
       >
         {icsDownloaded ? (
           <>

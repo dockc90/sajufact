@@ -7,10 +7,10 @@ const AURA_PALETTE: Record<
   { orb1: string; orb2: string; orb3: string; base: string }
 > = {
   default: {
-    base: "from-[#fdf6f0] via-[#f7eefb] to-[#fff2eb]",
-    orb1: "bg-[#f8c4b4]/55",
-    orb2: "bg-[#d9c2f8]/55",
-    orb3: "bg-[#fde6b8]/55",
+    base: "from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3]",
+    orb1: "bg-[#f8c4b4]/50",
+    orb2: "bg-[#d9c2f8]/50",
+    orb3: "bg-[#f7d78c]/45",
   },
   wood: {
     base: "from-emerald-50 via-teal-50/70 to-amber-50/80",
@@ -31,9 +31,9 @@ const AURA_PALETTE: Record<
     orb3: "bg-stone-300/35",
   },
   metal: {
-    base: "from-slate-50 via-sky-50/80 to-indigo-50/75",
+    base: "from-[#eef2f7] via-sky-50/80 to-indigo-50/75",
     orb1: "bg-sky-200/55",
-    orb2: "bg-slate-300/45",
+    orb2: "bg-[#cbd5e1]/45",
     orb3: "bg-indigo-200/45",
   },
   water: {

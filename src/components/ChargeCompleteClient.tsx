@@ -222,14 +222,14 @@ export function ChargeCompleteClient() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-[#fff9f3] text-[#2b2242] relative overflow-x-clip flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] text-[#261e3c] relative overflow-x-clip flex items-center justify-center p-4">
       <AuraBackground element="wood" />
 
       <div className="relative z-10 w-full max-w-md rounded-[32px] glass-card border border-white/90 p-6 sm:p-7 shadow-[0_24px_60px_rgba(42,29,79,0.18)] text-center space-y-5">
         {phase === "checking" && (
           <div className="py-6 space-y-3">
             <Loader2 className="w-8 h-8 animate-spin text-[#5c489b] mx-auto" />
-            <h1 className="font-serif text-lg font-black text-[#2b2242]">
+            <h1 className="font-serif text-lg font-black text-[#261e3c]">
               그로블 결제 승인 확인 중...
             </h1>
             <p className="text-xs text-slate-500 break-keep">
@@ -248,7 +248,7 @@ export function ChargeCompleteClient() {
                 <Sparkles className="w-3 h-3" />
                 당근 충전 완료
               </span>
-              <h1 className="font-serif text-xl font-black text-[#2b2242]">
+              <h1 className="font-serif text-xl font-black text-[#261e3c]">
                 {intent
                   ? `🥕 당근 ${intent.creditedCoins || intent.expectedCoins}개가 충전되었어요!`
                   : "🥕 지갑 동기화가 완료되었어요!"}
@@ -264,11 +264,11 @@ export function ChargeCompleteClient() {
               <div className="rounded-2xl bg-white/85 border border-violet-100 p-3.5 text-left text-xs space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500">상품명</span>
-                  <strong className="text-[#2b2242]">{intent.packName}</strong>
+                  <strong className="text-[#261e3c]">{intent.packName}</strong>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500">결제 금액</span>
-                  <strong className="text-[#2b2242]">
+                  <strong className="text-[#261e3c]">
                     {(intent.paidAmount ?? intent.expectedAmount).toLocaleString()}원
                   </strong>
                 </div>
@@ -287,7 +287,7 @@ export function ChargeCompleteClient() {
 
             <Link
               href="/"
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-sm font-black shadow-md flex items-center justify-center gap-1.5 transition"
+              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-sm font-black shadow-md flex items-center justify-center gap-1.5 transition"
             >
               <Sparkles className="w-4 h-4 text-amber-200" />
               사주 · 수다 바로 이용하러 가기
@@ -301,7 +301,7 @@ export function ChargeCompleteClient() {
               <Loader2 className="w-7 h-7 animate-spin text-amber-600" />
             </div>
             <div className="space-y-1">
-              <h1 className="font-serif text-lg font-black text-[#2b2242]">
+              <h1 className="font-serif text-lg font-black text-[#261e3c]">
                 결제 완료 알림을 기다리고 있어요
               </h1>
               <p className="text-xs text-slate-600 leading-relaxed break-keep">
@@ -316,7 +316,7 @@ export function ChargeCompleteClient() {
               <button
                 type="button"
                 onClick={() => void checkStatus(refCode)}
-                className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white text-sm font-black flex items-center justify-center gap-1.5 shadow-sm"
+                className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white text-sm font-black flex items-center justify-center gap-1.5 shadow-sm"
               >
                 <RefreshCw className="w-4 h-4" />
                 충전 상태 다시 확인하기
@@ -335,7 +335,7 @@ export function ChargeCompleteClient() {
         {phase === "needs_auth" && (
           <div className="space-y-4 text-left">
             <div className="text-center space-y-1">
-              <h1 className="font-serif text-lg font-black text-[#2b2242]">
+              <h1 className="font-serif text-lg font-black text-[#261e3c]">
                 휴대폰 인증으로 당근 지갑 동기화
               </h1>
               <p className="text-xs text-slate-500 break-keep">
@@ -354,7 +354,7 @@ export function ChargeCompleteClient() {
 
         {phase === "error" && (
           <div className="space-y-4">
-            <h1 className="font-serif text-lg font-black text-[#2b2242]">
+            <h1 className="font-serif text-lg font-black text-[#261e3c]">
               충전 내역을 확인하지 못했어요
             </h1>
             <p className="text-xs text-rose-600 font-semibold break-keep">
@@ -362,7 +362,7 @@ export function ChargeCompleteClient() {
             </p>
             <Link
               href="/"
-              className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white text-sm font-black flex items-center justify-center gap-1.5"
+              className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white text-sm font-black flex items-center justify-center gap-1.5"
             >
               <ArrowLeft className="w-4 h-4" />
               홈으로 돌아가기

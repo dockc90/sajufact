@@ -345,7 +345,7 @@ function BreakdownCard({
   subtitle,
   items,
   labelMap,
-  barColor = "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a]",
+  barColor = "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872]",
   unit = "건",
 }: {
   title: string;
@@ -359,7 +359,7 @@ function BreakdownCard({
   return (
     <div className="glass-card rounded-3xl p-5">
       <div className="mb-4">
-        <h3 className="font-serif text-sm font-black text-[#2b2242]">{title}</h3>
+        <h3 className="font-serif text-sm font-black text-[#261e3c]">{title}</h3>
         {subtitle && (
           <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
         )}
@@ -377,7 +377,7 @@ function BreakdownCard({
               <div key={item.name}>
                 <div className="mb-1 flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-700">{display}</span>
-                  <span className="font-bold text-[#2b2242]">
+                  <span className="font-bold text-[#261e3c]">
                     {item.count.toLocaleString()}
                     {unit} ({pct}%)
                   </span>
@@ -984,7 +984,7 @@ export default function AdminPage() {
   );
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-[#fff9f3] text-[#2b2242] pb-16">
+    <div className="min-h-screen bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] text-[#261e3c] pb-16">
       <header className="moonlight-atelier-bg sticky top-0 z-30 border-b border-white/15 text-white shadow-[0_10px_32px_rgba(27,19,52,0.22)]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
           <div className="min-w-0">
@@ -1088,7 +1088,7 @@ export default function AdminPage() {
             </button>
             <Link
               href="/"
-              className="inline-flex items-center gap-1 rounded-xl bg-white/95 px-3 py-1.5 text-xs font-extrabold text-[#2b2242] transition hover:bg-white"
+              className="inline-flex items-center gap-1 rounded-xl bg-white/95 px-3 py-1.5 text-xs font-extrabold text-[#261e3c] transition hover:bg-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               홈으로
@@ -1154,7 +1154,7 @@ export default function AdminPage() {
                   onClick={() => setActiveTab(t.key)}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                     isActive
-                      ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white shadow-sm"
+                      ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white shadow-sm"
                       : "text-purple-100/80 hover:bg-white/10 hover:text-white"
                   }`}
                 >
@@ -1178,7 +1178,7 @@ export default function AdminPage() {
           activeTab === "insights") && (
           <div className="glass-card mb-5 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-4 py-2.5">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-extrabold text-[#2b2242]">
+              <span className="text-xs font-extrabold text-[#261e3c]">
                 📅 조회 기간
               </span>
               {analyticsLoading && (
@@ -1196,8 +1196,8 @@ export default function AdminPage() {
                   onClick={() => setPeriodDays(p.key)}
                   className={`rounded-full px-3 py-1 text-xs font-bold transition ${
                     periodDays === p.key
-                      ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white shadow-xs"
-                      : "border border-violet-200/80 bg-white/85 text-slate-600 hover:bg-violet-50 hover:text-[#2b2242]"
+                      ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white shadow-xs"
+                      : "border border-violet-200/80 bg-white/85 text-slate-600 hover:bg-violet-50 hover:text-[#261e3c]"
                   }`}
                 >
                   {p.label}
@@ -1231,7 +1231,7 @@ export default function AdminPage() {
             <div className="glass-card rounded-3xl p-5 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="font-serif text-base font-black text-[#2b2242]">
+                  <h2 className="font-serif text-base font-black text-[#261e3c]">
                     🔐 비로그인 주문 · PIN 보호 및 재설정 관리
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500">
@@ -1265,7 +1265,7 @@ export default function AdminPage() {
                       onClick={() => setOrderPinFilter(f.key)}
                       className={`rounded-full px-3 py-1 transition ${
                         orderPinFilter === f.key
-                          ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white shadow-xs"
+                          ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white shadow-xs"
                           : "bg-violet-50 text-slate-600 hover:bg-violet-100"
                       }`}
                     >
@@ -1310,7 +1310,7 @@ export default function AdminPage() {
                       filteredOrders.map((o) => (
                         <tr key={o.id} className="hover:bg-violet-50/40">
                           <td className="py-3 pr-3 align-top">
-                            <p className="font-mono font-bold text-[#2b2242]">
+                            <p className="font-mono font-bold text-[#261e3c]">
                               {o.orderCode}
                             </p>
                             {o.parentOrderCode && (
@@ -1391,7 +1391,7 @@ export default function AdminPage() {
                                   setShowResetPin(false);
                                   setResetPinError(null);
                                 }}
-                                className="rounded-lg bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] px-2.5 py-1.5 text-[11px] font-bold text-white hover:brightness-110 whitespace-nowrap"
+                                className="rounded-lg bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-2.5 py-1.5 text-[11px] font-bold text-white hover:brightness-110 whitespace-nowrap"
                               >
                                 PIN 재설정
                               </button>
@@ -1422,7 +1422,7 @@ export default function AdminPage() {
                     <span className="inline-block rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10px] font-extrabold">
                       관리자 PIN 재설정
                     </span>
-                    <h3 className="font-serif text-base font-black text-[#2b2242]">
+                    <h3 className="font-serif text-base font-black text-[#261e3c]">
                       {resetTargetOrder.userName}님 주문 PIN 지정
                     </h3>
                     <p className="text-xs text-slate-500">
@@ -1485,7 +1485,7 @@ export default function AdminPage() {
                     <button
                       type="submit"
                       disabled={resettingPin || resetNewPin.length < 4}
-                      className="rounded-xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] py-2.5 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50"
+                      className="rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] py-2.5 text-xs font-bold text-white hover:brightness-110 disabled:opacity-50"
                     >
                       {resettingPin ? "저장 중..." : "PIN 재설정 완료"}
                     </button>
@@ -1500,7 +1500,7 @@ export default function AdminPage() {
             {analytics.businessInsights.length > 0 && (
               <div className="glass-card rounded-3xl border-violet-200/80 bg-gradient-to-r from-violet-50/80 via-[#fffcf9]/90 to-[#fff8f0]/90 p-5">
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-serif text-sm font-black text-[#2b2242] flex items-center gap-1.5">
+                  <h2 className="font-serif text-sm font-black text-[#261e3c] flex items-center gap-1.5">
                     <Sparkles className="h-4 w-4 text-violet-600" />
                     자동 요약 리포트 (
                     {periodDays === "all" ? "전체 기간" : `최근 ${periodDays}일`}
@@ -1509,7 +1509,7 @@ export default function AdminPage() {
                   <button
                     type="button"
                     onClick={handleExportSummary}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-white/90 px-3 py-1 text-[11px] font-bold text-[#2b2242] transition hover:bg-violet-50"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-white/90 px-3 py-1 text-[11px] font-bold text-[#261e3c] transition hover:bg-violet-50"
                   >
                     <Download className="h-3.5 w-3.5 text-violet-600" />
                     핵심 지표 CSV
@@ -1534,7 +1534,7 @@ export default function AdminPage() {
                 <p className="text-[11px] font-bold text-slate-500">
                   기간 신규 유저
                 </p>
-                <p className="mt-1.5 text-2xl font-black text-[#2b2242]">
+                <p className="mt-1.5 text-2xl font-black text-[#261e3c]">
                   {ov.totalUsers.toLocaleString()}
                 </p>
                 <p className="mt-1 text-[11px] text-slate-500">
@@ -1545,14 +1545,14 @@ export default function AdminPage() {
                 <p className="text-[11px] font-bold text-slate-500">
                   기간 리포트
                 </p>
-                <p className="mt-1.5 text-2xl font-black text-[#2b2242]">
+                <p className="mt-1.5 text-2xl font-black text-[#261e3c]">
                   {ov.totalReports.toLocaleString()}
                 </p>
                 <p className="mt-1 text-[11px] text-slate-500">
                   전체 누적 {ov.allTimeReports.toLocaleString()}건
                 </p>
               </div>
-              <div className="glass-card rounded-3xl border-orange-200/70 bg-[#fff8f0]/80 p-4">
+              <div className="glass-card rounded-3xl border-orange-200/70 bg-[#fff4e8]/80 p-4">
                 <p className="text-[11px] font-bold text-orange-700">
                   🥕 당근 해금
                 </p>
@@ -1578,7 +1578,7 @@ export default function AdminPage() {
                 <p className="text-[11px] font-bold text-slate-500">
                   기간 매출
                 </p>
-                <p className="mt-1.5 text-2xl font-black text-[#2b2242]">
+                <p className="mt-1.5 text-2xl font-black text-[#261e3c]">
                   {ov.totalRevenue.toLocaleString()}원
                 </p>
                 <p className="mt-1 text-[11px] text-emerald-700 font-semibold">
@@ -1590,7 +1590,7 @@ export default function AdminPage() {
                 <p className="text-[11px] font-bold text-slate-500">
                   상담 · 만족도
                 </p>
-                <p className="mt-1.5 text-2xl font-black text-[#2b2242]">
+                <p className="mt-1.5 text-2xl font-black text-[#261e3c]">
                   {ov.avgRating !== null
                     ? `★ ${ov.avgRating}`
                     : `${ov.userChatCount}건`}
@@ -1606,7 +1606,7 @@ export default function AdminPage() {
               <div className="glass-card min-w-0 overflow-hidden rounded-3xl p-5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="font-serif text-sm font-black text-[#2b2242]">
+                    <h3 className="font-serif text-sm font-black text-[#261e3c]">
                       일별 사주 리포트 & 신규 유저 추이
                     </h3>
                     <p className="mt-0.5 text-xs text-slate-500">
@@ -1638,7 +1638,7 @@ export default function AdminPage() {
                                 </span>
                               )}
                               <div
-                                className="w-3 rounded-t bg-gradient-to-t from-[#5c489b] to-[#8b5cf6] transition-all"
+                                className="w-3 rounded-t bg-gradient-to-t from-[#4e3a8f] to-[#6d42c7] transition-all"
                                 style={{ height: `${rH}%` }}
                               />
                             </div>
@@ -1667,7 +1667,7 @@ export default function AdminPage() {
               <div className="glass-card min-w-0 overflow-hidden rounded-3xl p-5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="font-serif text-sm font-black text-[#2b2242]">
+                    <h3 className="font-serif text-sm font-black text-[#261e3c]">
                       시간대별 이용 집중도 (KST 00~23시)
                     </h3>
                     <p className="mt-0.5 text-xs text-slate-500">
@@ -1706,7 +1706,7 @@ export default function AdminPage() {
                             <div
                               className={`w-4 rounded-t transition-all ${
                                 isPeak
-                                  ? "bg-gradient-to-t from-[#5c489b] to-[#d96b8a]"
+                                  ? "bg-gradient-to-t from-[#4e3a8f] to-[#b54872]"
                                   : "bg-violet-400/80"
                               }`}
                               style={{ height: `${pct}%` }}
@@ -1737,7 +1737,7 @@ export default function AdminPage() {
                 subtitle="가장 많이 조회되는 사주 카테고리"
                 items={analytics.charts.menuPopularity}
                 labelMap={MENU_KR}
-                barColor="bg-gradient-to-r from-[#5c489b] to-[#8b5cf6]"
+                barColor="bg-gradient-to-r from-[#4e3a8f] to-[#6d42c7]"
               />
               <BreakdownCard
                 title="성별 분포 (타겟 마케팅)"
@@ -1771,7 +1771,7 @@ export default function AdminPage() {
             <div className="glass-card rounded-3xl p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="font-serif text-sm font-black text-[#2b2242]">
+                  <h3 className="font-serif text-sm font-black text-[#261e3c]">
                     🏆 활성 · VIP 사용자 Top 12
                   </h3>
                   <p className="mt-0.5 text-xs text-slate-500">
@@ -1805,7 +1805,7 @@ export default function AdminPage() {
                   <tbody className="divide-y divide-violet-50">
                     {analytics.topUsers.map((u, idx) => (
                       <tr key={u.walletId || idx} className="hover:bg-white/60">
-                        <td className="py-2.5 font-bold text-[#2b2242]">
+                        <td className="py-2.5 font-bold text-[#261e3c]">
                           {u.name}
                         </td>
                         <td className="py-2.5 text-slate-600">
@@ -1912,7 +1912,7 @@ export default function AdminPage() {
                       총 매출 ({periodDays === "all" ? "전체" : `${periodDays}일`}
                       )
                     </p>
-                    <p className="mt-1.5 text-xl sm:text-2xl font-black text-[#2b2242]">
+                    <p className="mt-1.5 text-xl sm:text-2xl font-black text-[#261e3c]">
                       {periodRevenue.toLocaleString()}원
                     </p>
                     <p className="mt-1 text-[11px] font-semibold text-emerald-700">
@@ -1921,7 +1921,7 @@ export default function AdminPage() {
                     </p>
                   </div>
 
-                  <div className="glass-card rounded-3xl border-orange-200/80 bg-[#fff8f0]/85 p-4">
+                  <div className="glass-card rounded-3xl border-orange-200/80 bg-[#fff4e8]/85 p-4">
                     <p className="text-[11px] font-bold text-orange-800 flex items-center gap-1">
                       <Cpu className="h-3.5 w-3.5 text-orange-500" />
                       기간 AI 실제 원가
@@ -1950,7 +1950,7 @@ export default function AdminPage() {
                     </p>
                     <p className="mt-1 text-[11px] text-slate-500">
                       매출 대비 AI 원가율{" "}
-                      <strong className="text-[#2b2242]">{aiCostRatio}%</strong>
+                      <strong className="text-[#261e3c]">{aiCostRatio}%</strong>
                     </p>
                   </div>
 
@@ -1985,7 +1985,7 @@ export default function AdminPage() {
                   <div className="glass-card rounded-3xl p-5 lg:col-span-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h2 className="font-serif text-sm font-black text-[#2b2242]">
+                        <h2 className="font-serif text-sm font-black text-[#261e3c]">
                           📈 일별 매출 추이
                         </h2>
                         <p className="mt-0.5 text-xs text-slate-500">
@@ -2016,7 +2016,7 @@ export default function AdminPage() {
                               key={d.date}
                               className="group relative flex h-full min-w-[28px] flex-1 flex-col items-center justify-end"
                             >
-                              <div className="pointer-events-none absolute -top-1 z-10 hidden whitespace-nowrap rounded-lg bg-[#2b2242] px-2 py-1 text-[10px] text-white shadow group-hover:block">
+                              <div className="pointer-events-none absolute -top-1 z-10 hidden whitespace-nowrap rounded-lg bg-[#261e3c] px-2 py-1 text-[10px] text-white shadow group-hover:block">
                                 {d.date}: 매출 {d.revenue.toLocaleString()}원 (
                                 {d.count}건) · AI{" "}
                                 {(d.aiCostKrw ?? 0).toLocaleString()}원
@@ -2024,7 +2024,7 @@ export default function AdminPage() {
                               <div
                                 className={`w-full max-w-[32px] rounded-t-md transition-all ${
                                   d.revenue > 0
-                                    ? "bg-gradient-to-t from-[#5c489b] via-[#8b5cf6] to-[#d96b8a]"
+                                    ? "bg-gradient-to-t from-[#4e3a8f] via-[#6d42c7] to-[#b54872]"
                                     : "bg-violet-100"
                                 }`}
                                 style={{ height: `${pct}%` }}
@@ -2041,7 +2041,7 @@ export default function AdminPage() {
 
                   {/* ToonS-inspired Daily Revenue vs AI Cost Comparison Table */}
                   <div className="glass-card rounded-3xl p-5 lg:col-span-2">
-                    <h2 className="font-serif text-sm font-black text-[#2b2242]">
+                    <h2 className="font-serif text-sm font-black text-[#261e3c]">
                       최근 일별 매출 · AI 원가
                     </h2>
                     <p className="mt-0.5 text-xs text-slate-500">
@@ -2060,13 +2060,13 @@ export default function AdminPage() {
                               key={d.date}
                               className="flex items-center justify-between gap-2 rounded-xl border border-violet-100/80 bg-white/75 px-3 py-2 text-[11.5px]"
                             >
-                              <span className="font-mono font-bold text-[#2b2242]">
+                              <span className="font-mono font-bold text-[#261e3c]">
                                 {d.date.slice(5)}
                               </span>
                               <span className="text-slate-500">
                                 {d.count}건
                               </span>
-                              <span className="font-bold text-[#2b2242]">
+                              <span className="font-bold text-[#261e3c]">
                                 {d.revenue.toLocaleString()}원
                               </span>
                               <span className="font-semibold text-orange-700">
@@ -2093,7 +2093,7 @@ export default function AdminPage() {
                 {/* Product Breakdown & Payment Methods */}
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                   <div className="glass-card rounded-3xl p-5">
-                    <h2 className="font-serif text-sm font-black text-[#2b2242]">
+                    <h2 className="font-serif text-sm font-black text-[#261e3c]">
                       🥕 상품별 매출 비중
                     </h2>
                     <p className="mt-0.5 text-xs text-slate-500">
@@ -2108,11 +2108,11 @@ export default function AdminPage() {
                         planBreakdown.map((item) => (
                           <div key={item.name} className="space-y-1">
                             <div className="flex items-center justify-between text-xs">
-                              <span className="font-bold text-[#2b2242]">
+                              <span className="font-bold text-[#261e3c]">
                                 {PLAN_KR[item.name] || item.name}
                               </span>
                               <span className="text-slate-600">
-                                <strong className="text-[#2b2242]">
+                                <strong className="text-[#261e3c]">
                                   {item.revenue.toLocaleString()}원
                                 </strong>{" "}
                                 · {item.count}건 ({item.sharePct}%)
@@ -2120,7 +2120,7 @@ export default function AdminPage() {
                             </div>
                             <div className="h-2 w-full overflow-hidden rounded-full bg-violet-100/70">
                               <div
-                                className="h-full rounded-full bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a]"
+                                className="h-full rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872]"
                                 style={{
                                   width: `${Math.max(3, item.sharePct)}%`,
                                 }}
@@ -2133,7 +2133,7 @@ export default function AdminPage() {
                   </div>
 
                   <div className="glass-card rounded-3xl p-5">
-                    <h2 className="font-serif text-sm font-black text-[#2b2242]">
+                    <h2 className="font-serif text-sm font-black text-[#261e3c]">
                       💳 결제수단별 매출
                     </h2>
                     <p className="mt-0.5 text-xs text-slate-500">
@@ -2152,11 +2152,11 @@ export default function AdminPage() {
                           return (
                             <div key={m.name} className="space-y-1">
                               <div className="flex items-center justify-between text-xs">
-                                <span className="font-bold text-[#2b2242]">
+                                <span className="font-bold text-[#261e3c]">
                                   {m.name}
                                 </span>
                                 <span className="text-slate-600">
-                                  <strong className="text-[#2b2242]">
+                                  <strong className="text-[#261e3c]">
                                     {m.amount.toLocaleString()}원
                                   </strong>{" "}
                                   · {m.count}건 ({pct}%)
@@ -2180,7 +2180,7 @@ export default function AdminPage() {
                 <div className="glass-card rounded-3xl p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="font-serif text-sm font-black text-[#2b2242]">
+                      <h2 className="font-serif text-sm font-black text-[#261e3c]">
                         ⏰ 시간대별 결제 분포 (KST)
                       </h2>
                       <p className="mt-0.5 text-xs text-slate-500">
@@ -2207,7 +2207,7 @@ export default function AdminPage() {
                           key={h.hour}
                           className="group relative flex h-24 flex-col items-center justify-end"
                         >
-                          <div className="pointer-events-none absolute -top-2 z-10 hidden whitespace-nowrap rounded bg-[#2b2242] px-1.5 py-0.5 text-[10px] text-white shadow group-hover:block">
+                          <div className="pointer-events-none absolute -top-2 z-10 hidden whitespace-nowrap rounded bg-[#261e3c] px-1.5 py-0.5 text-[10px] text-white shadow group-hover:block">
                             {h.hour}: {h.revenue.toLocaleString()}원 ({h.count}
                             건)
                           </div>
@@ -2230,7 +2230,7 @@ export default function AdminPage() {
                 <div className="glass-card rounded-3xl p-5">
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div>
-                      <h2 className="font-serif text-sm font-black text-[#2b2242]">
+                      <h2 className="font-serif text-sm font-black text-[#261e3c]">
                         🧾 최근 결제 내역 ({recentPayments.length}건)
                       </h2>
                       <p className="mt-0.5 text-xs text-slate-500">
@@ -2245,7 +2245,7 @@ export default function AdminPage() {
                           value={paymentQuery}
                           onChange={(e) => setPaymentQuery(e.target.value)}
                           placeholder="주문번호 / 상품 / 수단 검색"
-                          className="w-48 rounded-full border border-violet-200/80 bg-white/90 py-1.5 pl-8 pr-3 text-xs text-[#2b2242] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
+                          className="w-48 rounded-full border border-violet-200/80 bg-white/90 py-1.5 pl-8 pr-3 text-xs text-[#261e3c] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
                         />
                       </div>
                       <div className="flex items-center gap-1 rounded-full bg-violet-100/70 p-0.5">
@@ -2262,8 +2262,8 @@ export default function AdminPage() {
                             onClick={() => setSalesStatusFilter(f.key)}
                             className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
                               salesStatusFilter === f.key
-                                ? "bg-white text-[#2b2242] shadow-xs"
-                                : "text-slate-500 hover:text-[#2b2242]"
+                                ? "bg-white text-[#261e3c] shadow-xs"
+                                : "text-slate-500 hover:text-[#261e3c]"
                             }`}
                           >
                             {f.label}
@@ -2273,7 +2273,7 @@ export default function AdminPage() {
                       <button
                         type="button"
                         onClick={handleDownloadCsv}
-                        className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-white/90 px-3 py-1.5 text-[11px] font-bold text-[#2b2242] hover:bg-violet-50"
+                        className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-white/90 px-3 py-1.5 text-[11px] font-bold text-[#261e3c] hover:bg-violet-50"
                       >
                         <Download className="h-3 w-3" />
                         CSV
@@ -2321,7 +2321,7 @@ export default function AdminPage() {
                                   )}
                                 </td>
                                 <td className="py-2.5 pr-3">
-                                  <div className="font-bold text-[#2b2242]">
+                                  <div className="font-bold text-[#261e3c]">
                                     {planLabel}
                                   </div>
                                   {p.merchantUid && (
@@ -2333,7 +2333,7 @@ export default function AdminPage() {
                                 <td className="py-2.5 pr-3 text-slate-600">
                                   {p.payMethod}
                                 </td>
-                                <td className="py-2.5 pr-3 text-right font-bold text-[#2b2242]">
+                                <td className="py-2.5 pr-3 text-right font-bold text-[#261e3c]">
                                   {p.amount.toLocaleString()}원
                                 </td>
                                 <td className="py-2.5 text-right">
@@ -2358,7 +2358,7 @@ export default function AdminPage() {
                                           isRef
                                         )
                                       }
-                                      className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-white px-2 py-0.5 text-[10px] font-bold text-[#2b2242] transition hover:bg-violet-50 disabled:opacity-50"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-white px-2 py-0.5 text-[10px] font-bold text-[#261e3c] transition hover:bg-violet-50 disabled:opacity-50"
                                     >
                                       {busy ? (
                                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -2384,7 +2384,7 @@ export default function AdminPage() {
                   <div className="glass-card space-y-4 rounded-3xl p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h3 className="font-serif text-sm font-black text-[#2b2242]">
+                        <h3 className="font-serif text-sm font-black text-[#261e3c]">
                           🤖 AI 토큰 사용량 및 예상 원가 (누적)
                         </h3>
                         <p className="mt-0.5 text-xs text-slate-500">
@@ -2449,7 +2449,7 @@ export default function AdminPage() {
                             key={m.model}
                             className="rounded-2xl border border-violet-100 bg-white/80 px-3.5 py-2.5 text-xs"
                           >
-                            <div className="truncate font-bold text-[#2b2242]">
+                            <div className="truncate font-bold text-[#261e3c]">
                               {m.model}
                             </div>
                             <div className="mt-1 flex items-center justify-between text-slate-600">
@@ -2509,7 +2509,7 @@ export default function AdminPage() {
                                 <td className="py-2 pr-3 font-medium text-slate-700">
                                   {log.userName || "익명"}
                                 </td>
-                                <td className="py-2 pr-3 font-bold text-[#2b2242]">
+                                <td className="py-2 pr-3 font-bold text-[#261e3c]">
                                   {MENU_KR[log.menu] || log.menu}
                                 </td>
                                 <td className="py-2 pr-3 text-slate-600">
@@ -2550,7 +2550,7 @@ export default function AdminPage() {
             <div className="glass-card rounded-3xl p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="font-serif text-sm font-black text-[#2b2242]">
+                  <h2 className="font-serif text-sm font-black text-[#261e3c]">
                     🔥 실시간 한글 고민 키워드 Top{" "}
                     {analytics.worryKeywords.length}
                   </h2>
@@ -2584,8 +2584,8 @@ export default function AdminPage() {
                         onClick={() => setWorryQuery(active ? "" : kw.word)}
                         className={`rounded-full border px-3 py-1 text-xs font-bold transition ${
                           active
-                            ? "border-transparent bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white"
-                            : "border-violet-200/80 bg-white/85 text-[#2b2242] hover:bg-violet-50"
+                            ? "border-transparent bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white"
+                            : "border-violet-200/80 bg-white/85 text-[#261e3c] hover:bg-violet-50"
                         }`}
                       >
                         #{kw.word}{" "}
@@ -2601,7 +2601,7 @@ export default function AdminPage() {
             <div className="glass-card rounded-3xl border-violet-200/80 bg-gradient-to-br from-violet-50/75 via-white/85 to-rose-50/70 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="font-serif text-sm font-black text-[#2b2242]">
+                  <h3 className="font-serif text-sm font-black text-[#261e3c]">
                     ✨ 키워드 기반 마케팅 · 사업개발 활용 툴
                   </h3>
                   <p className="mt-0.5 text-xs text-violet-700">
@@ -2622,7 +2622,7 @@ export default function AdminPage() {
                       onClick={() => setMarketingChannel(ch.key)}
                       className={`rounded-full px-3 py-1 text-xs font-bold transition ${
                         marketingChannel === ch.key
-                          ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white"
+                          ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white"
                           : "border border-violet-200 bg-white text-violet-800 hover:bg-violet-50"
                       }`}
                     >
@@ -2641,7 +2641,7 @@ export default function AdminPage() {
                     void navigator.clipboard?.writeText(generatedMarketingCopy);
                     showToast("마케팅 문구가 클립보드에 복사되었습니다.");
                   }}
-                  className="rounded-full bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:brightness-110"
+                  className="rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:brightness-110"
                 >
                   📋 문구 복사하기
                 </button>
@@ -2650,7 +2650,7 @@ export default function AdminPage() {
 
             {/* Search & Export Bar */}
             <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4">
-              <p className="text-xs font-bold text-[#2b2242]">
+              <p className="text-xs font-bold text-[#261e3c]">
                 고민 원문 목록 ({filteredWorries.length}건)
               </p>
               <div className="flex items-center gap-2">
@@ -2659,12 +2659,12 @@ export default function AdminPage() {
                   value={worryQuery}
                   onChange={(e) => setWorryQuery(e.target.value)}
                   placeholder="키워드 검색 (연애, 이직, 돈...)"
-                  className="rounded-full border border-violet-200/80 bg-white/90 px-3.5 py-1.5 text-xs text-[#2b2242] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
+                  className="rounded-full border border-violet-200/80 bg-white/90 px-3.5 py-1.5 text-xs text-[#261e3c] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleExportWorries}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#2b2242] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#3f3160]"
+                  className="inline-flex items-center gap-1 rounded-full bg-[#261e3c] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#3f3160]"
                 >
                   <Download className="h-3.5 w-3.5" />
                   CSV
@@ -2685,7 +2685,7 @@ export default function AdminPage() {
                         <span className="rounded-full bg-violet-100/80 px-2.5 py-0.5 font-bold text-violet-800">
                           {MENU_KR[w.menu] || w.menu}
                         </span>
-                        <span className="rounded-full bg-[#fff8f0] border border-orange-200/70 px-2.5 py-0.5 font-semibold text-orange-700">
+                        <span className="rounded-full bg-[#fff4e8] border border-orange-200/70 px-2.5 py-0.5 font-semibold text-orange-700">
                           {w.gender} · {w.ageGroup}
                         </span>
                       </div>
@@ -2693,7 +2693,7 @@ export default function AdminPage() {
                         {new Date(w.createdAt).toLocaleDateString("ko-KR")}
                       </span>
                     </div>
-                    <p className="mt-2.5 text-sm leading-relaxed text-[#2b2242]">
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#261e3c]">
                       “{w.worry}”
                     </p>
                   </div>
@@ -2722,7 +2722,7 @@ export default function AdminPage() {
                     }}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                       filterType === tab.key
-                        ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white"
+                        ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white"
                         : "border border-violet-200/80 bg-white/85 text-slate-600 hover:bg-violet-50"
                     }`}
                   >
@@ -2752,14 +2752,14 @@ export default function AdminPage() {
                     value={inquiryQuery}
                     onChange={(e) => setInquiryQuery(e.target.value)}
                     placeholder="제목 / 내용 / 작성자 검색"
-                    className="w-48 rounded-full border border-violet-200/80 bg-white/90 py-1.5 pl-8 pr-3 text-xs text-[#2b2242] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
+                    className="w-48 rounded-full border border-violet-200/80 bg-white/90 py-1.5 pl-8 pr-3 text-xs text-[#261e3c] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
                   />
                 </div>
                 {filteredInquiries.length > 0 && (
                   <button
                     type="button"
                     onClick={handleExportInquiries}
-                    className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-white/90 px-3 py-1.5 text-xs font-bold text-[#2b2242] hover:bg-violet-50"
+                    className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-white/90 px-3 py-1.5 text-xs font-bold text-[#261e3c] hover:bg-violet-50"
                   >
                     <Download className="h-3.5 w-3.5" />
                     문의 CSV
@@ -2813,9 +2813,9 @@ export default function AdminPage() {
                 ).length;
 
                 return (
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-orange-200/80 bg-gradient-to-r from-[#fff8f0] via-amber-50/70 to-rose-50/70 p-4">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-orange-200/80 bg-gradient-to-r from-[#fff4e8] via-amber-50/70 to-rose-50/70 p-4">
                     <div className="space-y-0.5">
-                      <p className="font-serif text-xs font-black text-[#2b2242]">
+                      <p className="font-serif text-xs font-black text-[#261e3c]">
                         💬 달토사주 이용자 후기 구성용 요약
                       </p>
                       <p className="text-[11px] text-slate-600">
@@ -2874,7 +2874,7 @@ export default function AdminPage() {
                         </div>
                       </div>
 
-                      <h2 className="mt-2.5 font-serif text-base font-black text-[#2b2242]">
+                      <h2 className="mt-2.5 font-serif text-base font-black text-[#261e3c]">
                         {item.title}
                       </h2>
                       <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
@@ -2933,7 +2933,7 @@ export default function AdminPage() {
                                       </span>
                                     </div>
                                   </div>
-                                  <p className="text-xs font-bold text-[#2b2242]">
+                                  <p className="text-xs font-bold text-[#261e3c]">
                                     {reviewAuthor}
                                   </p>
                                   <p className="text-xs leading-relaxed text-slate-700">
@@ -3010,7 +3010,7 @@ export default function AdminPage() {
                                 [item.id]: e.target.value,
                               }))
                             }
-                            className="rounded-xl border border-violet-200/80 bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-[#2b2242]"
+                            className="rounded-xl border border-violet-200/80 bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-[#261e3c]"
                           >
                             {STATUS_OPTIONS.map((st) => (
                               <option key={st} value={st}>
@@ -3028,13 +3028,13 @@ export default function AdminPage() {
                               }))
                             }
                             placeholder="관리자 메모 또는 답변 입력..."
-                            className="flex-1 rounded-xl border border-violet-200/80 bg-white/90 px-3 py-1.5 text-xs text-[#2b2242] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
+                            className="flex-1 rounded-xl border border-violet-200/80 bg-white/90 px-3 py-1.5 text-xs text-[#261e3c] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
                           />
                           <button
                             type="button"
                             disabled={savingId === item.id}
                             onClick={() => void handleSave(item.id)}
-                            className="rounded-xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] px-4 py-1.5 text-xs font-extrabold text-white hover:brightness-110 disabled:opacity-50"
+                            className="rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-4 py-1.5 text-xs font-extrabold text-white hover:brightness-110 disabled:opacity-50"
                           >
                             {savingId === item.id ? "저장 중..." : "저장"}
                           </button>
@@ -3153,7 +3153,7 @@ export default function AdminPage() {
                       onClick={() => setRefundSubTab(sub.key)}
                       className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                         refundSubTab === sub.key
-                          ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white"
+                          ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white"
                           : "border border-violet-200/80 bg-white/85 text-slate-600 hover:bg-violet-50"
                       }`}
                     >
@@ -3201,7 +3201,7 @@ export default function AdminPage() {
                               </div>
                             </div>
 
-                            <h2 className="mt-2.5 font-serif text-base font-black text-[#2b2242]">
+                            <h2 className="mt-2.5 font-serif text-base font-black text-[#261e3c]">
                               {item.title}
                             </h2>
                             <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
@@ -3223,7 +3223,7 @@ export default function AdminPage() {
                                     [item.id]: e.target.value,
                                   }))
                                 }
-                                className="rounded-xl border border-violet-200/80 bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-[#2b2242]"
+                                className="rounded-xl border border-violet-200/80 bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-[#261e3c]"
                               >
                                 {STATUS_OPTIONS.map((st) => (
                                   <option key={st} value={st}>
@@ -3241,13 +3241,13 @@ export default function AdminPage() {
                                   }))
                                 }
                                 placeholder="관리자 메모 또는 답변 입력..."
-                                className="flex-1 rounded-xl border border-violet-200/80 bg-white/90 px-3 py-1.5 text-xs text-[#2b2242] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
+                                className="flex-1 rounded-xl border border-violet-200/80 bg-white/90 px-3 py-1.5 text-xs text-[#261e3c] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
                               />
                               <button
                                 type="button"
                                 disabled={savingId === item.id}
                                 onClick={() => void handleSave(item.id)}
-                                className="rounded-xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] px-4 py-1.5 text-xs font-extrabold text-white hover:brightness-110 disabled:opacity-50"
+                                className="rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-4 py-1.5 text-xs font-extrabold text-white hover:brightness-110 disabled:opacity-50"
                               >
                                 {savingId === item.id ? "저장 중..." : "저장"}
                               </button>
@@ -3260,7 +3260,7 @@ export default function AdminPage() {
                 ) : refundSubTab === "payments" ? (
                   <div className="glass-card space-y-3 rounded-3xl p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-serif text-sm font-black text-[#2b2242]">
+                      <h3 className="font-serif text-sm font-black text-[#261e3c]">
                         결제 내역 · 환불 허가 ({refundItems.length}건)
                       </h3>
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-700">
@@ -3282,7 +3282,7 @@ export default function AdminPage() {
                               className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
                             >
                               <div className="space-y-0.5">
-                                <p className="font-bold text-[#2b2242]">
+                                <p className="font-bold text-[#261e3c]">
                                   {item.title}
                                 </p>
                                 <p className="break-all text-slate-500">
@@ -3320,7 +3320,7 @@ export default function AdminPage() {
                                           [item.id]: e.target.value,
                                         }))
                                       }
-                                      className="w-32 rounded-xl border border-violet-200/80 bg-white/90 px-2.5 py-1.5 text-xs text-[#2b2242] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
+                                      className="w-32 rounded-xl border border-violet-200/80 bg-white/90 px-2.5 py-1.5 text-xs text-[#261e3c] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
                                     />
                                     <button
                                       type="button"
@@ -3365,7 +3365,7 @@ export default function AdminPage() {
                   </div>
                 ) : (
                   <div className="glass-card space-y-3 rounded-3xl p-5">
-                    <h3 className="font-serif text-sm font-black text-[#2b2242]">
+                    <h3 className="font-serif text-sm font-black text-[#261e3c]">
                       환불 완료 내역 ({completedRefunds.length}건)
                     </h3>
                     {completedRefunds.length === 0 ? (
@@ -3380,7 +3380,7 @@ export default function AdminPage() {
                             className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
                           >
                             <div className="space-y-0.5">
-                              <p className="font-bold text-[#2b2242]">
+                              <p className="font-bold text-[#261e3c]">
                                 {item.title}
                               </p>
                               <p className="break-all text-slate-500">

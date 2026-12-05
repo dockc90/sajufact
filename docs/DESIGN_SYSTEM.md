@@ -4,22 +4,31 @@
 
 ---
 
-## 1. 컬러 시스템 (Color Tokens)
+## 1. 컬러 시스템 (Color Tokens — Moonlight Atelier Refined, WCAG 2.1 AA~AAA)
 
 - **배경 아우라 (Base Canvas)**
-  - 페이지/모달 바탕 그라데이션: `bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-[#fff9f3]`
-  - 글래스 서피스(`.glass-card`): `rgba(255, 252, 249, 0.78)` + `backdrop-filter: blur(22px)` + `border-white/85` + 보라빛 소프트 그림자
+  - 페이지/모달 바탕 그라데이션: `bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3]` (`.dalto-canvas-bg`)
+  - 글래스 서피스(`.glass-card`): `rgba(255, 252, 249, 0.86)` + `backdrop-filter: blur(22px)` + `border-[#e9dff2]` + 딥 바이올렛 소프트 그림자
 - **문라이트 딥 인디고 (Moonlight Spotlight, `.moonlight-atelier-bg`)**
-  - 핵심 요약·히어로·MENU 카드 등 집중 영역 배경: `#1b1334 → #2a1d4f → #3a245f` + 상단 은은한 골드/라벤더 글로우
-  - 위 배경 텍스트: 화이트(`text-white`), 강조 배지/포인트(`text-amber-200`, `text-pink-200`)
+  - 핵심 요약·히어로·MENU 카드 등 집중 영역 배경: `#1b1334 → #291c4d → #3a2560` + 상단 달빛 골드(`#f7d78c`)·라벤더 글로우
+  - 위 배경 텍스트: 화이트(`text-white`, 15.36:1 AAA), 강조 배지/포인트(`text-amber-200`/`#f7d78c` 11.01:1 AAA, `text-pink-200`)
 - **브랜드 시그니처 그라데이션 (Primary CTA)**
-  - 메인 액션 버튼 & 활성 탭: `bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a]` (딥 바이올렛 → 라벤더 → 로즈 핑크)
+  - 메인 액션 버튼 & 활성 탭: `bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872]` (전 구간 흰 글자 5.08~9.03:1 AA~AAA 통과)
 - **당근 · 달빛 골드 포인트 (Reward / Carrot Accent)**
-  - 당근 배지/포인트: `#f97316` (오렌지), `#f59e0b` (앰버 골드), `#fbcf84` (문라이트 골드), 웜 피치 배경 `bg-[#fff8f0]` / `border-orange-200/80`
-- **보조 시맨틱 배지**
-  - 긍정/정상: `emerald-50~700`
-  - 주의/경고: `rose-50~700`
-  - 기본 잉크 텍스트: 제목 `#2b2242` / `slate-900`, 본문 `slate-600~700`, 보조캡션 `slate-400~500`
+  - 당근 텍스트/배지: `#c2410c` (4.77:1 AA on `#fff4e8`), 라이트 골드 잉크 `#925b0c`, 다크 골드 `#f7d78c`, 웜 피치 배경 `bg-[#fff4e8]` / `border-orange-200/80`
+- **웜 플럼-모브 잉크 계층 (차가운 청회색 대체)**
+  - `globals.css` `@theme inline`에서 `slate` 스케일을 웜 플럼-모브 톤으로 재매핑:
+  - 제목 `#261e3c` (`slate-900`, 14.82:1 AAA), 본문 `#4c435e` (`slate-600`, 8.70:1 AAA), 보조/캡션 `#6a5f7d` (`slate-400`, 5.57:1 AA)
+- **시맨틱 역할 분리**
+  - 긍정/길(吉): `#047857` (`emerald-700`) / `#ecfdf5`
+  - 주의/경고/에러: `#be123c` (`rose-700`) / `#fff1f2`
+  - 연애/궁합 포인트: `#9f2d5e` → `#b54872` (더스티 플럼 로즈, 에러 크림슨과 시각적 분리)
+- **오행(木·火·土·金·水) 통일 배지 (`src/lib/elementVisuals.ts` · `ELEMENT_BADGE_STYLES`)**
+  - 목(木): Soft `#14532d` on `#dcfce7` (8.30:1 AAA) / Solid `#ffffff` on `#15803d` (5.02:1 AA)
+  - 화(火): Soft `#9f1239` on `#ffe4e6` (6.68:1 AA) / Solid `#ffffff` on `#be123c` (6.29:1 AA)
+  - 토(土): Soft `#78350f` on `#fef3c7` (8.15:1 AAA) / Solid `#ffffff` on `#a16207` (4.92:1 AA)
+  - 금(金): Soft `#334155` on `#eef2f7` (9.21:1 AAA) / Solid `#ffffff` on `#475569` (7.58:1 AAA)
+  - 수(水): Soft `#1e3a8a` on `#e0eaff` (8.57:1 AAA) / Solid `#ffffff` on `#1d4ed8` (6.70:1 AA)
 
 ---
 

@@ -259,7 +259,7 @@ export function ArchiveModal({
             </div>
 
             {actionNotice && (
-              <div className="mb-3 rounded-xl bg-[#2a1d4f] px-3 py-2 text-center text-[11.5px] font-bold text-amber-100 shadow-xs break-keep">
+              <div className="mb-3 rounded-xl bg-[#291c4d] px-3 py-2 text-center text-[11.5px] font-bold text-amber-100 shadow-xs break-keep">
                 {actionNotice}
               </div>
             )}
@@ -501,7 +501,7 @@ export function ArchiveModal({
                                 <button
                                   type="button"
                                   onClick={(e) => handleKeepLocal(e, item.report.id)}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] px-2.5 py-1 text-[11px] font-bold text-white shadow-2xs hover:brightness-105 transition whitespace-nowrap"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-2.5 py-1 text-[11px] font-bold text-white shadow-2xs hover:brightness-105 transition whitespace-nowrap"
                                 >
                                   ✨ 소장
                                 </button>

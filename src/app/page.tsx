@@ -45,7 +45,12 @@ import type {
 } from "@/lib/saju-types";
 import { AuraBackground } from "@/components/AuraBackground";
 import { getLuckyRankByScore } from "@/lib/luckyRanks";
-import { TEN_STEM_BG_THEMES, getStemBgImage, type StemBgTheme } from "@/lib/elementVisuals";
+import {
+  ELEMENT_BADGE_STYLES,
+  TEN_STEM_BG_THEMES,
+  getStemBgImage,
+  type StemBgTheme,
+} from "@/lib/elementVisuals";
 import { preventKoreanWidow } from "@/lib/text-balance";
 import {
   PAYMENT_HISTORY_STORAGE_KEY,
@@ -1367,7 +1372,7 @@ export default function HomePage() {
                 className="w-5 h-5 sm:w-8 sm:h-8 object-contain scale-110 brightness-110 contrast-125 saturate-150 drop-shadow-[0_0_5px_rgba(255,225,248,0.7)]"
               />
             </span>
-            <span className="font-serif text-[13px] sm:text-lg font-black tracking-tight text-[#1c1b22] whitespace-nowrap">
+            <span className="font-serif text-[13px] sm:text-lg font-black tracking-tight text-[#261e3c] whitespace-nowrap">
               달토사주
             </span>
           </button>
@@ -1385,7 +1390,7 @@ export default function HomePage() {
                   🥕 <span className="hidden sm:inline">당근 </span>
                   {wallet.coins}
                 </span>
-                <span className="inline-flex items-center justify-center w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-orange-500 text-white shadow-2xs">
+                <span className="inline-flex items-center justify-center w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-[#c2410c] text-white shadow-2xs">
                   <Plus className="w-2.5 h-2.5 stroke-[3]" />
                 </span>
               </button>
@@ -1395,7 +1400,7 @@ export default function HomePage() {
                 onClick={() => handleOpenChat()}
                 aria-label="무료 수다권으로 달토 1:1 상담 열기"
                 title="무료 수다권 · 매일 밤 11시 1장 충전"
-                className="inline-flex items-center gap-0.5 px-1.5 sm:px-2.5 py-1 rounded-full hover:bg-rose-100/70 text-rose-600 transition whitespace-nowrap"
+                className="inline-flex items-center gap-0.5 px-1.5 sm:px-2.5 py-1 rounded-full hover:bg-rose-100/70 text-[#9f2d5e] transition whitespace-nowrap"
               >
                 <Ticket className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                 <span>{wallet.freeChatTickets}</span>
@@ -1411,7 +1416,7 @@ export default function HomePage() {
               className={
                 activeProfile
                   ? "inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-[10px] sm:text-[11px] font-extrabold transition whitespace-nowrap shadow-2xs"
-                  : "inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-[10px] sm:text-[11px] font-black transition whitespace-nowrap shadow-2xs"
+                  : "inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-[10px] sm:text-[11px] font-black transition whitespace-nowrap shadow-2xs"
               }
             >
               {activeProfile ? (
@@ -1581,7 +1586,7 @@ export default function HomePage() {
                     onClick={() => selectHomeTab(tab.id)}
                     className={`relative flex items-center justify-center gap-1 sm:gap-1.5 py-2.5 px-2 rounded-xl text-[11.5px] sm:text-xs font-extrabold transition whitespace-nowrap ${
                       isActive
-                        ? "bg-gradient-to-r from-[#2a1d4f] to-[#5c489b] text-white shadow-sm"
+                        ? "bg-gradient-to-r from-[#291c4d] to-[#4e3a8f] text-white shadow-sm"
                         : "text-slate-600 hover:bg-violet-50/80 hover:text-violet-900"
                     }`}
                   >
@@ -1621,7 +1626,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => void runAnalysis("today", activeProfile ?? undefined)}
-                className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#faf5ff] text-[#2b2242] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:border-amber-200 active:border-amber-200 hover:ring-2 hover:ring-amber-200/60 active:ring-2 active:ring-amber-200/60 hover:shadow-[0_0_24px_rgba(251,191,36,0.32),0_16px_36px_rgba(12,8,30,0.45)] active:shadow-[0_0_24px_rgba(251,191,36,0.32),0_16px_36px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition-[box-shadow,border-color] duration-200 flex flex-col"
+                className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#faf5ff] text-[#261e3c] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:border-amber-200 active:border-amber-200 hover:ring-2 hover:ring-amber-200/60 active:ring-2 active:ring-amber-200/60 hover:shadow-[0_0_24px_rgba(251,191,36,0.32),0_16px_36px_rgba(12,8,30,0.45)] active:shadow-[0_0_24px_rgba(251,191,36,0.32),0_16px_36px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition-[box-shadow,border-color] duration-200 flex flex-col"
               >
                 <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0] shrink-0">
                   <img
@@ -1639,7 +1644,7 @@ export default function HomePage() {
                       {previewLuckyRank.emoji} {previewLuckyRank.titleKo} · {previewLuckyScore}점
                     </span>
                   </div>
-                  <p className="font-serif text-[10.5px] sm:text-[12.5px] font-black leading-snug text-[#2b2242] break-keep text-balance line-clamp-2 min-h-[2.7em] flex items-center justify-center">
+                  <p className="font-serif text-[10.5px] sm:text-[12.5px] font-black leading-snug text-[#261e3c] break-keep text-balance line-clamp-2 min-h-[2.7em] flex items-center justify-center">
                     “{preventKoreanWidow(previewLuckyRank.moodHeadline)}”
                   </p>
                   <p className="text-[9px] sm:text-[10px] font-bold text-slate-500">
@@ -1651,7 +1656,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => void runAnalysis("lifetime", activeProfile ?? undefined)}
-                className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#f5f3ff] text-[#2b2242] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:border-violet-200 active:border-violet-200 hover:ring-2 hover:ring-violet-200/60 active:ring-2 active:ring-violet-200/60 hover:shadow-[0_0_24px_rgba(196,181,253,0.35),0_16px_36px_rgba(12,8,30,0.45)] active:shadow-[0_0_24px_rgba(196,181,253,0.35),0_16px_36px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition-[box-shadow,border-color] duration-200 flex flex-col"
+                className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#f5f3ff] text-[#261e3c] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:border-violet-200 active:border-violet-200 hover:ring-2 hover:ring-violet-200/60 active:ring-2 active:ring-violet-200/60 hover:shadow-[0_0_24px_rgba(196,181,253,0.35),0_16px_36px_rgba(12,8,30,0.45)] active:shadow-[0_0_24px_rgba(196,181,253,0.35),0_16px_36px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition-[box-shadow,border-color] duration-200 flex flex-col"
               >
                 <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0] shrink-0">
                   <img
@@ -1667,11 +1672,15 @@ export default function HomePage() {
                 </div>
                 <div className="flex-1 px-2.5 pb-2.5 pt-1 text-center flex flex-col justify-between gap-1">
                   <div className="flex items-center justify-center">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold whitespace-nowrap">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold whitespace-nowrap ${
+                        ELEMENT_BADGE_STYLES[previewStemTheme.element].soft
+                      }`}
+                    >
                       {previewStemTheme.emoji} {previewStemTheme.themeLabel}({previewStemTheme.stemLabelKo})
                     </span>
                   </div>
-                  <p className="font-serif text-[10.5px] sm:text-[12.5px] font-black leading-snug text-[#2b2242] break-keep text-balance line-clamp-2 min-h-[2.7em] flex items-center justify-center">
+                  <p className="font-serif text-[10.5px] sm:text-[12.5px] font-black leading-snug text-[#261e3c] break-keep text-balance line-clamp-2 min-h-[2.7em] flex items-center justify-center">
                     “{preventKoreanWidow(`${previewStemTheme.stemLabelKo}의 기운이 담긴 카드`)}”
                   </p>
                   <p className="text-[9px] sm:text-[10px] font-bold text-slate-500">
@@ -1686,14 +1695,14 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => void runAnalysis("today", activeProfile ?? undefined)}
-                className="py-3 px-2 sm:px-3 rounded-2xl bg-gradient-to-r from-[#ff7a90] to-[#a855f7] hover:brightness-105 text-white text-[11.5px] sm:text-sm font-black shadow-md transition whitespace-nowrap"
+                className="py-3 px-2 sm:px-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-[11.5px] sm:text-sm font-black shadow-md transition whitespace-nowrap"
               >
                 ☀️ 오늘 행운카드 보기
               </button>
               <button
                 type="button"
                 onClick={() => void runAnalysis("lifetime", activeProfile ?? undefined)}
-                className="py-3 px-2 sm:px-3 rounded-2xl bg-white text-[#2a1d4f] hover:bg-amber-50 text-[11.5px] sm:text-sm font-black shadow-md transition whitespace-nowrap"
+                className="py-3 px-2 sm:px-3 rounded-2xl bg-white text-[#291c4d] hover:bg-amber-50 text-[11.5px] sm:text-sm font-black shadow-md transition whitespace-nowrap"
               >
                 🎴 내 사주 카드 만들기
               </button>
@@ -1786,14 +1795,14 @@ export default function HomePage() {
                   <span className="inline-block rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10px] font-black">
                     🔮 정밀 사주 리포트
                   </span>
-                  <p className="text-xs sm:text-sm font-black text-[#2b2242] break-keep text-balance">
+                  <p className="text-xs sm:text-sm font-black text-[#261e3c] break-keep text-balance">
                     {preventKoreanWidow("평생 사주 · 연애 · 재물 · 궁합까지 더 깊이 볼까요?")}
                   </p>
                   <p className="text-[11px] text-slate-500 break-keep">
                     모든 리포트 앞부분 30%는 무료로 먼저 확인할 수 있어요
                   </p>
                 </div>
-                <span className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#2a1d4f] text-white px-3.5 py-2 text-xs font-extrabold shrink-0">
+                <span className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#291c4d] text-white px-3.5 py-2 text-xs font-extrabold shrink-0">
                   정밀 사주 보러가기
                   <ArrowRight className="w-3.5 h-3.5" />
                 </span>
@@ -1806,7 +1815,7 @@ export default function HomePage() {
               {/* ③ 달토 정밀 사주 리포트 카탈로그 (에디토리얼 가로형 카드 + 카테고리 필터) */}
           <section className="space-y-3.5">
             {inviterBanner && (
-              <div className="rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 text-white px-4 py-3 flex items-center gap-2 text-xs font-bold shadow-sm">
+              <div className="rounded-2xl bg-gradient-to-r from-[#9f2d5e] to-[#b54872] text-white px-4 py-3 flex items-center gap-2 text-xs font-bold shadow-sm">
                 <HeartHandshake className="w-4 h-4 shrink-0" />
                 <span>
                   {inviterBanner.name}님이 궁합을 요청했어요! 아래 &lsquo;너와
@@ -1817,7 +1826,7 @@ export default function HomePage() {
 
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="text-left">
-                <h2 className="font-serif text-lg sm:text-xl font-black text-[#2b2242]">
+                <h2 className="font-serif text-lg sm:text-xl font-black text-[#261e3c]">
                   달토 정밀 사주 리포트
                 </h2>
                 <p className="text-xs text-slate-500">
@@ -1839,7 +1848,7 @@ export default function HomePage() {
                     onClick={() => setCatalogFilter(f.id)}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition whitespace-nowrap ${
                       catalogFilter === f.id
-                        ? "bg-[#2a1d4f] text-white shadow-xs"
+                        ? "bg-[#291c4d] text-white shadow-xs"
                         : "text-slate-600 hover:bg-violet-50"
                     }`}
                   >
@@ -1872,10 +1881,10 @@ export default function HomePage() {
                       <span
                         className={`absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 text-[10px] sm:text-[11px] font-black text-white shadow-sm ${
                           item.badge === "BEST"
-                            ? "bg-rose-500"
+                            ? "bg-[#be123c]"
                             : item.badge === "NEW"
-                            ? "bg-violet-600"
-                            : "bg-pink-500"
+                            ? "bg-[#4e3a8f]"
+                            : "bg-[#9f2d5e]"
                         }`}
                       >
                         {item.badge}
@@ -1907,7 +1916,7 @@ export default function HomePage() {
               <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10.5px] font-black">
                 ✨ 처음 오셨나요? · 30초 이용 가이드
               </span>
-              <h2 className="font-serif text-base sm:text-lg font-black text-[#2b2242] break-keep text-balance">
+              <h2 className="font-serif text-base sm:text-lg font-black text-[#261e3c] break-keep text-balance">
                 {preventKoreanWidow("생년월일만 넣으면, 내 사주가 한눈에 보여요")}
               </h2>
               <p className="text-xs text-slate-600 leading-relaxed break-keep">
@@ -1999,7 +2008,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => void runAnalysis("lifetime")}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#5c489b] to-[#8b5cf6] hover:brightness-105 text-white px-4 py-2 text-xs font-extrabold shadow-xs transition shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] to-[#6d42c7] hover:brightness-105 text-white px-4 py-2 text-xs font-extrabold shadow-xs transition shrink-0"
               >
                 무료로 내 사주 시작하기
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -2024,7 +2033,7 @@ export default function HomePage() {
                 <span className="text-[10px] font-extrabold tracking-widest text-violet-600 uppercase">
                   FAQ
                 </span>
-                <h2 className="font-serif text-sm sm:text-base font-black text-[#2b2242]">
+                <h2 className="font-serif text-sm sm:text-base font-black text-[#261e3c]">
                   자주 묻는 질문
                 </h2>
               </div>
@@ -2073,7 +2082,7 @@ export default function HomePage() {
 
               <div className="rounded-2xl bg-violet-50/80 border border-violet-100/90 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-left">
                 <div className="space-y-0.5 min-w-0">
-                  <p className="text-xs sm:text-sm font-black text-[#2b2242]">
+                  <p className="text-xs sm:text-sm font-black text-[#261e3c]">
                     찾으시는 답변이 없나요?
                   </p>
                   <p className="text-[11px] text-slate-600 break-keep">
@@ -2083,7 +2092,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => setSupportOpen(true)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#5c489b] to-[#8b5cf6] hover:brightness-105 text-white px-4 py-2 text-xs font-extrabold shadow-xs transition shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] to-[#6d42c7] hover:brightness-105 text-white px-4 py-2 text-xs font-extrabold shadow-xs transition shrink-0"
                 >
                   1:1 문의하기
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -2093,7 +2102,7 @@ export default function HomePage() {
           )}
 
           {/* 달토사주 휴대폰 6자리 간편 로그인 · 180일 자동 유지 안내 카드 */}
-          <section className="glass-card rounded-3xl border border-violet-200/80 bg-gradient-to-r from-[#fff8f0]/95 via-[#fdf3fa]/95 to-[#f5efff]/95 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left shadow-xs">
+          <section className="glass-card rounded-3xl border border-violet-200/80 bg-gradient-to-r from-[#fff4e8]/95 via-[#fdf3fa]/95 to-[#f5efff]/95 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left shadow-xs">
             <div className="space-y-1 min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-[#4c3787] px-2.5 py-0.5 text-[10.5px] font-black">
@@ -2105,7 +2114,7 @@ export default function HomePage() {
                   </span>
                 )}
               </div>
-              <p className="font-serif text-xs sm:text-sm font-black text-[#2b2242] break-keep">
+              <p className="font-serif text-xs sm:text-sm font-black text-[#261e3c] break-keep">
                 {authenticatedPhoneMasked
                   ? "이 기기에서 최대 180일간 로그인 상태가 자동 유지되고 있어요"
                   : "회원가입 없이 휴대폰 6자리 문자 인증 한 번으로 180일 자동 로그인"}
@@ -2117,7 +2126,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
-              className="shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white px-4 py-2.5 text-xs font-black shadow-sm transition"
+              className="shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white px-4 py-2.5 text-xs font-black shadow-sm transition"
             >
               {authenticatedPhoneMasked ? "내 지갑 · 결과지 보기" : "휴대폰 로그인 · 복구"}
               <ArrowRight className="w-3.5 h-3.5" />
@@ -2181,7 +2190,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              className="flex flex-col items-center justify-center gap-0.5 text-[#2a1d4f]"
+              className="flex flex-col items-center justify-center gap-0.5 text-[#291c4d]"
             >
               <Home className="w-4 h-4" />
               <span className="text-[10px] font-extrabold">홈</span>
@@ -2244,14 +2253,14 @@ export default function HomePage() {
             initial={{ opacity: 0, scale: 0.96, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl bg-white border-2 border-pink-200 p-5 shadow-2xl space-y-4 text-left"
+            className="w-full max-w-md rounded-3xl bg-gradient-to-b from-[#fdf7f2] via-[#fdf2f7] to-[#fff9f3] border border-[#e9dff2] p-5 shadow-[0_24px_60px_rgba(42,29,79,0.22)] space-y-4 text-left"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1">
                 <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 text-pink-800 px-2.5 py-0.5 text-[10.5px] font-black">
                   💕 너와 나의 오행 궁합
                 </span>
-                <h3 className="font-serif text-base sm:text-lg font-black text-[#2b2242]">
+                <h3 className="font-serif text-base sm:text-lg font-black text-[#261e3c]">
                   궁합을 볼 상대방을 알려주세요
                 </h3>
                 <p className="text-[11px] text-slate-500 break-keep">
@@ -2425,7 +2434,7 @@ export default function HomePage() {
                               }
                               className={`py-2 px-2 rounded-xl text-[11px] font-extrabold border transition whitespace-nowrap ${
                                 selected
-                                  ? "bg-gradient-to-r from-rose-500 to-pink-500 text-white border-transparent shadow-xs"
+                                  ? "bg-gradient-to-r from-[#9f2d5e] to-[#b54872] text-white border-transparent shadow-xs"
                                   : "bg-pink-50/60 text-slate-700 border-pink-100 hover:bg-pink-100/70"
                               }`}
                             >
@@ -2475,7 +2484,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => void runAnalysis("compatibility")}
-              className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
+              className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#9f2d5e] to-[#b54872] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
             >
               {partnerName.trim()
                 ? `💕 ${partnerName.trim()}님과의 궁합 알아보기 →`
@@ -2755,7 +2764,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setPolicyModal(null)}
-              className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#5c489b] to-[#d96b8a] text-white text-xs font-extrabold"
+              className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#4e3a8f] to-[#b54872] text-white text-xs font-extrabold"
             >
               확인
             </button>

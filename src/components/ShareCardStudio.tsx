@@ -422,7 +422,7 @@ export function ShareCardStudio({
             onClick={() => setCardKind("today")}
             className={`py-2 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 whitespace-nowrap ${
               cardKind === "today"
-                ? "bg-gradient-to-r from-[#5b469c] to-[#d96b8a] text-white shadow-sm"
+                ? "bg-gradient-to-r from-[#4e3a8f] to-[#b54872] text-white shadow-sm"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
@@ -435,7 +435,7 @@ export function ShareCardStudio({
             onClick={() => setCardKind("saju")}
             className={`py-2 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1 whitespace-nowrap ${
               cardKind === "saju"
-                ? "bg-gradient-to-r from-[#5b469c] to-[#d96b8a] text-white shadow-sm"
+                ? "bg-gradient-to-r from-[#4e3a8f] to-[#b54872] text-white shadow-sm"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
@@ -484,7 +484,7 @@ export function ShareCardStudio({
                 onClick={() => setShowLockClock((v) => !v)}
                 className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[10.5px] font-extrabold border transition ${
                   showLockClock
-                    ? "bg-[#2a1d4f] text-white border-transparent shadow-xs"
+                    ? "bg-[#291c4d] text-white border-transparent shadow-xs"
                     : "bg-white/90 text-[#4c3787] border-violet-200 hover:bg-violet-50"
                 }`}
               >
@@ -508,7 +508,7 @@ export function ShareCardStudio({
                 onUnlockTodayCard?.();
               }
             }}
-            className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fef3c7] via-[#fff5eb] to-[#f3e8ff] text-[#2b2242] shadow-lg cursor-pointer hover:brightness-[0.99] transition"
+            className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fef3c7] via-[#fff5eb] to-[#f3e8ff] text-[#261e3c] shadow-lg cursor-pointer hover:brightness-[0.99] transition"
           >
             <div className="relative h-56 overflow-hidden">
               <img
@@ -539,7 +539,7 @@ export function ShareCardStudio({
                   e.stopPropagation();
                   onUnlockTodayCard?.();
                 }}
-                className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white text-xs font-extrabold hover:brightness-105 transition shadow"
+                className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white text-xs font-extrabold hover:brightness-105 transition shadow"
               >
                 {walletCoins >= 1
                   ? `🥕 당근 1개로 오늘의 행운카드 열기 (보유 ${walletCoins}개)`
@@ -555,7 +555,7 @@ export function ShareCardStudio({
                 ratio === "9:16"
                   ? "max-w-[300px] aspect-[9/16]"
                   : "max-w-[340px] aspect-[4/5]"
-              } rounded-[28px] bg-gradient-to-br ${todayTierTheme.bg} text-[#2b2242] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
+              } rounded-[28px] bg-gradient-to-br ${todayTierTheme.bg} text-[#261e3c] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
             >
               {/* 상단 풀블리드 오늘의 신분 등급 달토 일러스트 */}
               <OhaengSajuCard
@@ -596,7 +596,7 @@ export function ShareCardStudio({
                 </div>
 
                 <h4
-                  className={`font-serif font-black leading-snug break-keep text-balance text-[#2b2242] ${
+                  className={`font-serif font-black leading-snug break-keep text-balance text-[#261e3c] ${
                     ratio === "9:16" ? "text-[14.5px]" : "text-[13px]"
                   }`}
                 >
@@ -626,7 +626,7 @@ export function ShareCardStudio({
               type="button"
               disabled={downloading !== null}
               onClick={() => void handleDownload("9:16")}
-              className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#5c489b] to-[#c96a8b] hover:brightness-105 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60 whitespace-nowrap"
+              className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] to-[#b54872] hover:brightness-105 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60 whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5 shrink-0" />
               {downloading === "9:16" ? "생성 중..." : "9:16 사진 저장"}
@@ -712,7 +712,7 @@ export function ShareCardStudio({
               onUnlockSajuCard?.();
             }
           }}
-          className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fce7f3] via-[#fff2ea] to-[#f4ecff] text-[#2b2242] shadow-lg cursor-pointer hover:brightness-[0.99] transition"
+          className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fce7f3] via-[#fff2ea] to-[#f4ecff] text-[#261e3c] shadow-lg cursor-pointer hover:brightness-[0.99] transition"
         >
           <div className="relative h-56 overflow-hidden">
             <img
@@ -741,7 +741,7 @@ export function ShareCardStudio({
                 e.stopPropagation();
                 onUnlockSajuCard?.();
               }}
-              className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white text-xs font-extrabold hover:brightness-105 transition shadow"
+              className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white text-xs font-extrabold hover:brightness-105 transition shadow"
             >
               {walletCoins >= coinCost
                 ? `🥕 당근 ${coinCost}개로 바로 열기 (보유 ${walletCoins}개)`
@@ -757,7 +757,7 @@ export function ShareCardStudio({
                 ratio === "9:16"
                   ? "max-w-[300px] aspect-[9/16]"
                   : "max-w-[340px] aspect-[4/5]"
-              } rounded-[28px] bg-gradient-to-br ${tierTheme.bg} text-[#2b2242] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
+              } rounded-[28px] bg-gradient-to-br ${tierTheme.bg} text-[#261e3c] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
             >
               {/* 1) 상단 풀블리드 나의 오행 대표 일러스트 */}
               <OhaengSajuCard
@@ -791,7 +791,7 @@ export function ShareCardStudio({
                 </p>
 
                 <h4
-                  className={`font-serif font-black leading-snug break-keep text-balance text-[#2b2242] ${
+                  className={`font-serif font-black leading-snug break-keep text-balance text-[#261e3c] ${
                     ratio === "9:16" ? "text-[14.5px]" : "text-[13px]"
                   }`}
                 >
@@ -821,7 +821,7 @@ export function ShareCardStudio({
               type="button"
               disabled={downloading !== null}
               onClick={() => void handleDownload("9:16")}
-              className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#5c489b] to-[#c96a8b] hover:brightness-105 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60 whitespace-nowrap"
+              className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] to-[#b54872] hover:brightness-105 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60 whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5 shrink-0" />
               {downloading === "9:16" ? "생성 중..." : "9:16 사진 저장"}
@@ -911,10 +911,10 @@ export function ShareCardStudio({
           aria-modal="true"
           className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-[#1b1334]/65 backdrop-blur-sm p-0 sm:p-4"
         >
-          <div className="w-full max-w-[430px] rounded-t-[32px] sm:rounded-[32px] bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-[#fff9f3] border border-white/90 shadow-[0_24px_60px_rgba(42,29,79,0.3)] p-5 space-y-3.5 max-h-[92vh] overflow-y-auto text-left">
+          <div className="w-full max-w-[430px] rounded-t-[32px] sm:rounded-[32px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] border border-white/90 shadow-[0_24px_60px_rgba(42,29,79,0.3)] p-5 space-y-3.5 max-h-[92vh] overflow-y-auto text-left">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <h4 className="font-serif text-base font-black text-[#2b2242]">
+                <h4 className="font-serif text-base font-black text-[#261e3c]">
                   ✨ 고화질 카드 저장 ({savePreview.ratio})
                 </h4>
                 <p className="text-[11px] font-bold text-slate-500 truncate">
@@ -960,7 +960,7 @@ export function ShareCardStudio({
               <button
                 type="button"
                 onClick={() => void handleShareToGallery()}
-                className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-lg transition flex items-center justify-center gap-2"
+                className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-lg transition flex items-center justify-center gap-2"
               >
                 <Share2 className="w-4 h-4 shrink-0" />
                 <span>📤 사진첩에 바로 저장 (공유 시트)</span>

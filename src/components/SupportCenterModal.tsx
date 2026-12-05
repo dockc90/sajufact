@@ -604,10 +604,10 @@ export function SupportCenterModal({
       <motion.div
         initial={{ opacity: 0, y: 28, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="w-full max-w-[480px] h-[92vh] sm:h-[85vh] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf8ff] via-white to-[#fff9f4] shadow-2xl border border-white flex flex-col overflow-hidden"
+        className="w-full max-w-[480px] h-[92vh] sm:h-[85vh] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] shadow-[0_24px_60px_rgba(42,29,79,0.22)] border border-[#e9dff2] flex flex-col overflow-hidden"
       >
         {/* 상단 헤더 */}
-        <div className="bg-white/95 border-b border-violet-100 px-4 py-3.5 flex items-center justify-between gap-2 shrink-0">
+        <div className="bg-[#fffcf9]/90 border-b border-[#e9dff2] px-4 py-3.5 flex items-center justify-between gap-2 shrink-0">
           <div className="w-8 flex items-center justify-start">
             {view !== "hub" && (
               <button
@@ -704,7 +704,7 @@ export function SupportCenterModal({
                 );
               })}
 
-              <div className="bg-gradient-to-r from-[#6c52a8] via-[#9857a8] to-[#df6c94] px-4 py-3 text-center text-white flex items-center justify-center gap-1.5">
+              <div className="bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-4 py-3 text-center text-white flex items-center justify-center gap-1.5">
                 <p className="text-sm font-black">내 문의 내역</p>
                 {unresolvedInquiryCount > 0 && (
                   <span className="rounded-full bg-white/25 px-2 py-0.5 text-[11px] font-black text-white">
@@ -1135,7 +1135,7 @@ export function SupportCenterModal({
                   onClick={handleSubmitReview}
                   className={`w-full py-3.5 rounded-full font-black text-sm transition ${
                     marketingAgreed
-                      ? "bg-gradient-to-r from-[#5c489b] via-[#9857a8] to-[#df6c94] hover:brightness-105 text-white shadow-md"
+                      ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white shadow-md"
                       : "bg-slate-200 text-slate-400 cursor-not-allowed"
                   }`}
                 >
@@ -1254,7 +1254,7 @@ export function SupportCenterModal({
                   type="button"
                   disabled={!refundReason.trim()}
                   onClick={handleSubmitRefund}
-                  className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#5c489b] via-[#9857a8] to-[#df6c94] hover:brightness-105 text-white font-black text-sm shadow-md transition disabled:opacity-45 disabled:cursor-not-allowed"
+                  className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white font-black text-sm shadow-md transition disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   환불 요청 제출하기
                 </button>
@@ -1407,7 +1407,7 @@ export function SupportCenterModal({
             <button
               type="button"
               onClick={() => setReviewRewardPopupOpen(false)}
-              className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-xs font-black text-white shadow-sm"
+              className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-xs font-black text-white shadow-sm"
             >
               확인
             </button>

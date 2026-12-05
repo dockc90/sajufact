@@ -61,7 +61,7 @@ export function LuckyWallpaperCard({ report }: LuckyWallpaperCardProps) {
           <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-[#4c3787] px-2.5 py-0.5 text-[10px] font-black">
             📱 9:16 감성 개운 잠금화면
           </span>
-          <h3 className="font-serif text-sm sm:text-base font-black text-[#2b2242]">
+          <h3 className="font-serif text-sm sm:text-base font-black text-[#261e3c]">
             {nature.missingNameKo} 보완 미니멀 배경화면 미리보기
           </h3>
         </div>
@@ -70,7 +70,7 @@ export function LuckyWallpaperCard({ report }: LuckyWallpaperCardProps) {
           onClick={() => setShowClockOverlay((v) => !v)}
           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold border transition ${
             showClockOverlay
-              ? "bg-[#2a1d4f] text-white border-transparent"
+              ? "bg-[#291c4d] text-white border-transparent"
               : "bg-white text-[#4c3787] border-violet-200 hover:bg-violet-50"
           }`}
         >
@@ -85,7 +85,7 @@ export function LuckyWallpaperCard({ report }: LuckyWallpaperCardProps) {
           {/* 상단 시계 Safe Area */}
           <div className="pt-3 min-h-[78px] flex flex-col items-center justify-start">
             {showClockOverlay ? (
-              <div className="text-[#2b2242]/85 drop-shadow-xs">
+              <div className="text-[#261e3c]/85 drop-shadow-xs">
                 <p className="text-[9px] font-bold tracking-wide opacity-75">
                   월요일 · 12월 5일
                 </p>
@@ -110,7 +110,7 @@ export function LuckyWallpaperCard({ report }: LuckyWallpaperCardProps) {
             <p className="text-[9.5px] font-extrabold text-[#5c489b]">
               {report.talisman.talismanTitle}
             </p>
-            <p className="font-serif text-[10.5px] font-black text-[#2b2242] leading-snug break-keep">
+            <p className="font-serif text-[10.5px] font-black text-[#261e3c] leading-snug break-keep">
               “{report.talisman.talismanMantra}”
             </p>
             <p className="text-[9px] font-bold text-slate-500">
@@ -128,7 +128,7 @@ export function LuckyWallpaperCard({ report }: LuckyWallpaperCardProps) {
         type="button"
         disabled={downloading}
         onClick={() => void handleSaveWallpaper()}
-        className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-xs font-black shadow-md flex items-center justify-center gap-1.5 transition disabled:opacity-60"
+        className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-xs font-black shadow-md flex items-center justify-center gap-1.5 transition disabled:opacity-60"
       >
         {doneToast ? (
           <>

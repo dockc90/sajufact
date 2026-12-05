@@ -17,6 +17,7 @@ import {
   BIRTH_REGION_OPTIONS,
   previewFourPillars,
 } from "@/lib/saju-engine";
+import { ELEMENT_BADGE_STYLES } from "@/lib/elementVisuals";
 import { withVocative } from "@/lib/korean";
 import { WheelTimePicker, formatKoreanTimeLabel } from "./WheelTimePicker";
 import type {
@@ -53,11 +54,11 @@ const RELATION_BADGE_STYLE: Record<ProfileRelation, string> = {
 };
 
 const PILLAR_BG_BY_ELEMENT: Record<ElementKey, string> = {
-  wood: "bg-[#88d483] text-white",
-  fire: "bg-[#f48b7b] text-white",
-  earth: "bg-[#dfea9f] text-slate-800",
-  metal: "bg-[#c8c8d8] text-slate-800",
-  water: "bg-[#8e88be] text-white",
+  wood: ELEMENT_BADGE_STYLES.wood.pillar,
+  fire: ELEMENT_BADGE_STYLES.fire.pillar,
+  earth: ELEMENT_BADGE_STYLES.earth.pillar,
+  metal: ELEMENT_BADGE_STYLES.metal.pillar,
+  water: ELEMENT_BADGE_STYLES.water.pillar,
 };
 
 import { createProfileId } from "@/lib/client-storage";
@@ -270,10 +271,10 @@ export function ProfileManagerModal({
       <motion.div
         initial={{ opacity: 0, y: 28, scale: 0.99 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="w-full max-w-[460px] rounded-t-[30px] sm:rounded-[30px] bg-[#fcfcfc] shadow-2xl border border-white max-h-[92dvh] flex flex-col overflow-hidden relative"
+        className="w-full max-w-[460px] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] shadow-[0_24px_60px_rgba(42,29,79,0.22)] border border-[#e9dff2] max-h-[92dvh] flex flex-col overflow-hidden relative"
       >
         {/* 상단 바 */}
-        <div className="shrink-0 z-10 bg-white/95 backdrop-blur-md border-b border-slate-100 px-5 py-3.5 flex items-center justify-between gap-2">
+        <div className="shrink-0 z-10 bg-[#fffcf9]/90 backdrop-blur-md border-b border-[#e9dff2] px-5 py-3.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             {formOpen && profiles.length > 0 && (
               <button
@@ -338,7 +339,7 @@ export function ProfileManagerModal({
           {/* 비로그인 안내 배너 */}
           {!formOpen && (
             <>
-              <div className="rounded-2xl bg-gradient-to-r from-[#fff8f0] via-[#fdf4fc] to-[#f5efff] border border-violet-200/70 px-3.5 py-2.5 text-left">
+              <div className="rounded-2xl bg-gradient-to-r from-[#fff4e8] via-[#fdf4fc] to-[#f5efff] border border-violet-200/70 px-3.5 py-2.5 text-left">
                 <p className="text-[11.5px] font-bold text-[#3b2870] leading-relaxed break-keep">
                   ✨ 회원가입·로그인 없이 사주를 바로 입력하고 무료 미리보기를 확인할 수 있어요. 당근 충전·기록 복구 시{" "}
                   <strong className="font-black text-[#5c489b]">휴대폰 6자리 문자 인증</strong> 한 번으로 최대 180일간 로그인 유지 및 다른 기기 100% 복구가 가능합니다.
@@ -355,7 +356,7 @@ export function ProfileManagerModal({
                     <button
                       type="button"
                       onClick={startNewForm}
-                      className="inline-flex items-center gap-1 rounded-full bg-[#e35b96] text-white px-3 py-1 text-[11px] font-extrabold shadow-2xs"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#9f2d5e] text-white px-3 py-1 text-[11px] font-extrabold shadow-2xs"
                     >
                       <UserPlus className="w-3 h-3" />
                       새로운 사주 추가
@@ -778,8 +779,8 @@ export function ProfileManagerModal({
                   type="submit"
                   className={`col-span-8 py-3.5 rounded-full text-white text-sm font-black shadow-md transition-all ${
                     name.trim().length > 0 && isValidBirthDate(birthDate)
-                      ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 scale-[1.01]"
-                      : "bg-[#e35b96] hover:brightness-105"
+                      ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 scale-[1.01]"
+                      : "bg-[#9f2d5e] hover:brightness-105"
                   }`}
                 >
                   {name.trim().length > 0 && isValidBirthDate(birthDate)

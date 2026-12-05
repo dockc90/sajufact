@@ -367,10 +367,10 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
 
   if (status === "loading") {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-[#fff9f3] flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] flex items-center justify-center p-4">
         <div className="glass-card rounded-[32px] p-8 max-w-sm w-full text-center space-y-3">
           <Sparkles className="w-8 h-8 text-[#8b5cf6] mx-auto animate-spin" />
-          <p className="font-serif text-base font-black text-[#2b2242]">
+          <p className="font-serif text-base font-black text-[#261e3c]">
             결과지를 불러오는 중이에요...
           </p>
           <p className="text-xs text-slate-500">주문번호 {orderCode}</p>
@@ -381,7 +381,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
 
   if (status === "locked") {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-[#fff9f3] flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] flex items-center justify-center p-4">
         <motion.div
           initial={{ opacity: 0, y: 18, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -435,7 +435,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
                     <div className="space-y-1.5">
                       <label
                         htmlFor="unlock-pin"
-                        className="text-xs font-extrabold text-[#2b2242] flex items-center gap-1.5"
+                        className="text-xs font-extrabold text-[#261e3c] flex items-center gap-1.5"
                       >
                         <KeyRound className="w-3.5 h-3.5 text-[#5c489b]" />
                         <span>기존 4자리 PIN</span>
@@ -453,7 +453,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
                             setUnlockError(null);
                           }}
                           placeholder="● ● ● ●"
-                          className="w-full min-w-0 pl-4 pr-11 py-2.5 rounded-2xl bg-[#fdf9ff] border border-violet-200 text-center text-base font-black tracking-[0.4em] text-[#2b2242] placeholder:tracking-[0.3em] placeholder:text-slate-300 focus:outline-none focus:border-[#5c489b] focus:bg-white transition"
+                          className="w-full min-w-0 pl-4 pr-11 py-2.5 rounded-2xl bg-[#fdf9ff] border border-violet-200 text-center text-base font-black tracking-[0.4em] text-[#261e3c] placeholder:tracking-[0.3em] placeholder:text-slate-300 focus:outline-none focus:border-[#5c489b] focus:bg-white transition"
                         />
                         <button
                           type="button"
@@ -514,10 +514,10 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
 
   if (status === "not_found" || status === "error" || !order) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-[#fff9f3] flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] flex items-center justify-center p-4">
         <div className="glass-card rounded-[32px] p-8 max-w-md w-full text-center space-y-4">
           <p className="text-3xl">🌕</p>
-          <h1 className="font-serif text-lg font-black text-[#2b2242]">
+          <h1 className="font-serif text-lg font-black text-[#261e3c]">
             {status === "not_found"
               ? "해당 주문 결과지를 찾을 수 없어요"
               : "결과지를 불러오는 중 오류가 발생했어요"}
@@ -528,7 +528,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
           </p>
           <Link
             href="/"
-            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] px-5 py-3 text-xs font-black text-white shadow-md"
+            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-5 py-3 text-xs font-black text-white shadow-md"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             달토사주 홈으로 이동
@@ -551,7 +551,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
       <div className="max-w-3xl mx-auto w-full px-4 sm:px-6 pt-4 space-y-3">
         {/* 관리자 열람 배너 */}
         {accessVia === "admin" && (
-          <div className="rounded-2xl bg-[#2a1d4f] text-amber-200 px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-extrabold shadow-md">
+          <div className="rounded-2xl bg-[#291c4d] text-amber-200 px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-extrabold shadow-md">
             <span>👑 관리자 세션으로 고객 PIN 없이 결과지를 열람 중입니다.</span>
             <Link
               href="/admin"
@@ -570,7 +570,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
                 <ShieldCheck className="w-3 h-3" />
                 {order.hasPin ? "PIN 보호 영구 보관" : "기존 주문 (레거시)"}
               </span>
-              <span className="text-xs font-black text-[#2b2242]">
+              <span className="text-xs font-black text-[#261e3c]">
                 주문번호 {order.orderCode}
               </span>
             </div>
@@ -608,7 +608,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
                 );
                 setChatOpen(true);
               }}
-              className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 px-3 py-1.5 text-[11px] font-extrabold text-white shadow-xs transition whitespace-nowrap"
+              className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 px-3 py-1.5 text-[11px] font-extrabold text-white shadow-xs transition whitespace-nowrap"
             >
               <MessageCircle className="w-3.5 h-3.5" />
               1:1 상담 ({persistedMessages.length})
@@ -643,7 +643,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
               <Sparkles className="w-3 h-3" />
               생년월일 재입력 없음 · 당근으로 즉시 열기
             </span>
-            <h2 className="font-serif text-base sm:text-lg font-black text-[#2b2242]">
+            <h2 className="font-serif text-base sm:text-lg font-black text-[#261e3c]">
               {order.userName}님 사주로 다른 테마도 바로 열어볼까요?
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed break-keep">
@@ -670,14 +670,14 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
                   className="rounded-2xl bg-white/95 hover:bg-violet-50/70 border border-violet-100 hover:border-violet-300 p-3.5 text-left flex items-center justify-between gap-2.5 transition disabled:opacity-60 shadow-2xs"
                 >
                   <div className="min-w-0 space-y-0.5">
-                    <p className="text-xs sm:text-sm font-black text-[#2b2242] truncate">
+                    <p className="text-xs sm:text-sm font-black text-[#261e3c] truncate">
                       {item.title}
                     </p>
                     <p className="text-[11px] text-slate-500 break-keep">
                       {item.subtitle}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white px-3 py-1.5 text-[11px] font-black whitespace-nowrap">
+                  <span className="shrink-0 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white px-3 py-1.5 text-[11px] font-black whitespace-nowrap">
                     {busy ? "생성 중..." : `🥕 ${item.coinCost}개`}
                   </span>
                 </button>

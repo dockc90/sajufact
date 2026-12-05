@@ -26,6 +26,7 @@ import {
   calculateTodayFortune,
   toShortCardFact,
 } from "@/lib/saju-engine";
+import { ELEMENT_BADGE_STYLES } from "@/lib/elementVisuals";
 import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
 import type { PaymentPlan, SajuReport } from "@/lib/saju-types";
 import { preventKoreanWidow } from "@/lib/text-balance";
@@ -377,7 +378,7 @@ export function ResultView({
                 <button
                   type="button"
                   onClick={onOpenNewCompat}
-                  className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-105 text-white px-3 py-1 text-[11px] font-extrabold shadow-xs transition whitespace-nowrap"
+                  className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#9f2d5e] to-[#b54872] hover:brightness-105 text-white px-3 py-1 text-[11px] font-extrabold shadow-xs transition whitespace-nowrap"
                 >
                   💕 다른 상대 궁합 보기 · 🥕 1
                 </button>
@@ -465,7 +466,7 @@ export function ResultView({
                       : "나머지 70% 전체 정밀 풀이 한 번에 열기"}
                   </span>
                 </span>
-                <span className="text-[10.5px] font-black text-orange-600 shrink-0 whitespace-nowrap">
+                <span className="text-[10.5px] font-black text-[#c2410c] shrink-0 whitespace-nowrap">
                   🥕 {coinCost}개로 열기 →
                 </span>
               </button>
@@ -514,7 +515,7 @@ export function ResultView({
                       : "궁금한 점을 달토에게 바로 물어보세요"}
                   </p>
                 </div>
-                <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-orange-500 to-rose-500 text-white px-2.5 py-1 text-[10px] font-extrabold whitespace-nowrap">
+                <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#c2410c] to-[#b54872] text-white px-2.5 py-1 text-[10px] font-extrabold whitespace-nowrap">
                   {freeChatTickets > 0
                     ? `🎫 무료 수다권 ${freeChatTickets}장`
                     : "질문하기 →"}
@@ -700,7 +701,7 @@ export function ResultView({
                         onClick={() => {
                           downloadTaekilDatesIcs(report);
                         }}
-                        className="w-full py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-[#fff8f0] via-[#fdf3fa] to-[#f5efff] hover:brightness-98 border border-emerald-200/90 text-emerald-900 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs transition"
+                        className="w-full py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-[#fff4e8] via-[#fdf3fa] to-[#f5efff] hover:brightness-98 border border-emerald-200/90 text-emerald-900 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs transition"
                       >
                         <CalendarPlus className="w-4 h-4 text-emerald-600 shrink-0" />
                         <span>📅 추천 길일 3선 폰 캘린더(.ics)에 원터치 저장</span>
@@ -1474,7 +1475,7 @@ export function ResultView({
                             <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed break-keep">
                               {nature.balanceStory}
                             </p>
-                            <div className="rounded-2xl bg-[#fff8f0] border border-orange-200/80 p-3.5 space-y-1">
+                            <div className="rounded-2xl bg-[#fff4e8] border border-orange-200/80 p-3.5 space-y-1">
                               <p className="text-[11px] font-extrabold text-orange-800">
                                 🎒 지니고 다닐 개운 사물 &amp; 활용법
                               </p>
@@ -1573,7 +1574,7 @@ export function ResultView({
                             <button
                               type="button"
                               onClick={handleRunCompatWithCoins}
-                              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 hover:brightness-105 text-white text-xs font-extrabold transition shadow-sm"
+                              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#9f2d5e] to-[#b54872] hover:brightness-105 text-white text-xs font-extrabold transition shadow-sm"
                             >
                               {walletCoins >= 1
                                 ? `🥕 당근 1개로 오행 보완 궁합 스캔하기`
@@ -1607,7 +1608,7 @@ export function ResultView({
                       <button
                         type="button"
                         onClick={handleUnlockByCoins}
-                        className="w-full py-3 rounded-xl bg-gradient-to-r from-[#5b469c] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
+                        className="w-full py-3 rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
                       >
                         {walletCoins >= coinCost
                           ? `🥕 당근 ${coinCost}개로 나머지 70% 전체 열기`
@@ -1842,7 +1843,7 @@ export function ResultView({
                           <button
                             type="button"
                             onClick={handleUnlockByCoins}
-                            className="w-full py-3 rounded-xl bg-gradient-to-r from-[#5b469c] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
+                            className="w-full py-3 rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
                           >
                             {walletCoins >= coinCost
                               ? `🥕 당근 ${coinCost}개로 월별 상세 풀이 전체 열기`
@@ -2082,22 +2083,25 @@ export function ResultView({
                     </div>
 
                     <div className="grid grid-cols-4 gap-2 text-center">
-                      {report.pillars.map((p) => (
-                        <div
-                          key={p.label}
-                          className="rounded-2xl bg-white/85 border border-white py-2.5 px-1 shadow-xs"
-                        >
-                          <span className="block text-[10px] font-semibold text-slate-400">
-                            {p.label}
-                          </span>
-                          <span className="block font-serif text-lg font-extrabold text-slate-900 mt-0.5">
-                            {p.hanja}
-                          </span>
-                          <span className="block text-[11px] font-bold text-slate-500">
-                            {p.hangul}
-                          </span>
-                        </div>
-                      ))}
+                      {report.pillars.map((p) => {
+                        const pillarBadge = ELEMENT_BADGE_STYLES[p.stemElement];
+                        return (
+                          <div
+                            key={p.label}
+                            className={`rounded-2xl py-2.5 px-1 shadow-xs ${pillarBadge.soft}`}
+                          >
+                            <span className="block text-[10px] font-bold opacity-80">
+                              {p.label}
+                            </span>
+                            <span className="block font-serif text-lg font-extrabold mt-0.5">
+                              {p.hanja}
+                            </span>
+                            <span className="block text-[11px] font-bold opacity-90">
+                              {p.hangul}
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center bg-white/60 rounded-2xl p-3.5 border border-white">
@@ -2139,7 +2143,7 @@ export function ResultView({
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {report.elements.map((el) => {
-                          const elTheme = ELEMENT_THEMES[el.key];
+                          const elBadge = ELEMENT_BADGE_STYLES[el.key];
                           return (
                             <div
                               key={el.key}
@@ -2149,7 +2153,7 @@ export function ResultView({
                                 <span className="text-slate-900">
                                   {el.nameKo}({el.hanja})
                                 </span>
-                                <span className={`rounded-full px-2 py-0.5 text-[10px] ${elTheme.badgeBg}`}>
+                                <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${elBadge.soft}`}>
                                   {el.percentage}%
                                 </span>
                               </div>
@@ -2205,7 +2209,7 @@ export function ResultView({
                     </h3>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <div className="rounded-2xl bg-[#fff8f0] border border-orange-200/70 p-3 space-y-0.5">
+                      <div className="rounded-2xl bg-[#fff4e8] border border-orange-200/70 p-3 space-y-0.5">
                         <span className="text-[10.5px] font-bold text-orange-700 block">
                           🎨 보완 컬러
                         </span>
@@ -2265,7 +2269,7 @@ export function ResultView({
                     <button
                       type="button"
                       onClick={handleUnlockByCoins}
-                      className="w-full py-3 rounded-xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
+                      className="w-full py-3 rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-md transition"
                     >
                       {walletCoins >= coinCost
                         ? `🥕 당근 ${coinCost}개로 나머지 70% 전체 열기`

@@ -1,5 +1,68 @@
 import type { ElementKey } from "./saju-types";
 
+export interface ElementBadgeStyle {
+  soft: string;
+  solid: string;
+  pillar: string;
+  barColor: string;
+  accentHex: string;
+  softBgHex: string;
+  inkHex: string;
+}
+
+/**
+ * 오행(木·火·土·金·水) 통일 컬러 팔레트 (전 구간 WCAG 2.1 AA~AAA 검증)
+ * - Soft Pill: 파스텔 바탕 + 딥 잉크 (만세력 기둥, 칩, 카드 태그)
+ * - Solid Badge: 진한 단색 + 화이트 텍스트 (강조 배지, 비율 필)
+ */
+export const ELEMENT_BADGE_STYLES: Record<ElementKey, ElementBadgeStyle> = {
+  wood: {
+    soft: "bg-[#dcfce7] text-[#14532d] border border-[#86efac]",
+    solid: "bg-[#15803d] text-white",
+    pillar: "bg-[#dcfce7] text-[#14532d]",
+    barColor: "from-[#15803d] to-[#10b981]",
+    accentHex: "#15803d",
+    softBgHex: "#dcfce7",
+    inkHex: "#14532d",
+  },
+  fire: {
+    soft: "bg-[#ffe4e6] text-[#9f1239] border border-[#fda4af]",
+    solid: "bg-[#be123c] text-white",
+    pillar: "bg-[#ffe4e6] text-[#9f1239]",
+    barColor: "from-[#be123c] to-[#e11d48]",
+    accentHex: "#be123c",
+    softBgHex: "#ffe4e6",
+    inkHex: "#9f1239",
+  },
+  earth: {
+    soft: "bg-[#fef3c7] text-[#78350f] border border-[#fcd34d]",
+    solid: "bg-[#a16207] text-white",
+    pillar: "bg-[#fef3c7] text-[#78350f]",
+    barColor: "from-[#a16207] to-[#d97706]",
+    accentHex: "#a16207",
+    softBgHex: "#fef3c7",
+    inkHex: "#78350f",
+  },
+  metal: {
+    soft: "bg-[#eef2f7] text-[#334155] border border-[#cbd5e1]",
+    solid: "bg-[#475569] text-white",
+    pillar: "bg-[#eef2f7] text-[#334155]",
+    barColor: "from-[#475569] to-[#64748b]",
+    accentHex: "#475569",
+    softBgHex: "#eef2f7",
+    inkHex: "#334155",
+  },
+  water: {
+    soft: "bg-[#e0eaff] text-[#1e3a8a] border border-[#93c5fd]",
+    solid: "bg-[#1d4ed8] text-white",
+    pillar: "bg-[#e0eaff] text-[#1e3a8a]",
+    barColor: "from-[#1d4ed8] to-[#3b82f6]",
+    accentHex: "#1d4ed8",
+    softBgHex: "#e0eaff",
+    inkHex: "#1e3a8a",
+  },
+};
+
 export type StemHanjaKey =
   | "甲"
   | "乙"
