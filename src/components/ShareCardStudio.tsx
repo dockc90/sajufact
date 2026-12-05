@@ -5,8 +5,17 @@ import { Camera, Check, Download, Lock, RefreshCw, Share2, Smartphone, X } from 
 import { renderDaltoCardPng } from "@/lib/card-canvas-renderer";
 import { OhaengSajuCard } from "@/components/OhaengSajuCard";
 import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
-import { resolveStemVisual } from "@/lib/elementVisuals";
-import { getLuckyRankByScore } from "@/lib/luckyRanks";
+import {
+  STEM_BG_VARIANTS,
+  resolveStemVisual,
+  type StemBgVariant,
+} from "@/lib/elementVisuals";
+import {
+  LUCKY_RANK_VARIANTS,
+  getLuckyRankByScore,
+  getLuckyRankImage,
+  type LuckyRankVariant,
+} from "@/lib/luckyRanks";
 import {
   CARD_VARIANTS,
   getVariantsByTier,
@@ -159,6 +168,7 @@ function RabbitIllustrationStrip({
               <img
                 src={item.src}
                 alt={item.label}
+                loading="lazy"
                 draggable={false}
                 className="w-full h-full object-cover pointer-events-none"
               />
@@ -215,40 +225,56 @@ export function ShareCardStudio({
       report.weakestElement
     );
   const todayStory = buildTodayCardStory(report, todayData);
-  const [sajuImageVariant, setSajuImageVariant] = useState<1 | 2 | 3 | 4>(1);
-  const [seenVariants, setSeenVariants] = useState<Array<1 | 2 | 3 | 4>>([1]);
+  const [sajuImageVariant, setSajuImageVariant] = useState<StemBgVariant>(1);
+  const [seenVariants, setSeenVariants] = useState<StemBgVariant[]>([1]);
   const pickNextVariant = () => {
-    const allVariants: Array<1 | 2 | 3 | 4> = [1, 2, 3, 4];
-    const unseen = allVariants.filter((v) => !seenVariants.includes(v));
+    const unseen = STEM_BG_VARIANTS.filter((v) => !seenVariants.includes(v));
     const pool =
       unseen.length > 0
         ? unseen
-        : allVariants.filter((v) => v !== sajuImageVariant);
+        : STEM_BG_VARIANTS.filter((v) => v !== sajuImageVariant);
     const next = pool[Math.floor(Math.random() * pool.length)];
     setSajuImageVariant(next);
     setSeenVariants(unseen.length > 0 ? [...seenVariants, next] : [next]);
+  };
+  const [todayImageVariant, setTodayImageVariant] =
+    useState<LuckyRankVariant>(1);
+  const [seenTodayVariants, setSeenTodayVariants] = useState<
+    LuckyRankVariant[]
+  >([1]);
+  const pickNextTodayVariant = () => {
+    const unseen = LUCKY_RANK_VARIANTS.filter(
+      (v) => !seenTodayVariants.includes(v)
+    );
+    const pool =
+      unseen.length > 0
+        ? unseen
+        : LUCKY_RANK_VARIANTS.filter((v) => v !== todayImageVariant);
+    const next = pool[Math.floor(Math.random() * pool.length)];
+    setTodayImageVariant(next);
+    setSeenTodayVariants(unseen.length > 0 ? [...seenTodayVariants, next] : [next]);
   };
   const stemVisual = resolveStemVisual(
     report.dayMasterHanja,
     report.input.gender,
     sajuImageVariant
   );
-  const stemVisuals = ([1, 2, 3, 4] as const).map((v) =>
+  const stemVisuals = STEM_BG_VARIANTS.map((v) =>
     resolveStemVisual(report.dayMasterHanja, report.input.gender, v)
   );
   const todayRank = getLuckyRankByScore(todayStory.score);
+  const todayRankImage = getLuckyRankImage(todayRank, todayImageVariant);
 
   const sajuThumbnails = stemVisuals.map((v, idx) => ({
     id: idx + 1,
     src: v.bgImage,
     label: `일러스트 ${idx + 1}`,
   }));
-  const todayThumbnails = [
-    { id: 1, src: todayRank.image, label: "일러스트 1" },
-    { id: 2, src: stemVisuals[1].bgImage, label: "일러스트 2" },
-    { id: 3, src: stemVisuals[2].bgImage, label: "일러스트 3" },
-    { id: 4, src: stemVisuals[3].bgImage, label: "일러스트 4" },
-  ];
+  const todayThumbnails = LUCKY_RANK_VARIANTS.map((v) => ({
+    id: v,
+    src: getLuckyRankImage(todayRank, v),
+    label: `일러스트 ${v}`,
+  }));
   const cleanSajuHeadline = nature.cardHeadline.replace(/\s*팔자$/u, "");
 
   const todayVariant: CardVariant =
@@ -276,7 +302,7 @@ export function ShareCardStudio({
     const currentVariant =
       effectiveKind === "today" ? todayVariant : sajuVariant;
     const chosenImageSrc =
-      effectiveKind === "today" ? todayRank.image : stemVisual.bgImage;
+      effectiveKind === "today" ? todayRankImage : stemVisual.bgImage;
     const fileName = createCardFileName(effectiveKind);
 
     try {
@@ -512,7 +538,7 @@ export function ShareCardStudio({
           >
             <div className="relative h-56 overflow-hidden">
               <img
-                src={todayRank.image}
+                src={todayRankImage}
                 alt="오늘의 행운카드 잠금 미리보기"
                 className="w-full h-full object-cover object-[50%_52%] blur-[16px] scale-110 opacity-85"
               />
@@ -559,7 +585,7 @@ export function ShareCardStudio({
             >
               {/* 상단 풀블리드 오늘의 신분 등급 달토 일러스트 */}
               <OhaengSajuCard
-                imageSrc={todayRank.image}
+                imageSrc={todayRankImage}
                 imageAlt={`${todayRank.titleKo} (${todayStory.score}점) 달토 일러스트`}
                 fallbackGradient={stemVisual.fallbackGradient}
                 fadeColorClass={todayTierTheme.fadeColor}
@@ -681,9 +707,9 @@ export function ShareCardStudio({
                 onOpenChargeModal?.();
                 return;
               }
-              const ok = onRedrawCard ? onRedrawCard("saju", 1) : true;
+              const ok = onRedrawCard ? onRedrawCard("today", 1) : true;
               if (ok !== false) {
-                pickNextVariant();
+                pickNextTodayVariant();
               }
             }}
             className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#5c489b] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition"
@@ -697,7 +723,7 @@ export function ShareCardStudio({
 
           <RabbitIllustrationStrip
             items={todayThumbnails}
-            selectedId={sajuImageVariant}
+            selectedId={todayImageVariant}
           />
         </>
         )

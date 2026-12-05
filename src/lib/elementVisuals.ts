@@ -225,10 +225,13 @@ export function getStemBgTheme(stemInput?: string): StemBgTheme {
   return TEN_STEM_BG_THEMES["甲"];
 }
 
+export const STEM_BG_VARIANTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+export type StemBgVariant = (typeof STEM_BG_VARIANTS)[number];
+
 export function getStemBgImage(
   themeKey: string,
   gender?: string,
-  variant: 1 | 2 | 3 | 4 = 1
+  variant: StemBgVariant = 1
 ): string {
   const g = gender === "female" ? "f" : "m";
   const suffix = variant > 1 ? `-${variant}` : "";
@@ -238,7 +241,7 @@ export function getStemBgImage(
 export function resolveStemVisual(
   dayMasterHanja: string,
   gender?: string,
-  variant: 1 | 2 | 3 | 4 = 1
+  variant: StemBgVariant = 1
 ): StemBgTheme & { badgeLabel: string } {
   const theme = getStemBgTheme(dayMasterHanja);
   const bgImage = gender
