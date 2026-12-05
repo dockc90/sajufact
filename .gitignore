@@ -41,5 +41,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-.vercel
-.env*
+# supabase local cli temp
+supabase/.temp/
+
+# local image-generation preview artifacts
+scripts/*-preview/
+scripts/rank-v3-mature-samples/
+scripts/*gallery.html

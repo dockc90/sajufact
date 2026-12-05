@@ -5,7 +5,6 @@ export interface CardVariant {
   tier: CardTierKey;
   code: string;
   title: string;
-  image: string;
 }
 
 export interface CardSlotState {
@@ -37,28 +36,24 @@ export const CARD_VARIANTS: CardVariant[] = [
     tier: "SSR",
     code: "SSR-01",
     title: "황금 왕관 제왕 달토",
-    image: "/cards/tier-ssr.webp",
   },
   {
     id: "ssr-2",
     tier: "SSR",
     code: "SSR-02",
     title: "황금 초승달 왕좌 달토",
-    image: "/cards/tier-ssr-2.webp",
   },
   {
     id: "ssr-3",
     tier: "SSR",
     code: "SSR-03",
     title: "자금성 어좌 옥관 달토",
-    image: "/cards/tier-ssr-3.webp",
   },
   {
     id: "ssr-4",
     tier: "SSR",
     code: "SSR-04",
     title: "천상 황금 날개 달토",
-    image: "/cards/tier-ssr-4.webp",
   },
 
   // SR (4종)
@@ -67,28 +62,24 @@ export const CARD_VARIANTS: CardVariant[] = [
     tier: "SR",
     code: "SR-01",
     title: "별빛 티아라 달토",
-    image: "/cards/tier-sr.webp",
   },
   {
     id: "sr-2",
     tier: "SR",
     code: "SR-02",
     title: "아메시스트 마법 베레모 달토",
-    image: "/cards/tier-sr-2.webp",
   },
   {
     id: "sr-3",
     tier: "SR",
     code: "SR-03",
     title: "연보라 비단 한복 초롱 달토",
-    image: "/cards/tier-sr-3.webp",
   },
   {
     id: "sr-4",
     tier: "SR",
     code: "SR-04",
     title: "사파이어 오로라 달토",
-    image: "/cards/tier-sr-4.webp",
   },
 
   // S (4종)
@@ -97,28 +88,24 @@ export const CARD_VARIANTS: CardVariant[] = [
     tier: "S",
     code: "S-01",
     title: "핑크 리본 진주 달토",
-    image: "/cards/tier-s.webp",
   },
   {
     id: "s-2",
     tier: "S",
     code: "S-02",
     title: "봄 벚꽃 화관 달토",
-    image: "/cards/tier-s-2.webp",
   },
   {
     id: "s-3",
     tier: "S",
     code: "S-03",
     title: "로즈 레이스 케이프 달토",
-    image: "/cards/tier-s-3.webp",
   },
   {
     id: "s-4",
     tier: "S",
     code: "S-04",
     title: "몽실 구름 진주달 달토",
-    image: "/cards/tier-s-4.webp",
   },
 
   // A (4종)
@@ -127,28 +114,24 @@ export const CARD_VARIANTS: CardVariant[] = [
     tier: "A",
     code: "A-01",
     title: "순수 크림 당근 달토",
-    image: "/cards/tier-a.webp",
   },
   {
     id: "a-2",
     tier: "A",
     code: "A-02",
     title: "포근 목도리 달토",
-    image: "/cards/tier-a-2.webp",
   },
   {
     id: "a-3",
     tier: "A",
     code: "A-03",
     title: "네잎클로버 데이지 달토",
-    image: "/cards/tier-a-3.webp",
   },
   {
     id: "a-4",
     tier: "A",
     code: "A-04",
     title: "별빛 수면모자 달토",
-    image: "/cards/tier-a-4.webp",
   },
 ];
 

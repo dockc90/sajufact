@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Camera, Check, Download, Lock, RefreshCw, Share2, Smartphone, X } from "lucide-react";
 import { renderDaltoCardPng } from "@/lib/card-canvas-renderer";
 import { OhaengSajuCard } from "@/components/OhaengSajuCard";
 import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
 import {
   STEM_BG_VARIANTS,
+  getStemBgTheme,
   resolveStemVisual,
   type StemBgVariant,
 } from "@/lib/elementVisuals";
@@ -60,8 +61,6 @@ export interface TierCardTheme {
   key: CardTierKey;
   tabLabel: string;
   sampleBadge: string;
-  image: string;
-  image916: string;
   bg: string;
   panelBg: string;
   accentPill: string;
@@ -74,8 +73,6 @@ export const TIER_CARD_THEMES: Record<CardTierKey, TierCardTheme> = {
     key: "SSR",
     tabLabel: "👑 SSR",
     sampleBadge: "TIER: SSR · 상위 3%",
-    image: "/cards/tier-ssr.webp",
-    image916: "/cards/tier-ssr-916.webp",
     bg: "from-[#fef3c7] via-[#fff5eb] to-[#f3e8ff]",
     panelBg: "bg-gradient-to-b from-[#fffaf0] via-[#fff6ec] to-[#faf5ff]",
     accentPill:
@@ -87,8 +84,6 @@ export const TIER_CARD_THEMES: Record<CardTierKey, TierCardTheme> = {
     key: "SR",
     tabLabel: "💎 SR",
     sampleBadge: "TIER: SR · 상위 8%",
-    image: "/cards/tier-sr.webp",
-    image916: "/cards/tier-sr-916.webp",
     bg: "from-[#ede9fe] via-[#fdf2f8] to-[#fff7ed]",
     panelBg: "bg-gradient-to-b from-[#faf7ff] via-[#fdf5fb] to-[#fff9f3]",
     accentPill:
@@ -100,8 +95,6 @@ export const TIER_CARD_THEMES: Record<CardTierKey, TierCardTheme> = {
     key: "S",
     tabLabel: "🎀 S",
     sampleBadge: "TIER: S · 상위 18%",
-    image: "/cards/tier-s.webp",
-    image916: "/cards/tier-s-916.webp",
     bg: "from-[#fce7f3] via-[#fff2ea] to-[#f4ecff]",
     panelBg: "bg-gradient-to-b from-[#fff8fc] via-[#fff5fa] to-[#fdf6ff]",
     accentPill: "bg-gradient-to-r from-[#ec4899] to-[#f97316] text-white",
@@ -112,8 +105,6 @@ export const TIER_CARD_THEMES: Record<CardTierKey, TierCardTheme> = {
     key: "A",
     tabLabel: "🌙 A",
     sampleBadge: "TIER: A · 상위 32%",
-    image: "/cards/tier-a.webp",
-    image916: "/cards/tier-a-916.webp",
     bg: "from-[#e0e7ff] via-[#f5f3ff] to-[#fff7ed]",
     panelBg: "bg-gradient-to-b from-[#f8f9ff] via-[#faf6ff] to-[#fffaf4]",
     accentPill: "bg-gradient-to-r from-[#4f46e5] to-[#8b5cf6] text-white",
@@ -131,39 +122,131 @@ export function resolveCardTier(tierBadge?: string): CardTierKey {
   return "S";
 }
 
+const CARD_VARIANT_STORAGE_KEY = "daltosaju_card_variants_v2";
+
+interface PersistedVariantSlot<T extends number> {
+  active: T;
+  collected: T[];
+}
+
+function readPersistedVariantSlot<T extends number>(
+  slotKey: string,
+  allowed: readonly T[]
+): PersistedVariantSlot<T> {
+  const fallback = allowed[0];
+  if (typeof window === "undefined") {
+    return { active: fallback, collected: [fallback] };
+  }
+  try {
+    const raw = window.localStorage.getItem(CARD_VARIANT_STORAGE_KEY);
+    if (!raw) return { active: fallback, collected: [fallback] };
+    const parsed = JSON.parse(raw) as Record<
+      string,
+      { active?: number; collected?: number[] }
+    >;
+    const entry = parsed?.[slotKey];
+    if (!entry) return { active: fallback, collected: [fallback] };
+    const validCollected = Array.from(
+      new Set(
+        (entry.collected ?? []).filter((n): n is T => allowed.includes(n as T))
+      )
+    );
+    const active = allowed.includes(entry.active as T)
+      ? (entry.active as T)
+      : validCollected[0] ?? fallback;
+    if (!validCollected.includes(active)) {
+      validCollected.unshift(active);
+    }
+    return { active, collected: validCollected };
+  } catch {
+    return { active: fallback, collected: [fallback] };
+  }
+}
+
+function writePersistedVariantSlot<T extends number>(
+  slotKey: string,
+  slot: PersistedVariantSlot<T>
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = window.localStorage.getItem(CARD_VARIANT_STORAGE_KEY);
+    const parsed = raw
+      ? (JSON.parse(raw) as Record<string, PersistedVariantSlot<number>>)
+      : {};
+    const next = parsed && typeof parsed === "object" ? parsed : {};
+    next[slotKey] = slot;
+    window.localStorage.setItem(CARD_VARIANT_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 function RabbitIllustrationStrip({
   items,
   selectedId,
+  collectedIds,
+  onSelectCollected,
+  onPreviewLockedClick,
 }: {
   items: Array<{ id: number; src: string; label: string }>;
   selectedId: number;
+  collectedIds: readonly number[];
+  onSelectCollected?: (id: number) => void;
+  onPreviewLockedClick?: (id: number) => void;
 }) {
   return (
-    <div className="rounded-2xl bg-white/80 border border-[#e9d5ff]/80 px-2.5 py-2 shadow-2xs">
-      <div className="flex items-center justify-between mb-1.5 px-0.5">
-        <span className="text-[10px] font-bold text-[#5c489b]">
-          토끼 일러스트 {items.length}종 미리보기
-        </span>
-        <span className="text-[10px] font-medium text-slate-400">
-          좌우로 드래그 · 슬라이드
+    <div className="rounded-2xl bg-white/85 border border-[#e9dff2] px-2.5 py-2 shadow-2xs space-y-1.5">
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="text-[10.5px] font-extrabold text-[#4e3a8f] truncate">
+            토끼 일러스트 {items.length}종 미리보기
+          </span>
+          <span className="rounded-full bg-[#f5efff] border border-[#e9dff2] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#6d42c7] whitespace-nowrap shrink-0">
+            보유 {collectedIds.length}/{items.length}
+          </span>
+        </div>
+        <span className="text-[10px] font-medium text-slate-400 whitespace-nowrap shrink-0">
+          좌우로 슬라이드
         </span>
       </div>
       <HorizontalScrollStrip
         ariaLabel="토끼 일러스트 미리보기"
+        autoCenterActive
+        activeKey={selectedId}
         contentClassName="flex items-center gap-2 p-0.5 pb-1"
       >
         {items.map((item) => {
           const isSelected = item.id === selectedId;
+          const isCollected = collectedIds.includes(item.id);
           return (
-            <div
+            <button
               key={item.id}
+              type="button"
               data-active={isSelected ? "true" : undefined}
-              className={`relative w-[calc((100%-16px)/2.2)] sm:w-[calc((100%-24px)/3.2)] aspect-square rounded-xl overflow-hidden shrink-0 border-2 transition ${
+              aria-pressed={isSelected}
+              onClick={() => {
+                if (isCollected) {
+                  if (!isSelected) {
+                    onSelectCollected?.(item.id);
+                  }
+                } else {
+                  onPreviewLockedClick?.(item.id);
+                }
+              }}
+              className={`relative w-[calc((100%-16px)/2.2)] sm:w-[calc((100%-24px)/3.2)] aspect-square rounded-xl overflow-hidden shrink-0 border-2 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6d42c7] ${
                 isSelected
-                  ? "border-[#8b5cf6] ring-2 ring-[#8b5cf6]/25 shadow-sm"
-                  : "border-white/90 opacity-85 hover:opacity-100"
+                  ? "border-[#6d42c7] ring-2 ring-[#6d42c7]/30 shadow-sm"
+                  : isCollected
+                    ? "border-[#c4b5fd] hover:border-[#6d42c7]"
+                    : "border-white/90 opacity-90 hover:opacity-100"
               }`}
-              title={item.label}
+              title={
+                isSelected
+                  ? `${item.label} (현재 적용 중)`
+                  : isCollected
+                    ? `${item.label} (보유 중 · 탭하여 적용)`
+                    : `${item.label} (미리보기 · 다시 뽑기로 획득)`
+              }
             >
               <img
                 src={item.src}
@@ -172,7 +255,19 @@ function RabbitIllustrationStrip({
                 draggable={false}
                 className="w-full h-full object-cover pointer-events-none"
               />
-            </div>
+              {isSelected ? (
+                <span className="pointer-events-none absolute top-1.5 left-1.5 rounded-full bg-[#4e3a8f] text-white px-1.5 py-0.5 text-[9px] font-black shadow-2xs">
+                  적용 중
+                </span>
+              ) : isCollected ? (
+                <span className="pointer-events-none absolute top-1.5 left-1.5 rounded-full bg-white/95 text-[#4e3a8f] border border-[#e9dff2] px-1.5 py-0.5 text-[9px] font-extrabold shadow-2xs">
+                  보유
+                </span>
+              ) : null}
+              <span className="pointer-events-none absolute bottom-1.5 right-1.5 rounded-full bg-[#261e3c]/65 text-white px-1.5 py-0.5 text-[9px] font-bold backdrop-blur-2xs">
+                #{item.id}
+              </span>
+            </button>
           );
         })}
       </HorizontalScrollStrip>
@@ -225,35 +320,122 @@ export function ShareCardStudio({
       report.weakestElement
     );
   const todayStory = buildTodayCardStory(report, todayData);
+  const todayRank = getLuckyRankByScore(todayStory.score);
+  const stemTheme = getStemBgTheme(report.dayMasterHanja);
+  const genderKey =
+    report.input.gender === "female"
+      ? "f"
+      : report.input.gender === "male"
+        ? "m"
+        : "d";
+  const sajuStorageKey = `saju:${report.id}:${stemTheme.themeKey}:${genderKey}`;
+  const todayStorageKey = `today:${report.id}:${todayRank.id}:${genderKey}`;
+
   const [sajuImageVariant, setSajuImageVariant] = useState<StemBgVariant>(1);
-  const [seenVariants, setSeenVariants] = useState<StemBgVariant[]>([1]);
+  const [collectedSajuVariants, setCollectedSajuVariants] = useState<
+    StemBgVariant[]
+  >([1]);
+  const [todayImageVariant, setTodayImageVariant] =
+    useState<LuckyRankVariant>(1);
+  const [collectedTodayVariants, setCollectedTodayVariants] = useState<
+    LuckyRankVariant[]
+  >([1]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      const savedSaju = readPersistedVariantSlot(
+        sajuStorageKey,
+        STEM_BG_VARIANTS
+      );
+      setSajuImageVariant(savedSaju.active);
+      setCollectedSajuVariants(savedSaju.collected);
+    });
+  }, [sajuStorageKey]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      const savedToday = readPersistedVariantSlot(
+        todayStorageKey,
+        LUCKY_RANK_VARIANTS
+      );
+      setTodayImageVariant(savedToday.active);
+      setCollectedTodayVariants(savedToday.collected);
+    });
+  }, [todayStorageKey]);
+
+  const showToast = (msg: string) => {
+    setSavedToast(msg);
+    setTimeout(() => {
+      setSavedToast((prev) => (prev === msg ? null : prev));
+    }, 3000);
+  };
+
+  const applySajuVariant = (next: StemBgVariant, nextCollected: StemBgVariant[]) => {
+    setSajuImageVariant(next);
+    setCollectedSajuVariants(nextCollected);
+    writePersistedVariantSlot(sajuStorageKey, {
+      active: next,
+      collected: nextCollected,
+    });
+  };
+
+  const applyTodayVariant = (
+    next: LuckyRankVariant,
+    nextCollected: LuckyRankVariant[]
+  ) => {
+    setTodayImageVariant(next);
+    setCollectedTodayVariants(nextCollected);
+    writePersistedVariantSlot(todayStorageKey, {
+      active: next,
+      collected: nextCollected,
+    });
+  };
+
+  const hasAllSajuVariants =
+    collectedSajuVariants.length >= STEM_BG_VARIANTS.length;
+  const hasAllTodayVariants =
+    collectedTodayVariants.length >= LUCKY_RANK_VARIANTS.length;
+
   const pickNextVariant = () => {
-    const unseen = STEM_BG_VARIANTS.filter((v) => !seenVariants.includes(v));
+    const unseen = STEM_BG_VARIANTS.filter(
+      (v) => !collectedSajuVariants.includes(v)
+    );
     const pool =
       unseen.length > 0
         ? unseen
         : STEM_BG_VARIANTS.filter((v) => v !== sajuImageVariant);
-    const next = pool[Math.floor(Math.random() * pool.length)];
-    setSajuImageVariant(next);
-    setSeenVariants(unseen.length > 0 ? [...seenVariants, next] : [next]);
+    const next = pool[Math.floor(Math.random() * pool.length)] ?? 1;
+    const nextCollected = collectedSajuVariants.includes(next)
+      ? collectedSajuVariants
+      : [...collectedSajuVariants, next];
+    applySajuVariant(next, nextCollected);
+    showToast(
+      unseen.length > 0
+        ? `✨ 사주카드 새 일러스트 #${next} 적용! (보유 ${nextCollected.length}/${STEM_BG_VARIANTS.length})`
+        : `✨ 보유 중인 사주카드 일러스트 #${next}로 전환했어요!`
+    );
   };
-  const [todayImageVariant, setTodayImageVariant] =
-    useState<LuckyRankVariant>(1);
-  const [seenTodayVariants, setSeenTodayVariants] = useState<
-    LuckyRankVariant[]
-  >([1]);
+
   const pickNextTodayVariant = () => {
     const unseen = LUCKY_RANK_VARIANTS.filter(
-      (v) => !seenTodayVariants.includes(v)
+      (v) => !collectedTodayVariants.includes(v)
     );
     const pool =
       unseen.length > 0
         ? unseen
         : LUCKY_RANK_VARIANTS.filter((v) => v !== todayImageVariant);
-    const next = pool[Math.floor(Math.random() * pool.length)];
-    setTodayImageVariant(next);
-    setSeenTodayVariants(unseen.length > 0 ? [...seenTodayVariants, next] : [next]);
+    const next = pool[Math.floor(Math.random() * pool.length)] ?? 1;
+    const nextCollected = collectedTodayVariants.includes(next)
+      ? collectedTodayVariants
+      : [...collectedTodayVariants, next];
+    applyTodayVariant(next, nextCollected);
+    showToast(
+      unseen.length > 0
+        ? `✨ 행운카드 새 일러스트 #${next} 적용! (보유 ${nextCollected.length}/${LUCKY_RANK_VARIANTS.length})`
+        : `✨ 보유 중인 행운카드 일러스트 #${next}로 전환했어요!`
+    );
   };
+
   const stemVisual = resolveStemVisual(
     report.dayMasterHanja,
     report.input.gender,
@@ -262,7 +444,6 @@ export function ShareCardStudio({
   const stemVisuals = STEM_BG_VARIANTS.map((v) =>
     resolveStemVisual(report.dayMasterHanja, report.input.gender, v)
   );
-  const todayRank = getLuckyRankByScore(todayStory.score);
   const todayRankImage = getLuckyRankImage(
     todayRank,
     todayImageVariant,
@@ -560,7 +741,7 @@ export function ShareCardStudio({
             </div>
             <div className="p-3.5 bg-white/92 backdrop-blur-sm border-t border-white text-center space-y-2.5">
               <p className="text-xs text-slate-600 font-semibold break-keep text-balance">
-                ✨ 오늘의 행운 지수에 맞는 조선 20단계 신분 토끼 카드{" "}
+                ✨ 조선 20단계 신분 · 성별 맞춤 10종 토끼 행운카드{" "}
                 <span className="whitespace-nowrap">({ratio} 사진 저장)</span>
               </p>
               <button
@@ -707,6 +888,10 @@ export function ShareCardStudio({
           <button
             type="button"
             onClick={async () => {
+              if (hasAllTodayVariants) {
+                pickNextTodayVariant();
+                return;
+              }
               if (walletCoins < 1) {
                 onOpenChargeModal?.();
                 return;
@@ -716,18 +901,37 @@ export function ShareCardStudio({
                 pickNextTodayVariant();
               }
             }}
-            className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#5c489b] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition"
+            className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#4e3a8f] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition"
           >
-            <RefreshCw className="w-3.5 h-3.5 shrink-0 text-[#8b5cf6]" />
-            <span>다른 토끼 일러스트 뽑기</span>
-            <span className="rounded-full bg-white/90 border border-pink-200/80 px-2 py-0.5 text-[10px] font-bold text-[#d96b8a] shrink-0">
-              {walletCoins >= 1 ? "🥕 1개" : "🥕 충전"}
+            <RefreshCw className="w-3.5 h-3.5 shrink-0 text-[#6d42c7]" />
+            <span>
+              {hasAllTodayVariants
+                ? "보유 일러스트 랜덤 전환"
+                : "다른 토끼 일러스트 뽑기"}
+            </span>
+            <span className="rounded-full bg-white/90 border border-pink-200/80 px-2 py-0.5 text-[10px] font-bold text-[#b54872] shrink-0">
+              {hasAllTodayVariants
+                ? "10/10 보유 · 무료"
+                : walletCoins >= 1
+                  ? "🥕 1개"
+                  : "🥕 충전"}
             </span>
           </button>
 
           <RabbitIllustrationStrip
             items={todayThumbnails}
             selectedId={todayImageVariant}
+            collectedIds={collectedTodayVariants}
+            onSelectCollected={(id) => {
+              const target = id as LuckyRankVariant;
+              applyTodayVariant(target, collectedTodayVariants);
+              showToast(`✨ 보유 중인 행운카드 일러스트 #${id}로 변경했어요!`);
+            }}
+            onPreviewLockedClick={(id) => {
+              showToast(
+                `#${id} 일러스트는 위 '다른 토끼 일러스트 뽑기'로 소환할 수 있어요 🥕`
+              );
+            }}
           />
         </>
         )
@@ -762,7 +966,7 @@ export function ShareCardStudio({
           </div>
           <div className="p-3.5 bg-white/90 backdrop-blur-sm border-t border-white text-center space-y-2.5">
             <p className="text-xs text-slate-600 font-semibold break-keep text-balance">
-              ✨ 나의 10천간 오행 자연 속 달토 사주 카드{" "}
+              ✨ 나의 10천간 오행 · 성별 맞춤 10종 달토 사주 카드{" "}
               <span className="whitespace-nowrap">({ratio} 사진 저장)</span>
             </p>
             <button
@@ -902,6 +1106,10 @@ export function ShareCardStudio({
           <button
             type="button"
             onClick={async () => {
+              if (hasAllSajuVariants) {
+                pickNextVariant();
+                return;
+              }
               if (walletCoins < 1) {
                 onOpenChargeModal?.();
                 return;
@@ -911,18 +1119,37 @@ export function ShareCardStudio({
                 pickNextVariant();
               }
             }}
-            className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#5c489b] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition"
+            className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#4e3a8f] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition"
           >
-            <RefreshCw className="w-3.5 h-3.5 shrink-0 text-[#8b5cf6]" />
-            <span>다른 토끼 일러스트 뽑기</span>
-            <span className="rounded-full bg-white/90 border border-pink-200/80 px-2 py-0.5 text-[10px] font-bold text-[#d96b8a] shrink-0">
-              {walletCoins >= 1 ? "🥕 1개" : "🥕 충전"}
+            <RefreshCw className="w-3.5 h-3.5 shrink-0 text-[#6d42c7]" />
+            <span>
+              {hasAllSajuVariants
+                ? "보유 일러스트 랜덤 전환"
+                : "다른 토끼 일러스트 뽑기"}
+            </span>
+            <span className="rounded-full bg-white/90 border border-pink-200/80 px-2 py-0.5 text-[10px] font-bold text-[#b54872] shrink-0">
+              {hasAllSajuVariants
+                ? "10/10 보유 · 무료"
+                : walletCoins >= 1
+                  ? "🥕 1개"
+                  : "🥕 충전"}
             </span>
           </button>
 
           <RabbitIllustrationStrip
             items={sajuThumbnails}
             selectedId={sajuImageVariant}
+            collectedIds={collectedSajuVariants}
+            onSelectCollected={(id) => {
+              const target = id as StemBgVariant;
+              applySajuVariant(target, collectedSajuVariants);
+              showToast(`✨ 보유 중인 사주카드 일러스트 #${id}로 변경했어요!`);
+            }}
+            onPreviewLockedClick={(id) => {
+              showToast(
+                `#${id} 일러스트는 위 '다른 토끼 일러스트 뽑기'로 소환할 수 있어요 🥕`
+              );
+            }}
           />
         </>
       )}

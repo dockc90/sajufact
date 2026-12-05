@@ -52,9 +52,12 @@ import {
 } from "@/lib/luckyRanks";
 import {
   ELEMENT_BADGE_STYLES,
+  STEM_BG_VARIANTS,
   TEN_STEM_BG_THEMES,
   getStemBgImage,
+  resolveStemVisual,
   type StemBgTheme,
+  type StemBgVariant,
 } from "@/lib/elementVisuals";
 import { preventKoreanWidow } from "@/lib/text-balance";
 import {
@@ -325,19 +328,32 @@ export default function HomePage() {
   const [previewStemTheme, setPreviewStemTheme] = useState<StemBgTheme>(
     TEN_STEM_BG_THEMES["乙"]
   );
+  const [previewStemVariant, setPreviewStemVariant] =
+    useState<StemBgVariant>(1);
+  const [previewFallbackGender, setPreviewFallbackGender] = useState<
+    "male" | "female" | undefined
+  >(undefined);
 
   useEffect(() => {
     queueMicrotask(() => {
       const randomScore = Math.floor(Math.random() * 101);
-      const randomVariant =
+      const randomLuckyVariant =
         LUCKY_RANK_VARIANTS[
           Math.floor(Math.random() * LUCKY_RANK_VARIANTS.length)
         ] ?? 1;
       const stemThemes = Object.values(TEN_STEM_BG_THEMES);
       const randomTheme =
         stemThemes[Math.floor(Math.random() * stemThemes.length)];
+      const randomStemVariant =
+        STEM_BG_VARIANTS[
+          Math.floor(Math.random() * STEM_BG_VARIANTS.length)
+        ] ?? 1;
+      const randomGender: "male" | "female" =
+        Math.random() < 0.5 ? "female" : "male";
       setPreviewLuckyScore(randomScore);
-      setPreviewLuckyVariant(randomVariant);
+      setPreviewLuckyVariant(randomLuckyVariant);
+      setPreviewStemVariant(randomStemVariant);
+      setPreviewFallbackGender(randomGender);
       if (randomTheme) {
         setPreviewStemTheme(randomTheme);
       }
@@ -515,11 +531,25 @@ export default function HomePage() {
     savedProfiles[0] ??
     null;
 
+  const previewGender = activeProfile?.gender ?? previewFallbackGender;
+
   const previewLuckyImage = getLuckyRankImage(
     previewLuckyRank,
     previewLuckyVariant,
-    activeProfile?.gender
+    previewGender
   );
+
+  const previewStemImage = previewGender
+    ? getStemBgImage(
+        previewStemTheme.themeKey,
+        previewGender,
+        previewStemVariant
+      )
+    : resolveStemVisual(
+        previewStemTheme.stemHanja,
+        undefined,
+        previewStemVariant
+      ).bgImage;
 
   const currentProfileDraw =
     dailyDraw && activeProfile && dailyDraw.profileId === activeProfile.id
@@ -1344,7 +1374,10 @@ export default function HomePage() {
       kind: "redraw",
       title: `${kind === "today" ? "오늘의 행운카드" : "내 사주 카드"} 다시 뽑기`,
       amountText: `-🥕 ${cost}개`,
-      detail: "랜덤 티어·일러스트 1회 소환",
+      detail:
+        kind === "today"
+          ? "오늘의 행운카드 일러스트 1회 다시 뽑기"
+          : "내 사주 카드 일러스트 1회 다시 뽑기",
       createdAt: new Date().toLocaleString("ko-KR"),
     });
     return true;
@@ -1678,11 +1711,7 @@ export default function HomePage() {
               >
                 <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0] shrink-0">
                   <img
-                    src={
-                      activeProfile?.gender
-                        ? getStemBgImage(previewStemTheme.themeKey, activeProfile.gender, 1)
-                        : previewStemTheme.bgImage
-                    }
+                    src={previewStemImage}
                     alt={`내 사주 카드 ${previewStemTheme.themeLabel} 예시`}
                     className="block w-full h-full object-cover object-[50%_58%]"
                   />

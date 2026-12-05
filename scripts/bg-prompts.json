@@ -1,0 +1,309 @@
+{
+  "style_master": "Hand-painted Korean storybook watercolor and soft gouache illustration with delicate warm ink outlines. Dreamy pastel moonlight and golden-hour atmospheric lighting, lush botanical and traditional Korean hanok architectural details, luminous drifting motes of light. The main character is an adorable, plump, warm-white Korean moon-rabbit (달토끼) with soft pastel-pink inner ears, gentle dark brown eyes, rosy cheeks, warm friendly smile, and charming ~2.5-head storybook proportions. Strictly match the exact character face, proportions, brush texture, linework, and traditional Korean Hanbok color palette shown in the attached reference images, while creating a completely brand-new scene, pose, and background. Clean 4:3 landscape composition with generous airy sky/atmosphere in the upper portion for card readability. Strictly NO text, NO letters, NO calligraphy characters, NO logos, NO corner sparkle icon, NO watermark, NO borders or frames.",
+  "ab_samples": [
+    {
+      "id": "wood-tree-m-5",
+      "theme": "wood-tree",
+      "gender": "m",
+      "variant": 5
+    },
+    {
+      "id": "fire-sun-f-5",
+      "theme": "fire-sun",
+      "gender": "f",
+      "variant": 5
+    }
+  ],
+  "themes": {
+    "wood-tree": {
+      "label_ko": "갑목 큰나무",
+      "genders": {
+        "m": {
+          "outfit": "Traditional Korean male scholar Hanbok in soft sage-green silk with subtle woven cloud patterns, jade pendant ornament, light grey trousers, black traditional shoes, and a classic translucent black horsehair scholar hat (갓) adorned with a small jade bead. Rabbit ears emerge naturally beside the hat crown just like the references.",
+          "references": ["wood-tree-m.webp", "wood-tree-m-3.webp"],
+          "scenes": {
+            "5": "Walking calmly across a mossy wooden footbridge over a clear emerald stream winding through a towering sunlit Korean red pine forest (한국 소나무 숲) with thick gnarled reddish-brown pine trunks and lush evergreen pine needle canopies, holding a rolled painting scroll in one paw. Dappled golden sunbeams and soft morning mist filter between grand pine branches, with pale wildflowers along the mossy banks and a faint pastel moon high in the dawn sky.",
+            "6": "Standing peacefully beside a grand blooming wild cherry tree and trailing weeping willow overlooking layered misty emerald mountain ridges at pastel sunrise, holding a small bamboo scroll. Gentle pale-pink petals drift across warm golden-lavender morning clouds.",
+            "7": "Seated comfortably on a mossy root beside an ancient colossal cedar tree canopy, quietly brewing green tea in a jade celadon teapot on a rustic low wooden tea tray with delicate wisps of warm steam rising into sun-dappled forest air and blooming ferns.",
+            "8": "Standing on an elevated mossy stone garden terrace beside a majestic gnarled Korean red pine overlooking a tranquil misty valley under a dreamy lavender-peach twilight sky and glowing full moon, holding a small glowing traditional paper lantern.",
+            "9": "Standing serenely along a quiet woodland path beside snow-dusted evergreen Korean pine trees in crisp winter morning sunlight, warm golden light glowing through frosted branches with bright red winter berries on mossy stones and a pale winter moon above.",
+            "10": "Standing in wonder inside an enchanting moonlit forest glade ringed by towering ancient oak trees, as dozens of warm golden fireflies rise gently from lush ferns and pastel wildflowers toward a starry twilight sky and luminous full moon."
+          }
+        },
+        "f": {
+          "outfit": "Traditional Korean female Hanbok in soft sage-green jeogori and flowing sage-green or pastel peach-apricot chima with delicate floral embroidery, silk ribbon sash, and charming floral ribbon hair ornaments (댕기/비녀) nestled between her tall white rabbit ears just like the references.",
+          "references": ["wood-tree-f.webp", "wood-tree-f-3.webp"],
+          "scenes": {
+            "5": "Standing gracefully beneath cascading sunlit weeping willow branches beside a calm emerald forest pond dotted with floating pale blossoms and gentle water ripples, paws gently clasped in front, warm golden-pastel morning light filtering through leaves.",
+            "6": "Sitting peacefully inside an open rustic wooden pavilion surrounded by a lush majestic Korean pine tree forest (소나무 숲) with gnarled reddish-brown trunks and sweeping green pine needle canopies, holding a warm celadon teacup with both paws as shimmering golden light motes float through the mountain breeze.",
+            "7": "Strolling joyfully along mossy stone woodland steps winding through grand majestic Korean red pine trees (웅장한 소나무 숲) with textured reddish-brown trunks and rich evergreen pine boughs arching overhead, carrying a small silk cloth bundle under a warm golden-peach twilight sky and soft crescent moon.",
+            "8": "Kneeling gently on a sunlit wildflower forest meadow beneath a colossal ancient tree canopy, smiling warmly as a delicate glowing pastel butterfly rests near a bouquet of wildflowers in her paws, soft forest mist glowing behind.",
+            "9": "Standing serenely at a wooden hillside deck framed on both sides by majestic tall Korean red pine trees (큰 소나무) overlooking sweeping misty evergreen pine mountain ridges at pastel dawn, holding a delicately painted folded Korean fan as warm morning sunbeams part the valley clouds.",
+            "10": "Sitting happily on a rustic wooden rope swing hung from a sweeping sturdy bough of a magnificent ancient Korean red pine tree (거대한 큰 소나무) with thick reddish-brown scaly bark and lush green pine needle clusters bathed in dreamy lavender moonlight, surrounded by blooming hydrangeas and softly twinkling golden fireflies."
+          }
+        }
+      }
+    },
+    "wood-flower": {
+      "label_ko": "을목 화초 정원",
+      "genders": {
+        "m": {
+          "outfit": "Traditional Korean male Hanbok in delicate pastel mint-jade and blush-pink accents with fine floral silk trim, paired with a light scholar hat (갓) or pastel jade scholar cap just like the references.",
+          "references": ["wood-flower-m.webp", "wood-flower-m-2.webp"],
+          "scenes": {
+            "5": "Walking gently beneath a lush wooden pergola draped in cascading pastel-violet wisteria blossoms in a serene Korean hanok garden bathed in warm golden-hour sunlight, holding a small sprig of blooming flowers.",
+            "6": "Carefully watering a delicate blooming pink plum-blossom bonsai pot using a tiny antique brass watering can on a sunlit wooden hanok veranda, surrounded by potted orchids, stone lanterns, and tiled roofs in pastel dawn light.",
+            "7": "Standing peacefully beside blooming rosy-pink camellia shrubs along a curving traditional Korean tiled stone wall in soft misty morning light, holding a small woven flower basket beneath a pale dawn moon.",
+            "8": "Kneeling playfully among blooming lavender irises and white daisies beside a shallow garden brook, watching delicate pastel butterflies flutter around his paws in dreamy golden-pastel afternoon light.",
+            "9": "Preparing fragrant golden chrysanthemum tea on a low wooden courtyard garden table surrounded by swaying pink cosmos blossoms and softly glowing paper lanterns under a rosy twilight crescent moon.",
+            "10": "Tending luminous white night-blooming jasmine and pastel orchids inside an airy traditional wooden-lattice garden pavilion glowing with warm paper lamps under a starry indigo-lavender night sky."
+          }
+        },
+        "f": {
+          "outfit": "Traditional Korean female Hanbok with delicate blush-pink jeogori, flowing pastel mint-jade chima with floral embroidered hem, pastel silk norigae tassel, and a dainty floral ribbon wreath hair ornament just like the references.",
+          "references": ["wood-flower-f.webp", "wood-flower-f-2.webp"],
+          "scenes": {
+            "5": "Standing dreamily beneath a cascading archway of pastel lavender-violet wisteria blossoms along a lantern-lit Korean hanok garden path, soft golden-lavender twilight glowing overhead with floating petals.",
+            "6": "Seated gracefully on an embroidered pastel silk cushion on a hanok wooden veranda surrounded by lush blooming pink and ivory peonies, gently pouring fragrant flower tea from a dainty porcelain teapot.",
+            "7": "Stepping lightly and cheerfully across mossy stone stepping stones over a shimmering pink lotus garden pond, warm pastel morning sunbeams illuminating dew-kissed petals and golden koi swimming beneath.",
+            "8": "Pressing colorful wildflower petals into a handmade hanji notebook at a sunlit low wooden garden table under blooming peach branches, surrounded by small porcelain flower jars and floating blossoms.",
+            "9": "Twirling joyfully with gently outstretched paws as a dreamy shower of pink cherry blossom petals swirls through warm pastel sunlight in an enchanting Korean palace flower garden.",
+            "10": "Strolling along a peaceful stone-paved garden trail bordered by swaying pastel pink cosmos and warm golden chrysanthemums at golden-hour dusk beneath a luminous rising pale moon."
+          }
+        }
+      }
+    },
+    "fire-sun": {
+      "label_ko": "병화 태양",
+      "genders": {
+        "m": {
+          "outfit": "Regal traditional Korean royal male Hanbok (곤룡포/단령) in vibrant crimson-red silk richly embroidered with golden phoenix/cloud motifs, ornate belt, and classic black royal silk crown cap (익선관/사모) with gold accents just like the references.",
+          "references": ["fire-sun-m.webp", "fire-sun-m-3.webp"],
+          "scenes": {
+            "5": "Standing proudly on the grand carved marble staircase of an ornate Korean royal palace hall bathed in radiant golden sunrise rays, warm sunbeams and shimmering golden light motes illuminating colorful dancheong eaves and blooming courtyard blossoms.",
+            "6": "Standing cheerfully atop a sunlit rolling hillside carpeted with tall radiant golden sunflowers overlooking warm pastel sunlit valleys and glowing golden-peach cumulus clouds.",
+            "7": "Walking triumphantly down a sunlit royal festival stone courtyard lined with fluttering crimson-and-gold silk banners and blooming azaleas, smiling brightly under a dazzling golden morning sky.",
+            "8": "Standing heroically beside an ornate crimson-and-gold Korean mountain temple pagoda perched on a rocky sunlit peak, radiant morning sun rays bursting across misty golden-pink mountain clouds behind.",
+            "9": "Striding confidently across an ornate arched stone palace bridge spanning a shimmering golden-lit lotus lake, warm sunrise reflections sparkling on the water and bright clouds glowing overhead.",
+            "10": "Playfully striking a small ornate Korean royal ceremonial drum with radiant joy in a sun-drenched palace garden courtyard framed by sculpted pines, glowing lanterns, and warm golden sunbeams."
+          }
+        },
+        "f": {
+          "outfit": "Regal traditional Korean royal female Hanbok (당의/대례복) in radiant crimson-red silk lavishly embroidered with golden phoenix and floral gold-leaf patterns, colorful embroidered tassel norigae, and ornate jeweled royal hair ornaments (떨잠/화관/비녀) just like the references.",
+          "references": ["fire-sun-f.webp", "fire-sun-f-4.webp"],
+          "scenes": {
+            "5": "Standing gracefully inside an ornate octagonal royal Korean wooden pavilion overlooking a sunlit shimmering golden lotus lake, warm morning sunbeams streaming through pastel golden-peach clouds with blooming pink blossoms framing the foreground.",
+            "6": "Leaning cheerfully by an ornate carved red-and-gold palace terrace balustrade surrounded by blooming apricot blossoms, basking in radiant sunset gold light with glowing palace rooftops across the warm horizon.",
+            "7": "Performing a joyful, graceful traditional Hanbok sleeve dance in a sunlit royal courtyard garden, crimson-and-gold silk sleeves and ribbons flowing gracefully through swirling golden light motes and blossoms.",
+            "8": "Standing radiantly atop a lush sunlit hillside blanketed with vivid red camellia blossoms and golden meadow grass, a grand glowing morning sun rising brightly behind warm peach-gold pastel clouds.",
+            "9": "Walking brightly across an ornate carved stone palace bridge over sunlit sparkling waters reflecting colorful dancheong eaves and the radiant golden sun, warm flower petals drifting gently in the breeze.",
+            "10": "Smiling warmly beside an elegant sunlit royal courtyard tea table adorned with auspicious peach blossoms and gleaming brass teaware, framed by golden sunlit clouds and lush palace pines."
+          }
+        }
+      }
+    },
+    "fire-candle": {
+      "label_ko": "정화 촛불",
+      "genders": {
+        "m": {
+          "outfit": "Refined, dignified traditional Korean MALE scholar Hanbok (도포/중치막) in rich muted twilight indigo-lavender woven silk with subtle cloud patterns, crisp ivory inner collar, dark braided waist cord (세조대) with jade pendant, loose dark-slate trousers, and black traditional shoes — wearing a sleek black horsehair gat (흑립) outdoors or a dark-indigo gold-embroidered silk male bokgeon cap (복건) indoors, strictly matching the mature poised scholar moon-rabbit proportions of wood-tree-m and water-ocean-m (NOT babyish or plush-like).",
+          "references": ["fire-candle-m-3.webp", "wood-tree-m.webp"],
+          "scenes": {
+            "5": "Gently releasing a warmly glowing golden paper sky lantern (풍등) into a velvety lavender-indigo twilight sky beside a peaceful Korean river reflecting dozens of distant floating lanterns and stars.",
+            "6": "Sitting cozily indoors warming his paws near a glowing traditional ceramic charcoal brazier (화로) and steaming teacup inside a serene candlelit hanok study, with soft blue moonlight visible through a lattice paper window.",
+            "7": "Walking quietly along a tranquil mossy stone temple garden path at twilight, illuminated by warm glowing stone lanterns and swirling golden fireflies drifting among dark pines under a crescent moon.",
+            "8": "Reading an illustrated star-chart scroll beside a small cluster of warm glowing beeswax candles on a low wooden desk inside an elevated moonlit pavilion overlooking peaceful night tiled roofs.",
+            "9": "Gazing gently upward beside an antique brass spyglass and a glowing square hanji floor lantern on a quiet hanok courtyard terrace under a luminous starry night sky and soft crescent moon.",
+            "10": "Sitting peacefully on a woven cushion beside a delicate celadon incense burner with gentle luminous curls of smoke and warm flickering candlelight in a tranquil twilight wooden sanctuary."
+          }
+        },
+        "f": {
+          "outfit": "Graceful, poised Korean lady moon-rabbit with expressive sparkling almond dark-brown eyes, delicate eyelashes, and refined ~2.5-head proportions (matching water-rain-f and wood-tree-f-9, NOT toddler-like), wearing an exquisitely embroidered ivory jeogori and flowing soft lavender-periwinkle silk chima with floral embroidery, delicate pearl-and-floral traditional Korean hair ornament (배씨댕기/꽃비녀) and flowing pastel silk ribbons.",
+          "references": ["fire-candle-f-2.webp", "water-rain-f.webp"],
+          "scenes": {
+            "5": "Holding a warmly glowing hand-painted golden paper sky lantern gently in both paws in a dreamy twilight lavender meadow, surrounded by dozens of warm lanterns floating gently up into a starry indigo sky.",
+            "6": "Pouring warm glowing herbal tea into dainty porcelain cups beside soft flickering candles on a cozy wooden hanok veranda overlooking a serene starry night garden with misty pines.",
+            "7": "Strolling gently down an enchanting night Korean hanok courtyard draped overhead with warm glowing red-and-amber silk cheongsachorong lanterns casting cozy pools of golden light on wet flagstones.",
+            "8": "Sitting warmly indoors by flickering candlelight stitching delicate golden star motifs onto indigo silk embroidery beside a frosted wooden lattice window showing gentle blue winter snowfall outside.",
+            "9": "Seated serenely inside a small rustic wooden garden boat gliding across a still starry night pond illuminated by warm glowing paper lanterns resting on the bow and shimmering water reflections.",
+            "10": "Resting her paws gently on the sill of an open wooden hanok window illuminated by a warm bedside candle, smiling softly as golden fireflies float across a misty twilight courtyard."
+          }
+        }
+      }
+    },
+    "earth-mountain": {
+      "label_ko": "무토 큰산",
+      "genders": {
+        "m": {
+          "outfit": "Warm ivory, dusty slate-blue, and deep indigo traveler's traditional Korean male Hanbok with subtle geometric mountain trim, woven leather satchel, wooden walking staff, and classic black scholar hat (갓) just like the references.",
+          "references": ["earth-mountain-m.webp", "earth-mountain-m-2.webp"],
+          "scenes": {
+            "5": "Standing steadfast beside a weathered ancient Korean granite three-story stone pagoda perched atop a misty pine-clad mountain summit at warm golden dawn, holding his wooden walking staff.",
+            "6": "Standing calmly on a broad mossy granite cliff overlook gazing across a sweeping misty mountain canyon and distant shimmering silver waterfalls beneath soft pastel-amber clouds.",
+            "7": "Trekking happily along a panoramic mountain ridge blanketed in rich ochre, amber, and russet autumn foliage, carrying his wooden staff and rolled map scroll under a warm twilight crescent moon.",
+            "8": "Standing peacefully on the broad stone terrace of a tranquil high-mountain Korean temple courtyard overlooking endless layered misty blue-violet mountain peaks under a luminous pale moon.",
+            "9": "Standing warmly beside snow-laden ancient Korean pines along a crisp high-altitude winter mountain pass as soft golden-peach sunrise light warms the snowy peaks and drifting valley clouds.",
+            "10": "Sitting serenely on a flat mossy highland boulder beside a warmly glowing traveler's lantern overlooking a peaceful dusk valley with tiny twinkling village lights beneath a bright full moon."
+          }
+        },
+        "f": {
+          "outfit": "Warm dusty-peach, cream, and indigo-lavender traveler's traditional Korean female Hanbok with delicate embroidered trim, woven travel pouch, and a charming traditional embroidered Korean fur-trimmed winter/travel cap (아얌/조바위) just like the references.",
+          "references": ["earth-mountain-f.webp", "earth-mountain-f-2.webp"],
+          "scenes": {
+            "5": "Standing joyfully amid blooming pastel-pink royal mountain azaleas (철쭉) carpeting a sweeping Korean highland ridge bathed in warm pastel morning sunlight and drifting soft white clouds.",
+            "6": "Walking calmly through an ancient mossy granite mountain fortress stone archway (산성문) framed by gnarled Korean pines and dappled warm afternoon sunbeams.",
+            "7": "Resting peacefully on a woven mat beside a rustic wooden mountain trail signpost on a sunlit alpine wildflower meadow, sipping from a small gourd flask overlooking misty layered mountain peaks.",
+            "8": "Standing gracefully on the quiet mossy stone terrace of a cozy tiled mountain hermitage surrounded by glowing golden ginkgo and crimson autumn maple trees under soft twilight skies.",
+            "9": "Leaning gently against a carved wooden mountain pavilion overlook railing holding a rolled travel journal, admiring sweeping misty terraced valleys beneath a glowing golden-lavender crescent moon.",
+            "10": "Pausing happily midway up an ancient mossy mountain stone stairway lined with warm softly glowing stone lanterns winding upward toward a serene moonlit summit."
+          }
+        }
+      }
+    },
+    "earth-field": {
+      "label_ko": "기토 논밭",
+      "genders": {
+        "m": {
+          "outfit": "Warm rustic cream, ochre, and indigo country vest (배자) traditional Korean male farmer Hanbok with rolled sleeves, woven straw hat (패랭이/밀짚모자) with ear cutouts just like the references.",
+          "references": ["earth-field-m.webp", "earth-field-m-4.webp"],
+          "scenes": {
+            "5": "Smiling happily while tending neat rows of glossy brown traditional Korean earthenware jars (장독대) on a sunlit stone terrace in a cozy countryside hanok yard bordered by golden marigolds.",
+            "6": "Walking cheerfully along a winding dirt trail through sunlit rippling green-and-gold spring barley fields (청보리밭) beneath fluffy pastel clouds, carrying a small woven herb basket.",
+            "7": "Pushing a charming rustic wooden wheelbarrow brimming with plump red apples and golden Korean pears along a sun-drenched countryside orchard path lined with stone walls.",
+            "8": "Standing cheerfully beside an old mossy wooden Korean watermill (물레방아) turning gently in a sparkling countryside brook surrounded by golden wildflowers and warm dappled sunlight.",
+            "9": "Arranging plump golden pumpkins, woven straw mats of golden grain, and baskets of harvested gourds in a cozy sunlit thatched-roof countryside cottage yard under warm autumn light.",
+            "10": "Sitting warmly on a rustic wooden outdoor platform (평상) beneath a glowing lantern and harvest full moon, smiling beside a woven basket of steamed golden corn and roasted sweet potatoes."
+          }
+        },
+        "f": {
+          "outfit": "Warm pastoral cream/soft-sage jeogori, dusty-apricot or soft-indigo country chima with a tidy apron/ribbon, and a charming woven straw farmer hat with delicate wildflowers tucked into the band just like the references.",
+          "references": ["earth-field-f.webp", "earth-field-f-2.webp"],
+          "scenes": {
+            "5": "Smiling gently beside sun-warmed rows of traditional glossy brown Korean earthenware jars (장독대) adorned with blooming yellow cosmos and pumpkins in a peaceful countryside cottage courtyard.",
+            "6": "Happily picking tender green tea leaves into a woven wicker basket along sweeping emerald terraced green tea hills bathed in warm golden morning mist and pastel dawn skies.",
+            "7": "Harvesting bright ripe tangerines into a small woven basket inside a charming basalt-stone-walled sunlit orchard glowing with warm honey-gold afternoon sunlight.",
+            "8": "Walking dreamily through a sweeping white sea of blooming autumn buckwheat flowers (메밀꽃밭) softly illuminated by warm pastel sunset gold and a pale rising crescent moon.",
+            "9": "Sitting happily on a sunlit wooden countryside veranda (대청마루) arranging pastel Korean half-moon rice cakes (송편) on a pine-needle-lined wooden tray beside blooming garden flowers.",
+            "10": "Standing welcomingly beside a rustic wooden countryside twig gate (사립문) framed by tall cheerful golden sunflowers and winding morning glories under warm late-afternoon golden light."
+          }
+        }
+      }
+    },
+    "metal-rock": {
+      "label_ko": "경금 바위",
+      "genders": {
+        "m": {
+          "outfit": "Fierce, dignified, stoic traditional Korean general armor (조선 장군 갑옷) in heavily engraved dark forged steel, antique bronze-gold, and deep slate-teal trim with weathered billowing cloak, serious Korean sword (환도), and ornate iron helmet (투구) with single-color crimson or dark silver horsehair plume — determined furrowed brows, sharp fearless eyes, sculpted realistic white fur, heroic proportions, NOT childish or rosy-cheeked, strictly matching metal-rock-m-3 and metal-rock-m-4.",
+          "references": ["metal-rock-m-3.webp", "metal-rock-m-4.webp"],
+          "scenes": {
+            "5": "Standing vigilantly atop mighty carved granite Korean mountain fortress battlements overlooking a dramatic misty moonlit valley, one paw resting calmly on his sword hilt as his cape flutters in the wind.",
+            "6": "Standing resolute atop a dramatic snow-dusted jagged granite mountain boulder under crisp silver winter moonlight, his silver-trimmed cape billowing gently against luminous blue-violet snowy peaks.",
+            "7": "Dramatic low-angle heroic scene standing resolute at the center of a massive weathered granite arch bridge spanning a deep misty canyon gorge, hand gripping sword hilt firmly, heavy cloak billowing under stark silver moonlight.",
+            "8": "Dramatic twilight scene inside a rugged cliffside granite fortress martial courtyard under a cold full moon, seated with fierce calm discipline on a stone bench inspecting a gleaming unsheathed forged steel Korean sword catching moonlight and stone-lantern rim light.",
+            "9": "Epic low-angle heroic vista standing immovable atop a jagged granite crag before colossal sheer granite monolith peaks piercing storm-lit dawn clouds, cloak and helmet plume whipping fiercely in the gale, sword gripped firmly.",
+            "10": "Powerful windswept moonlit cliffside bamboo grove scene holding a gleaming drawn forged-steel Korean sword in a sharp disciplined martial stance on a dark granite boulder as swirling leaves and heavy cloak whip in the night wind."
+          }
+        },
+        "f": {
+          "outfit": "Graceful ornate traditional Korean female general armor in jade-teal, brushed silver, and rose-gold trim with flowing silk ribbons, ceremonial sword, and a refined plumed warrior helmet (투구) just like the references.",
+          "references": ["metal-rock-f.webp", "metal-rock-f-2.webp"],
+          "scenes": {
+            "5": "Standing gracefully poised on a smooth mossy cliff boulder before a majestic cascading mountain waterfall, jade-and-rose ribbons flowing gently in the cool mist under a soft pastel moon.",
+            "6": "Standing steadfast atop towering dramatic coastal basalt rock cliffs overlooking moonlit silver-blue ocean swells, her cape and silk ribbons streaming gently in the sea breeze under starry clouds.",
+            "7": "Standing watch serenely beside an ancient carved granite cliffside fortress watchtower framed by rugged boulders and wind-sculpted Korean pine trees at pastel twilight.",
+            "8": "Drawing a graceful ornate traditional Korean bow (국궁) with calm focus on a sunlit highland granite rock terrace overlooking sweeping misty mountain ranges.",
+            "9": "Standing heroically along a craggy granite mountain pass framed by fiery crimson autumn maple trees and stark stone cliffs beneath a luminous silver crescent moon.",
+            "10": "Leaning calmly beside a massive carved stone pillar of a high mountain fortress pavilion, gazing steadily across rugged moonlit peaks and a shimmering starry sky."
+          }
+        }
+      }
+    },
+    "metal-gem": {
+      "label_ko": "신금 보석",
+      "genders": {
+        "m": {
+          "outfit": "Refined pearlescent pale-jade, silver-grey, and crisp ivory traditional Korean MALE scholar/nobleman Hanbok: straight-cut knee-length male coat (도포/중치막) tied with a sleek cord sash over clearly visible loose traditional male trousers (바지) and black traditional Korean male shoes (태사혜) — STRICTLY masculine Korean male silhouette, NO female pleated chima skirt — paired with a classic dark-indigo silk male scholar cap (복건/정자관) just like the references.",
+          "references": ["metal-gem-m.webp", "metal-gem-m-4.webp"],
+          "scenes": {
+            "5": "Standing in gentle awe inside a serene translucent pastel-amethyst and clear quartz crystal cavern lit by soft silver moonbeams streaming from above, carefully holding a shimmering cut prism gemstone.",
+            "6": "Carefully carving an exquisite luminous pale-jade artisan seal with fine brass engraving tools at a sunlit wooden atelier table surrounded by neatly sorted pearls and translucent crystals.",
+            "7": "Admiring an intricately pierced silver-and-pearl Korean royal lantern casting delicate starry geometric light patterns across a refined moonlit hanok workshop.",
+            "8": "Holding a finely polished antique silver-and-bronze Korean hand mirror beside a glass-still moonlit palace lotus pond reflecting a crystal-clear luminous full moon and sparkling stars.",
+            "9": "Curating gleaming jade-green inlaid Korean celadon vases (청자) displayed on carved rosewood shelves inside a sunlit porcelain gallery bathed in soft pearlescent morning rays.",
+            "10": "Standing gracefully in a refined moonlit hanok jewel-artisan courtyard veranda beside a carved rosewood table holding an open lacquered treasure tray sparkling with faceted clear diamonds, sapphires, pale jade, and intricate gold-silver filigree jewelry; he gently holds up a dazzling cut crystal-and-jade royal pendant (옥패) catching brilliant silver-gold prismatic moonlight rays under a luminous full moon and starry indigo night sky."
+          }
+        },
+        "f": {
+          "outfit": "Luminous pearlescent pastel blush-pink, mint, and lavender silk traditional Korean female Hanbok with delicate silver-and-pearl embroidery and exquisite jeweled floral hairpins just like the references.",
+          "references": ["metal-gem-f.webp", "metal-gem-f-2.webp"],
+          "scenes": {
+            "5": "Gently cradling sparkling pastel crystal prisms beside a serene moonlit carved marble garden basin reflecting rainbow starlight and drifting luminous pearl dust.",
+            "6": "Delicately knotting an exquisite jade-and-pearl Korean silk tassel ornament (노리개) at a luminous sunlit atelier table arranged with pastel silk threads, pearls, and gemstone trays.",
+            "7": "Standing enchantingly on a moonlit palace veranda as sparkling crystal-like snow blossoms and iridescent pearl light motes drift gracefully across a dreamy pastel lavender night sky.",
+            "8": "Gently adjusting a shimmering pearl-and-jade hairpin (비녀) before an ornate mother-of-pearl Korean folding vanity mirror glowing softly in warm golden candlelight.",
+            "9": "Standing gently amid luminous pastel rose-quartz and clear crystal spires inside an enchanting fairy-tale crystal grotto bathed in serene silver moonlight and shimmering sparkles.",
+            "10": "Hanging delicate sparkling crystal-and-silver Korean wind chimes (풍경) beneath carved wooden palace eaves, smiling warmly as they shimmer in pastel twilight starlight."
+          }
+        }
+      }
+    },
+    "water-ocean": {
+      "label_ko": "임수 바다",
+      "genders": {
+        "m": {
+          "outfit": "Deep indigo-navy and silver wave-embroidered traditional Korean maritime/navigator male Hanbok with crisp ivory collar, paired with a dark sailor cap or classic black scholar hat (갓) just like the references.",
+          "references": ["water-ocean-m.webp", "water-ocean-m-3.webp"],
+          "scenes": {
+            "5": "Standing at the wooden deck railing of a grand traditional Korean sailing ship examining a rolled nautical star chart beneath a vast glowing Milky Way and luminous full moon over rolling dark-sapphire seas.",
+            "6": "Standing proudly on a grassy pine-dotted island cliff overlook watching golden pastel sunrise rays shimmer across a tranquil Korean archipelago (다도해) of misty islands and calm azure waters.",
+            "7": "Standing in gentle wonder on a quiet moonlit wooden coastal pier watching magical glowing turquoise-blue bioluminescent ocean ripples illuminate the calm night bay.",
+            "8": "Standing calmly inside an airy coastal wooden pavilion (해정) perched above rolling deep-blue ocean waves, holding a folded fan as white seagulls glide through soft pastel clouds.",
+            "9": "Kneeling curiously on smooth sunlit coastal rocks peering into crystal-clear turquoise tidepools filled with shimmering shells and tiny sparkling reflections under warm pastel morning light.",
+            "10": "Gently steering a traditional wooden Korean boat across a serene moonlit fishing harbor lined with warmly lit coastal hanok cottages, bobbing lanterns, and silhouetted sailing masts."
+          }
+        },
+        "f": {
+          "outfit": "Deep indigo-navy and silver wave-embroidered traditional Korean female Hanbok with crisp ivory jeogori accents, flowing navy-silver silk ribbons, and delicate pearl hair ornaments just like the references.",
+          "references": ["water-ocean-f.webp", "water-ocean-f-2.webp"],
+          "scenes": {
+            "5": "Sitting gracefully at the edge of a tranquil moonlit wooden seaside pier with dangling shoes, gazing across a mirror-calm ocean reflecting starry constellations and a giant glowing full moon.",
+            "6": "Walking cheerfully along a serene pastel-pink dawn sandy beach gathering shimmering iridescent seashells into a small woven silk pouch beside gentle foaming turquoise waves.",
+            "7": "Standing gracefully inside an elevated coastal wooden pavilion watching vast deep-sapphire rolling ocean swells as her navy-and-silver silk ribbons dance in the sunlit sea breeze.",
+            "8": "Strolling softly along a magical starry night shoreline where gentle glowing turquoise-silver bioluminescent waves curl across smooth dark sand beneath a luminous crescent moon.",
+            "9": "Seated calmly aboard an ornate wooden Korean boat gliding across glassy lavender-and-rose sunset waters dotted with misty emerald pine islands and soft glowing clouds.",
+            "10": "Standing serenely beside a wind-sculpted coastal Korean pine tree atop a wildflower headland overlooking a vast sparkling sunlit ocean horizon with tiny white sails in the distance."
+          }
+        }
+      }
+    },
+    "water-rain": {
+      "label_ko": "계수 빗물",
+      "genders": {
+        "m": {
+          "outfit": "Soft sky-blue, mist-jade, and ivory traditional Korean male scholar Hanbok with clean pale ribbon trim and classic black horsehair hat (갓) just like the references.",
+          "references": ["water-rain-m.webp", "water-rain-m-2.webp"],
+          "scenes": {
+            "5": "Strolling serenely along a glistening wet flagstone trail winding through a misty emerald bamboo forest in gentle silver rain, holding a translucent hand-painted oiled-paper umbrella (지우산) cleanly upright off to his right side so the wooden handle stays clearly beside his body without touching his hat, with both tall upright white rabbit ears clearly visible beside his gat crown. Full-bleed edge-to-edge painting with zero white borders.",
+            "6": "Kneeling gently beside a mist-veiled garden brook watching luminous crystal raindrops and morning dewdrops gather like pearls across broad green lotus leaves.",
+            "7": "Playing a tranquil bamboo flute beneath the sheltered wooden eaves of a serene lakeside pavilion while soft silver raindrops create delicate concentric ripples across the misty pond.",
+            "8": "Walking thoughtfully across glistening rain-washed flagstones of a quiet hanok courtyard reflecting warm amber lantern glow at twilight, holding a translucent oiled-paper umbrella cleanly upright in one outstretched paw off to the side so the handle never crosses his hat, with both tall upright white rabbit ears clearly visible beside his black gat. Full-bleed edge-to-edge artwork with zero white borders.",
+            "9": "Standing peacefully beneath rain-misted cascading weeping willow branches beside a clear mountain stream as soft pastel-blue rain ripples across the calm emerald water.",
+            "10": "Sitting serenely on a sheltered wooden hanok veranda beside a steaming cast-iron tea kettle as delicate translucent curtains of rain fall into a lush blooming blue hydrangea garden."
+          }
+        },
+        "f": {
+          "outfit": "Soft sky-blue, pale ivory, and mist-indigo traditional Korean female Hanbok with delicate floral hem embroidery and pastel pearl-ribbon hair ornaments just like the references.",
+          "references": ["water-rain-f.webp", "water-rain-f-2.webp"],
+          "scenes": {
+            "5": "Standing gracefully atop a misty carved wooden garden bridge holding a translucent floral oiled-paper umbrella (지우산), watching floating pastel petals drift on rain-rippled lotus water.",
+            "6": "Resting peacefully beside a wide open hanok wooden lattice window sipping warm tea from a pale celadon cup while soft silver rain patters gently onto blooming blue hydrangeas outside.",
+            "7": "Smiling radiantly in a glistening rain-washed hanok courtyard holding a folded paper umbrella as warm golden sunbeams break through misty clouds with a delicate pastel rainbow arching overhead.",
+            "8": "Walking softly along a mossy stone trail weaving through a cool mist-draped emerald bamboo grove in gentle spring rain, holding a blossom-painted translucent oiled-paper umbrella cleanly with one paw resting on her shoulder while her other paw hangs naturally at her side (strictly two arms/paws total), both tall upright rabbit ears clearly visible. Full-bleed edge-to-edge painting filling the entire canvas with strictly zero white paper margins or borders.",
+            "9": "Looking down playfully along a quiet lantern-lit stone-wall hanok alley as concentric raindrops dance across a crystal puddle reflecting warm golden lanterns and a soft misty moon.",
+            "10": "Gently touching sparkling crystal morning dewdrops on pastel blue hydrangeas and white lilies in a peaceful mist-veiled Korean garden just after a soft dawn shower."
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,233 @@
+{
+  "style_master": "Ultra-charming, cinematic 3D soft-plush storybook miniature illustration rendered like a high-budget animated film still (Pixar/stop-motion wool-felt diorama aesthetic) with warm volumetric lighting, velvety tactile fabrics, rich traditional Korean Joseon architectural and botanical craftsmanship, and dreamy Pastel Moonlight Atelier atmosphere. THE HERO CHARACTER (MUST BE 100% CONSISTENT ACROSS ALL IMAGES): An adorable, plump, chubby warm-cream-white Korean moon-rabbit (달토끼 / Dalto) made of soft fuzzy velvet-plush fur, with TWO UPRIGHT rounded plush rabbit ears with soft pastel peach-pink inner ears (NEVER floppy or lop ears!), big glossy dark chocolate-brown eyes with luminous warm specular catchlights, soft rosy peach-blush cheeks, a tiny pastel pink nose, and a sweet gentle ':3' storybook smile, charming ~2.2-head chibi plush proportions. REFERENCE USAGE: Use Reference Image 1 and Reference Image 2 STRICTLY as the master character sheet for Dalto's exact face, velvety plush fur texture, upright rounded ears, chibi proportions, and soft 3D miniature rendering quality. Use Reference Image 3 ONLY as the Joseon social-rank identity and costume theme inspiration, while creating a completely NEW, richer scene, dynamic natural pose, and distinct atmospheric background (do NOT duplicate the old background layout, camera angle, or any corner star/sparkle mark). COMPOSITION & FRAMING: Clean 4:3 landscape composition designed for mobile card cropping — place the rabbit and its key held prop comfortably centered within the middle 65% horizontal safe zone, full or three-quarter body clearly visible, with generous open airy sky/atmosphere headroom (22–28% above the ears/hat) so nothing is cropped on 9:16 lockscreens or 4:5 cards. STRICTLY NO text, NO Korean or Chinese letters, NO calligraphy characters, NO logos, NO signatures, NO borders or frames, and NO 4-point star or sparkle watermark in any corner.",
+  "master_character_refs": [
+    "rank-05-inspector.webp",
+    "rank-10-doctor.webp"
+  ],
+  "smoke_test_ids": [
+    "rank-01-king",
+    "rank-16-farmer"
+  ],
+  "ranks": [
+    {
+      "rank": 1,
+      "id": "rank-01-king",
+      "title_ko": "임금",
+      "subtitle_ko": "조선의 주인",
+      "score_range": "95-100",
+      "mood_headline": "온 세상이 내 편으로 기우는 용상 데이",
+      "existing_ref": "rank-01-king.webp",
+      "outfit": "Regal crimson-red silk Joseon royal dragon robe (곤룡포) lavishly embroidered with golden circular dragon crests on the chest and shoulders, ornate golden-jade royal belt, and a classic miniature black silk winged royal crown cap (익선관) nestled neatly centered between both upright cream-white plush rabbit ears.",
+      "scene": "Standing proudly in a warm welcoming pose atop the grand carved marble terrace (월대) of a majestic Korean royal palace hall at radiant golden-lavender twilight-dawn. One chubby plush paw holds a gleaming carved jade royal scepter/tablet radiating soft golden starlight while the other rests beside an ornate miniature dragon-carved wooden stand holding a glowing emerald-jade royal seal (옥새). Behind him rises a luminous miniature painted Sun, Moon, and Five Peaks royal folding screen (일월오봉도), framed on the left and right by ornate painted dancheong palace eaves, warm glowing silk palace lanterns, swirling golden stardust ribbons, and an expansive starry violet-lavender upper sky with a radiant pastel crescent moon high above."
+    },
+    {
+      "rank": 2,
+      "id": "rank-02-prince",
+      "title_ko": "왕세자",
+      "subtitle_ko": "빛나는 후계자",
+      "score_range": "90-94",
+      "mood_headline": "기대와 스포트라이트가 한몸에 모이는 날",
+      "existing_ref": "rank-02-prince.webp",
+      "outfit": "Noble deep royal sapphire-blue silk crown prince robe (청룡포) richly embroidered with golden dragon roundels and cloud motifs, ornate gold-and-jade royal belt, and a delicate miniature jeweled golden royal coronet (익선관/금관) perched gracefully between both upright cream-white plush rabbit ears.",
+      "scene": "Standing confidently in a slight cheerful three-quarter pose on the carved wooden-and-stone balcony of an elevated sunlit Korean royal palace pavilion overlooking misty blossom-filled palace gardens at golden pastel morning. Holding a delicate gilded silk folding fan half-opened near his chest with a beaming, charismatic smile as warm morning sunbeams spotlight him like a soft golden aura. Framing the sides are lush blooming pastel-pink apricot and cherry blossom branches drifting petals through shimmering morning light, with curved palace rooftops in soft bokeh below and a wide airy sunlit cream-peach sky with luminous pastel clouds across the top."
+    },
+    {
+      "rank": 3,
+      "id": "rank-03-prime",
+      "title_ko": "영의정",
+      "subtitle_ko": "만인지상 정승",
+      "score_range": "85-89",
+      "mood_headline": "판 전체를 읽고 유리하게 이끄는 날",
+      "existing_ref": "rank-03-prime.webp",
+      "outfit": "Stately soft royal lavender-plum and indigo silk Joseon chief minister court robe (관복) with a finely embroidered golden twin-crane rank badge (흉배) on the chest, jade official belt, and a classic miniature black winged official hat (사모) fitted neatly centered between both upright cream-white plush rabbit ears.",
+      "scene": "Seated serenely with calm strategic poise beside a polished wooden Korean go board (바둑판) with gleaming black-and-white stones and a rolled scroll on a high elevated open-air hanok mountain pavilion terrace (누마루) at tranquil pastel sunrise. Holding a smooth pale-jade ceremonial court tablet (홀) gently with one paw while gazing forward with warm, composed wisdom. Sculpted Korean red pine branches and warm glowing hanging hanok lanterns frame the edges, overlooking sweeping layered misty lavender-blue mountain ridges and soft rose-gold sunrise clouds across an airy open upper sky."
+    },
+    {
+      "rank": 4,
+      "id": "rank-04-general",
+      "title_ko": "대장군",
+      "subtitle_ko": "천하무적 장수",
+      "score_range": "80-84",
+      "mood_headline": "거침없는 추진력으로 돌파하는 승리 데이",
+      "existing_ref": "rank-04-general.webp",
+      "outfit": "Ornate miniature Joseon royal general ceremonial armor (두정갑) crafted in rich dusty-crimson and plum velvet studded with gleaming brushed-gold brass rivets, golden shoulder guards, braided crimson-gold waist sash, a flowing crimson silk cape billowing softly behind, and a decorated gold-rimmed Joseon helmet (투구) with a fluffy crimson plume sitting neatly between both upright cream-white plush rabbit ears.",
+      "scene": "Standing heroically in a bold three-quarter victory stance atop a grand sunlit Korean mountain stone fortress rampart (산성 성곽) overlooking sweeping golden mountain valleys at triumphant sunset. One plush paw grips a tall gilded ceremonial commander's spear-banner (대장기) fluttering in the evening breeze with an embroidered golden sun-and-cloud emblem (no text), while the other paw rests confidently on his hip with a bright determined smile. Radiant golden-apricot sunset sunbeams burst across soft peach-lavender clouds in an expansive open sky above the winding stone fortress wall."
+    },
+    {
+      "rank": 5,
+      "id": "rank-05-inspector",
+      "title_ko": "암행어사",
+      "subtitle_ko": "정의의 마패",
+      "score_range": "75-79",
+      "mood_headline": "핵심을 꿰뚫어 반전을 만드는 마패 데이",
+      "existing_ref": "rank-05-inspector.webp",
+      "outfit": "Refined deep slate-indigo and twilight-teal silk Joseon scholar travel overcoat (도포) with an ivory collar, braided waist sash with crimson-and-ivory silk tassels, and a classic translucent black horsehair scholar hat (갓) with a beaded amber-and-jade chin strap perched neatly over both upright cream-white plush rabbit ears.",
+      "scene": "Stepping heroically forward in a lively three-quarter stride out from beneath a mossy carved Korean stone palace-town archway (홍예문) onto a lantern-lit cobblestone twilight lane framed by swaying bamboo and dark sculpted pines. Extending his RIGHT plush paw forward toward the camera to dramatically reveal a gleaming circular antique bronze royal horse medallion (마패) with a fluttering crimson silk tassel radiating a golden aura, while his other paw holds a crimson-tied rolled royal scroll against his indigo overcoat. Warm glowing wooden street lanterns line the winding misty stone steps behind him, with a luminous crescent-to-full moon shining cleanly in a spacious starry lavender-indigo night sky giving generous 25% headroom above his gat hat and upright ears."
+    },
+    {
+      "rank": 6,
+      "id": "rank-06-magistrate",
+      "title_ko": "사또",
+      "subtitle_ko": "고을의 수령",
+      "score_range": "70-74",
+      "mood_headline": "내 영역을 든든하게 지켜내는 안정감",
+      "existing_ref": "rank-06-magistrate.webp",
+      "outfit": "Graceful celadon-turquoise and jade silk Joseon magistrate court robe (관복) accented with subtle golden cloud embroidery, neat official waist belt, and a classic miniature black winged official cap (사모) nestled cleanly between both upright cream-white plush rabbit ears.",
+      "scene": "Seated comfortably and reassuringly on a plush embroidered emerald-jade silk floor cushion behind a low polished wooden magistrate desk inside an open, sun-dappled traditional Joseon courtyard hall (동헌 대청마루). Gently holding an open cream-and-gold painted bamboo folding fan in one paw while a carved wooden magistrate seal box and a steaming celadon teacup rest tidily on the desk. Through the wide open wooden lattice doors behind him, a peaceful Korean village courtyard glows with blooming white spring plum blossoms, traditional red-and-blue cheongsachorong silk lanterns, and soft warm morning sunlight filling an airy pastel cream-blue upper backdrop."
+    },
+    {
+      "rank": 7,
+      "id": "rank-07-top-scholar",
+      "title_ko": "장원급제",
+      "subtitle_ko": "어사화 선비",
+      "score_range": "65-69",
+      "mood_headline": "노력의 결실과 반가운 합격 소식이 스미는 날",
+      "existing_ref": "rank-07-top-scholar.webp",
+      "outfit": "Festive warm pastel peach-apricot and ivory silk Joseon top-examination scholar celebration robe (앵삼/도포) with delicate gold embroidered trim, soft rose-pink silk sash, and a miniature black silk examination cap (복두) crowned with two graceful arching pink paper-flower celebratory sprays (어사화) curving elegantly beside BOTH UPRIGHT cream-white plush rabbit ears (strictly upright ears, never floppy!).",
+      "scene": "Stepping happily forward with sparkling eyes and a radiant beaming smile along a sunlit stone-paved courtyard of a grand Korean royal academy (성균관) during a dreamy celebration shower of fluttering pale-pink cherry blossom petals. Cradling a rolled ceremonial imperial pass certificate scroll tied with crimson-and-gold silk ribbons against his chest with both chubby plush paws. Warm golden morning sunbeams illuminate tiled hanok eaves, stone lanterns, and lush blooming cherry trees flanking the courtyard, leaving a spacious, luminous pastel blue-and-cream spring sky above."
+    },
+    {
+      "rank": 8,
+      "id": "rank-08-noble",
+      "title_ko": "양반 대감",
+      "subtitle_ko": "풍류 귀족",
+      "score_range": "60-64",
+      "mood_headline": "여유로운 품격 속에서 복이 따라오는 날",
+      "existing_ref": "rank-08-noble.webp",
+      "outfit": "Aristocratic soft celadon-mint and pale ivory-lavender silk Joseon nobleman's overcoat (도포) with fine woven cloud motifs, silk waist cord with jade pendant (노리개), and a classic translucent black horsehair scholar hat (갓) decorated with a tiny jade bead sitting cleanly between both upright cream-white plush rabbit ears.",
+      "scene": "Relaxing gracefully on a thick quilted lavender-cream silk cushion on the open wooden veranda of an elegant Korean hanok garden pavilion (사랑채 누마루) overlooking a tranquil sunlit lotus and koi pond. Gently holding an open cream-and-gold pleated bamboo fan in one paw while a carved low tea table beside him holds a glowing jade celadon teapot, two steaming teacups, and a small porcelain dish of pastel Korean tea sweets (다식). Graceful weeping willow fronds and blooming pale-pink lotus flowers softly frame the edges under warm golden afternoon light and an open misty pastel-blue mountain sky above."
+    },
+    {
+      "rank": 9,
+      "id": "rank-09-merchant",
+      "title_ko": "거상",
+      "subtitle_ko": "황금 상단주",
+      "score_range": "55-59",
+      "mood_headline": "실속과 이득을 쏠쏠히 챙기는 기분 좋은 날",
+      "existing_ref": "rank-09-merchant.webp",
+      "outfit": "Rich warm amber-gold and soft plum-brown embroidered silk Joseon grand merchant vest (배자) layered over a crisp ivory jeogori and warm tan trousers, with a silk knotted belt and a tidy dark-brown velvet merchant cap (탕건/복건) fitting cleanly between both upright cream-white plush rabbit ears.",
+      "scene": "Standing cheerfully with a clever, sparkling smile behind a polished wooden counter inside a sunlit, prosperous traditional Korean silk-and-treasure guild house (상단). One plush paw playfully touches the smooth wooden beads of an antique brass-trimmed Korean abacus (주판) while the other holds up a plump crimson-and-gold embroidered silk lucky pouch (복주머니) beside neat shining stacks of traditional square-holed brass yeopjeon coins. Colorful rolled silk brocade bolts in jewel pastels and an open mother-of-pearl lacquer treasure box glinting with pearls rest neatly to the sides, while warm golden afternoon sunbeams slant through high wooden hanji lattice windows creating an airy luminous upper space."
+    },
+    {
+      "rank": 10,
+      "id": "rank-10-doctor",
+      "title_ko": "어의",
+      "subtitle_ko": "따뜻한 명의",
+      "score_range": "50-54",
+      "mood_headline": "지친 마음을 다독이고 균형을 되찾는 날",
+      "existing_ref": "rank-10-doctor.webp",
+      "outfit": "Soothing soft sage-mint and ivory silk Joseon royal physician robe (관복/단령) with subtle woven botanical texture, gentle cream collar and ribbon tie, and a miniature black official cap (사모) fitted cleanly between both upright cream-white plush rabbit ears.",
+      "scene": "MEDIUM-FULL SHOT (camera stepped comfortably back showing the rabbit's full seated body on a plush cushion with generous 22-25% open headroom above both upright ears and samo cap — NOT a tight close-up!). Seated warmly on an embroidered sage-ivory cushion behind a sunlit low carved Korean wooden veranda table (내의원 대청마루) with tidy wooden herbal apothecary drawer cabinets (약장) and lush blooming courtyard greenery visible softly behind. Gently holding the handle of a rustic dark terracotta clay medicine kettle (약탕기) with one plush paw to pour fragrant steaming herbal tea into a delicate celadon teacup, alongside neat white paper-wrapped herbal packets, a tiny wooden bowl of crimson jujubes, and golden Korean ginseng roots. Soft curling lavender-gold herbal steam rises gently into warm dappled afternoon sunlight with calm airy space across the upper quarter."
+    },
+    {
+      "rank": 11,
+      "id": "rank-11-artist",
+      "title_ko": "도화서 화원",
+      "subtitle_ko": "낭만 화가",
+      "score_range": "45-49",
+      "mood_headline": "감성과 낭만으로 나만의 색을 칠하는 날",
+      "existing_ref": "rank-11-artist.webp",
+      "outfit": "Romantic pastel lilac-lavender and blush-pink Joseon court artist Hanbok with soft flowing sleeves, a dusty-plum ribbon sash, and a charming soft charcoal-violet scholar-artist cap (유건/정자관) sitting neatly centered between BOTH UPRIGHT cream-white plush rabbit ears (strictly upright ears, never floppy!).",
+      "scene": "Seated joyfully on a plump pastel-embroidered silk cushion on a flower-framed wooden Korean hanok garden terrace at dreamy rose-lavender twilight, happily painting delicate blooming pink plum blossoms onto a tabletop wooden-framed silk painting panel with a fine bamboo watercolor brush! Tiny porcelain paint bowls filled with pastel peach, gold, turquoise, and lilac pigments, ceramic brush jars, and rolled scrolls rest neatly at his sides. Warm glowing hanji lanterns hang beneath overhanging cherry blossom branches framing the left and right edges, while a luminous pastel crescent moon and twinkling stardust float across the wide airy violet-peach sky above."
+    },
+    {
+      "rank": 12,
+      "id": "rank-12-scholar",
+      "title_ko": "선비",
+      "subtitle_ko": "서당 도령",
+      "score_range": "40-44",
+      "mood_headline": "조용히 내실을 다지며 내일을 준비하는 날",
+      "existing_ref": "rank-12-scholar.webp",
+      "outfit": "Clean, understated pastel sky-blue and warm ivory silk-cotton young Joseon scholar Hanbok (도포/저고리) with a neat indigo ribbon tie and classic translucent black horsehair scholar hat (갓) worn cleanly centered around both upright cream-white plush rabbit ears.",
+      "scene": "Seated peacefully on a cozy woven cushion at a low carved Korean wooden scholar's desk (서안) inside a serene, tidy hanok study room at crisp pastel dawn. Holding an open traditional thread-bound Korean book (고서) gently in both paws with calm bright-eyed focus, while neatly stacked paper books, a smooth dark inkstone with a resting bamboo brush, and a warmly glowing rectangular hanji desk lantern sit beside him. Through an open wooden lattice hanok window behind him, misty morning courtyard bamboo, curved tiled roofs, and a faint pale morning moon appear beneath a clean, peaceful lavender-blue dawn sky."
+    },
+    {
+      "rank": 13,
+      "id": "rank-13-musician",
+      "title_ko": "풍류 악사",
+      "subtitle_ko": "가야금 예인",
+      "score_range": "35-39",
+      "mood_headline": "흔들리는 바람을 흥과 리듬으로 넘기는 날",
+      "existing_ref": "rank-13-musician.webp",
+      "outfit": "Graceful periwinkle-violet and warm ivory silk Joseon court musician Hanbok with a flowing pastel sky-blue waist sash and an artistic translucent black horsehair hat (갓) accented with a dainty fluttering turquoise-and-gold bead tassel sitting cleanly between BOTH UPRIGHT cream-white plush rabbit ears (strictly upright ears, never floppy!).",
+      "scene": "Seated joyfully on a mossy carved wooden garden terrace beside a tranquil moonlit Korean lotus pond framed by trailing weeping willow branches and glowing paper lanterns, delicately plucking the silken strings of a miniature carved wooden Korean gayageum zither (가야금) resting across his lap! Delicate shimmering swirls of golden-pink musical stardust and gentle fireflies drift upward from the vibrating strings into a serene deep-indigo and pastel-lavender starry night sky crowned by a glowing full moon high in the generous open upper space."
+    },
+    {
+      "rank": 14,
+      "id": "rank-14-innkeeper",
+      "title_ko": "주막 주모",
+      "subtitle_ko": "인심 넉넉한 주인",
+      "score_range": "30-34",
+      "mood_headline": "따끈한 수다와 맛있는 음식이 위로가 되는 날",
+      "existing_ref": "rank-14-innkeeper.webp",
+      "outfit": "Warm cheerful coral-peach cotton-silk Joseon jeogori top paired with a soft pastel lavender-plum chima skirt, a tidy cream-white linen apron tied neatly at the waist, and a cute braided pastel peach-and-ivory ribbon headband wrapped gently across the forehead in front of both upright cream-white plush rabbit ears.",
+      "scene": "Standing warmly with an inviting, rosy-cheeked hospitable smile behind a cozy weathered wooden courtyard serving counter of a charming roadside Korean traditional inn (주막) at comforting amber-lavender dusk. Happily presenting a round wooden tray holding a steaming bamboo steamer basket of plump handmade dumplings (만두), golden crispy savory pancakes (전), and a warm glazed ceramic teapot, with soft delicious curls of steam rising upward. Warm glowing yellow hanji paper lanterns hang gently from rustic curved tiled eaves on both sides, while a peaceful warm peach-violet evening sky opens generously across the top."
+    },
+    {
+      "rank": 15,
+      "id": "rank-15-peddler",
+      "title_ko": "보부상",
+      "subtitle_ko": "전국 유랑객",
+      "score_range": "25-29",
+      "mood_headline": "이리저리 발품 팔며 부지런히 움직이는 날",
+      "existing_ref": "rank-15-peddler.webp",
+      "outfit": "Practical warm oatmeal-cream and muted sage-green Korean traveler's Hanbok with neatly bound cloth trousers, traditional straw travel sandals, a plump pastel patchwork silk bundle (보따리) slung comfortably across his back with tiny wooden trinkets peeking out, and a traditional round woven bamboo peddler hat (패랭이) trimmed with two cute tiny pastel cotton puffs fitted neatly around both upright cream-white plush rabbit ears.",
+      "scene": "Trotting cheerfully mid-stride across a picturesque sunlit rustic wooden footbridge spanning a sparkling clear Korean countryside mountain brook in bright golden afternoon sunlight! Holding a smooth curved wooden walking staff in one paw and adjusting his colorful cloth bundle strap with the other with lively, light-footed energy. Rolling sunlit emerald hills, wildflowers along mossy stream banks, and quaint distant tiled village roofs create a fresh open daytime landscape with warm fluffy sunlit pastel clouds filling the spacious upper sky."
+    },
+    {
+      "rank": 16,
+      "id": "rank-16-farmer",
+      "title_ko": "농부",
+      "subtitle_ko": "성실한 밭일꾼",
+      "score_range": "20-24",
+      "mood_headline": "당장은 더뎌 보여도 묵묵히 땀방울을 심는 날",
+      "existing_ref": "rank-16-farmer.webp",
+      "outfit": "Wholesome soft warm cream-beige natural linen Joseon farmer Hanbok with rolled-up sleeves, sage cloth waist tie, and a charming wide-brimmed woven straw sun hat (밀짚 삿갓) with both upright cream-white plush rabbit ears poking playfully and cleanly out of the hat crown.",
+      "scene": "Standing proudly and warmly in the heart of a sun-drenched Korean countryside terraced vegetable garden patch bathed in crisp golden morning sunlight! Holding up a freshly harvested, plump, glossy bright-orange carrot with lush feathery green leaves in one paw and a rustic woven wicker basket brimming with crisp baby carrots, leafy greens, and rosy radishes in the other. Neat rows of dewy garden soil, blooming yellow squash flowers, and a cozy golden straw-thatched countryside cottage (초가집) nestled against misty sunlit green hills appear in soft depth-of-field, beneath a bright, hopeful airy pastel morning sky with soft drifting clouds."
+    },
+    {
+      "rank": 17,
+      "id": "rank-17-blacksmith",
+      "title_ko": "대장장이",
+      "subtitle_ko": "불꽃 장인",
+      "score_range": "15-19",
+      "mood_headline": "담금질 속에서 단단하게 단련되는 하루",
+      "existing_ref": "rank-17-blacksmith.webp",
+      "outfit": "Sturdy deep indigo-blue cotton Korean craftsman Hanbok with neatly rolled sleeves, a stitched chestnut-brown heavy leather blacksmith apron with brass buckle, and a tied cream linen headband wrapped neatly across his forehead right below both upright cream-white plush rabbit ears.",
+      "scene": "Standing focused and resilient with a proud, warm smile inside a cozy open-front timber Korean village smithy (대장간) at warm amber-indigo sunset. Raising a miniature wooden-handled blacksmith hammer in one paw while holding iron tongs gripping a softly glowing warm-gold luck charm/horseshoe resting on a sturdy miniature iron anvil mounted on a thick oak stump. To the side, a charming arched stone-and-clay forge hearth radiates comforting warm amber firelight with tiny golden embers drifting gently upward into the open twilight eaves and calm dusk-violet sky above."
+    },
+    {
+      "rank": 18,
+      "id": "rank-18-clown",
+      "title_ko": "광대",
+      "subtitle_ko": "흥 넘치는 재주꾼",
+      "score_range": "10-14",
+      "mood_headline": "어수선한 기운을 유쾌한 웃음으로 넘기는 날",
+      "existing_ref": "rank-18-clown.webp",
+      "outfit": "Festive adorable Korean pastel rainbow-striped sleeve Hanbok (색동저고리) paired with a swirling mint-lilac-peach pleated performer's tunic and a whimsical miniature Joseon folk dancer's floral silk cap (고깔/화관) adorned with tiny golden bells perched cheerfully between both upright cream-white plush rabbit ears.",
+      "scene": "Leaping joyfully mid-dance on a lively sun-dappled traditional Korean village festival courtyard (마당놀이) during golden late afternoon! Gracefully twirling flowing iridescent pastel silk dance ribbons studded with tiny golden jingle bells in wide cheerful arcs around himself with an exuberant, heartwarming smile. A miniature traditional Korean hourglass drum (장구) rests nearby beside festive flower pots, while strings of colorful pastel silk lanterns and warm golden sunset light motes float across an expansive warm peach-lavender late-afternoon sky above."
+    },
+    {
+      "rank": 19,
+      "id": "rank-19-butcher",
+      "title_ko": "백정",
+      "subtitle_ko": "투박한 장터 상인",
+      "score_range": "5-9",
+      "mood_headline": "눈치 보지 말고 내 몫만 묵묵히 챙기는 방어 데이",
+      "existing_ref": "rank-19-butcher.webp",
+      "outfit": "Honest, humble earth-toned natural hemp-taupe and warm charcoal-brown Joseon folk market craftsman Hanbok with neatly rolled sleeves, a woven straw waist cord, and a folded natural cream linen headband wrapped cleanly below both upright cream-white plush rabbit ears.",
+      "scene": "Standing steadily with a calm, unbothered, grounded smile beside a rustic wooden Korean countryside marketplace stall (장터 매대) sheltered by a soft cream canvas awning in tranquil golden late-afternoon light. Both plush paws rest calmly on a finely handwoven willow market basket (고리짝) filled with neatly tied cloth parcels and natural willow twigs (wholesome Joseon basket-craft market merchant theme, strictly no meat or sharp tools). Neat stacks of round bamboo baskets, rustic earthenware jars, and warm glowing market paper lanterns frame the quiet village market lane, with an airy, serene pastel apricot-grey late-afternoon sky above."
+    },
+    {
+      "rank": 20,
+      "id": "rank-20-servant",
+      "title_ko": "노비",
+      "subtitle_ko": "바쁜 심부름꾼",
+      "score_range": "0-4",
+      "mood_headline": "오늘 하루는 납작 엎드려 내 에너지 아끼는 날",
+      "existing_ref": "rank-20-servant.webp",
+      "outfit": "Humble, cozy textured warm hemp-beige and soft slate-grey Korean commoner's Hanbok (무명옷) with rolled-up trousers, traditional straw sandals (짚신), and a slightly weathered woven bamboo reed hat (패랭이/삿갓) fitting adorably around both upright cream-white plush rabbit ears.",
+      "scene": "Taking an endearing, well-earned peaceful breather seated on a smooth mossy wayside boulder along a serene Korean pine-forested hillside path at comforting pastel rose-lavender sunset! Resting comfortably with a gentle, cozy relieved smile as a single tiny warm golden firefly hovers softly near his rosy cheek like a quiet friend. Right beside him leans his miniature wooden A-frame carrier (지게) neatly stacked with tied kindling bundles and a cute knotted cloth snack pouch, framed by soft wildflowers and distant twilight tiled village roofs below an expansive, restful pink-violet dusk sky with a delicate glowing crescent moon high above."
+    }
+  ]
+}

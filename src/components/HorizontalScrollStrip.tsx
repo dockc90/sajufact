@@ -16,6 +16,7 @@ interface HorizontalScrollStripProps {
   ariaLabel?: string;
   showChevrons?: boolean;
   autoCenterActive?: boolean;
+  activeKey?: string | number;
 }
 
 /**
@@ -29,6 +30,7 @@ export function HorizontalScrollStrip({
   ariaLabel,
   showChevrons = true,
   autoCenterActive = false,
+  activeKey,
 }: HorizontalScrollStripProps) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef({
@@ -72,6 +74,9 @@ export function HorizontalScrollStrip({
     };
   }, [updateScrollEdges, children]);
 
+  const hasCenteredRef = useRef(false);
+  const centerTrigger = activeKey !== undefined ? activeKey : children;
+
   useEffect(() => {
     if (!autoCenterActive) return;
     const el = scrollerRef.current;
@@ -80,10 +85,20 @@ export function HorizontalScrollStrip({
       '[data-active="true"], [aria-pressed="true"], [aria-selected="true"]'
     );
     if (!activeChild) return;
-    const targetLeft =
-      activeChild.offsetLeft - el.clientWidth / 2 + activeChild.clientWidth / 2;
-    el.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
-  }, [autoCenterActive, children]);
+    const elRect = el.getBoundingClientRect();
+    const childRect = activeChild.getBoundingClientRect();
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    const rawTargetLeft =
+      el.scrollLeft +
+      (childRect.left - elRect.left) -
+      (el.clientWidth - childRect.width) / 2;
+    const targetLeft = Math.max(0, Math.min(maxScroll, rawTargetLeft));
+    el.scrollTo({
+      left: targetLeft,
+      behavior: hasCenteredRef.current ? "smooth" : "auto",
+    });
+    hasCenteredRef.current = true;
+  }, [autoCenterActive, centerTrigger]);
 
   const scrollByStep = (direction: -1 | 1) => {
     const el = scrollerRef.current;
