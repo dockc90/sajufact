@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Calendar,
@@ -15,9 +15,9 @@ import { OrderLookupPanel } from "@/components/OrderLookupPanel";
 
 import {
   clearDeviceArchive,
-  getArchiveStorageKey,
   loadLocalArchive,
   removeFromLocalArchive,
+  setLocalArchiveKept,
   upsertLocalArchive,
   type SavedReportRecord,
 } from "@/lib/client-storage";
@@ -25,43 +25,17 @@ export {
   clearDeviceArchive,
   loadLocalArchive,
   removeFromLocalArchive,
+  setLocalArchiveKept,
   upsertLocalArchive,
   type SavedReportRecord,
 };
 
 export function unsaveFromLocalArchive(id: string) {
-  if (typeof window === "undefined") return;
-  try {
-    const key = getArchiveStorageKey();
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return;
-    const map = JSON.parse(raw) as Record<string, Record<string, unknown>>;
-    const entry = map[id];
-    if (!entry) return;
-    const nextEntry = { ...entry };
-    delete nextEntry.paidPlan;
-    delete nextEntry.plan;
-    map[id] = nextEntry;
-    window.localStorage.setItem(getArchiveStorageKey(), JSON.stringify(map));
-  } catch {
-    // ignore
-  }
+  setLocalArchiveKept(id, false);
 }
 
 export function keepInLocalArchive(id: string) {
-  if (typeof window === "undefined") return;
-  try {
-    const key = getArchiveStorageKey();
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return;
-    const map = JSON.parse(raw) as Record<string, Record<string, unknown>>;
-    const entry = map[id];
-    if (!entry) return;
-    map[id] = { ...entry, paidPlan: "pro" };
-    window.localStorage.setItem(getArchiveStorageKey(), JSON.stringify(map));
-  } catch {
-    // ignore
-  }
+  setLocalArchiveKept(id, true);
 }
 
 type DateFilter = "all" | "today" | "7d" | "30d" | "custom";
@@ -117,48 +91,74 @@ export function ArchiveModal({
   const [selectedUserFilter, setSelectedUserFilter] = useState<string>("all");
   const [selectedDateFilter, setSelectedDateFilter] = useState<DateFilter>("all");
   const [customDate, setCustomDate] = useState<string>("");
-  const [archiveScope, setArchiveScope] = useState<"paid" | "all">("paid");
+  const [archiveScope, setArchiveScope] = useState<"saved" | "all">("saved");
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      if (noticeTimerRef.current) {
+        clearTimeout(noticeTimerRef.current);
+        noticeTimerRef.current = null;
+      }
+      return;
+    }
     queueMicrotask(() => {
       setLocalItems(loadLocalArchive());
+      setActionNotice(null);
     });
   }, [open]);
 
-  const [unkeepIds, setUnkeepIds] = useState<string[]>([]);
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) {
+        clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showActionNotice = (message: string) => {
+    setActionNotice(message);
+    if (noticeTimerRef.current) {
+      clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = setTimeout(() => {
+      setActionNotice(null);
+      noticeTimerRef.current = null;
+    }, 2200);
+  };
+
+  const isKept = (item: SavedReportRecord): boolean => Boolean(item.kept);
 
   const isFullPaid = (item: SavedReportRecord): boolean => {
-    if (unkeepIds.includes(item.report.id)) return false;
     if (item.paidPlan) return true;
     if (unlockedReportIds.includes(item.report.id)) return true;
     if (unlockedReportIds.includes(`unlock_today_${item.report.id}`)) return true;
     return false;
   };
 
-  const isTodayCardPaid = (item: SavedReportRecord): boolean => {
-    if (unkeepIds.includes(item.report.id)) return false;
-    return unlockedReportIds.some(
+  const isTodayCardPaid = (item: SavedReportRecord): boolean =>
+    unlockedReportIds.some(
       (k) =>
         k === `today_card_${item.report.id}` ||
         (k.startsWith("today_card_") && k.endsWith(`_${item.report.id}`))
     );
-  };
 
-  const isAnyPaid = (item: SavedReportRecord): boolean =>
-    isFullPaid(item) || isTodayCardPaid(item);
-
-  const paidItems = localItems.filter(isAnyPaid);
-  const scopedItems = archiveScope === "paid" ? paidItems : localItems;
+  const keptItems = localItems.filter(isKept);
+  const scopedItems = archiveScope === "saved" ? keptItems : localItems;
 
   const userNames = Array.from(
     new Set(scopedItems.map((item) => item.report.input.name || "익명"))
   );
+  const effectiveUserFilter =
+    selectedUserFilter !== "all" && !userNames.includes(selectedUserFilter)
+      ? "all"
+      : selectedUserFilter;
 
   const filteredLocalItems = scopedItems.filter((item) => {
     const matchesUser =
-      selectedUserFilter === "all" ||
-      (item.report.input.name || "익명") === selectedUserFilter;
+      effectiveUserFilter === "all" ||
+      (item.report.input.name || "익명") === effectiveUserFilter;
     const matchesDate = matchesDateFilter(
       item.savedAt,
       selectedDateFilter,
@@ -167,29 +167,45 @@ export function ArchiveModal({
     return matchesUser && matchesDate;
   });
 
+  const handleKeepLocal = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    keepInLocalArchive(id);
+    setLocalItems(loadLocalArchive());
+    showActionNotice("✨ 소장한 리포트에 저장했어요.");
+  };
+
+  const handleUnkeepLocal = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    unsaveFromLocalArchive(id);
+    setLocalItems(loadLocalArchive());
+    showActionNotice("소장을 해제했어요. 전체 기록에는 그대로 남아 있어요.");
+  };
+
   const handleDeleteLocal = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    if (archiveScope === "paid") {
-      unsaveFromLocalArchive(id);
-      setUnkeepIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-    } else {
-      removeFromLocalArchive(id);
-    }
+    removeFromLocalArchive(id);
     setLocalItems(loadLocalArchive());
   };
 
-  const getItemBadge = (item: SavedReportRecord, isCloud = false) => {
-    if (isFullPaid(item) || (isCloud && item.paidPlan)) {
+  const getItemBadge = (item: SavedReportRecord) => {
+    if (isKept(item)) {
       return (
         <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-amber-200 whitespace-nowrap">
           ✨ 소장 중
         </span>
       );
     }
+    if (isFullPaid(item)) {
+      return (
+        <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-extrabold text-violet-800 whitespace-nowrap">
+          🔓 열람 완료
+        </span>
+      );
+    }
     if (isTodayCardPaid(item)) {
       return (
         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 whitespace-nowrap">
-          ☀️ 행운카드 소장
+          ☀️ 카드 오픈
         </span>
       );
     }
@@ -229,7 +245,7 @@ export function ArchiveModal({
                     내 사주 보관함
                   </h3>
                   <p className="text-xs text-slate-500 break-keep">
-                    열어본 리포트와 카드는 무료로 평생 보관돼요 · 언제든 다시 불러오기
+                    열어본 리포트와 카드는 전체 기록에 보관돼요 · 원하는 항목만 소장해 모아보기
                   </p>
                 </div>
               </div>
@@ -242,8 +258,14 @@ export function ArchiveModal({
               </button>
             </div>
 
+            {actionNotice && (
+              <div className="mb-3 rounded-xl bg-[#2a1d4f] px-3 py-2 text-center text-[11.5px] font-bold text-amber-100 shadow-xs break-keep">
+                {actionNotice}
+              </div>
+            )}
+
             <div className="flex-1 space-y-5 overflow-y-auto pr-1">
-              {/* 보안 주문 조회 (휴대폰 번호+4자리 PIN / 주문번호+PIN) 및 최근 20건 바로가기 */}
+              {/* 보안 주문 조회 (휴대폰 문자 인증 / 주문번호) 및 최근 20건 바로가기 */}
               <OrderLookupPanel onNavigateStart={onClose} compact />
 
               {/* 소장한 리포트 / 전체 기록 전환 탭 + 사용자별 필터 칩 */}
@@ -252,18 +274,18 @@ export function ArchiveModal({
                   <button
                     type="button"
                     onClick={() => {
-                      setArchiveScope("paid");
+                      setArchiveScope("saved");
                       setSelectedUserFilter("all");
                       setSelectedDateFilter("all");
                       setCustomDate("");
                     }}
                     className={`rounded-lg py-1.5 text-xs font-extrabold transition ${
-                      archiveScope === "paid"
+                      archiveScope === "saved"
                         ? "bg-slate-900 text-amber-200 shadow-xs"
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    ✨ 소장한 리포트 ({paidItems.length})
+                    ✨ 소장한 리포트 ({keptItems.length})
                   </button>
                   <button
                     type="button"
@@ -337,7 +359,7 @@ export function ArchiveModal({
                       type="button"
                       onClick={() => setSelectedUserFilter("all")}
                       className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
-                        selectedUserFilter === "all"
+                        effectiveUserFilter === "all"
                           ? "bg-slate-900 text-white"
                           : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                       }`}
@@ -350,7 +372,7 @@ export function ArchiveModal({
                         type="button"
                         onClick={() => setSelectedUserFilter(uname)}
                         className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
-                          selectedUserFilter === uname
+                          effectiveUserFilter === uname
                             ? "bg-slate-900 text-white"
                             : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                         }`}
@@ -384,16 +406,16 @@ export function ArchiveModal({
                   <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center space-y-2">
                     <Sparkles className="mx-auto h-5 w-5 text-slate-400" />
                     <p className="text-xs font-semibold text-slate-600 break-keep text-balance">
-                      {archiveScope === "paid"
+                      {archiveScope === "saved"
                         ? "아직 소장한 리포트·카드가 없어요."
                         : "아직 이 기기에 저장된 사주 결과가 없습니다."}
                     </p>
                     <p className="text-[11px] text-slate-400 break-keep text-balance">
-                      {archiveScope === "paid"
-                        ? "정밀 사주 리포트나 오늘의 행운카드를 한 번 열면 이곳에 무료로 자동 보관되어, 다시 결제하지 않고 언제든 불러올 수 있어요."
-                        : "사주를 1회만 분석해도 이곳과 전용 URL에 자동 보관됩니다."}
+                      {archiveScope === "saved"
+                        ? "전체 기록에서 원하는 리포트나 카드의 ‘소장’ 버튼을 누르면 이곳에 따로 저장되어 언제든 모아볼 수 있어요."
+                        : "사주 리포트나 카드를 한 번만 열어봐도 이곳 전체 기록에 자동 보관됩니다."}
                     </p>
-                    {archiveScope === "paid" && localItems.length > 0 && (
+                    {archiveScope === "saved" && localItems.length > 0 && (
                       <button
                         type="button"
                         onClick={() => setArchiveScope("all")}
@@ -409,6 +431,7 @@ export function ArchiveModal({
                     {filteredLocalItems.map((item) => {
                       const elTheme = ELEMENT_THEMES[item.report.dominantElement];
                       const isCurrent = item.report.id === currentReportId;
+                      const kept = isKept(item);
                       return (
                         <div
                           key={item.report.id}
@@ -427,19 +450,19 @@ export function ArchiveModal({
                           }`}
                         >
                           <div className="mb-1.5 flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 min-w-0">
                               <span
-                                className="h-2.5 w-2.5 rounded-full"
+                                className="h-2.5 w-2.5 shrink-0 rounded-full"
                                 style={{ backgroundColor: elTheme.accentColor }}
                               />
-                              <span className="text-xs font-extrabold text-slate-900">
+                              <span className="text-xs font-extrabold text-slate-900 truncate">
                                 {item.report.input.name}
                               </span>
-                              <span className="text-[11px] text-slate-500">
+                              <span className="text-[11px] text-slate-500 whitespace-nowrap">
                                 ({item.report.input.birthDate})
                               </span>
                               {isCurrent && (
-                                <span className="rounded bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
+                                <span className="rounded bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-bold text-amber-900 whitespace-nowrap">
                                   현재 보는 중
                                 </span>
                               )}
@@ -452,7 +475,7 @@ export function ArchiveModal({
                             {item.report.oneLineFact}
                           </p>
 
-                          <div className="flex items-center justify-between text-[11px] text-slate-400">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
                             <span>
                               {item.report.dayMasterHangul}
                               {item.report.dayBranchHangul ?? ""} 일주 ·{" "}
@@ -465,12 +488,29 @@ export function ArchiveModal({
                                 hour12: false,
                               })}
                             </span>
-                            <div className="flex items-center gap-1.5">
-                              {archiveScope !== "paid" && (
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {kept ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleUnkeepLocal(e, item.report.id)}
+                                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition whitespace-nowrap"
+                                >
+                                  소장 해제
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleKeepLocal(e, item.report.id)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] px-2.5 py-1 text-[11px] font-bold text-white shadow-2xs hover:brightness-105 transition whitespace-nowrap"
+                                >
+                                  ✨ 소장
+                                </button>
+                              )}
+                              {archiveScope === "all" && (
                                 <button
                                   type="button"
                                   onClick={(e) => handleDeleteLocal(e, item.report.id)}
-                                  title="기기 목록에서 삭제"
+                                  title="전체 기록에서 삭제"
                                   className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />

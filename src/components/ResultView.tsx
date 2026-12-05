@@ -181,7 +181,7 @@ export function ResultView({
     onTodayCardUnlocked?.(report.id);
     upsertLocalArchive(report, paidPlan, keeperPhone || undefined);
     showToast(
-      "🥕 당근 1개로 오늘의 행운카드가 열렸습니다! (내 보관함에 무료 평생 보관됨)"
+      "🥕 당근 1개로 오늘의 행운카드가 열렸습니다! (보관함 전체 기록에 저장됨)"
     );
   };
 
@@ -204,7 +204,7 @@ export function ResultView({
     onPaidPlanChange?.("allinone", keeperPhone || undefined);
     upsertLocalArchive(report, "allinone", keeperPhone || undefined);
     showToast(
-      `🥕 당근 ${coinCost}개로 전체 리포트 잠금이 해제되었습니다! (보관함에 자동 저장됨)`
+      `🥕 당근 ${coinCost}개로 전체 리포트 잠금이 해제되었습니다! (보관함 전체 기록에 저장됨)`
     );
   };
 

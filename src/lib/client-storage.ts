@@ -5,15 +5,38 @@ export interface SavedReportRecord {
   paidPlan: PaymentPlan | null;
   keeperPhone?: string;
   savedAt: string;
+  kept?: boolean;
 }
 
 export const WALLET_STORAGE_KEY = "sajufact_wallet_v1";
 const STORAGE_KEY_PREFIX = "sajufact_reports_v1";
+const LEGACY_GUEST_STORAGE_KEY = `${STORAGE_KEY_PREFIX}_guest`;
+
+type RawArchiveEntry = {
+  report: SajuReport;
+  plan?: PaymentPlan | null;
+  paidPlan?: PaymentPlan | null;
+  keeperPhone?: string;
+  savedAt?: string;
+  kept?: boolean;
+};
+
+function readRawArchiveMap(key: string): Record<string, RawArchiveEntry> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, RawArchiveEntry>;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
 
 export function clearDeviceArchive() {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.removeItem(`${STORAGE_KEY_PREFIX}_guest`);
+    window.localStorage.removeItem(LEGACY_GUEST_STORAGE_KEY);
     window.localStorage.removeItem(STORAGE_KEY_PREFIX);
   } catch {
     // ignore
@@ -27,26 +50,10 @@ export function getArchiveStorageKey(): string {
 export function loadLocalArchive(): SavedReportRecord[] {
   if (typeof window === "undefined") return [];
   try {
-    const rawPrimary = window.localStorage.getItem(STORAGE_KEY_PREFIX);
-    const rawLegacyGuest = window.localStorage.getItem(
-      `${STORAGE_KEY_PREFIX}_guest`
-    );
-    const mergedMap: Record<
-      string,
-      {
-        report: SajuReport;
-        plan?: PaymentPlan | null;
-        paidPlan?: PaymentPlan | null;
-        keeperPhone?: string;
-        savedAt?: string;
-      }
-    > = {};
-    if (rawLegacyGuest) {
-      Object.assign(mergedMap, JSON.parse(rawLegacyGuest));
-    }
-    if (rawPrimary) {
-      Object.assign(mergedMap, JSON.parse(rawPrimary));
-    }
+    const mergedMap: Record<string, RawArchiveEntry> = {
+      ...readRawArchiveMap(LEGACY_GUEST_STORAGE_KEY),
+      ...readRawArchiveMap(STORAGE_KEY_PREFIX),
+    };
     return Object.values(mergedMap)
       .filter((v) => v && v.report && v.report.id)
       .map((v) => ({
@@ -54,6 +61,7 @@ export function loadLocalArchive(): SavedReportRecord[] {
         paidPlan: v.paidPlan ?? v.plan ?? null,
         keeperPhone: v.keeperPhone,
         savedAt: v.savedAt || v.report.createdAt || new Date().toISOString(),
+        kept: Boolean(v.kept),
       }))
       .sort(
         (a, b) =>
@@ -72,18 +80,38 @@ export function upsertLocalArchive(
   if (typeof window === "undefined") return;
   try {
     const key = getArchiveStorageKey();
-    const raw = window.localStorage.getItem(key);
-    const map = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+    const map = readRawArchiveMap(key);
+    const legacyMap = readRawArchiveMap(LEGACY_GUEST_STORAGE_KEY);
+    const existing = map[report.id] ?? legacyMap[report.id];
     map[report.id] = {
       report,
       plan: paidPlan,
       paidPlan,
       keeperPhone,
       savedAt: new Date().toISOString(),
+      kept: Boolean(existing?.kept),
     };
-    window.localStorage.setItem(getArchiveStorageKey(), JSON.stringify(map));
+    window.localStorage.setItem(key, JSON.stringify(map));
   } catch {
     // ignore storage quota errors
+  }
+}
+
+export function setLocalArchiveKept(id: string, kept: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    const key = getArchiveStorageKey();
+    const map = readRawArchiveMap(key);
+    const legacyMap = readRawArchiveMap(LEGACY_GUEST_STORAGE_KEY);
+    const existing = map[id] ?? legacyMap[id];
+    if (!existing) return;
+    map[id] = {
+      ...existing,
+      kept,
+    };
+    window.localStorage.setItem(key, JSON.stringify(map));
+  } catch {
+    // ignore
   }
 }
 
@@ -92,10 +120,24 @@ export function removeFromLocalArchive(id: string) {
   try {
     const key = getArchiveStorageKey();
     const raw = window.localStorage.getItem(key);
-    if (!raw) return;
-    const map = JSON.parse(raw) as Record<string, unknown>;
-    delete map[id];
-    window.localStorage.setItem(getArchiveStorageKey(), JSON.stringify(map));
+    if (raw) {
+      const map = JSON.parse(raw) as Record<string, unknown>;
+      if (id in map) {
+        delete map[id];
+        window.localStorage.setItem(key, JSON.stringify(map));
+      }
+    }
+    const rawLegacy = window.localStorage.getItem(LEGACY_GUEST_STORAGE_KEY);
+    if (rawLegacy) {
+      const legacyMap = JSON.parse(rawLegacy) as Record<string, unknown>;
+      if (id in legacyMap) {
+        delete legacyMap[id];
+        window.localStorage.setItem(
+          LEGACY_GUEST_STORAGE_KEY,
+          JSON.stringify(legacyMap)
+        );
+      }
+    }
   } catch {
     // ignore
   }
