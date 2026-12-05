@@ -7,6 +7,7 @@ export interface SavedReportRecord {
   savedAt: string;
 }
 
+export const WALLET_STORAGE_KEY = "sajufact_wallet_v1";
 const STORAGE_KEY_PREFIX = "sajufact_reports_v1";
 
 export function clearDeviceArchive() {

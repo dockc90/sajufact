@@ -114,8 +114,9 @@ interface AnalyticsData {
     geminiModel: string;
     deepseekConfigured: boolean;
     deepseekModel: string;
-    portoneConfigured: boolean;
-    portoneSecretConfigured: boolean;
+    grobleWebhookConfigured: boolean;
+    groblePackagesConfiguredCount: number;
+    solapiOtpMode?: "alimtalk_and_sms" | "sms_only" | "unconfigured";
     supabaseMode: "service_role" | "anon";
     region: string;
   };
@@ -979,11 +980,21 @@ export default function AdminPage() {
                 <span>
                   결제:{" "}
                   <strong className="text-white">
-                    {meta.portoneConfigured
-                      ? meta.portoneSecretConfigured
-                        ? "PortOne(실결제)"
-                        : "PortOne(클라이언트)"
-                      : "미설정"}
+                    {meta.grobleWebhookConfigured
+                      ? `그로블 Pro (웹훅 ON · 상품 ${meta.groblePackagesConfiguredCount}/5)`
+                      : meta.groblePackagesConfiguredCount > 0
+                        ? `그로블 (상품 ${meta.groblePackagesConfiguredCount}/5 · 웹훅 미설정)`
+                        : "그로블 URL 대기"}
+                  </strong>
+                </span>
+                <span>
+                  문자 OTP:{" "}
+                  <strong className="text-white">
+                    {meta.solapiOtpMode === "alimtalk_and_sms"
+                      ? "솔라피(알림톡+SMS)"
+                      : meta.solapiOtpMode === "sms_only"
+                        ? "솔라피(SMS)"
+                        : "솔라피 키 대기"}
                   </strong>
                 </span>
                 <span>

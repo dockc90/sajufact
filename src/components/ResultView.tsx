@@ -30,7 +30,6 @@ import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
 import type { PaymentPlan, SajuReport } from "@/lib/saju-types";
 import { preventKoreanWidow } from "@/lib/text-balance";
 import { upsertLocalArchive } from "./ArchiveModal";
-import { PaymentModal, type CompletedOrderResult } from "./PaymentModal";
 import { ShareCardStudio } from "./ShareCardStudio";
 import { FiveElementRadarSvg, TalismanSealSvg } from "./OrientalArtSvg";
 import { buildOrderAuthHeaders } from "@/lib/order-client";
@@ -45,13 +44,16 @@ interface ResultViewProps {
   isInvitedFriendMode?: boolean;
   walletCoins?: number;
   freeChatTickets?: number;
-  onUnlockWithCoins?: (reportId: string, coinCost: number) => boolean;
+  onUnlockWithCoins?: (
+    reportId: string,
+    coinCost: number,
+    report?: SajuReport
+  ) => boolean;
   onTodayCardUnlocked?: (reportId: string) => void;
   onRedrawCard?: (kind: "today" | "saju", cost?: number) => boolean;
   onOpenChargeModal?: () => void;
   onOpenChat?: (contextText?: string) => void;
   onPaidPlanChange?: (plan: PaymentPlan, phone?: string) => void;
-  onOrderCreated?: (result: CompletedOrderResult) => void;
   onOpenArchive?: () => void;
   onOpenNewCompat?: () => void;
   onResetHome: () => void;
@@ -88,7 +90,6 @@ export function ResultView({
   onOpenChargeModal,
   onOpenChat,
   onPaidPlanChange,
-  onOrderCreated,
   onOpenNewCompat,
   onResetHome,
   onGoDeepTab,
@@ -99,9 +100,7 @@ export function ResultView({
   const [localTodayCardUnlocked, setLocalTodayCardUnlocked] = useState<boolean>(false);
   const todayCardUnlocked =
     localTodayCardUnlocked || Boolean(initialTodayCardUnlocked);
-  const [keeperPhone, setKeeperPhone] = useState<string>(initialPhone);
-  const [payModalOpen, setPayModalOpen] = useState(false);
-  const [modalInitialPlan, setModalInitialPlan] = useState<PaymentPlan>("allinone");
+  const [keeperPhone] = useState<string>(initialPhone);
   const [collectionSyncKey, setCollectionSyncKey] = useState(0);
 
   const getInitialSubTab = (): DeepSubTab => {
@@ -158,11 +157,6 @@ export function ResultView({
     setTimeout(() => setToastMsg(null), 2800);
   };
 
-  const openPayModal = (plan: PaymentPlan) => {
-    setModalInitialPlan(plan);
-    setPayModalOpen(true);
-  };
-
   const getTodayKstDateKey = (): string => {
     const kst = new Date(Date.now() + 9 * 3600000);
     return `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(
@@ -173,12 +167,13 @@ export function ResultView({
 
   const handleUnlockTodayCard = () => {
     if (!onUnlockWithCoins) {
-      openPayModal("single");
+      onOpenChargeModal?.();
       return;
     }
     const todayKey = getTodayKstDateKey();
     const unlocked = onUnlockWithCoins(`today_card_${todayKey}_${report.id}`, 1);
     if (!unlocked) {
+      showToast("🥕 당근이 부족해요! 그로블에서 당근을 충전하고 바로 열어보세요.");
       onOpenChargeModal?.();
       return;
     }
@@ -191,25 +186,25 @@ export function ResultView({
   };
 
   const handleUnlockByCoins = () => {
-    // 비로그인 주문/보관 시스템: 결제 직전 휴대폰 번호 + 숫자 4자리 PIN 설정 모달을 항상 통해 주문을 생성
-    openPayModal("allinone");
-  };
-
-  const handlePaymentComplete = (result: CompletedOrderResult) => {
-    setLocalPaidPlan(result.plan);
-    setReport(result.order.report);
-    if (result.phone) setKeeperPhone(result.phone);
-    setPayModalOpen(false);
-    onPaidPlanChange?.(result.plan, result.phone);
-    onOrderCreated?.(result);
-
-    const nextPhone = result.phone || keeperPhone || undefined;
-    upsertLocalArchive(result.order.report, result.plan, nextPhone);
-
+    const unlockKey =
+      report.input.menu === "today" ? `unlock_today_${report.id}` : report.id;
+    if (!onUnlockWithCoins || walletCoins < coinCost) {
+      showToast(
+        `🥕 당근 ${coinCost}개가 필요해요! 당근을 충전하면 바로 잠금이 해제됩니다.`
+      );
+      onOpenChargeModal?.();
+      return;
+    }
+    const unlocked = onUnlockWithCoins(unlockKey, coinCost, report);
+    if (!unlocked) {
+      onOpenChargeModal?.();
+      return;
+    }
+    setLocalPaidPlan("allinone");
+    onPaidPlanChange?.("allinone", keeperPhone || undefined);
+    upsertLocalArchive(report, "allinone", keeperPhone || undefined);
     showToast(
-      result.paidAmount === 1910
-        ? "차액 1,910원 결제로 올인원 업그레이드가 완료되었습니다!"
-        : `주문(${result.orderCode})이 생성되어 전체 리포트 잠금이 해제되었습니다!`
+      `🥕 당근 ${coinCost}개로 전체 리포트 잠금이 해제되었습니다! (보관함에 자동 저장됨)`
     );
   };
 
@@ -2327,31 +2322,6 @@ export function ResultView({
           <span>정밀 사주 8종 보기</span>
         </button>
       </div>
-
-      <PaymentModal
-        key={`${payModalOpen}-${modalInitialPlan}-${paidPlan ?? "free"}`}
-        open={payModalOpen}
-        report={report}
-        initialPlan={modalInitialPlan}
-        currentPaidPlan={paidPlan}
-        existingOrderCode={existingOrderCode}
-        defaultPhone={keeperPhone}
-        walletCoins={walletCoins}
-        coinCost={coinCost}
-        onUseCoins={
-          onUnlockWithCoins
-            ? () => {
-                const unlockKey =
-                  report.input.menu === "today"
-                    ? `unlock_today_${report.id}`
-                    : report.id;
-                return onUnlockWithCoins(unlockKey, coinCost);
-              }
-            : undefined
-        }
-        onClose={() => setPayModalOpen(false)}
-        onComplete={handlePaymentComplete}
-      />
     </div>
   );
 }

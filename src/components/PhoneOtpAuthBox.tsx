@@ -1,0 +1,366 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  Info,
+  MessageSquareText,
+  RefreshCw,
+  ShieldCheck,
+  Smartphone,
+} from "lucide-react";
+import {
+  formatKoreanPhoneInput,
+  isValidKoreanPhone,
+  loadOrderDraft,
+  saveOrderAccessToken,
+  saveOrderDraft,
+  upsertRecentOrderBookmark,
+} from "@/lib/order-client";
+import type { SanitizedOrder } from "@/lib/order-db";
+import type { SanitizedWallet } from "@/lib/wallet-db";
+import { saveWalletSession } from "@/lib/wallet-client";
+
+export interface OtpVerifiedPayload {
+  phoneMasked: string;
+  wallet: SanitizedWallet | null;
+  walletToken: string | null;
+  orders: Array<SanitizedOrder & { accessToken: string }>;
+}
+
+interface PhoneOtpAuthBoxProps {
+  title?: string;
+  submitLabel?: string;
+  compact?: boolean;
+  showGuidance?: boolean;
+  profile?: {
+    name?: string;
+    birthDate?: string;
+    gender?: "female" | "male";
+    calendarType?: "solar" | "lunar";
+    birthHour?: string;
+  };
+  onVerified: (result: OtpVerifiedPayload) => void;
+}
+
+export function PhoneOtpAuthBox({
+  title = "휴대폰 6자리 문자 인증 로그인",
+  submitLabel = "인증 완료",
+  compact = false,
+  showGuidance = true,
+  profile,
+  onVerified,
+}: PhoneOtpAuthBoxProps) {
+  const [phone, setPhone] = useState("");
+  const [code, setCode] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+  const [channelLabel, setChannelLabel] = useState<string>("문자(SMS)");
+  const [expiresLeft, setExpiresLeft] = useState(0);
+  const [cooldownLeft, setCooldownLeft] = useState(0);
+
+  const [sending, setSending] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      const draft = loadOrderDraft();
+      if (draft.phone) {
+        setPhone(formatKoreanPhoneInput(draft.phone));
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (expiresLeft <= 0 && cooldownLeft <= 0) return;
+    const timer = setInterval(() => {
+      setExpiresLeft((v) => (v > 0 ? v - 1 : 0));
+      setCooldownLeft((v) => (v > 0 ? v - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [expiresLeft, cooldownLeft]);
+
+  const handlePhoneChange = (raw: string) => {
+    const formatted = formatKoreanPhoneInput(raw);
+    setPhone(formatted);
+    setErrorMsg(null);
+    saveOrderDraft({ phone: formatted });
+  };
+
+  const handleSendOtp = async () => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+
+    if (!isValidKoreanPhone(phone)) {
+      setErrorMsg("휴대폰 번호(숫자 10~11자리)를 정확히 입력해 주세요.");
+      return;
+    }
+
+    setSending(true);
+    try {
+      const res = await fetch("/api/auth/otp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ phone }),
+      });
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        phoneMasked?: string;
+        channel?: "alimtalk" | "sms" | "test_mock" | "none";
+        expiresInSeconds?: number;
+        cooldownSeconds?: number;
+        retryAfterSeconds?: number;
+      };
+
+      if (!res.ok || !data.ok) {
+        if (res.status === 429 && data.retryAfterSeconds) {
+          setCooldownLeft(Math.min(60, data.retryAfterSeconds));
+        }
+        setErrorMsg(data.error || "인증번호를 발송하지 못했습니다.");
+        return;
+      }
+
+      const chText =
+        data.channel === "alimtalk" ? "카카오 알림톡/문자" : "문자(SMS)";
+      setChannelLabel(chText);
+      setCodeSent(true);
+      setCode("");
+      setExpiresLeft(data.expiresInSeconds ?? 180);
+      setCooldownLeft(data.cooldownSeconds ?? 60);
+      setInfoMsg(
+        `${data.phoneMasked || phone}로 6자리 인증번호를 ${chText} 발송했습니다. 키보드 위 자동완성으로 바로 입력할 수 있어요.`
+      );
+    } catch {
+      setErrorMsg("네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+
+    if (!isValidKoreanPhone(phone)) {
+      setErrorMsg("휴대폰 번호를 정확히 입력해 주세요.");
+      return;
+    }
+    if (!/^\d{6}$/.test(code)) {
+      setErrorMsg("수신하신 숫자 6자리 인증번호를 입력해 주세요.");
+      return;
+    }
+
+    setVerifying(true);
+    try {
+      const res = await fetch("/api/auth/otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ phone, code, profile }),
+      });
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        phoneMasked?: string;
+        wallet?: SanitizedWallet | null;
+        walletToken?: string | null;
+        orders?: Array<SanitizedOrder & { accessToken: string }>;
+      };
+
+      if (!res.ok || !data.ok) {
+        setErrorMsg(data.error || "인증번호가 일치하지 않습니다.");
+        return;
+      }
+
+      if (data.wallet && data.walletToken) {
+        saveWalletSession({
+          walletId: data.wallet.walletId,
+          walletToken: data.walletToken,
+          phoneMasked: data.wallet.phoneMasked,
+        });
+      }
+
+      const orders = data.orders || [];
+      for (const item of orders) {
+        if (item.accessToken) {
+          saveOrderAccessToken(item.orderCode, item.accessToken);
+        }
+        upsertRecentOrderBookmark({
+          orderCode: item.orderCode,
+          userName: item.userName,
+          birthDate: item.birthDate,
+          menu: item.menu,
+          dominantElement: item.dominantElement,
+          oneLineFact: item.report?.oneLineFact,
+          paidPlan: item.paidPlan,
+          hasPin: item.hasPin,
+          phoneMasked: item.phoneMasked,
+          createdAt: item.createdAt,
+          visitedAt: new Date().toISOString(),
+        });
+      }
+
+      setCode("");
+      onVerified({
+        phoneMasked: data.phoneMasked || "",
+        wallet: data.wallet ?? null,
+        walletToken: data.walletToken ?? null,
+        orders,
+      });
+    } catch {
+      setErrorMsg("네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const formatTimer = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${String(s).padStart(2, "0")}`;
+  };
+
+  return (
+    <div className={compact ? "space-y-2.5 text-left" : "space-y-3 text-left"}>
+      {title && (
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-serif text-xs sm:text-sm font-black text-[#2b2242] flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-[#5c489b] shrink-0" />
+            <span>{title}</span>
+          </p>
+          <span className="rounded-full bg-violet-100 text-violet-800 px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap">
+            비밀번호 없음
+          </span>
+        </div>
+      )}
+
+      {showGuidance && (
+        <div className="rounded-2xl bg-gradient-to-r from-[#fff8f0] via-[#fdf3fa] to-[#f5efff] border border-violet-200/80 p-3 text-[11px] text-slate-700 leading-relaxed space-y-1 break-keep">
+          <p className="font-black text-[#2b2242] flex items-center gap-1">
+            <Info className="w-3.5 h-3.5 text-[#5c489b] shrink-0" />
+            <span>달토사주 간편 로그인 · 자동 유지 안내</span>
+          </p>
+          <p>
+            • 회원가입·비밀번호 없이{" "}
+            <strong className="text-[#4c3787]">
+              휴대폰 6자리 문자 인증 한 번
+            </strong>
+            으로 바로 이용하실 수 있어요.
+          </p>
+          <p>
+            • 한 번 인증하면{" "}
+            <strong className="text-[#4c3787]">
+              이 기기에서 최대 180일간 로그인 상태가 자동 유지
+            </strong>
+            되어, 캐시·쿠키가 삭제되지 않는 한 다시 인증하지 않고 계속 사용할 수 있습니다.
+          </p>
+          <p>
+            • 브라우저 캐시가 삭제되거나 기기를 바꾸셔도{" "}
+            <strong className="text-[#4c3787]">
+              같은 번호로 문자 인증 한 번
+            </strong>
+            만 하면 보유 당근 · 사주 결과지 · 1:1 상담 내역이 100% 그대로 복구됩니다.
+          </p>
+        </div>
+      )}
+
+      <form onSubmit={(e) => void handleVerifyOtp(e)} className="space-y-2">
+        {/* 1행: 휴대폰 번호 + 인증번호 받기 (320~375px 모바일 잘림 방지) */}
+        <div className="flex items-center gap-2 w-full">
+          <div className="relative flex-1 min-w-0">
+            <Smartphone className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-violet-400" />
+            <input
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel"
+              value={phone}
+              onChange={(e) => handlePhoneChange(e.target.value)}
+              placeholder="휴대폰 번호 (010-1234-5678)"
+              className="w-full min-w-0 pl-9 pr-3 py-2.5 rounded-xl bg-white border border-violet-200 text-xs sm:text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#5c489b]"
+            />
+          </div>
+          <button
+            type="button"
+            disabled={sending || cooldownLeft > 0 || !isValidKoreanPhone(phone)}
+            onClick={() => void handleSendOtp()}
+            className="shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl border border-violet-300 bg-violet-50 hover:bg-violet-100 disabled:opacity-50 text-xs font-black text-[#4c3787] transition flex items-center gap-1"
+          >
+            {sending ? (
+              "발송 중..."
+            ) : cooldownLeft > 0 ? (
+              <>
+                <RefreshCw className="w-3 h-3" />
+                {cooldownLeft}초
+              </>
+            ) : codeSent ? (
+              "재발송"
+            ) : (
+              "인증번호 받기"
+            )}
+          </button>
+        </div>
+
+        {/* 2행: 6자리 인증번호 입력 (iOS/Android 원탭 자동완성 one-time-code) + 인증 완료 */}
+        {codeSent && (
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 w-full">
+              <div className="relative flex-1 min-w-0">
+                <MessageSquareText className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-rose-400" />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={code}
+                  onChange={(e) => {
+                    setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                    setErrorMsg(null);
+                  }}
+                  placeholder="인증번호 6자리"
+                  className="w-full min-w-0 pl-8 pr-14 py-2.5 rounded-xl bg-white border border-violet-200 text-xs sm:text-sm font-black tracking-[0.2em] text-slate-900 placeholder:tracking-normal placeholder:font-semibold placeholder:text-slate-400 focus:outline-none focus:border-[#5c489b]"
+                />
+                {expiresLeft > 0 && (
+                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5 text-[10.5px] font-extrabold text-rose-500">
+                    <Clock className="w-3 h-3" />
+                    {formatTimer(expiresLeft)}
+                  </span>
+                )}
+              </div>
+              <button
+                type="submit"
+                disabled={verifying || code.length < 6 || expiresLeft === 0}
+                className="shrink-0 whitespace-nowrap px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 disabled:opacity-50 text-white text-xs sm:text-sm font-black shadow-sm transition"
+              >
+                {verifying ? "확인 중..." : submitLabel}
+              </button>
+            </div>
+            <p className="text-[10.5px] text-slate-500 break-keep">
+              {channelLabel}로 전송된 6자리 숫자를 입력해 주세요. (유효시간 3분 · 하루 최대 5회)
+            </p>
+          </div>
+        )}
+      </form>
+
+      {infoMsg && !errorMsg && (
+        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px] font-bold text-emerald-800 flex items-start gap-1.5 break-keep">
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-600" />
+          <span>{infoMsg}</span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-[11.5px] font-bold text-rose-700 flex items-start gap-1.5 break-keep">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+    </div>
+  );
+}

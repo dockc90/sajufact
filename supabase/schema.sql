@@ -40,35 +40,79 @@ create index if not exists idx_saju_reports_phone_digits
 create index if not exists idx_saju_reports_parent_order_code
   on public.saju_reports (parent_order_code);
 
--- 2. 결제 내역 테이블 (포트원 / 토스페이먼츠 연동용)
+-- 2. 결제 내역 테이블 (그로블 Pro 당근 충전 + 레거시 결제 기록)
 create table if not exists public.saju_payments (
   id uuid primary key default gen_random_uuid(),
-  report_id text not null references public.saju_reports(id) on delete cascade,
+  report_id text not null,
   merchant_uid text unique not null,
-  plan text not null check (plan in ('single', 'allinone')),
+  plan text not null check (plan in ('single', 'allinone', 'pack_1', 'pack_3', 'pack_5', 'pack_10', 'pack_30')),
   amount integer not null check (amount >= 0),
-  pay_method text not null check (pay_method in ('kakao', 'toss', 'naver', 'card')),
-  status text not null default 'paid' check (status in ('ready', 'paid', 'cancelled', 'failed')),
+  pay_method text not null check (pay_method in ('kakao', 'toss', 'naver', 'card', 'groble')),
+  status text not null default 'paid' check (status in ('ready', 'paid', 'cancelled', 'refunded', 'failed')),
   created_at timestamptz not null default now()
 );
 
 create index if not exists idx_saju_payments_report_id
   on public.saju_payments (report_id);
 
--- 3. 당근 지갑 테이블
+-- 3. 당근 지갑 테이블 (휴대폰 번호 + 4자리 PIN 기반 서버 원장)
 create table if not exists public.saju_wallets (
   wallet_id text primary key,
+  phone_digits text,
+  keeper_phone text,
+  pin_hash text,
   user_name text not null,
   birth_date text not null,
   gender text not null default 'female',
   calendar_type text not null default 'solar',
   birth_hour text not null default '10',
-  coins integer not null default 1 check (coins >= 0),
+  coins integer not null default 0 check (coins >= 0),
   free_chat_tickets integer not null default 1 check (free_chat_tickets >= 0),
+  chat_follow_up_credits integer not null default 0 check (chat_follow_up_credits >= 0),
   last_free_reset_key text not null default '',
   unlocked_themes text[] not null default '{}',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
+);
+
+create unique index if not exists idx_saju_wallets_phone_digits
+  on public.saju_wallets (phone_digits)
+  where phone_digits is not null;
+
+-- 3-1. 그로블 Pro 당근 충전 의도/완료/환불 원장
+create table if not exists public.carrot_charge_intents (
+  ref_code text primary key,
+  wallet_id text not null,
+  phone_digits text not null,
+  pack_id text not null check (pack_id in ('pack_1', 'pack_3', 'pack_5', 'pack_10', 'pack_30')),
+  expected_amount integer not null check (expected_amount >= 0),
+  expected_coins integer not null check (expected_coins > 0),
+  status text not null default 'pending' check (status in ('pending', 'completed', 'refunded', 'failed')),
+  groble_order_id text,
+  groble_event_id text,
+  groble_buyer_name text,
+  groble_buyer_phone text,
+  paid_amount integer,
+  credited_coins integer not null default 0,
+  raw_payload jsonb,
+  created_at timestamptz not null default now(),
+  completed_at timestamptz,
+  refunded_at timestamptz
+);
+
+create unique index if not exists idx_carrot_charge_intents_groble_order_id
+  on public.carrot_charge_intents (groble_order_id)
+  where groble_order_id is not null;
+
+-- 3-2. 그로블 웹훅 멱등성 & 감사 로그
+create table if not exists public.groble_webhook_events (
+  idempotency_key text primary key,
+  event_id text,
+  event_type text not null,
+  ref_code text,
+  groble_order_id text,
+  processed_at timestamptz not null default now(),
+  payload jsonb
 );
 
 -- 4. 1:1 상담(채팅) 영구 보관 테이블 (order_code 기준)
@@ -101,6 +145,22 @@ create table if not exists public.pin_attempts (
 create index if not exists idx_pin_attempts_locked_until
   on public.pin_attempts (locked_until);
 
+-- 5-1. 휴대폰 6자리 OTP 패스워드리스 인증 테이블
+create table if not exists public.phone_otp_codes (
+  phone_digits text primary key,
+  code_hash text not null,
+  expires_at timestamptz not null,
+  verify_attempts integer not null default 0,
+  send_count_today integer not null default 1,
+  send_day_key text not null,
+  last_sent_at timestamptz not null default now(),
+  last_ip text,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_phone_otp_codes_expires_at
+  on public.phone_otp_codes (expires_at);
+
 -- 6. Row Level Security (RLS)
 -- 모든 테이블은 RLS 활성화 상태로 유지하고, Next.js 서버 API가 SUPABASE_SERVICE_ROLE_KEY로만 접근합니다.
 alter table public.saju_reports enable row level security;
@@ -108,6 +168,9 @@ alter table public.saju_payments enable row level security;
 alter table public.saju_wallets enable row level security;
 alter table public.saju_chat_messages enable row level security;
 alter table public.pin_attempts enable row level security;
+alter table public.carrot_charge_intents enable row level security;
+alter table public.groble_webhook_events enable row level security;
+alter table public.phone_otp_codes enable row level security;
 
 drop policy if exists "Allow anon read reports" on public.saju_reports;
 drop policy if exists "Allow anon upsert reports" on public.saju_reports;

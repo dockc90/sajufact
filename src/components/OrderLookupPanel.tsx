@@ -3,36 +3,37 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  CheckCircle2,
   ChevronRight,
   Clock,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Lock,
+  LogOut,
   Search,
   ShieldCheck,
-  Smartphone,
   Trash2,
 } from "lucide-react";
 import { MENU_ITEMS } from "@/lib/saju-engine";
 import type { SanitizedOrder } from "@/lib/order-db";
+import type { SanitizedWallet } from "@/lib/wallet-db";
 import {
-  formatKoreanPhoneInput,
-  isValidKoreanPhone,
-  loadOrderDraft,
   loadRecentOrderBookmarks,
   removeRecentOrderBookmark,
-  sanitizePinInput,
   saveOrderAccessToken,
   upsertRecentOrderBookmark,
   type RecentOrderBookmark,
 } from "@/lib/order-client";
+import { clearWalletSession } from "@/lib/wallet-client";
+import {
+  PhoneOtpAuthBox,
+  type OtpVerifiedPayload,
+} from "@/components/PhoneOtpAuthBox";
 
 export type LookedUpOrderItem = SanitizedOrder & { accessToken: string };
 
 interface OrderLookupPanelProps {
   onNavigateStart?: () => void;
   onSelectOrder?: (item: LookedUpOrderItem) => void;
+  onWalletRestored?: (wallet: SanitizedWallet, phoneMasked?: string) => void;
+  onSessionCleared?: () => void;
   compact?: boolean;
 }
 
@@ -43,106 +44,135 @@ function getMenuLabel(menu: string): string {
 export function OrderLookupPanel({
   onNavigateStart,
   onSelectOrder,
+  onWalletRestored,
+  onSessionCleared,
   compact = false,
 }: OrderLookupPanelProps) {
   const router = useRouter();
   const [tab, setTab] = useState<"phone" | "orderCode">("phone");
-  const [phoneInput, setPhoneInput] = useState("");
-  const [orderCodeInput, setOrderCodeInput] = useState("");
-  // 보안 원칙: PIN 원문은 메모리 상태로만 유지하며 localStorage에 절대 저장하지 않음
-  const [pinInput, setPinInput] = useState("");
-  const [showPin, setShowPin] = useState(false);
 
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [lockedSeconds, setLockedSeconds] = useState<number>(0);
-  const [lookupResults, setLookupResults] = useState<LookedUpOrderItem[]>([]);
-  const [hasSearched, setHasSearched] = useState(false);
+  // 현재 180일 HttpOnly 휴대폰 인증 세션 상태
+  const [sessionLoading, setSessionLoading] = useState(true);
+  const [sessionPhoneMasked, setSessionPhoneMasked] = useState("");
+  const [sessionWallet, setSessionWallet] = useState<SanitizedWallet | null>(
+    null
+  );
+  const [sessionOrders, setSessionOrders] = useState<LookedUpOrderItem[]>([]);
+
+  // 주문번호로 찾기 상태
+  const [orderCodeInput, setOrderCodeInput] = useState("");
+  const [isLoadingOrder, setIsLoadingOrder] = useState(false);
+  const [orderErrorMsg, setOrderErrorMsg] = useState<string | null>(null);
+  const [orderLookupResults, setOrderLookupResults] = useState<
+    LookedUpOrderItem[]
+  >([]);
+  const [hasSearchedOrder, setHasSearchedOrder] = useState(false);
+
   const [recentBookmarks, setRecentBookmarks] = useState<RecentOrderBookmark[]>(
     []
   );
 
   useEffect(() => {
+    let cancelled = false;
     queueMicrotask(() => {
+      if (cancelled) return;
       setRecentBookmarks(loadRecentOrderBookmarks());
-      const draft = loadOrderDraft();
-      if (draft.phone) {
-        setPhoneInput(formatKoreanPhoneInput(draft.phone));
-      }
+
+      void fetch("/api/auth/otp/session?includeOrders=1", {
+        credentials: "include",
+        cache: "no-store",
+      })
+        .then(async (res) => {
+          if (cancelled) return;
+          const data = (await res.json()) as {
+            ok?: boolean;
+            authenticated?: boolean;
+            phoneMasked?: string;
+            wallet?: SanitizedWallet | null;
+            orders?: LookedUpOrderItem[];
+          };
+          if (res.ok && data.ok && data.authenticated) {
+            setSessionPhoneMasked(data.phoneMasked || "인증됨");
+            setSessionWallet(data.wallet ?? null);
+            const orders = data.orders || [];
+            setSessionOrders(orders);
+            for (const item of orders) {
+              if (item.accessToken) {
+                saveOrderAccessToken(item.orderCode, item.accessToken);
+              }
+            }
+            if (data.wallet) {
+              onWalletRestored?.(data.wallet, data.phoneMasked);
+            }
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setSessionLoading(false);
+        });
     });
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [onWalletRestored]);
 
-  useEffect(() => {
-    if (lockedSeconds <= 0) return;
-    const timer = setInterval(() => {
-      setLockedSeconds((s) => (s > 1 ? s - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [lockedSeconds]);
+  const handleOtpVerified = (result: OtpVerifiedPayload) => {
+    setSessionPhoneMasked(result.phoneMasked || "인증 완료");
+    setSessionWallet(result.wallet);
+    setSessionOrders(result.orders);
+    setRecentBookmarks(loadRecentOrderBookmarks());
+    if (result.wallet) {
+      onWalletRestored?.(result.wallet, result.phoneMasked);
+    }
+  };
 
-  const handleLookup = async (e: React.FormEvent) => {
+  const handleLogoutDevice = async () => {
+    await fetch("/api/auth/otp/session", {
+      method: "DELETE",
+      credentials: "include",
+    }).catch(() => {});
+    clearWalletSession();
+    setSessionPhoneMasked("");
+    setSessionWallet(null);
+    setSessionOrders([]);
+    onSessionCleared?.();
+  };
+
+  const handleOrderCodeLookup = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg(null);
-
-    if (tab === "phone") {
-      if (!isValidKoreanPhone(phoneInput)) {
-        setErrorMsg("휴대폰 번호(숫자 10~11자리)를 정확히 입력해 주세요.");
-        return;
-      }
-      if (!/^\d{4}$/.test(pinInput)) {
-        setErrorMsg("결제 시 설정한 숫자 4자리 PIN을 입력해 주세요.");
-        return;
-      }
-    } else {
-      if (!orderCodeInput.trim()) {
-        setErrorMsg("조회할 주문번호를 입력해 주세요.");
-        return;
-      }
-      if (pinInput.length > 0 && !/^\d{4}$/.test(pinInput)) {
-        setErrorMsg("비밀번호는 숫자 4자리로 입력해 주세요.");
-        return;
-      }
+    setOrderErrorMsg(null);
+    if (!orderCodeInput.trim()) {
+      setOrderErrorMsg("조회할 주문번호를 입력해 주세요.");
+      return;
     }
 
-    setIsLoading(true);
-    setHasSearched(true);
-
+    setIsLoadingOrder(true);
+    setHasSearchedOrder(true);
     try {
       const res = await fetch("/api/orders/lookup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          tab === "phone"
-            ? { mode: "phone", phone: phoneInput, pin: pinInput }
-            : {
-                mode: "orderCode",
-                orderCode: orderCodeInput.trim(),
-                pin: pinInput || undefined,
-              }
-        ),
+        credentials: "include",
+        body: JSON.stringify({
+          mode: "orderCode",
+          orderCode: orderCodeInput.trim(),
+        }),
       });
-
       const data = (await res.json()) as {
         ok?: boolean;
         items?: LookedUpOrderItem[];
         error?: string;
-        locked?: boolean;
-        retryAfterSeconds?: number;
       };
-
       if (!res.ok || !data.ok) {
-        setLookupResults([]);
-        if (res.status === 429 && data.retryAfterSeconds) {
-          setLockedSeconds(data.retryAfterSeconds);
-        }
-        setErrorMsg(
-          data.error || "일치하는 주문을 찾지 못했습니다. 입력값을 확인해 주세요."
+        setOrderLookupResults([]);
+        setOrderErrorMsg(
+          data.error ||
+            "주문번호를 찾을 수 없거나 휴대폰 문자 인증이 필요합니다."
         );
         return;
       }
 
       const items = data.items || [];
-      // 조회 성공 시 각 주문의 accessToken과 최근 북마크 자동 저장 (같은 기기 재열람 편의)
       for (const item of items) {
         if (item.accessToken) {
           saveOrderAccessToken(item.orderCode, item.accessToken);
@@ -162,12 +192,11 @@ export function OrderLookupPanel({
         });
       }
       setRecentBookmarks(loadRecentOrderBookmarks());
-      setLookupResults(items);
-      setPinInput("");
+      setOrderLookupResults(items);
     } catch {
-      setErrorMsg("네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+      setOrderErrorMsg("네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
-      setIsLoading(false);
+      setIsLoadingOrder(false);
     }
   };
 
@@ -188,40 +217,35 @@ export function OrderLookupPanel({
 
   return (
     <div className={compact ? "space-y-4 text-left" : "space-y-5 text-left"}>
-      {/* 2탭 전환: ① 휴대폰 번호로 찾기 / ② 주문번호로 찾기 */}
+      {/* 2탭 전환: ① 휴대폰 문자 인증(로그인·복구) / ② 주문번호로 찾기 */}
       <div className="rounded-3xl bg-gradient-to-b from-[#fffaf5] via-[#fdf5fb] to-white border border-violet-200/80 p-3.5 sm:p-4 shadow-xs space-y-3">
         <div className="flex items-center justify-between gap-2">
           <p className="font-serif text-sm font-black text-[#2b2242] flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-[#5c489b] shrink-0" />
-            <span>내 주문 · 결과지 복구 조회</span>
+            <span>내 당근 지갑 · 결과지 불러오기</span>
           </p>
           <span className="rounded-full bg-violet-100 text-violet-800 px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap">
-            비로그인 안전 조회
+            휴대폰 6자리 인증
           </span>
         </div>
 
         <div
           role="tablist"
-          aria-label="주문 조회 방식 선택"
+          aria-label="로그인 및 주문 조회 방식 선택"
           className="grid grid-cols-2 gap-1 rounded-2xl bg-violet-100/70 p-1"
         >
           <button
             type="button"
             role="tab"
             aria-selected={tab === "phone"}
-            onClick={() => {
-              setTab("phone");
-              setErrorMsg(null);
-              setHasSearched(false);
-              setLookupResults([]);
-            }}
+            onClick={() => setTab("phone")}
             className={`py-2 px-2 rounded-xl text-[11.5px] font-black transition whitespace-nowrap ${
               tab === "phone"
                 ? "bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] text-white shadow-xs"
                 : "text-slate-600 hover:text-[#2b2242]"
             }`}
           >
-            휴대폰 번호로 찾기
+            휴대폰 문자 인증
           </button>
           <button
             type="button"
@@ -229,9 +253,7 @@ export function OrderLookupPanel({
             aria-selected={tab === "orderCode"}
             onClick={() => {
               setTab("orderCode");
-              setErrorMsg(null);
-              setHasSearched(false);
-              setLookupResults([]);
+              setOrderErrorMsg(null);
             }}
             className={`py-2 px-2 rounded-xl text-[11.5px] font-black transition whitespace-nowrap ${
               tab === "orderCode"
@@ -243,29 +265,97 @@ export function OrderLookupPanel({
           </button>
         </div>
 
-        {/* 모바일 320~375px 최적화 2행 레이아웃:
-            1행: 휴대폰 번호 / 주문번호 (w-full min-w-0)
-            2행: 4자리 PIN (flex-1 min-w-0) + 조회 버튼 (shrink-0 whitespace-nowrap) */}
-        <form onSubmit={(e) => void handleLookup(e)} className="space-y-2">
-          <div className="relative w-full min-w-0">
-            {tab === "phone" ? (
-              <>
-                <Smartphone className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-violet-400" />
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel"
-                  value={phoneInput}
-                  onChange={(e) => {
-                    setPhoneInput(formatKoreanPhoneInput(e.target.value));
-                    setErrorMsg(null);
-                  }}
-                  placeholder="휴대폰 번호 (예: 010-1234-5678)"
-                  className="w-full min-w-0 pl-9 pr-3 py-2.5 rounded-xl bg-white border border-violet-200 text-xs sm:text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#5c489b]"
-                />
-              </>
-            ) : (
-              <>
+        {tab === "phone" ? (
+          sessionLoading ? (
+            <p className="text-xs font-bold text-slate-400 text-center py-3">
+              로그인 상태를 확인하는 중...
+            </p>
+          ) : sessionPhoneMasked ? (
+            <div className="space-y-3">
+              {/* 인증 완료 상태 카드 + 180일 유지 안내 */}
+              <div className="rounded-2xl bg-gradient-to-r from-emerald-50 to-amber-50/70 border border-emerald-200 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span className="text-xs font-black text-emerald-900 truncate">
+                      {sessionPhoneMasked} 인증 로그인 중
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleLogoutDevice()}
+                    className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-white/90 border border-emerald-200 px-2 py-1 text-[10.5px] font-bold text-slate-600 hover:text-rose-600"
+                  >
+                    <LogOut className="w-3 h-3" />
+                    로그아웃
+                  </button>
+                </div>
+
+                {sessionWallet && (
+                  <div className="flex items-center justify-between rounded-xl bg-white/90 border border-emerald-100 px-3 py-2 text-xs">
+                    <span className="font-bold text-slate-600">서버 보관 당근</span>
+                    <strong className="font-black text-orange-600">
+                      🥕 {sessionWallet.coins}개
+                    </strong>
+                  </div>
+                )}
+
+                <p className="text-[10.5px] text-emerald-800 leading-relaxed break-keep">
+                  • 이 기기의 쿠키·캐시가 삭제되지 않으면 <strong>최대 180일간 다시 인증하지 않고</strong> 계속 이용하실 수 있어요.
+                  <br />• 캐시가 지워지거나 기기를 바꾸셔도 휴대폰 문자 인증 한 번으로 당근과 결과지가 그대로 복구됩니다.
+                </p>
+              </div>
+
+              {/* 이 휴대폰 번호로 보관된 사주 결과지 목록 */}
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-extrabold text-[#5c489b]">
+                  ✨ 서버에 보관된 내 사주 결과지 ({sessionOrders.length}건)
+                </p>
+                {sessionOrders.length === 0 ? (
+                  <p className="rounded-xl bg-white/80 border border-dashed border-violet-200 p-3 text-center text-xs text-slate-500 break-keep">
+                    아직 열람한 정밀 사주 주문이 없어요. 충전한 당근으로 결과지를 열면 여기에 자동 보관됩니다.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {sessionOrders.map((item) => (
+                      <button
+                        key={item.orderCode}
+                        type="button"
+                        onClick={() => openOrderResult(item.orderCode, item)}
+                        className="w-full text-left rounded-2xl bg-white hover:bg-violet-50/70 border border-violet-200/90 p-3 shadow-2xs transition flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-xs font-black text-[#2b2242] truncate">
+                            {item.userName} · {getMenuLabel(item.menu)}
+                          </p>
+                          <p className="text-[10.5px] font-mono text-slate-500 truncate">
+                            {item.orderCode} · {item.birthDate}
+                          </p>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-violet-400 shrink-0" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <PhoneOtpAuthBox
+              title=""
+              submitLabel="인증·복구"
+              compact
+              showGuidance
+              onVerified={handleOtpVerified}
+            />
+          )
+        ) : (
+          /* 탭 2: 주문번호로 찾기 (기존 주문/직접 주문번호 조회) */
+          <div className="space-y-2.5">
+            <form
+              onSubmit={(e) => void handleOrderCodeLookup(e)}
+              className="flex items-center gap-2 w-full"
+            >
+              <div className="relative flex-1 min-w-0">
                 <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-violet-400" />
                 <input
                   type="text"
@@ -273,89 +363,34 @@ export function OrderLookupPanel({
                   value={orderCodeInput}
                   onChange={(e) => {
                     setOrderCodeInput(e.target.value);
-                    setErrorMsg(null);
+                    setOrderErrorMsg(null);
                   }}
-                  placeholder="주문번호 입력 (예: DT-261204-XXXXXX)"
+                  placeholder="주문번호 입력 (예: DT-261205-XXXXXX)"
                   className="w-full min-w-0 pl-9 pr-3 py-2.5 rounded-xl bg-white border border-violet-200 text-xs sm:text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#5c489b]"
                 />
-              </>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 w-full">
-            <div className="relative flex-1 min-w-0">
-              <KeyRound className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-rose-400" />
-              <input
-                type={showPin ? "text" : "password"}
-                inputMode="numeric"
-                maxLength={4}
-                autoComplete="off"
-                value={pinInput}
-                onChange={(e) => {
-                  setPinInput(sanitizePinInput(e.target.value));
-                  setErrorMsg(null);
-                }}
-                placeholder={
-                  tab === "phone"
-                    ? "4자리 PIN"
-                    : "4자리 PIN (기존 주문은 생략 가능)"
-                }
-                className="w-full min-w-0 pl-8 pr-9 py-2.5 rounded-xl bg-white border border-violet-200 text-xs sm:text-sm font-black tracking-[0.2em] text-slate-900 placeholder:tracking-normal placeholder:font-semibold placeholder:text-slate-400 focus:outline-none focus:border-[#5c489b]"
-              />
+              </div>
               <button
-                type="button"
-                onClick={() => setShowPin((v) => !v)}
-                aria-label={showPin ? "PIN 숨기기" : "PIN 보기"}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-[#4c3787]"
+                type="submit"
+                disabled={isLoadingOrder}
+                className="shrink-0 whitespace-nowrap px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 disabled:opacity-55 text-white text-xs sm:text-sm font-black shadow-sm transition"
               >
-                {showPin ? (
-                  <EyeOff className="w-3.5 h-3.5" />
-                ) : (
-                  <Eye className="w-3.5 h-3.5" />
-                )}
+                {isLoadingOrder ? "조회 중..." : "조회"}
               </button>
-            </div>
-            <button
-              type="submit"
-              disabled={isLoading || lockedSeconds > 0}
-              className="shrink-0 whitespace-nowrap px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 disabled:opacity-55 text-white text-xs sm:text-sm font-black shadow-sm transition"
-            >
-              {isLoading ? "조회 중..." : "조회"}
-            </button>
-          </div>
+            </form>
 
-          {tab === "orderCode" && (
-            <p className="text-[10.5px] text-slate-400 leading-snug break-keep">
-              PIN 도입 이전 기존 주문은 비밀번호 입력 없이 주문번호만으로 열람할 수 있어요.
+            <p className="text-[10.5px] text-slate-500 leading-snug break-keep">
+              본인 휴대폰으로 인증된 주문이나 기존 레거시 주문은 주문번호로 바로 열람할 수 있어요.
             </p>
-          )}
-        </form>
 
-        {errorMsg && (
-          <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-[11.5px] font-bold text-rose-700 leading-snug break-keep">
-            ⚠️ {errorMsg}
-            {lockedSeconds > 0 && (
-              <span className="block mt-1 text-[10.5px] text-rose-600">
-                잠금 해제까지 약 {Math.floor(lockedSeconds / 60)}분{" "}
-                {lockedSeconds % 60}초 남음
-              </span>
+            {orderErrorMsg && (
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-[11.5px] font-bold text-rose-700 break-keep">
+                ⚠️ {orderErrorMsg}
+              </div>
             )}
-          </div>
-        )}
 
-        {/* 서버 조회 결과 */}
-        {hasSearched && !isLoading && !errorMsg && (
-          <div className="pt-1 space-y-2">
-            <p className="text-[11px] font-extrabold text-[#5c489b]">
-              ✨ 조회된 주문 ({lookupResults.length}건 · 이 기기에 자동 저장됨)
-            </p>
-            {lookupResults.length === 0 ? (
-              <p className="rounded-xl bg-white/80 border border-dashed border-violet-200 p-3 text-center text-xs text-slate-500">
-                일치하는 주문이 없습니다.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {lookupResults.map((item) => (
+            {hasSearchedOrder && !isLoadingOrder && !orderErrorMsg && (
+              <div className="space-y-2 pt-1">
+                {orderLookupResults.map((item) => (
                   <button
                     key={item.orderCode}
                     type="button"
@@ -363,26 +398,14 @@ export function OrderLookupPanel({
                     className="w-full text-left rounded-2xl bg-white hover:bg-violet-50/70 border border-violet-200/90 p-3 shadow-2xs transition flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0 space-y-0.5">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-xs font-black text-[#2b2242]">
-                          {item.userName} · {getMenuLabel(item.menu)}
-                        </span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
-                            item.hasPin
-                              ? "bg-violet-100 text-violet-800"
-                              : "bg-amber-100 text-amber-800"
-                          }`}
-                        >
-                          {item.hasPin ? "🔒 PIN 보호" : "기존 주문"}
-                        </span>
-                      </div>
-                      <p className="text-[10.5px] text-slate-500 truncate">
-                        주문번호 {item.orderCode} ·{" "}
-                        {new Date(item.createdAt).toLocaleDateString("ko-KR")}
+                      <p className="text-xs font-black text-[#2b2242] truncate">
+                        {item.userName} · {getMenuLabel(item.menu)}
+                      </p>
+                      <p className="text-[10.5px] font-mono text-slate-500 truncate">
+                        {item.orderCode} · {item.birthDate}
                       </p>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-violet-500 shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-violet-400 shrink-0" />
                   </button>
                 ))}
               </div>
@@ -391,47 +414,33 @@ export function OrderLookupPanel({
         )}
       </div>
 
-      {/* 이 기기에서 최근 만든 주문 (최대 20건 북마크) */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2 px-0.5">
+      {/* 이 기기에서 최근 열어본 주문 (최대 20건 바로가기) */}
+      <div className="rounded-3xl bg-white border border-violet-100 p-3.5 sm:p-4 space-y-2.5 shadow-2xs">
+        <div className="flex items-center justify-between gap-2">
           <p className="text-xs font-black text-[#2b2242] flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-[#5c489b]" />
+            <Clock className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" />
             <span>이 기기에서 최근 만든 주문 ({recentBookmarks.length}/20)</span>
           </p>
         </div>
 
         {recentBookmarks.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-violet-200 bg-white/75 p-4 text-center space-y-1">
-            <p className="text-xs font-bold text-slate-500">
-              이 기기에서 열람한 주문이 아직 없어요.
-            </p>
-            <p className="text-[11px] text-slate-400 break-keep">
-              주문을 생성하거나 위에서 휴대폰 번호 + 4자리 PIN으로 조회하면 바로 열 수 있도록 이곳에 저장됩니다.
-            </p>
-          </div>
+          <p className="rounded-2xl bg-[#fdfaff] border border-dashed border-violet-200 p-3 text-center text-[11.5px] text-slate-500 break-keep">
+            아직 이 기기에 저장된 최근 주문이 없어요.
+          </p>
         ) : (
-          <div className="space-y-2 max-h-64 overflow-y-auto pr-0.5">
+          <div className="space-y-1.5 max-h-56 overflow-y-auto pr-0.5">
             {recentBookmarks.map((bm) => (
               <div
                 key={bm.orderCode}
                 onClick={() => openOrderResult(bm.orderCode)}
-                className="cursor-pointer rounded-2xl bg-white hover:bg-[#fdf8ff] border border-violet-100 hover:border-violet-300 p-3 shadow-2xs transition flex items-center justify-between gap-2"
+                className="cursor-pointer rounded-2xl bg-[#fdfaff] hover:bg-violet-50/80 border border-violet-100 p-2.5 flex items-center justify-between gap-2 transition"
               >
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-xs font-black text-[#2b2242] truncate">
-                      {bm.userName} · {getMenuLabel(bm.menu)}
-                    </span>
-                    {bm.hasPin && (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[9.5px] font-extrabold text-emerald-700">
-                        <Lock className="w-2.5 h-2.5" />
-                        바로열기
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[10.5px] text-slate-500 truncate">
-                    {bm.orderCode} ·{" "}
-                    {new Date(bm.createdAt).toLocaleDateString("ko-KR")}
+                <div className="min-w-0">
+                  <p className="text-xs font-black text-[#2b2242] truncate">
+                    {bm.userName} · {getMenuLabel(bm.menu)}
+                  </p>
+                  <p className="text-[10px] font-mono text-slate-400 truncate">
+                    {bm.orderCode}
                   </p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
@@ -439,8 +448,7 @@ export function OrderLookupPanel({
                     type="button"
                     onClick={(e) => handleRemoveBookmark(e, bm.orderCode)}
                     aria-label="바로가기 삭제"
-                    title="이 기기 바로가기에서만 제거"
-                    className="p-1.5 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                    className="p-1 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-500"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -451,8 +459,10 @@ export function OrderLookupPanel({
           </div>
         )}
 
-        <p className="rounded-xl bg-[#fff8f0] border border-orange-200/70 px-3 py-2 text-[11px] font-semibold text-slate-600 leading-relaxed break-keep">
-          💡 브라우저 임시 바로가기이며, 캐시 삭제·기기 변경 시 위 ‘휴대폰 번호 + 4자리 PIN’으로 언제든 복구 열람 가능합니다.
+        <p className="text-[10.5px] text-slate-400 leading-relaxed break-keep">
+          ※ 브라우저 임시 바로가기이며, 캐시 삭제·기기 변경 시 위{" "}
+          <strong className="text-slate-600">‘휴대폰 문자 인증’</strong>으로
+          언제든 당근 잔액과 사주 결과지를 100% 복구 열람할 수 있습니다.
         </p>
       </div>
     </div>

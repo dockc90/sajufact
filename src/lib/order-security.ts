@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import type { NextRequest } from "next/server";
 import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
+import { getPhoneSessionFromRequest } from "@/lib/phone-session";
 
 const PIN_KDF_ALGO = "pbkdf2_sha256";
 const PIN_KDF_ITERATIONS = 120_000;
@@ -172,7 +173,7 @@ export function isAdminSession(req: NextRequest): boolean {
   return verifyAdminCookieToken(cookieToken);
 }
 
-export type OrderAccessVia = "admin" | "legacy" | "token";
+export type OrderAccessVia = "admin" | "phone_session" | "legacy" | "token";
 
 export interface OrderAuthResult {
   authorized: boolean;
@@ -180,32 +181,53 @@ export interface OrderAuthResult {
 }
 
 /**
- * 민감 주문/결과지/채팅/결제/교차판매 API 접근 인가 검증:
+ * 민감 주문/결과지/채팅/교차판매 API 접근 인가 검증:
  * 1) 관리자 인증 세션 쿠키
- * 2) PIN 도입 전 레거시 주문 (pin_hash IS NULL)
- * 3) 유효한 X-Order-Token 헤더 (서버 시크릿 + pin_hash 결합 서명)
+ * 2) 180일 HttpOnly 휴대폰 OTP 인증 세션 쿠키 (주문 휴대폰 번호 일치)
+ * 3) 유효한 X-Order-Token 헤더 (기존 기기 북마크/토큰 호환)
+ * 4) 레거시 무보호 주문 (pin_hash IS NULL 이면서 phone_digits IS NULL, 또는 기존 PIN 도입 전 레거시)
  */
 export function authorizeOrderAccess(
   req: NextRequest,
-  order: { order_code?: string | null; id: string; pin_hash?: string | null }
+  order: {
+    order_code?: string | null;
+    id: string;
+    pin_hash?: string | null;
+    phone_digits?: string | null;
+    keeper_phone?: string | null;
+  }
 ): OrderAuthResult {
   if (isAdminSession(req)) {
     return { authorized: true, via: "admin" };
   }
 
-  if (!order.pin_hash) {
-    return { authorized: true, via: "legacy" };
+  const orderPhoneDigits = normalizePhoneDigits(
+    order.phone_digits || order.keeper_phone
+  );
+  const phoneSession = getPhoneSessionFromRequest(req);
+  if (
+    phoneSession &&
+    orderPhoneDigits &&
+    phoneSession.phoneDigits === orderPhoneDigits
+  ) {
+    return { authorized: true, via: "phone_session" };
   }
 
   const token = req.headers.get(ORDER_TOKEN_HEADER)?.trim();
   const resolvedCode = order.order_code || order.id;
 
   if (
-    verifyOrderAccessToken(token, resolvedCode, order.pin_hash) ||
-    (order.id !== resolvedCode &&
-      verifyOrderAccessToken(token, order.id, order.pin_hash))
+    token &&
+    (verifyOrderAccessToken(token, resolvedCode, order.pin_hash) ||
+      (order.id !== resolvedCode &&
+        verifyOrderAccessToken(token, order.id, order.pin_hash)))
   ) {
     return { authorized: true, via: "token" };
+  }
+
+  // 기존 PIN/OTP 도입 이전 레거시 주문(pin_hash IS NULL) 하위 호환
+  if (!order.pin_hash) {
+    return { authorized: true, via: "legacy" };
   }
 
   return { authorized: false };

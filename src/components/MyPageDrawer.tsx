@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import type { SavedSajuProfile, WalletState } from "@/lib/saju-types";
+import type { SanitizedWallet } from "@/lib/wallet-db";
 import { OrderLookupPanel } from "@/components/OrderLookupPanel";
 
 import {
@@ -54,6 +55,8 @@ interface MyPageDrawerProps {
     message: string
   ) => string | null;
   onRedeemCoupon: (code: string) => { ok: boolean; message: string };
+  onWalletRestored?: (wallet: SanitizedWallet, phoneMasked?: string) => void;
+  onSessionCleared?: () => void;
   onClearDeviceCache: () => void;
   onOpenPolicy: (type: "terms" | "privacy") => void;
 }
@@ -100,6 +103,8 @@ export function MyPageDrawer({
   onExchangeCarrotForChats,
   onGiftCarrots,
   onRedeemCoupon,
+  onWalletRestored,
+  onSessionCleared,
   onClearDeviceCache,
   onOpenPolicy,
 }: MyPageDrawerProps) {
@@ -259,9 +264,14 @@ export function MyPageDrawer({
         <div className="flex-1 overflow-y-auto bg-[#fdfaff]">
           {view === "main" && (
             <div className="divide-y divide-violet-100/80">
-              {/* 1) 비로그인 주문 조회 (휴대폰 번호+PIN / 주문번호+PIN) & 최근 주문 20건 */}
+              {/* 1) 휴대폰 6자리 문자 인증 로그인 · 지갑/결과지 복구 & 최근 주문 20건 */}
               <div className="bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-white px-4 py-4">
-                <OrderLookupPanel onNavigateStart={onClose} compact />
+                <OrderLookupPanel
+                  onNavigateStart={onClose}
+                  onWalletRestored={onWalletRestored}
+                  onSessionCleared={onSessionCleared}
+                  compact
+                />
               </div>
 
               {/* 2) 대표프로필 */}
@@ -824,7 +834,7 @@ export function MyPageDrawer({
                 이 기기의 임시 기록을 초기화할까요?
               </h4>
               <p className="text-xs text-slate-600 leading-relaxed break-keep text-balance">
-                브라우저에 저장된 프로필·최근 주문 바로가기·열람 토큰만 삭제됩니다. 서버에 보관된 주문·결과지·상담 내역은 유지되며 휴대폰 번호 + 4자리 PIN으로 언제든 다시 열람할 수 있습니다.
+                이 기기의 로그인 세션·프로필·최근 주문 바로가기만 삭제됩니다. 서버에 보관된 당근 잔액·사주 결과지·상담 내역은 그대로 유지되며 휴대폰 6자리 문자 인증으로 언제든 100% 복구할 수 있습니다.
               </p>
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <button

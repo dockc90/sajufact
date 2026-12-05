@@ -18,6 +18,9 @@ import {
   findOrdersByPhoneDigits,
   sanitizeOrderRow,
 } from "@/lib/order-db";
+import { findWalletByPhoneDigits, sanitizeWalletRow } from "@/lib/wallet-db";
+import { createWalletAccessToken } from "@/lib/wallet-security";
+import { getPhoneSessionFromRequest } from "@/lib/phone-session";
 
 interface LookupBody {
   mode?: "phone" | "orderCode";
@@ -90,12 +93,18 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const candidates = await findOrdersByPhoneDigits(phoneDigits);
+      const [candidates, walletRow] = await Promise.all([
+        findOrdersByPhoneDigits(phoneDigits),
+        findWalletByPhoneDigits(phoneDigits),
+      ]);
       const matched = candidates.filter(
         (row) => Boolean(row.pin_hash) && verifyPin(pin, row.pin_hash)
       );
+      const walletMatched = Boolean(
+        walletRow && walletRow.pin_hash && verifyPin(pin, walletRow.pin_hash)
+      );
 
-      if (matched.length === 0) {
+      if (matched.length === 0 && !walletMatched) {
         // 가입/주문 존재 여부 추측 방지를 위해 없는 번호도 동일하게 실패 횟수 집계
         const failStatus = await recordPinFailure(scope);
         if (failStatus.locked) {
@@ -121,7 +130,7 @@ export async function POST(req: NextRequest) {
           {
             ok: false,
             remainingAttempts: failStatus.remainingAttempts,
-            error: `일치하는 주문이 없거나 비밀번호가 올바르지 않습니다. (남은 시도 ${failStatus.remainingAttempts}회)`,
+            error: `일치하는 주문·당근 지갑이 없거나 비밀번호가 올바르지 않습니다. (남은 시도 ${failStatus.remainingAttempts}회)`,
           },
           { status: 401 }
         );
@@ -141,11 +150,23 @@ export async function POST(req: NextRequest) {
         };
       });
 
+      const walletPayload =
+        walletMatched && walletRow && walletRow.pin_hash
+          ? {
+              wallet: sanitizeWalletRow(walletRow),
+              walletToken: createWalletAccessToken(
+                walletRow.wallet_id,
+                walletRow.pin_hash
+              ),
+            }
+          : { wallet: null, walletToken: null };
+
       return NextResponse.json({
         ok: true,
         mode: "phone",
         count: items.length,
         items,
+        ...walletPayload,
       });
     }
 
@@ -208,16 +229,40 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 레거시 주문(pin_hash IS NULL): PIN 없이 주문번호만으로 열람 허용
-    if (!row.pin_hash) {
+    // 레거시 주문(pin_hash IS NULL) 또는 현재 180일 휴대폰 OTP 세션 소유 주문은 바로 열람 허용
+    const phoneSession = getPhoneSessionFromRequest(req);
+    const orderPhoneDigits = normalizePhoneDigits(
+      row.phone_digits || row.keeper_phone
+    );
+    if (
+      !row.pin_hash ||
+      (phoneSession &&
+        orderPhoneDigits &&
+        phoneSession.phoneDigits === orderPhoneDigits)
+    ) {
       const sanitized = sanitizeOrderRow(row);
-      const accessToken = createOrderAccessToken(sanitized.orderCode, null);
+      const accessToken = createOrderAccessToken(
+        sanitized.orderCode,
+        row.pin_hash ?? null
+      );
       return NextResponse.json({
         ok: true,
         mode: "orderCode",
         count: 1,
         items: [{ ...sanitized, accessToken }],
       });
+    }
+
+    if (row.pin_hash === "otp_protected") {
+      return NextResponse.json(
+        {
+          ok: false,
+          requiresPhoneAuth: true,
+          error:
+            "이 주문은 휴대폰 6자리 문자 인증으로 보호됩니다. 상단 '휴대폰 문자 인증' 탭에서 본인 번호를 인증해 주세요.",
+        },
+        { status: 401 }
+      );
     }
 
     // PIN 보호 주문

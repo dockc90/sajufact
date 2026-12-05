@@ -6,6 +6,7 @@ import {
   normalizePhoneDigits,
 } from "@/lib/order-security";
 import { findOrderByCode, getSupabaseConfig } from "@/lib/order-db";
+import { findWalletByPhoneDigits, updateWalletFields } from "@/lib/wallet-db";
 import {
   orderAttemptScope,
   phoneAttemptScope,
@@ -98,8 +99,8 @@ export async function POST(
       );
     }
 
-    // 주문번호 기준 + 휴대폰 번호 기준 브루트포스 잠금 모두 해제
-    const resetTasks: Array<Promise<void>> = [
+    // 주문번호 기준 + 휴대폰 번호 기준 브루트포스 잠금 모두 해제 + 연동된 당근 지갑 PIN 동기화
+    const resetTasks: Array<Promise<unknown>> = [
       resetPinAttempts(orderAttemptScope(resolvedCode)),
     ];
     if (row.id !== resolvedCode) {
@@ -108,6 +109,12 @@ export async function POST(
     const phoneDigits = normalizePhoneDigits(row.phone_digits || row.keeper_phone);
     if (phoneDigits) {
       resetTasks.push(resetPinAttempts(phoneAttemptScope(phoneDigits)));
+      const linkedWallet = await findWalletByPhoneDigits(phoneDigits);
+      if (linkedWallet) {
+        resetTasks.push(
+          updateWalletFields(linkedWallet.wallet_id, { pin_hash: newPinHash })
+        );
+      }
     }
     await Promise.all(resetTasks);
 

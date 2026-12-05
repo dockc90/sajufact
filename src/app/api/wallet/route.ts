@@ -1,20 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getKst23ResetCycleKey } from "@/lib/saju-engine";
-
-function getSupabaseConfig() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  return { supabaseUrl, supabaseKey };
-}
+import { getSupabaseConfig } from "@/lib/order-db";
+import { isPhoneWalletId } from "@/lib/wallet-security";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const walletId = searchParams.get("walletId")?.trim();
 
   if (!walletId) {
-    return NextResponse.json({ ok: false, error: "walletId is required" }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: "walletId is required" },
+      { status: 400 }
+    );
+  }
+
+  // 휴대폰+PIN 기반 유료 지갑(wp_*)은 반드시 X-Wallet-Token 인증이 필요한 /api/wallet/me로만 조회
+  if (isPhoneWalletId(walletId)) {
+    return NextResponse.json(
+      {
+        ok: false,
+        requiresPin: true,
+        error: "인증된 지갑은 /api/wallet/me (X-Wallet-Token)를 이용해 주세요.",
+      },
+      { status: 401 }
+    );
   }
 
   const { supabaseUrl, supabaseKey } = getSupabaseConfig();
@@ -49,6 +58,7 @@ export async function GET(req: NextRequest) {
       free_chat_tickets: number;
       last_free_reset_key: string;
       unlocked_themes: string[];
+      pin_hash?: string | null;
     }>;
 
     if (!rows.length) {
@@ -56,6 +66,13 @@ export async function GET(req: NextRequest) {
     }
 
     const row = rows[0];
+    if (row.pin_hash) {
+      return NextResponse.json(
+        { ok: false, requiresPin: true, error: "PIN 보호 지갑입니다." },
+        { status: 401 }
+      );
+    }
+
     const currentCycle = getKst23ResetCycleKey();
     const needsReset = row.last_free_reset_key !== currentCycle;
 
@@ -99,14 +116,27 @@ export async function POST(req: NextRequest) {
         calendarType?: "solar" | "lunar";
         birthHour?: string;
       };
-      coins?: number;
       freeChatTickets?: number;
       lastFreeResetKey?: string;
-      unlockedReportIds?: string[];
     };
 
     if (!body.walletId || !body.profile?.birthDate) {
-      return NextResponse.json({ ok: false, error: "Invalid wallet payload" }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, error: "Invalid wallet payload" },
+        { status: 400 }
+      );
+    }
+
+    // 보안 원칙: 휴대폰+PIN 지갑(wp_*)의 당근 잔액은 오직 그로블 웹훅(/api/webhooks/groble)과
+    // 인증된 차감 API(/api/wallet/spend)에서만 변경할 수 있습니다.
+    if (isPhoneWalletId(body.walletId)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "유료 당근 지갑의 잔액은 클라이언트에서 직접 수정할 수 없습니다.",
+        },
+        { status: 403 }
+      );
     }
 
     const res = await fetch(`${supabaseUrl}/rest/v1/saju_wallets`, {
@@ -122,12 +152,13 @@ export async function POST(req: NextRequest) {
         user_name: (body.profile.name || "익명").slice(0, 20),
         birth_date: body.profile.birthDate,
         gender: body.profile.gender === "male" ? "male" : "female",
-        calendar_type: body.profile.calendarType === "lunar" ? "lunar" : "solar",
+        calendar_type:
+          body.profile.calendarType === "lunar" ? "lunar" : "solar",
         birth_hour: body.profile.birthHour || "10",
-        coins: Math.max(0, Number(body.coins ?? 0)),
-        free_chat_tickets: Math.max(0, Number(body.freeChatTickets ?? 1)),
+        // 비인증 요청으로는 유료 당근 증액 차단 (무료 수다권/프로필 정보만 기록)
+        coins: 0,
+        free_chat_tickets: Math.min(1, Math.max(0, Number(body.freeChatTickets ?? 1))),
         last_free_reset_key: body.lastFreeResetKey || getKst23ResetCycleKey(),
-        unlocked_themes: body.unlockedReportIds || [],
         updated_at: new Date().toISOString(),
       }),
     });

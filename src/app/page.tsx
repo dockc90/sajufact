@@ -44,13 +44,25 @@ import { preventKoreanWidow } from "@/lib/text-balance";
 import {
   PAYMENT_HISTORY_STORAGE_KEY,
   REDEEMED_COUPONS_STORAGE_KEY,
+  WALLET_STORAGE_KEY,
   appendPaymentHistory,
   clearDeviceArchive,
   createProfileId,
   loadLocalArchive,
   upsertLocalArchive,
 } from "@/lib/client-storage";
-import { clearDeviceOrderCaches } from "@/lib/order-client";
+import {
+  clearDeviceOrderCaches,
+  saveOrderAccessToken,
+  upsertRecentOrderBookmark,
+} from "@/lib/order-client";
+import type { SanitizedOrder } from "@/lib/order-db";
+import type { SanitizedWallet } from "@/lib/wallet-db";
+import {
+  buildWalletAuthHeaders,
+  clearWalletSession,
+  loadWalletSession,
+} from "@/lib/wallet-client";
 import type { ChatConsumptionReceipt } from "@/components/SajuChatDrawer";
 
 const ArchiveModal = dynamic(
@@ -103,7 +115,6 @@ const WalletChargeModal = dynamic(
 
 type ScreenPhase = "home" | "analyzing" | "result";
 
-const WALLET_STORAGE_KEY = "sajufact_wallet_v1";
 const PAYWALL_SCHEMA_VERSION = 2;
 const PROFILES_STORAGE_KEY = "sajufact_saved_profiles_v1";
 const ACTIVE_PROFILE_STORAGE_KEY = "sajufact_active_profile_id_v1";
@@ -194,6 +205,10 @@ const HOME_FAQ_ITEMS = [
     a: "달토사주는 생년월일시를 바탕으로 타고난 오행과 자연 물상(큰 소나무·태양·보석 등)을 쉽고 다정하게 풀어드리는 AI 명리 서비스예요. 딱딱한 한자 풀이 대신 현실 맞춤 조언과 부족한 오행을 채워주는 행운 컬러·숫자·사물을 알려드리고, 9:16·4:5 달토 사주 카드와 오늘의 행운카드로 소장할 수 있습니다.",
   },
   {
+    q: "달토사주는 로그인·회원가입이 필요한가요? 기기를 바꾸면 당근과 결과지는 어떻게 되나요?",
+    a: "무료 오늘 운세와 사주 미리보기는 로그인 없이 바로 볼 수 있어요! 당근을 충전하거나 내 기록을 복구할 때만 비밀번호 없이 '휴대폰 6자리 문자 인증' 한 번으로 간편 로그인됩니다. 한 번 인증하면 이 기기에서 최대 180일간 로그인 상태가 자동 유지되며, 캐시가 지워지거나 기기를 바꾸셔도 같은 번호로 문자 인증 한 번만 하면 보유 당근·결제한 결과지·1:1 상담 내역이 100% 그대로 복구됩니다.",
+  },
+  {
     q: "990원 사주, 정말 990원인가요?",
     a: "네, 정말 990원이에요! 당근 1개(990원)만 사용하면 990원 사주(내 사주 원국 풀이) 전체 리포트와 전용 사주 카드(9:16·4:5)까지 추가 결제 없이 한 번에 열리고, 한 번 열어본 리포트는 내 보관함에 무료로 평생 보관됩니다.",
   },
@@ -245,7 +260,11 @@ export default function HomePage() {
   const router = useRouter();
   const [phase, setPhase] = useState<ScreenPhase>("home");
 
-  // 저장된 다중 사주 프로필 (비로그인 · 기기 로컬 보관)
+  // 180일 HttpOnly 휴대폰 OTP 인증 세션 상태
+  const [authenticatedPhoneMasked, setAuthenticatedPhoneMasked] = useState("");
+  const authPhoneRef = useRef("");
+
+  // 저장된 다중 사주 프로필 (기기 로컬 보관)
   const [savedProfiles, setSavedProfiles] = useState<SavedSajuProfile[]>([]);
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -478,6 +497,90 @@ export default function HomePage() {
       ? dailyDraw
       : null;
 
+  const applyServerWallet = (serverWallet: SanitizedWallet): WalletState => {
+    const prev = walletRef.current;
+    const next: WalletState = {
+      ...prev,
+      walletId: serverWallet.walletId,
+      coins: serverWallet.coins,
+      freeChatTickets: serverWallet.freeChatTickets,
+      chatFollowUpCredits: serverWallet.chatFollowUpCredits,
+      lastFreeResetKey: serverWallet.lastFreeResetKey,
+      unlockedReportIds: Array.from(
+        new Set([...prev.unlockedReportIds, ...serverWallet.unlockedReportIds])
+      ),
+      paywallVersion: PAYWALL_SCHEMA_VERSION,
+    };
+    walletRef.current = next;
+    setWallet(next);
+    try {
+      localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage quota
+    }
+    return next;
+  };
+
+  const syncServerWalletSpend = (payload: {
+    action:
+      | "unlock_report"
+      | "unlock_today_card"
+      | "unlock_compat"
+      | "redraw_card"
+      | "exchange_chat"
+      | "spend_chat";
+    cost?: number;
+    unlockKey?: string;
+    exchangeQty?: number;
+    report?: SajuReport;
+  }) => {
+    if (!authPhoneRef.current && !loadWalletSession()) return;
+    void fetch("/api/wallet/spend", {
+      method: "POST",
+      headers: buildWalletAuthHeaders({ "Content-Type": "application/json" }),
+      credentials: "include",
+      body: JSON.stringify(payload),
+    })
+      .then(async (res) => {
+        if (res.status === 401) {
+          clearWalletSession();
+          return;
+        }
+        const data = (await res.json()) as {
+          ok?: boolean;
+          wallet?: SanitizedWallet;
+          order?: {
+            orderCode: string;
+            accessToken: string;
+            order: SanitizedOrder;
+          };
+        };
+        if (res.ok && data.ok) {
+          if (data.wallet) {
+            applyServerWallet(data.wallet);
+          }
+          if (data.order?.orderCode && data.order.accessToken) {
+            saveOrderAccessToken(data.order.orderCode, data.order.accessToken);
+            const o = data.order.order;
+            upsertRecentOrderBookmark({
+              orderCode: o.orderCode,
+              userName: o.userName,
+              birthDate: o.birthDate,
+              menu: o.menu,
+              dominantElement: o.dominantElement,
+              oneLineFact: o.report?.oneLineFact,
+              paidPlan: o.paidPlan,
+              hasPin: o.hasPin,
+              phoneMasked: o.phoneMasked,
+              createdAt: o.createdAt,
+              visitedAt: new Date().toISOString(),
+            });
+          }
+        }
+      })
+      .catch(() => {});
+  };
+
   const updateWallet = (
     updater: (prev: WalletState) => WalletState
   ): WalletState => {
@@ -489,11 +592,13 @@ export default function HomePage() {
     } catch {
       // ignore storage quota
     }
-    void fetch("/api/wallet", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(next),
-    }).catch(() => {});
+    if (!next.walletId.startsWith("wp_")) {
+      void fetch("/api/wallet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(next),
+      }).catch(() => {});
+    }
     return next;
   };
 
@@ -586,6 +691,50 @@ export default function HomePage() {
       } catch {
         // ignore invalid wallet storage
       }
+
+      // 1-2) 180일 HttpOnly 휴대폰 OTP 세션 쿠키(또는 기존 지갑 토큰)로 서버 원장에서 최신 당근 잔액 동기화
+      void fetch("/api/auth/otp/session", {
+        credentials: "include",
+        cache: "no-store",
+      })
+        .then(async (res) => {
+          if (!active) return;
+          const data = (await res.json()) as {
+            ok?: boolean;
+            authenticated?: boolean;
+            phoneMasked?: string;
+            wallet?: SanitizedWallet | null;
+          };
+          if (res.ok && data.ok && data.authenticated) {
+            const masked = data.phoneMasked || "인증됨";
+            authPhoneRef.current = masked;
+            setAuthenticatedPhoneMasked(masked);
+            if (data.wallet) {
+              applyServerWallet(data.wallet);
+            }
+            return;
+          }
+          if (loadWalletSession()) {
+            const meRes = await fetch("/api/wallet/me", {
+              headers: buildWalletAuthHeaders(),
+              credentials: "include",
+              cache: "no-store",
+            });
+            if (!active) return;
+            if (meRes.status === 401) {
+              clearWalletSession();
+              return;
+            }
+            const meData = (await meRes.json()) as {
+              ok?: boolean;
+              wallet?: SanitizedWallet;
+            };
+            if (meRes.ok && meData.ok && meData.wallet) {
+              applyServerWallet(meData.wallet);
+            }
+          }
+        })
+        .catch(() => {});
 
       // 2) 저장된 프로필 수첩 로드 (비로그인 기기 로컬 저장, 기존 로그인 키 하위 호환 마이그레이션 포함)
       try {
@@ -928,6 +1077,7 @@ export default function HomePage() {
         coins: Math.max(0, prev.coins - 1),
         chatFollowUpCredits: 8,
       }));
+      syncServerWalletSpend({ action: "spend_chat", cost: 1 });
       return receipt;
     }
     return null;
@@ -950,6 +1100,7 @@ export default function HomePage() {
       coins: Math.max(0, prev.coins - qty),
       chatFollowUpCredits: (prev.chatFollowUpCredits ?? 0) + qty * 9,
     }));
+    syncServerWalletSpend({ action: "exchange_chat", exchangeQty: qty });
     appendPaymentHistory({
       id: `pay-${Date.now()}`,
       kind: "exchange",
@@ -1076,6 +1227,13 @@ export default function HomePage() {
     };
     clearDeviceArchive();
     clearDeviceOrderCaches();
+    clearWalletSession();
+    authPhoneRef.current = "";
+    setAuthenticatedPhoneMasked("");
+    void fetch("/api/auth/otp/session", {
+      method: "DELETE",
+      credentials: "include",
+    }).catch(() => {});
     try {
       [
         WALLET_STORAGE_KEY,
@@ -1101,7 +1259,8 @@ export default function HomePage() {
 
   const handleUnlockReportWithCoins = (
     reportId: string,
-    coinCost: number
+    coinCost: number,
+    targetReport?: SajuReport
   ): boolean => {
     const cur = walletRef.current;
     if (cur.unlockedReportIds.includes(reportId)) return true;
@@ -1117,6 +1276,17 @@ export default function HomePage() {
       };
     });
     const isTodayCard = reportId.startsWith("today_card_");
+    const isCompat = reportId.startsWith("compat-");
+    syncServerWalletSpend({
+      action: isTodayCard
+        ? "unlock_today_card"
+        : isCompat
+          ? "unlock_compat"
+          : "unlock_report",
+      cost: coinCost,
+      unlockKey: reportId,
+      ...(targetReport ? { report: targetReport } : {}),
+    });
     appendPaymentHistory({
       id: `pay-${Date.now()}`,
       kind: "redraw",
@@ -1139,6 +1309,7 @@ export default function HomePage() {
       ...prev,
       coins: Math.max(0, prev.coins - cost),
     }));
+    syncServerWalletSpend({ action: "redraw_card", cost });
     appendPaymentHistory({
       id: `pay-${Date.now()}`,
       kind: "redraw",
@@ -1361,9 +1532,6 @@ export default function HomePage() {
                     ),
                   }
             );
-          }}
-          onOrderCreated={(result) => {
-            router.push(`/result/${encodeURIComponent(result.orderCode)}`);
           }}
           onOpenArchive={() => setArchiveOpen(true)}
           onOpenNewCompat={() => {
@@ -1955,6 +2123,38 @@ export default function HomePage() {
             </>
           )}
 
+          {/* 달토사주 휴대폰 6자리 간편 로그인 · 180일 자동 유지 안내 카드 */}
+          <section className="glass-card rounded-3xl border border-violet-200/80 bg-gradient-to-r from-[#fff8f0]/95 via-[#fdf3fa]/95 to-[#f5efff]/95 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left shadow-xs">
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-[#4c3787] px-2.5 py-0.5 text-[10.5px] font-black">
+                  📱 비밀번호 없는 간편 로그인
+                </span>
+                {authenticatedPhoneMasked && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[10.5px] font-black">
+                    ✓ {authenticatedPhoneMasked} 인증됨
+                  </span>
+                )}
+              </div>
+              <p className="font-serif text-xs sm:text-sm font-black text-[#2b2242] break-keep">
+                {authenticatedPhoneMasked
+                  ? "이 기기에서 최대 180일간 로그인 상태가 자동 유지되고 있어요"
+                  : "회원가입 없이 휴대폰 6자리 문자 인증 한 번으로 180일 자동 로그인"}
+              </p>
+              <p className="text-[11px] text-slate-600 leading-relaxed break-keep">
+                무료 사주는 로그인 없이 바로 볼 수 있고, 당근 충전·내 기록 불러오기 시 문자 인증 한 번이면 캐시가 지워지지 않는 한 계속 이용하실 수 있어요. 기기를 바꾸거나 캐시가 삭제되어도 같은 번호로 문자 인증하면 보유 당근과 결과지가 100% 복구됩니다.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              className="shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white px-4 py-2.5 text-xs font-black shadow-sm transition"
+            >
+              {authenticatedPhoneMasked ? "내 지갑 · 결과지 보기" : "휴대폰 로그인 · 복구"}
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </section>
+
           {/* 결제 심사용 사업자 정보 & 약관 푸터 */}
           <footer className="pt-5 pb-4 border-t border-violet-200/60 text-center text-[11px] text-slate-500 space-y-2.5">
             <div className="flex items-center justify-center gap-3 text-xs font-bold text-slate-600">
@@ -2460,31 +2660,29 @@ export default function HomePage() {
         <WalletChargeModal
           open={chargeOpen}
           currentCoins={wallet.coins}
+          authenticatedPhoneMasked={authenticatedPhoneMasked}
+          profile={
+            activeProfile
+              ? {
+                  name: activeProfile.name,
+                  birthDate: activeProfile.birthDate,
+                  gender: activeProfile.gender,
+                  calendarType: activeProfile.calendarType,
+                  birthHour: activeProfile.birthHour,
+                }
+              : wallet.profile
+          }
           onClose={() => setChargeOpen(false)}
-          onChargeComplete={(addedCoins, packId) => {
-            updateWallet((prev) => ({
-              ...prev,
-              coins: prev.coins + addedCoins,
-            }));
-            const packLabelMap: Record<string, { name: string; price: string }> = {
-              pack_1: { name: "맛보기 달토 (1당근)", price: "990원" },
-              pack_3: { name: "초보 달토 (3당근)", price: "2,970원" },
-              pack_5: { name: "단골 달토 (5당근)", price: "4,950원" },
-              pack_10: { name: "애착 달토 (10+2당근)", price: "9,900원" },
-            };
-            const meta = packLabelMap[packId] ?? {
-              name: `당근 ${addedCoins}개 충전`,
-              price: `${(addedCoins * 990).toLocaleString()}원`,
-            };
-            appendPaymentHistory({
-              id: `pay-${Date.now()}`,
-              kind: "charge",
-              title: meta.name,
-              amountText: `+🥕 ${addedCoins}개`,
-              detail: meta.price,
-              createdAt: new Date().toLocaleString("ko-KR"),
-            });
-            setChargeOpen(false);
+          onWalletSynced={(serverWallet, phoneMasked) => {
+            if (phoneMasked) {
+              authPhoneRef.current = phoneMasked;
+              setAuthenticatedPhoneMasked(phoneMasked);
+            }
+            applyServerWallet(serverWallet);
+          }}
+          onSessionCleared={() => {
+            authPhoneRef.current = "";
+            setAuthenticatedPhoneMasked("");
           }}
         />
       )}
@@ -2541,12 +2739,12 @@ export default function HomePage() {
                 <>
                   <p>
                     <strong>1. 수집하는 개인정보 항목</strong><br />
-                    • 필수: 이름(또는 닉네임), 성별, 생년월일(양력/음력), 태어난 시간, 주문·결과지 조회용 휴대폰 번호 및 암호화된 4자리 열람 비밀번호(PIN 해시), 결제 기록<br />
+                    • 필수: 이름(또는 닉네임), 성별, 생년월일(양력/음력), 태어난 시간, 휴대폰 문자 인증(OTP)용 휴대폰 번호 및 결제 기록<br />
                     • 선택: 궁합 상대방 생년월일·성별, 1:1 상담 및 고객 문의 내용
                   </p>
                   <p>
                     <strong>2. 개인정보의 이용 목적</strong><br />
-                    ① 정밀 만세력 사주 계산 및 1:1 AI 상담 답변 생성, ② 비로그인 기반 주문·결과지·상담 내역 영구 보관 및 기기 변경 시 복구 열람, ③ 결제 확인·환불 처리 및 고객 문의 응대 목적으로만 사용됩니다.
+                    ① 정밀 만세력 사주 계산 및 1:1 AI 상담 답변 생성, ② 휴대폰 6자리 문자 인증(180일 장기 쿠키 세션) 기반 당근 지갑·결과지·상담 내역 보관 및 기기 변경 시 복구 열람, ③ 결제 확인·환불 처리 및 고객 문의 응대 목적으로만 사용됩니다.
                   </p>
                   <p>
                     <strong>3. 보유 및 파기 절차</strong><br />
@@ -2609,6 +2807,17 @@ export default function HomePage() {
         onExchangeCarrotForChats={handleExchangeCarrotForChats}
         onGiftCarrots={handleGiftCarrots}
         onRedeemCoupon={handleRedeemCoupon}
+        onWalletRestored={(restoredWallet, phoneMasked) => {
+          if (phoneMasked) {
+            authPhoneRef.current = phoneMasked;
+            setAuthenticatedPhoneMasked(phoneMasked);
+          }
+          applyServerWallet(restoredWallet);
+        }}
+        onSessionCleared={() => {
+          authPhoneRef.current = "";
+          setAuthenticatedPhoneMasked("");
+        }}
         onClearDeviceCache={handleClearDeviceCache}
         onOpenPolicy={(type) => setPolicyModal(type)}
       />

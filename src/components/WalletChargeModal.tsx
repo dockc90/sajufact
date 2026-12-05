@@ -1,159 +1,210 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, ShieldCheck, Sparkles, X, Zap } from "lucide-react";
-
-interface ChargePackage {
-  id: string;
-  name: string;
-  baseCoins: number;
-  bonusCoins: number;
-  totalCoins: number;
-  price: number;
-  priceText: string;
-  badge?: string;
-  desc: string;
-}
-
-const PACKAGES: ChargePackage[] = [
-  {
-    id: "pack_1",
-    name: "맛보기 달토",
-    baseCoins: 1,
-    bonusCoins: 0,
-    totalCoins: 1,
-    price: 990,
-    priceText: "990원",
-    desc: "정밀 사주 1편 열람 또는 수다 9회 교환",
-  },
-  {
-    id: "pack_3",
-    name: "초보 달토",
-    baseCoins: 3,
-    bonusCoins: 0,
-    totalCoins: 3,
-    price: 2970,
-    priceText: "2,970원",
-    badge: "BEST!",
-    desc: "정밀 사주·수다 교환용 인기 패키지",
-  },
-  {
-    id: "pack_5",
-    name: "단골 달토",
-    baseCoins: 5,
-    bonusCoins: 0,
-    totalCoins: 5,
-    price: 4950,
-    priceText: "4,950원",
-    desc: "정밀 사주·수다 교환용 5당근 패키지",
-  },
-  {
-    id: "pack_10",
-    name: "애착 달토",
-    baseCoins: 10,
-    bonusCoins: 2,
-    totalCoins: 12,
-    price: 9900,
-    priceText: "9,900원",
-    badge: "인기혜택",
-    desc: "보너스 2당근 포함 총 12당근 지급",
-  },
-  {
-    id: "pack_30",
-    name: "마스터 달토",
-    baseCoins: 30,
-    bonusCoins: 8,
-    totalCoins: 38,
-    price: 29700,
-    priceText: "29,700원",
-    badge: "최고혜택",
-    desc: "보너스 8당근 포함 총 38당근 지급",
-  },
-];
-
-const PAY_METHODS: Array<{ id: "card" | "kakao" | "toss" | "naver"; label: string; bg: string }> = [
-  { id: "card", label: "신용카드", bg: "bg-[#5c489b] text-white" },
-  { id: "kakao", label: "카카오페이", bg: "bg-[#FEE500] text-[#191919]" },
-  { id: "toss", label: "토스페이", bg: "bg-[#0064FF] text-white" },
-  { id: "naver", label: "네이버페이", bg: "bg-[#03C75A] text-white" },
-];
+import {
+  AlertCircle,
+  CheckCircle2,
+  ExternalLink,
+  LogOut,
+  ShieldCheck,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { CARROT_PACKAGES, type CarrotPackId } from "@/lib/carrot-packages";
+import {
+  PhoneOtpAuthBox,
+  type OtpVerifiedPayload,
+} from "@/components/PhoneOtpAuthBox";
+import type { SanitizedWallet } from "@/lib/wallet-db";
+import {
+  buildWalletAuthHeaders,
+  clearWalletSession,
+  savePendingChargeRef,
+} from "@/lib/wallet-client";
 
 interface WalletChargeModalProps {
   open: boolean;
   currentCoins: number;
+  authenticatedPhoneMasked?: string;
+  profile?: {
+    name?: string;
+    birthDate?: string;
+    gender?: "female" | "male";
+    calendarType?: "solar" | "lunar";
+    birthHour?: string;
+  };
   onClose: () => void;
-  onChargeComplete: (addedCoins: number, packId: string) => void;
+  onWalletSynced?: (wallet: SanitizedWallet, phoneMasked?: string) => void;
+  onSessionCleared?: () => void;
 }
 
 export function WalletChargeModal({
   open,
   currentCoins,
+  authenticatedPhoneMasked = "",
+  profile,
   onClose,
-  onChargeComplete,
+  onWalletSynced,
+  onSessionCleared,
 }: WalletChargeModalProps) {
-  const [selectedPackId, setSelectedPackId] = useState<string>("pack_3");
-  const [payMethod, setPayMethod] = useState<"card" | "kakao" | "toss" | "naver">("card");
+  const [selectedPackId, setSelectedPackId] = useState<CarrotPackId>("pack_3");
+  const [sessionPhoneMasked, setSessionPhoneMasked] = useState<string>(
+    authenticatedPhoneMasked
+  );
+  const [checkingSession, setCheckingSession] = useState(false);
+  const [showChangePhone, setShowChangePhone] = useState(false);
+
   const [isProcessing, setIsProcessing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pendingConfigInfo, setPendingConfigInfo] = useState<{
+    refCode: string;
+    packName: string;
+    missingEnvKey: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setSessionPhoneMasked(authenticatedPhoneMasked);
+      setShowChangePhone(false);
+      setErrorMsg(null);
+      setPendingConfigInfo(null);
+      setCheckingSession(true);
+
+      void fetch("/api/auth/otp/session", {
+        credentials: "include",
+        cache: "no-store",
+      })
+        .then(async (res) => {
+          if (cancelled) return;
+          const data = (await res.json()) as {
+            ok?: boolean;
+            authenticated?: boolean;
+            phoneMasked?: string;
+            wallet?: SanitizedWallet | null;
+          };
+          if (res.ok && data.ok && data.authenticated) {
+            setSessionPhoneMasked(data.phoneMasked || "인증된 번호");
+            if (data.wallet) {
+              onWalletSynced?.(data.wallet, data.phoneMasked);
+            }
+          } else {
+            setSessionPhoneMasked("");
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setCheckingSession(false);
+        });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, authenticatedPhoneMasked, onWalletSynced]);
 
   if (!open) return null;
 
   const selectedPack =
-    PACKAGES.find((p) => p.id === selectedPackId) ?? PACKAGES[1];
+    CARROT_PACKAGES.find((p) => p.id === selectedPackId) ?? CARROT_PACKAGES[1];
+  const isAuthenticated = Boolean(sessionPhoneMasked) && !showChangePhone;
 
-  const portoneStoreId = process.env.NEXT_PUBLIC_PORTONE_STORE_ID;
-  const portoneChannelKey = process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY;
+  const handleOtpVerified = (result: OtpVerifiedPayload) => {
+    setSessionPhoneMasked(result.phoneMasked || "인증 완료");
+    setShowChangePhone(false);
+    setErrorMsg(null);
+    if (result.wallet) {
+      onWalletSynced?.(result.wallet, result.phoneMasked);
+    }
+  };
 
-  const handlePay = async () => {
+  const handleSwitchPhone = async () => {
+    await fetch("/api/auth/otp/session", {
+      method: "DELETE",
+      credentials: "include",
+    }).catch(() => {});
+    clearWalletSession();
+    setSessionPhoneMasked("");
+    setShowChangePhone(true);
+    onSessionCleared?.();
+  };
+
+  const handleProceedGroble = async () => {
+    setErrorMsg(null);
+    setPendingConfigInfo(null);
+
+    if (!isAuthenticated) {
+      setErrorMsg("먼저 아래에서 휴대폰 6자리 문자 인증을 완료해 주세요.");
+      return;
+    }
+
     setIsProcessing(true);
     try {
-      const win = window as unknown as {
-        PortOne?: {
-          requestPayment: (params: Record<string, unknown>) => Promise<{ code?: string }>;
-        };
+      const res = await fetch("/api/wallet/charge-intent", {
+        method: "POST",
+        headers: buildWalletAuthHeaders({ "Content-Type": "application/json" }),
+        credentials: "include",
+        body: JSON.stringify({
+          packId: selectedPack.id,
+          profile,
+        }),
+      });
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        requiresPhoneAuth?: boolean;
+        error?: string;
+        refCode?: string;
+        packName?: string;
+        checkoutUrl?: string | null;
+        missingEnvKey?: string | null;
+        wallet?: SanitizedWallet;
       };
-      const activeChannelKey =
-        payMethod === "card"
-          ? process.env.NEXT_PUBLIC_PORTONE_INICIS_CHANNEL_KEY || portoneChannelKey
-          : portoneChannelKey;
-      if (
-        portoneStoreId &&
-        activeChannelKey &&
-        win.PortOne &&
-        !portoneStoreId?.includes("sajufact-prod-001")
-      ) {
-        const paymentId = `sf-carrot-${Date.now()}`;
-        const res = await win.PortOne.requestPayment({
-          storeId: portoneStoreId,
-          channelKey: activeChannelKey,
-          paymentId,
-          orderName: `달토사주 ${selectedPack.name}`,
-          totalAmount: selectedPack.price,
-          currency: "KRW",
-          payMethod: payMethod === "card" ? "CARD" : "EASY_PAY",
-        });
-        if (res?.code) {
-          setIsProcessing(false);
-          return;
-        }
-        const verifyRes = await fetch("/api/payments/verify", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            paymentId,
-            expectedAmount: selectedPack.price,
-          }),
-        });
-        if (!verifyRes.ok) {
-          setIsProcessing(false);
-          return;
-        }
-      } else {
-        await new Promise((r) => setTimeout(r, 400));
+
+      if (res.status === 401 || data.requiresPhoneAuth) {
+        setSessionPhoneMasked("");
+        setShowChangePhone(true);
+        setErrorMsg(
+          data.error ||
+            "로그인이 만료되었습니다. 휴대폰 6자리 문자 인증을 다시 진행해 주세요."
+        );
+        return;
       }
-      onChargeComplete(selectedPack.totalCoins, selectedPack.id);
+
+      if (!res.ok || !data.ok) {
+        setErrorMsg(data.error || "당근 충전 세션을 준비하지 못했습니다.");
+        return;
+      }
+
+      if (data.wallet) {
+        onWalletSynced?.(data.wallet, sessionPhoneMasked);
+      }
+
+      if (data.refCode) {
+        savePendingChargeRef({
+          refCode: data.refCode,
+          packId: selectedPack.id,
+          packName: selectedPack.name,
+          expectedCoins: selectedPack.totalCoins,
+          expectedAmount: selectedPack.price,
+          createdAt: new Date().toISOString(),
+        });
+      }
+
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl;
+        return;
+      }
+
+      setPendingConfigInfo({
+        refCode: data.refCode || "",
+        packName: selectedPack.name,
+        missingEnvKey: data.missingEnvKey ?? selectedPack.envKey,
+      });
     } catch {
-      onChargeComplete(selectedPack.totalCoins, selectedPack.id);
+      setErrorMsg("네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
       setIsProcessing(false);
     }
@@ -232,14 +283,14 @@ export function WalletChargeModal({
               충전한 당근으로 정밀 사주 리포트를 열거나, 수다채팅에서 당근 1개를 수다 9회로 교환해 쓸&nbsp;수&nbsp;있어요
             </p>
             <p className="text-[10.5px] font-semibold text-amber-200/90 leading-snug break-keep text-balance">
-              무료 수다권은 매일 밤 11시 1장씩 자동&nbsp;충전돼요&nbsp;🐇
+              휴대폰 6자리 문자 인증 한 번으로 최대 180일간 로그인 유지 · 캐시 삭제 시 재인증으로 100% 복구돼요
             </p>
           </div>
         </div>
 
-        {/* 4종 패키지 선택 (달토 웜 크림 · 바이올렛 글래스 카드) */}
+        {/* 5종 패키지 선택 (1 · 3 · 5 · 10+2 · 30+8 당근) */}
         <div className="space-y-2.5 mb-4">
-          {PACKAGES.map((pack) => {
+          {CARROT_PACKAGES.map((pack) => {
             const active = selectedPackId === pack.id;
             return (
               <motion.button
@@ -247,7 +298,11 @@ export function WalletChargeModal({
                 type="button"
                 whileHover={{ scale: 1.008 }}
                 whileTap={{ scale: 0.992 }}
-                onClick={() => setSelectedPackId(pack.id)}
+                onClick={() => {
+                  setSelectedPackId(pack.id);
+                  setPendingConfigInfo(null);
+                  setErrorMsg(null);
+                }}
                 className={`w-full text-left p-3.5 rounded-2xl border-2 transition relative ${
                   active
                     ? "border-[#7c5cb8] bg-gradient-to-r from-[#fff8f0] via-[#fdf3fa] to-[#f5efff] ring-1 ring-violet-200 shadow-md"
@@ -312,71 +367,119 @@ export function WalletChargeModal({
           })}
         </div>
 
-        {/* 결제수단 선택 */}
-        <div className="mb-4">
-          <p className="text-xs font-bold text-slate-600 mb-2 text-left">
-            결제수단 선택
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {PAY_METHODS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setPayMethod(m.id)}
-                className={`py-2.5 px-2 rounded-2xl text-xs font-extrabold transition border-2 ${
-                  m.bg
-                } ${
-                  payMethod === m.id
-                    ? "border-[#2b2242] scale-[1.02] shadow-md"
-                    : "border-transparent opacity-80 hover:opacity-100"
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
+        {/* 휴대폰 6자리 OTP 지갑 인증 (180일 자동 로그인 유지) */}
+        <div className="mb-4 rounded-2xl bg-white/95 border border-violet-200/80 p-3.5 shadow-2xs text-left">
+          {checkingSession ? (
+            <p className="text-xs font-bold text-slate-400 text-center py-2">
+              휴대폰 인증 세션 확인 중...
+            </p>
+          ) : isAuthenticated ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-emerald-900 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>휴대폰 인증 로그인 중 ({sessionPhoneMasked})</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleSwitchPhone()}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-rose-600"
+                >
+                  <LogOut className="w-3 h-3" />
+                  번호 변경
+                </button>
+              </div>
+              <p className="text-[11px] text-emerald-800 bg-emerald-50/90 border border-emerald-200 rounded-xl px-3 py-2 leading-relaxed break-keep">
+                이 기기에서 <strong>최대 180일간 로그인 상태가 자동 유지</strong>되며, 결제 완료 즉시 위 휴대폰 지갑으로 당근이 적립됩니다. 캐시가 삭제되거나 기기를 변경해도 같은 번호로 문자 인증 한 번이면 100% 복구돼요.
+              </p>
+            </div>
+          ) : (
+            <PhoneOtpAuthBox
+              title="1단계 · 휴대폰 6자리 문자 인증 (최초 1회)"
+              submitLabel="인증 완료"
+              compact
+              showGuidance
+              profile={profile}
+              onVerified={handleOtpVerified}
+            />
+          )}
         </div>
+
+        {/* 그로블 간편결제 안내 */}
+        <div className="mb-4 rounded-2xl bg-violet-50/75 border border-violet-200/70 px-3.5 py-2.5 flex items-center justify-between gap-2 text-left">
+          <div className="min-w-0">
+            <p className="text-[11.5px] font-black text-[#2b2242]">
+              그로블(Groble) 간편결제로 안전하게 결제돼요
+            </p>
+            <p className="text-[10.5px] text-slate-500 mt-0.5">
+              카카오페이 · 네이버페이 · 토스페이 · 신용카드 지원 · 결제 완료 즉시 자동 충전
+            </p>
+          </div>
+          <ExternalLink className="w-4 h-4 text-[#5c489b] shrink-0" />
+        </div>
+
+        {errorMsg && (
+          <div className="mb-3 rounded-2xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-bold text-rose-700 flex items-start gap-2 text-left">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span className="break-keep">{errorMsg}</span>
+          </div>
+        )}
+
+        {pendingConfigInfo && (
+          <div className="mb-3 rounded-2xl bg-amber-50 border border-amber-200 px-3.5 py-3 text-xs text-amber-900 space-y-1 text-left">
+            <p className="font-black">
+              결제창 연결 준비 중 ({pendingConfigInfo.packName})
+            </p>
+            <p className="text-[11px] leading-relaxed break-keep">
+              휴대폰 당근 지갑과 충전 대기 번호(
+              <code className="font-mono font-bold">
+                {pendingConfigInfo.refCode}
+              </code>
+              )가 생성되었으나, 아직 그로블 결제 링크(
+              <code className="font-mono">{pendingConfigInfo.missingEnvKey}</code>
+              )가 연결되지 않았습니다.
+            </p>
+          </div>
+        )}
 
         <motion.button
           type="button"
           whileHover={{ scale: 1.01 }}
           whileTap={{ scale: 0.98 }}
-          disabled={isProcessing}
-          onClick={handlePay}
-          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white font-black text-sm shadow-lg transition disabled:opacity-60 flex items-center justify-center gap-1.5"
+          disabled={isProcessing || !isAuthenticated}
+          onClick={() => void handleProceedGroble()}
+          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 text-white font-black text-sm shadow-lg transition disabled:opacity-50 flex items-center justify-center gap-1.5"
         >
           <Sparkles className="w-4 h-4 text-amber-200" />
           {isProcessing
-            ? "달토 바구니에 당근 담는 중..."
-            : `${selectedPack.name} 결제하기 · ${selectedPack.priceText}`}
+            ? "그로블 결제창으로 이동 준비 중..."
+            : isAuthenticated
+              ? `${selectedPack.name} 결제하기 · ${selectedPack.priceText}`
+              : "먼저 휴대폰 6자리 문자 인증을 완료해 주세요"}
         </motion.button>
-
-        <button
-          type="button"
-          onClick={() => onChargeComplete(selectedPack.totalCoins, selectedPack.id)}
-          className="w-full mt-2 py-2.5 rounded-2xl bg-violet-50/90 hover:bg-violet-100/80 text-[#4c3787] text-xs font-bold flex items-center justify-center gap-1.5 border border-violet-200 transition"
-        >
-          <Zap className="w-3.5 h-3.5 text-orange-500" />
-          테스트용 즉시 충전 (+{selectedPack.totalCoins}당근 바로 받기)
-        </button>
 
         <p className="text-[11px] text-slate-400 text-center mt-2.5 flex items-center justify-center gap-1 break-keep text-balance">
           <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-          당근을 충전해 사주 리포트를 열거나, 수다채팅에서 당근 1개를 수다 9회로 교환해&nbsp;보세요!
+          그로블 결제 완료 후 자동으로 달토사주로 돌아오며 당근이 즉시 적립됩니다.
         </p>
 
-        {/* PG 심사용 서비스 제공기간 및 교환·환불·취소 규정 */}
-        <div className="mt-3 rounded-2xl bg-slate-50/90 border border-slate-200/80 p-3 text-[10.5px] text-slate-500 leading-relaxed space-y-1 break-keep">
-          <p className="font-bold text-slate-700">서비스 제공기간 및 교환·환불·취소 안내</p>
-          <p>
-            • <span className="font-semibold text-slate-600">서비스 제공기간:</span> 결제 완료 즉시 당근이 충전되며, 충전된 당근으로 정밀 사주 및 수다 상담을 바로 이용할 수 있습니다.
+        {/* 서비스 제공기간 및 교환·환불·취소 규정 */}
+        <div className="mt-3 rounded-2xl bg-slate-50/90 border border-slate-200/80 p-3 text-[10.5px] text-slate-500 leading-relaxed space-y-1 break-keep text-left">
+          <p className="font-bold text-slate-700">
+            서비스 제공기간 및 교환·환불·취소 안내
           </p>
           <p>
-            • <span className="font-semibold text-slate-600">교환·환불·취소 규정:</span> 미사용 당근은 결제일로부터 7일 이내 고객센터(070-4519-8604) 또는 문의하기를 통해 전액 환불(결제 취소)이 가능합니다. 단, 당근을 사용하여 디지털 콘텐츠를 열람·이용한 이후에는 청약철회가 제한됩니다.
+            •{" "}
+            <span className="font-semibold text-slate-600">서비스 제공기간:</span>{" "}
+            결제 완료 즉시 당근이 충전되며, 충전된 당근으로 정밀 사주 및 수다 상담을 바로 이용할 수 있습니다.
           </p>
-        </div>
-        <div className="hidden">
-          <Check />
+          <p>
+            •{" "}
+            <span className="font-semibold text-slate-600">
+              교환·환불·취소 규정:
+            </span>{" "}
+            미사용 당근은 결제일로부터 7일 이내 고객센터(070-4519-8604) 또는 문의하기를 통해 전액 환불(결제 취소)이 가능합니다. 단, 당근을 사용하여 디지털 콘텐츠를 열람·이용한 이후에는 청약철회가 제한됩니다.
+          </p>
         </div>
       </motion.div>
     </div>

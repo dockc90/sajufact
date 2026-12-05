@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
+import { getGrobleConfiguredPackageCount } from "@/lib/carrot-packages";
+import { getSolapiConfigStatus } from "@/lib/solapi";
 
 function getSupabaseConfig() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -783,11 +785,9 @@ export async function GET(req: NextRequest) {
       geminiModel: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
       deepseekConfigured: Boolean(process.env.DEEPSEEK_API_KEY),
       deepseekModel: process.env.DEEPSEEK_MODEL || "deepseek-flash",
-      portoneConfigured: Boolean(
-        process.env.NEXT_PUBLIC_PORTONE_STORE_ID &&
-          process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY
-      ),
-      portoneSecretConfigured: Boolean(process.env.PORTONE_API_SECRET),
+      grobleWebhookConfigured: Boolean(process.env.GROBLE_WEBHOOK_SECRET),
+      groblePackagesConfiguredCount: getGrobleConfiguredPackageCount(),
+      solapiOtpMode: getSolapiConfigStatus().mode,
       supabaseMode: process.env.SUPABASE_SERVICE_ROLE_KEY ? "service_role" : "anon",
       region: process.env.VERCEL_REGION || "local",
     },

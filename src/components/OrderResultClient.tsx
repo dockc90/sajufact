@@ -22,6 +22,7 @@ import {
   SajuChatDrawer,
   type ChatConsumptionReceipt,
 } from "@/components/SajuChatDrawer";
+import { PhoneOtpAuthBox } from "@/components/PhoneOtpAuthBox";
 import { MENU_ITEMS } from "@/lib/saju-engine";
 import type { ChatMessage, MenuCategory } from "@/lib/saju-types";
 import type { SanitizedOrder } from "@/lib/order-db";
@@ -81,11 +82,13 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
     "loading" | "ready" | "locked" | "not_found" | "error"
   >("loading");
   const [order, setOrder] = useState<SanitizedOrder | null>(null);
-  const [accessVia, setAccessVia] = useState<"admin" | "legacy" | "token" | null>(
-    null
-  );
+  const [accessVia, setAccessVia] = useState<
+    "admin" | "phone_session" | "legacy" | "token" | null
+  >(null);
   const [persistedMessages, setPersistedMessages] = useState<ChatMessage[]>([]);
   const [maskedName, setMaskedName] = useState<string>("고객");
+  const [hasLegacyPin, setHasLegacyPin] = useState<boolean>(false);
+  const [showLegacyPinForm, setShowLegacyPinForm] = useState<boolean>(false);
 
   // PIN 잠금 해제 상태 (PIN은 절대 브라우저 저장소에 기록하지 않음)
   const [pinInput, setPinInput] = useState("");
@@ -119,17 +122,20 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
         ok?: boolean;
         order?: SanitizedOrder;
         messages?: ChatMessage[];
-        accessVia?: "admin" | "legacy" | "token";
+        accessVia?: "admin" | "phone_session" | "legacy" | "token";
         accessToken?: string;
         requiresPin?: boolean;
+        requiresPhoneAuth?: boolean;
+        hasLegacyPin?: boolean;
         customerNameMasked?: string;
         error?: string;
       };
 
-      if (res.status === 401 && data.requiresPin) {
-        // 기존 토큰이 만료되었거나 어드민이 PIN을 재설정해 무효화된 경우 정리
+      if (res.status === 401 && (data.requiresPin || data.requiresPhoneAuth)) {
         removeOrderAccessToken(orderCode);
         setMaskedName(data.customerNameMasked || "고객");
+        setHasLegacyPin(Boolean(data.hasLegacyPin));
+        setShowLegacyPinForm(false);
         setStatus("locked");
         return;
       }
@@ -355,7 +361,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
         <motion.div
           initial={{ opacity: 0, y: 18, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          className="w-full max-w-[420px] rounded-[32px] bg-white/92 backdrop-blur-xl border border-white/90 shadow-[0_24px_60px_rgba(42,29,79,0.18)] overflow-hidden"
+          className="w-full max-w-[440px] rounded-[32px] bg-white/94 backdrop-blur-xl border border-white/90 shadow-[0_24px_60px_rgba(42,29,79,0.18)] overflow-hidden"
         >
           <div className="moonlight-atelier-bg px-6 py-6 text-white text-center space-y-2">
             <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 mx-auto flex items-center justify-center">
@@ -368,74 +374,101 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
               {maskedName}님의 사주 결과지
             </h1>
             <p className="text-xs text-violet-100/90 leading-relaxed break-keep">
-              개인정보 보호를 위해 잠겨 있습니다. 결제 시 설정한{" "}
-              <strong className="text-amber-200">숫자 4자리 PIN</strong>을 입력하면
-              결과지와 기존 1:1 상담 내역이 바로 열립니다.
+              개인정보 보호를 위해 잠겨 있습니다.{" "}
+              <strong className="text-amber-200">휴대폰 6자리 문자 인증</strong>을
+              완료하면 결과지와 1:1 상담 내역이 바로 열립니다.
             </p>
           </div>
 
-          <form
-            onSubmit={(e) => void handleUnlockSubmit(e)}
-            className="p-6 space-y-4 text-left"
-          >
-            <div className="space-y-1.5">
-              <label
-                htmlFor="unlock-pin"
-                className="text-xs font-extrabold text-[#2b2242] flex items-center gap-1.5"
-              >
-                <KeyRound className="w-3.5 h-3.5 text-[#5c489b]" />
-                <span>열람 비밀번호 (숫자 4자리 PIN)</span>
-              </label>
-              <div className="relative">
-                <input
-                  id="unlock-pin"
-                  type={showPin ? "text" : "password"}
-                  inputMode="numeric"
-                  maxLength={4}
-                  autoComplete="off"
-                  autoFocus
-                  value={pinInput}
-                  onChange={(e) => {
-                    setPinInput(sanitizePinInput(e.target.value));
-                    setUnlockError(null);
-                  }}
-                  placeholder="● ● ● ●"
-                  className="w-full min-w-0 pl-4 pr-11 py-3 rounded-2xl bg-[#fdf9ff] border border-violet-200 text-center text-lg font-black tracking-[0.45em] text-[#2b2242] placeholder:tracking-[0.35em] placeholder:text-slate-300 focus:outline-none focus:border-[#5c489b] focus:bg-white transition"
-                />
+          <div className="p-5 sm:p-6 space-y-4 text-left">
+            <PhoneOtpAuthBox
+              title="휴대폰 6자리 문자 인증으로 열기"
+              submitLabel="인증하고 열기"
+              compact
+              showGuidance
+              onVerified={() => {
+                void loadOrder();
+              }}
+            />
+
+            {hasLegacyPin && (
+              <div className="pt-2 border-t border-violet-100 space-y-3">
                 <button
                   type="button"
-                  onClick={() => setShowPin((v) => !v)}
-                  aria-label={showPin ? "PIN 숨기기" : "PIN 보기"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-xl text-slate-400 hover:bg-violet-100 hover:text-[#4c3787]"
+                  onClick={() => setShowLegacyPinForm((v) => !v)}
+                  className="text-[11.5px] font-bold text-slate-500 hover:text-[#4c3787] underline"
                 >
-                  {showPin ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
+                  {showLegacyPinForm
+                    ? "기존 4자리 PIN 입력 닫기"
+                    : "예전 4자리 PIN으로 주문하셨나요? PIN으로 열기"}
                 </button>
-              </div>
-            </div>
 
-            {unlockError && (
-              <div className="rounded-2xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-bold text-rose-700 leading-snug break-keep">
-                ⚠️ {unlockError}
-                {lockedSeconds > 0 && (
-                  <span className="block mt-1 text-[11px] text-rose-600">
-                    잠금 해제까지 {Math.floor(lockedSeconds / 60)}분{" "}
-                    {lockedSeconds % 60}초 남음
-                  </span>
+                {showLegacyPinForm && (
+                  <form
+                    onSubmit={(e) => void handleUnlockSubmit(e)}
+                    className="space-y-3"
+                  >
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="unlock-pin"
+                        className="text-xs font-extrabold text-[#2b2242] flex items-center gap-1.5"
+                      >
+                        <KeyRound className="w-3.5 h-3.5 text-[#5c489b]" />
+                        <span>기존 4자리 PIN</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="unlock-pin"
+                          type={showPin ? "text" : "password"}
+                          inputMode="numeric"
+                          maxLength={4}
+                          autoComplete="off"
+                          value={pinInput}
+                          onChange={(e) => {
+                            setPinInput(sanitizePinInput(e.target.value));
+                            setUnlockError(null);
+                          }}
+                          placeholder="● ● ● ●"
+                          className="w-full min-w-0 pl-4 pr-11 py-2.5 rounded-2xl bg-[#fdf9ff] border border-violet-200 text-center text-base font-black tracking-[0.4em] text-[#2b2242] placeholder:tracking-[0.3em] placeholder:text-slate-300 focus:outline-none focus:border-[#5c489b] focus:bg-white transition"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPin((v) => !v)}
+                          aria-label={showPin ? "PIN 숨기기" : "PIN 보기"}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-xl text-slate-400 hover:bg-violet-100 hover:text-[#4c3787]"
+                        >
+                          {showPin ? (
+                            <EyeOff className="w-4 h-4" />
+                          ) : (
+                            <Eye className="w-4 h-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {unlockError && (
+                      <div className="rounded-2xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-bold text-rose-700 leading-snug break-keep">
+                        ⚠️ {unlockError}
+                        {lockedSeconds > 0 && (
+                          <span className="block mt-1 text-[11px] text-rose-600">
+                            잠금 해제까지 {Math.floor(lockedSeconds / 60)}분{" "}
+                            {lockedSeconds % 60}초 남음
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={unlocking || lockedSeconds > 0 || pinInput.length < 4}
+                      className="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:opacity-55 text-white text-xs font-black transition"
+                    >
+                      {unlocking ? "확인 중..." : "기존 PIN으로 잠금 해제"}
+                    </button>
+                  </form>
                 )}
               </div>
             )}
-
-            <button
-              type="submit"
-              disabled={unlocking || lockedSeconds > 0 || pinInput.length < 4}
-              className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#5c489b] via-[#8b5cf6] to-[#d96b8a] hover:brightness-105 disabled:opacity-55 text-white text-sm font-black shadow-lg transition"
-            >
-              {unlocking ? "확인 중..." : "잠금 해제하고 결과지 보기"}
-            </button>
 
             <div className="pt-1 flex items-center justify-between text-xs text-slate-500">
               <Link
@@ -446,10 +479,10 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
                 홈으로 돌아가기
               </Link>
               <span className="text-[11px] text-slate-400">
-                PIN 분실 시 고객센터 문의
+                문의: 070-4519-8604
               </span>
             </div>
-          </form>
+          </div>
         </motion.div>
       </div>
     );
@@ -467,7 +500,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
           </h1>
           <p className="text-xs text-slate-600 leading-relaxed break-keep">
             주문번호({orderCode})를 다시 확인하시거나, 홈 화면 마이페이지에서
-            휴대폰 번호 + 4자리 PIN으로 조회해 보세요.
+            휴대폰 6자리 문자 인증으로 내 결과지를 불러와 보세요.
           </p>
           <Link
             href="/"

@@ -45,11 +45,14 @@ export async function GET(
   const resolvedCode = row.order_code || row.id;
 
   if (!auth.authorized) {
+    const hasLegacyPin = Boolean(row.pin_hash && row.pin_hash !== "otp_protected");
     return NextResponse.json(
       {
         ok: false,
-        error: "열람 비밀번호(4자리 PIN) 확인이 필요합니다.",
+        error: "결과지를 열람하려면 휴대폰 6자리 문자 인증이 필요합니다.",
+        requiresPhoneAuth: true,
         requiresPin: true,
+        hasLegacyPin,
         orderCode: resolvedCode,
         customerNameMasked: maskCustomerName(row.user_name),
       },
@@ -103,11 +106,14 @@ export async function PATCH(
   const auth = authorizeOrderAccess(req, row);
   const resolvedCode = row.order_code || row.id;
   if (!auth.authorized) {
+    const hasLegacyPin = Boolean(row.pin_hash && row.pin_hash !== "otp_protected");
     return NextResponse.json(
       {
         ok: false,
-        error: "열람 비밀번호(4자리 PIN) 확인이 필요합니다.",
+        error: "결과지를 열람하려면 휴대폰 6자리 문자 인증이 필요합니다.",
+        requiresPhoneAuth: true,
         requiresPin: true,
+        hasLegacyPin,
         orderCode: resolvedCode,
         customerNameMasked: maskCustomerName(row.user_name),
       },
