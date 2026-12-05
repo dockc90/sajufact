@@ -263,7 +263,11 @@ export function ShareCardStudio({
     resolveStemVisual(report.dayMasterHanja, report.input.gender, v)
   );
   const todayRank = getLuckyRankByScore(todayStory.score);
-  const todayRankImage = getLuckyRankImage(todayRank, todayImageVariant);
+  const todayRankImage = getLuckyRankImage(
+    todayRank,
+    todayImageVariant,
+    report.input.gender
+  );
 
   const sajuThumbnails = stemVisuals.map((v, idx) => ({
     id: idx + 1,
@@ -272,7 +276,7 @@ export function ShareCardStudio({
   }));
   const todayThumbnails = LUCKY_RANK_VARIANTS.map((v) => ({
     id: v,
-    src: getLuckyRankImage(todayRank, v),
+    src: getLuckyRankImage(todayRank, v, report.input.gender),
     label: `일러스트 ${v}`,
   }));
   const cleanSajuHeadline = nature.cardHeadline.replace(/\s*팔자$/u, "");

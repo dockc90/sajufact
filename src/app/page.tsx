@@ -345,10 +345,6 @@ export default function HomePage() {
   }, []);
 
   const previewLuckyRank = getLuckyRankByScore(previewLuckyScore);
-  const previewLuckyImage = getLuckyRankImage(
-    previewLuckyRank,
-    previewLuckyVariant
-  );
   const selectHomeTab = (tab: "today" | "reports" | "faq") => {
     setHomeTab(tab);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -518,6 +514,12 @@ export default function HomePage() {
     savedProfiles.find((p) => p.id === activeProfileId) ??
     savedProfiles[0] ??
     null;
+
+  const previewLuckyImage = getLuckyRankImage(
+    previewLuckyRank,
+    previewLuckyVariant,
+    activeProfile?.gender
+  );
 
   const currentProfileDraw =
     dailyDraw && activeProfile && dailyDraw.profileId === activeProfile.id

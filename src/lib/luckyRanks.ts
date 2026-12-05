@@ -6,6 +6,7 @@ export interface LuckyRankInfo {
   titleKo: string;
   subtitleKo: string;
   emoji: string;
+  defaultGender: "male" | "female";
   image: string;
   pillBg: string;
   pillText: string;
@@ -22,7 +23,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "임금",
     subtitleKo: "조선의 주인",
     emoji: "👑",
-    image: "/images/ranks/rank-01-king.webp",
+    defaultGender: "male",
+    image: "/images/ranks/rank-01-king-m.webp",
     pillBg: "bg-gradient-to-r from-[#b45309] to-[#be123c] text-white",
     pillText: "text-amber-800",
     moodHeadline: "온 세상이 내 편으로 기우는 용상 데이",
@@ -37,7 +39,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "왕세자",
     subtitleKo: "빛나는 후계자",
     emoji: "🌟",
-    image: "/images/ranks/rank-02-prince.webp",
+    defaultGender: "male",
+    image: "/images/ranks/rank-02-prince-m.webp",
     pillBg: "bg-gradient-to-r from-[#5b3cc4] to-[#b45309] text-white",
     pillText: "text-violet-800",
     moodHeadline: "기대와 스포트라이트가 한몸에 모이는 날",
@@ -52,7 +55,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "영의정",
     subtitleKo: "만인지상 정승",
     emoji: "🏯",
-    image: "/images/ranks/rank-03-prime.webp",
+    defaultGender: "male",
+    image: "/images/ranks/rank-03-prime-m.webp",
     pillBg: "bg-gradient-to-r from-indigo-700 to-[#6d42c7] text-white",
     pillText: "text-indigo-800",
     moodHeadline: "판 전체를 읽고 유리하게 이끄는 날",
@@ -67,7 +71,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "대장군",
     subtitleKo: "천하무적 장수",
     emoji: "🛡️",
-    image: "/images/ranks/rank-04-general.webp",
+    defaultGender: "male",
+    image: "/images/ranks/rank-04-general-m.webp",
     pillBg: "bg-gradient-to-r from-[#be123c] to-[#c2410c] text-white",
     pillText: "text-rose-800",
     moodHeadline: "거침없는 추진력으로 돌파하는 승리 데이",
@@ -82,7 +87,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "암행어사",
     subtitleKo: "정의의 마패",
     emoji: "📜",
-    image: "/images/ranks/rank-05-inspector.webp",
+    defaultGender: "male",
+    image: "/images/ranks/rank-05-inspector-m.webp",
     pillBg: "bg-gradient-to-r from-[#047857] to-[#0f766e] text-white",
     pillText: "text-emerald-800",
     moodHeadline: "핵심을 꿰뚫어 반전을 만드는 마패 데이",
@@ -97,7 +103,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "사또",
     subtitleKo: "고을의 수령",
     emoji: "🏮",
-    image: "/images/ranks/rank-06-magistrate.webp",
+    defaultGender: "male",
+    image: "/images/ranks/rank-06-magistrate-m.webp",
     pillBg: "bg-gradient-to-r from-sky-700 to-indigo-700 text-white",
     pillText: "text-sky-800",
     moodHeadline: "내 영역을 든든하게 지켜내는 안정감",
@@ -112,7 +119,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "장원급제",
     subtitleKo: "어사화 선비",
     emoji: "🌸",
-    image: "/images/ranks/rank-07-top-scholar.webp",
+    defaultGender: "male",
+    image: "/images/ranks/rank-07-top-scholar-m.webp",
     pillBg: "bg-gradient-to-r from-[#9f2d5e] to-[#b54872] text-white",
     pillText: "text-pink-800",
     moodHeadline: "노력의 결실과 반가운 합격 소식이 스미는 날",
@@ -127,7 +135,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "양반 대감",
     subtitleKo: "풍류 귀족",
     emoji: "🪭",
-    image: "/images/ranks/rank-08-noble.webp",
+    defaultGender: "male",
+    image: "/images/ranks/rank-08-noble-m.webp",
     pillBg: "bg-gradient-to-r from-[#6d28d9] to-[#9f2d5e] text-white",
     pillText: "text-purple-800",
     moodHeadline: "여유로운 품격 속에서 복이 따라오는 날",
@@ -142,7 +151,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "거상",
     subtitleKo: "황금 상단주",
     emoji: "💰",
-    image: "/images/ranks/rank-09-merchant.webp",
+    defaultGender: "female",
+    image: "/images/ranks/rank-09-merchant-f.webp",
     pillBg: "bg-gradient-to-r from-[#a16207] to-[#b45309] text-white",
     pillText: "text-amber-800",
     moodHeadline: "실속과 이득을 쏠쏠히 챙기는 기분 좋은 날",
@@ -157,7 +167,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "어의",
     subtitleKo: "따뜻한 명의",
     emoji: "🍵",
-    image: "/images/ranks/rank-10-doctor.webp",
+    defaultGender: "female",
+    image: "/images/ranks/rank-10-doctor-f.webp",
     pillBg: "bg-gradient-to-r from-teal-700 to-emerald-700 text-white",
     pillText: "text-teal-800",
     moodHeadline: "지친 마음을 다독이고 균형을 되찾는 날",
@@ -172,7 +183,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "도화서 화원",
     subtitleKo: "낭만 화가",
     emoji: "🎨",
-    image: "/images/ranks/rank-11-artist.webp",
+    defaultGender: "female",
+    image: "/images/ranks/rank-11-artist-f.webp",
     pillBg: "bg-gradient-to-r from-fuchsia-700 to-purple-700 text-white",
     pillText: "text-fuchsia-800",
     moodHeadline: "감성과 낭만으로 나만의 색을 칠하는 날",
@@ -187,7 +199,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "선비",
     subtitleKo: "서당 도령",
     emoji: "📖",
-    image: "/images/ranks/rank-12-scholar.webp",
+    defaultGender: "male",
+    image: "/images/ranks/rank-12-scholar-m.webp",
     pillBg: "bg-gradient-to-r from-[#475569] to-indigo-700 text-white",
     pillText: "text-slate-700",
     moodHeadline: "조용히 내실을 다지며 내일을 준비하는 날",
@@ -202,7 +215,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "풍류 악사",
     subtitleKo: "가야금 예인",
     emoji: "🎶",
-    image: "/images/ranks/rank-13-musician.webp",
+    defaultGender: "female",
+    image: "/images/ranks/rank-13-musician-f.webp",
     pillBg: "bg-gradient-to-r from-[#5b3cc4] to-sky-700 text-white",
     pillText: "text-violet-800",
     moodHeadline: "흔들리는 바람을 흥과 리듬으로 넘기는 날",
@@ -217,7 +231,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "주막 주모",
     subtitleKo: "인심 넉넉한 주인",
     emoji: "🥟",
-    image: "/images/ranks/rank-14-innkeeper.webp",
+    defaultGender: "female",
+    image: "/images/ranks/rank-14-innkeeper-f.webp",
     pillBg: "bg-gradient-to-r from-[#c2410c] to-[#b45309] text-white",
     pillText: "text-orange-800",
     moodHeadline: "따끈한 수다와 맛있는 음식이 위로가 되는 날",
@@ -232,7 +247,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "보부상",
     subtitleKo: "전국 유랑객",
     emoji: "🎒",
-    image: "/images/ranks/rank-15-peddler.webp",
+    defaultGender: "male",
+    image: "/images/ranks/rank-15-peddler-m.webp",
     pillBg: "bg-gradient-to-r from-[#92400e] to-stone-700 text-white",
     pillText: "text-amber-900",
     moodHeadline: "이리저리 발품 팔며 부지런히 움직이는 날",
@@ -247,7 +263,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "농부",
     subtitleKo: "성실한 밭일꾼",
     emoji: "🥕",
-    image: "/images/ranks/rank-16-farmer.webp",
+    defaultGender: "male",
+    image: "/images/ranks/rank-16-farmer-m.webp",
     pillBg: "bg-gradient-to-r from-[#15803d] to-[#047857] text-white",
     pillText: "text-emerald-900",
     moodHeadline: "당장은 더뎌 보여도 묵묵히 땀방울을 심는 날",
@@ -262,7 +279,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "대장장이",
     subtitleKo: "불꽃 장인",
     emoji: "🔨",
-    image: "/images/ranks/rank-17-blacksmith.webp",
+    defaultGender: "male",
+    image: "/images/ranks/rank-17-blacksmith-m.webp",
     pillBg: "bg-gradient-to-r from-[#b91c1c] to-[#b45309] text-white",
     pillText: "text-red-800",
     moodHeadline: "담금질 속에서 단단하게 단련되는 하루",
@@ -277,7 +295,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "광대",
     subtitleKo: "흥 넘치는 재주꾼",
     emoji: "🎪",
-    image: "/images/ranks/rank-18-clown.webp",
+    defaultGender: "female",
+    image: "/images/ranks/rank-18-clown-f.webp",
     pillBg: "bg-gradient-to-r from-[#b54872] to-[#5b3cc4] text-white",
     pillText: "text-rose-800",
     moodHeadline: "어수선한 기운을 유쾌한 웃음으로 넘기는 날",
@@ -292,7 +311,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "백정",
     subtitleKo: "투박한 장터 상인",
     emoji: "🧺",
-    image: "/images/ranks/rank-19-butcher.webp",
+    defaultGender: "male",
+    image: "/images/ranks/rank-19-butcher-m.webp",
     pillBg: "bg-gradient-to-r from-stone-600 to-slate-600 text-white",
     pillText: "text-stone-700",
     moodHeadline: "눈치 보지 말고 내 몫만 묵묵히 챙기는 방어 데이",
@@ -307,7 +327,8 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     titleKo: "노비",
     subtitleKo: "바쁜 심부름꾼",
     emoji: "🪵",
-    image: "/images/ranks/rank-20-servant.webp",
+    defaultGender: "male",
+    image: "/images/ranks/rank-20-servant-m.webp",
     pillBg: "bg-gradient-to-r from-slate-700 to-zinc-600 text-white",
     pillText: "text-slate-700",
     moodHeadline: "오늘 하루는 납작 엎드려 내 에너지 아끼는 날",
@@ -321,11 +342,19 @@ export type LuckyRankVariant = (typeof LUCKY_RANK_VARIANTS)[number];
 
 export function getLuckyRankImage(
   rank: LuckyRankInfo,
-  variant: LuckyRankVariant = 1
+  variant: LuckyRankVariant = 1,
+  gender?: string
 ): string {
-  return variant > 1
-    ? rank.image.replace(/\.webp$/, `-${variant}.webp`)
-    : rank.image;
+  const g =
+    gender === "female"
+      ? "f"
+      : gender === "male"
+        ? "m"
+        : rank.defaultGender === "female"
+          ? "f"
+          : "m";
+  const suffix = variant > 1 ? `-${variant}` : "";
+  return `/images/ranks/${rank.id}-${g}${suffix}.webp`;
 }
 
 export function getLuckyRankByScore(score: number): LuckyRankInfo {

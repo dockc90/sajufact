@@ -1,6 +1,6 @@
 import type { CardTierKey, CardVariant } from "@/lib/card-collection";
 import { resolveStemVisual } from "@/lib/elementVisuals";
-import { getLuckyRankByScore } from "@/lib/luckyRanks";
+import { getLuckyRankByScore, getLuckyRankImage } from "@/lib/luckyRanks";
 import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
 import type { ResolvedDestinyMatch } from "@/lib/destiny-matches";
 import type { ElementKey, SajuReport, TodayFortuneReport } from "@/lib/saju-types";
@@ -302,7 +302,7 @@ export async function renderDaltoCardPng(
   const palette = TIER_PALETTE[variant.tier];
   const nature = buildNatureStory(report);
   const todayStory = buildTodayCardStory(report, liveToday);
-  const stemVisual = resolveStemVisual(report.dayMasterHanja);
+  const stemVisual = resolveStemVisual(report.dayMasterHanja, report.input.gender);
   const todayRank = getLuckyRankByScore(todayStory.score);
   const cleanSajuHeadline = nature.cardHeadline.replace(/\s*팔자$/u, "");
 
@@ -331,7 +331,10 @@ export async function renderDaltoCardPng(
 
   // Load and draw clean full-bleed hero illustration (NO top pills / overlay boxes)
   const heroSrc =
-    imageSrc || (kind === "today" ? todayRank.image : stemVisual.bgImage);
+    imageSrc ||
+    (kind === "today"
+      ? getLuckyRankImage(todayRank, 1, report.input.gender)
+      : stemVisual.bgImage);
   const heroImg = await loadImageElement(heroSrc);
   ctx.save();
   ctx.beginPath();
