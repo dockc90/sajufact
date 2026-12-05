@@ -165,14 +165,14 @@ function RabbitIllustrationStrip({
           const x = e.pageX - el.offsetLeft;
           el.scrollLeft = dragState.current.scrollLeft - (x - dragState.current.startX);
         }}
-        className="flex items-center gap-2 overflow-x-auto pb-1 cursor-grab active:cursor-grabbing select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex items-center gap-2 overflow-x-auto p-0.5 pb-1 cursor-grab active:cursor-grabbing select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {items.map((item) => {
           const isSelected = item.id === selectedId;
           return (
             <div
               key={item.id}
-              className={`relative w-[calc((100%-24px)/4)] aspect-square rounded-xl overflow-hidden shrink-0 border-2 transition ${
+              className={`relative w-[calc((100%-16px)/2.2)] sm:w-[calc((100%-24px)/3.2)] aspect-square rounded-xl overflow-hidden shrink-0 border-2 transition ${
                 isSelected
                   ? "border-[#8b5cf6] ring-2 ring-[#8b5cf6]/25 shadow-sm"
                   : "border-white/90 opacity-85 hover:opacity-100"
