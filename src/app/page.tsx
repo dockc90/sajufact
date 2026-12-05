@@ -44,7 +44,12 @@ import type {
   WalletState,
 } from "@/lib/saju-types";
 import { AuraBackground } from "@/components/AuraBackground";
-import { getLuckyRankByScore } from "@/lib/luckyRanks";
+import {
+  LUCKY_RANK_VARIANTS,
+  getLuckyRankByScore,
+  getLuckyRankImage,
+  type LuckyRankVariant,
+} from "@/lib/luckyRanks";
 import {
   ELEMENT_BADGE_STYLES,
   TEN_STEM_BG_THEMES,
@@ -315,6 +320,8 @@ export default function HomePage() {
   const [countdownLabel, setCountdownLabel] = useState("");
   const [homeTab, setHomeTab] = useState<"today" | "reports" | "faq">("today");
   const [previewLuckyScore, setPreviewLuckyScore] = useState<number>(96);
+  const [previewLuckyVariant, setPreviewLuckyVariant] =
+    useState<LuckyRankVariant>(1);
   const [previewStemTheme, setPreviewStemTheme] = useState<StemBgTheme>(
     TEN_STEM_BG_THEMES["乙"]
   );
@@ -322,10 +329,15 @@ export default function HomePage() {
   useEffect(() => {
     queueMicrotask(() => {
       const randomScore = Math.floor(Math.random() * 101);
+      const randomVariant =
+        LUCKY_RANK_VARIANTS[
+          Math.floor(Math.random() * LUCKY_RANK_VARIANTS.length)
+        ] ?? 1;
       const stemThemes = Object.values(TEN_STEM_BG_THEMES);
       const randomTheme =
         stemThemes[Math.floor(Math.random() * stemThemes.length)];
       setPreviewLuckyScore(randomScore);
+      setPreviewLuckyVariant(randomVariant);
       if (randomTheme) {
         setPreviewStemTheme(randomTheme);
       }
@@ -333,6 +345,10 @@ export default function HomePage() {
   }, []);
 
   const previewLuckyRank = getLuckyRankByScore(previewLuckyScore);
+  const previewLuckyImage = getLuckyRankImage(
+    previewLuckyRank,
+    previewLuckyVariant
+  );
   const selectHomeTab = (tab: "today" | "reports" | "faq") => {
     setHomeTab(tab);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1630,7 +1646,7 @@ export default function HomePage() {
               >
                 <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0] shrink-0">
                   <img
-                    src={previewLuckyRank.image}
+                    src={previewLuckyImage}
                     alt={`오늘의 행운카드 ${previewLuckyRank.titleKo} 등급 예시`}
                     className="block w-full h-full object-cover object-[50%_42%]"
                   />

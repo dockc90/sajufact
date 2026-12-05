@@ -316,6 +316,18 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
   },
 ];
 
+export const LUCKY_RANK_VARIANTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+export type LuckyRankVariant = (typeof LUCKY_RANK_VARIANTS)[number];
+
+export function getLuckyRankImage(
+  rank: LuckyRankInfo,
+  variant: LuckyRankVariant = 1
+): string {
+  return variant > 1
+    ? rank.image.replace(/\.webp$/, `-${variant}.webp`)
+    : rank.image;
+}
+
 export function getLuckyRankByScore(score: number): LuckyRankInfo {
   const clamped = Math.max(0, Math.min(100, Math.round(score)));
   const found = LUCKY_RANKS.find(
