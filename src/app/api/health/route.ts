@@ -76,9 +76,10 @@ export async function GET() {
       ...(dbPing.dbError ? { dbError: dbPing.dbError } : {}),
       env: {
         geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-        geminiVertexExpress: Boolean(
-          process.env.GEMINI_API_KEY?.trim().startsWith("AQ.")
-        ),
+        geminiEndpointMode:
+          process.env.GEMINI_USE_VERTEX_EXPRESS?.trim().toLowerCase() === "true"
+            ? "vertex-express"
+            : "aistudio",
         geminiModels: getGeminiModelConfig(),
         deepseekConfigured: Boolean(process.env.DEEPSEEK_API_KEY),
         supabaseConfigured: Boolean(

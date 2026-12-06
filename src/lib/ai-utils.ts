@@ -1,7 +1,7 @@
 /**
  * 달토사주 공용 AI 호출·비용 계산·JSON 복구·외국어 누수 검증 유틸
  * - Gemini 키를 URL 쿼리가 아닌 x-goog-api-key 헤더로 전송
- * - Vertex AI Express 키(AQ. 접두어) 자동 분기
+ * - Google AI Studio(generativelanguage.googleapis.com) 기본 사용 + Vertex AI Express(AQ.) 자동 폴백
  * - Gemini 4 / 3.x 공식 thinkingConfig(thinkingLevel) 제어로 지연·토큰 낭비·400 오류 방지
  * - 역할별 3-Tier 환경변수(GEMINI_MODEL_LITE / STANDARD / PREMIUM) 지원
  */
@@ -176,9 +176,29 @@ function resolveGeminiThinkingConfig(
   return undefined;
 }
 
-export function buildGeminiEndpoint(apiKey: string, modelName: string): string {
+type GeminiEndpointMode = "aistudio" | "vertex";
+
+// 동일 프로세스 내 API 키별 정상 동작 엔드포인트 캐시 (불필요한 403 재시도 방지)
+const RESOLVED_ENDPOINT_CACHE = new Map<string, GeminiEndpointMode>();
+
+function getPreferredGeminiEndpointMode(): GeminiEndpointMode {
+  return process.env.GEMINI_USE_VERTEX_EXPRESS?.trim().toLowerCase() === "true"
+    ? "vertex"
+    : "aistudio";
+}
+
+export function buildGeminiEndpoint(
+  apiKey: string,
+  modelName: string,
+  mode?: GeminiEndpointMode
+): string {
   const cleanModel = modelName.replace(/^models\//, "").trim();
-  if (apiKey.trim().startsWith("AQ.")) {
+  const resolvedMode =
+    mode ??
+    RESOLVED_ENDPOINT_CACHE.get(apiKey.trim().slice(0, 16)) ??
+    getPreferredGeminiEndpointMode();
+
+  if (resolvedMode === "vertex") {
     return `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(cleanModel)}:generateContent`;
   }
   return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent`;
@@ -200,7 +220,8 @@ export async function callGeminiApi(params: {
   const tid = setTimeout(() => controller.abort(), params.timeoutMs ?? 15000);
 
   try {
-    const endpoint = buildGeminiEndpoint(params.apiKey, params.model);
+    const trimmedKey = params.apiKey.trim();
+    const keyFingerprint = trimmedKey.slice(0, 16);
     const thinkingConfig = resolveGeminiThinkingConfig(
       params.model,
       params.thinkingLevel
@@ -214,31 +235,60 @@ export async function callGeminiApi(params: {
       ...(thinkingConfig ? { thinkingConfig } : {}),
     };
 
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": params.apiKey.trim(),
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: params.systemInstruction }] },
-        contents: [{ role: "user", parts: [{ text: params.userPrompt }] }],
-        generationConfig,
-      }),
+    const payloadBody = JSON.stringify({
+      systemInstruction: { parts: [{ text: params.systemInstruction }] },
+      contents: [{ role: "user", parts: [{ text: params.userPrompt }] }],
+      generationConfig,
     });
+
+    const primaryMode: GeminiEndpointMode =
+      RESOLVED_ENDPOINT_CACHE.get(keyFingerprint) ??
+      getPreferredGeminiEndpointMode();
+    const modesToTry: GeminiEndpointMode[] =
+      trimmedKey.startsWith("AQ.")
+        ? [primaryMode, primaryMode === "aistudio" ? "vertex" : "aistudio"]
+        : [primaryMode];
+
+    let res: Response | null = null;
+    let lastErrBody = "";
+
+    for (let i = 0; i < modesToTry.length; i++) {
+      const mode = modesToTry[i];
+      const endpoint = buildGeminiEndpoint(trimmedKey, params.model, mode);
+      res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": trimmedKey,
+        },
+        signal: controller.signal,
+        body: payloadBody,
+      });
+
+      if (res.ok) {
+        RESOLVED_ENDPOINT_CACHE.set(keyFingerprint, mode);
+        break;
+      }
+
+      lastErrBody = await res.text().catch(() => "");
+      // AQ. 키가 다른 엔드포인트(Vertex ↔ AI Studio) 전용인 경우 403 시 즉시 반대편으로 재시도
+      if (res.status === 403 && i + 1 < modesToTry.length) {
+        continue;
+      }
+      break;
+    }
+
     clearTimeout(tid);
     const latencyMs = Date.now() - startedAt;
 
-    if (!res.ok) {
-      const errBody = await res.text().catch(() => "");
+    if (!res || !res.ok) {
       return {
         ok: false,
-        status: res.status,
+        status: res?.status ?? 0,
         usage: ZERO_USAGE,
         costUsd: 0,
         latencyMs,
-        errorMessage: `HTTP ${res.status}: ${errBody.slice(0, 220)}`,
+        errorMessage: `HTTP ${res?.status ?? 0}: ${lastErrBody.slice(0, 220)}`,
       };
     }
 

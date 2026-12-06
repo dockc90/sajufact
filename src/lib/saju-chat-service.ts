@@ -592,7 +592,7 @@ ${persona.systemPromptStyle}
         systemInstruction,
         userPrompt: prompt,
         temperature: 0.8,
-        maxOutputTokens: 1600,
+        maxOutputTokens: 2400,
         responseSchema: CHAT_RESPONSE_SCHEMA,
         thinkingLevel: "LOW",
         timeoutMs: 12000,
