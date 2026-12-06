@@ -595,7 +595,7 @@ ${persona.systemPromptStyle}
         maxOutputTokens: 2400,
         responseSchema: CHAT_RESPONSE_SCHEMA,
         thinkingLevel: "LOW",
-        timeoutMs: 12000,
+        timeoutMs: modelName.toLowerCase().includes("lite") ? 12000 : 20000,
       });
 
       if (!callRes.ok || !callRes.rawText) {
