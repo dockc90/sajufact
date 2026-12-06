@@ -553,6 +553,7 @@ export function SajuChatDrawer({
           personaId: targetPersonaId,
           topicCategory: overrides?.topicCategory ?? activeCategory.label,
           topicDetail: overrides?.topicDetail ?? selectedSubTopics.join(", "),
+          chatTier: orderCode || receipt.kind !== "ticket" ? "paid" : "free",
         }),
       });
       if (res.status === 401) {

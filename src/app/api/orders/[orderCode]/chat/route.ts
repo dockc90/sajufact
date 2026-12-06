@@ -183,6 +183,7 @@ export async function POST(
       personaId,
       topicCategory: body.topicCategory,
       topicDetail: body.topicDetail,
+      chatTier: "paid",
     });
 
     const assistantMsg = await insertOrderChatMessage({

@@ -8,6 +8,7 @@ import {
 import {
   callDeepSeekApi,
   callGeminiApi,
+  getGeminiModelConfig,
   hasForeignLeakage,
   parseChatReplyPayload,
 } from "@/lib/ai-utils";
@@ -37,6 +38,8 @@ export interface SajuChatInput {
   personaId?: ChatPersonaId;
   topicCategory?: string;
   topicDetail?: string;
+  /** 상담 모델 티어: "free"(무료 수다권 → lite 주력) / "paid"(당근·주문 연동 → standard 주력) */
+  chatTier?: "free" | "paid";
 }
 
 export interface SajuChatReplyResult {
@@ -569,14 +572,16 @@ ${persona.systemPromptStyle}
   let attempts = 0;
 
   if (apiKey) {
-    const envModel = process.env.GEMINI_MODEL;
+    const geminiModels = getGeminiModelConfig();
+    const isPaidChat =
+      body.chatTier === "paid" ||
+      (body.chatTier !== "free" && Boolean(body.orderCode));
     const candidateModels = Array.from(
-      new Set([
-        ...(envModel ? [envModel] : []),
-        "gemini-4-hydrogen",
-        "gemini-3.5-flash-lite",
-        "gemini-3.8-flash",
-      ])
+      new Set(
+        isPaidChat
+          ? [geminiModels.standard, geminiModels.lite]
+          : [geminiModels.lite, geminiModels.standard]
+      )
     );
 
     for (const modelName of candidateModels) {
@@ -589,6 +594,7 @@ ${persona.systemPromptStyle}
         temperature: 0.8,
         maxOutputTokens: 1600,
         responseSchema: CHAT_RESPONSE_SCHEMA,
+        thinkingLevel: "LOW",
         timeoutMs: 12000,
       });
 

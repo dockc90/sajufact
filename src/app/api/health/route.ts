@@ -1,4 +1,5 @@
 import { connection, NextResponse } from "next/server";
+import { getGeminiModelConfig } from "@/lib/ai-utils";
 import { getGrobleConfiguredPackageCount } from "@/lib/carrot-packages";
 import { getSupabaseConfig } from "@/lib/order-db";
 import { getSolapiConfigStatus } from "@/lib/solapi";
@@ -78,6 +79,7 @@ export async function GET() {
         geminiVertexExpress: Boolean(
           process.env.GEMINI_API_KEY?.trim().startsWith("AQ.")
         ),
+        geminiModels: getGeminiModelConfig(),
         deepseekConfigured: Boolean(process.env.DEEPSEEK_API_KEY),
         supabaseConfigured: Boolean(
           process.env.NEXT_PUBLIC_SUPABASE_URL &&

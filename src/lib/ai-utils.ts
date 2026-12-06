@@ -2,8 +2,35 @@
  * 달토사주 공용 AI 호출·비용 계산·JSON 복구·외국어 누수 검증 유틸
  * - Gemini 키를 URL 쿼리가 아닌 x-goog-api-key 헤더로 전송
  * - Vertex AI Express 키(AQ. 접두어) 자동 분기
- * - Flash 모델 thinkingBudget: 0 제어로 지연·토큰 낭비 방지
+ * - Gemini 4 / 3.x 공식 thinkingConfig(thinkingLevel) 제어로 지연·토큰 낭비·400 오류 방지
+ * - 역할별 3-Tier 환경변수(GEMINI_MODEL_LITE / STANDARD / PREMIUM) 지원
  */
+
+export type GeminiThinkingLevel = "MINIMAL" | "LOW" | "MEDIUM" | "HIGH";
+
+export interface GeminiModelTierConfig {
+  lite: string;
+  standard: string;
+  premium: string;
+}
+
+/**
+ * 역할별 Gemini 모델 환경변수 표준 해석
+ * - GEMINI_MODEL_LITE: 경량/저가(990원)/무료 채팅 주력 (기본: gemini-3.5-flash-lite)
+ * - GEMINI_MODEL_STANDARD: 유료 리포트/유료 상담 주력 (기본: GEMINI_MODEL 또는 gemini-4-hydrogen)
+ * - GEMINI_MODEL_PREMIUM: 고단가 심층 추론용 (기본: gemini-4-neon)
+ */
+export function getGeminiModelConfig(): GeminiModelTierConfig {
+  const lite =
+    process.env.GEMINI_MODEL_LITE?.trim() || "gemini-3.5-flash-lite";
+  const standard =
+    process.env.GEMINI_MODEL_STANDARD?.trim() ||
+    process.env.GEMINI_MODEL?.trim() ||
+    "gemini-4-hydrogen";
+  const premium =
+    process.env.GEMINI_MODEL_PREMIUM?.trim() || "gemini-4-neon";
+  return { lite, standard, premium };
+}
 
 export interface AiTokenUsage {
   promptTokens: number;
@@ -59,20 +86,94 @@ export function calcDeepSeekCostUsd(
   );
 }
 
+/**
+ * Gemini API 공식 단가 기준 비용 계산 (USD, 2026-12 기준, 1M 토큰당)
+ * - thinking 토큰은 출력 단가로 합산, cached 토큰은 캐시 읽기 단가 적용
+ */
 export function calcGeminiCostUsd(
   model: string,
   promptTok: number,
   outTok: number,
-  thinkTok: number
+  thinkTok: number,
+  cachedTok = 0
 ): number {
-  const isLite = model.includes("lite");
-  const isHydrogen = model.includes("hydrogen");
-  const inputRatePerM = isLite ? 0.075 : isHydrogen ? 0.5 : 0.15;
-  const outputRatePerM = isLite ? 0.3 : isHydrogen ? 2.0 : 0.6;
+  const m = model.toLowerCase();
+  let inputRatePerM = 1.5;
+  let outputRatePerM = 7.5;
+  let cacheReadRatePerM = 0.075;
+
+  if (m.includes("3.1-flash-lite")) {
+    inputRatePerM = 0.25;
+    outputRatePerM = 1.5;
+    cacheReadRatePerM = 0.025;
+  } else if (m.includes("flash-lite") || m.includes("lite")) {
+    // gemini-3.5-flash-lite
+    inputRatePerM = 0.3;
+    outputRatePerM = 2.5;
+    cacheReadRatePerM = 0.03;
+  } else if (m.includes("carbon") || m.includes("argon")) {
+    inputRatePerM = 4.0;
+    outputRatePerM = 20.0;
+    cacheReadRatePerM = 0.2;
+  } else if (m.includes("neon")) {
+    inputRatePerM = 3.0;
+    outputRatePerM = 15.0;
+    cacheReadRatePerM = 0.15;
+  } else if (m.includes("hydrogen")) {
+    inputRatePerM = 1.5;
+    outputRatePerM = 7.5;
+    cacheReadRatePerM = 0.075;
+  } else if (
+    m.includes("3.8-flash") ||
+    m.includes("3.7-flash") ||
+    m.includes("3.6-flash")
+  ) {
+    // 2026-12-31까지 프로모션($0.75/$3.75), 2027-01-01부터 $1.50/$7.50
+    const is2027OrLater = Date.now() >= Date.UTC(2027, 0, 1);
+    inputRatePerM = is2027OrLater ? 1.5 : 0.75;
+    outputRatePerM = is2027OrLater ? 7.5 : 3.75;
+    cacheReadRatePerM = is2027OrLater ? 0.15 : 0.075;
+  } else if (m.includes("3.1-pro")) {
+    inputRatePerM = 2.0;
+    outputRatePerM = 12.0;
+    cacheReadRatePerM = 0.2;
+  }
+
+  const uncachedPromptTok = Math.max(0, promptTok - cachedTok);
   return (
-    (promptTok / 1_000_000) * inputRatePerM +
+    (uncachedPromptTok / 1_000_000) * inputRatePerM +
+    (cachedTok / 1_000_000) * cacheReadRatePerM +
     ((outTok + thinkTok) / 1_000_000) * outputRatePerM
   );
+}
+
+function resolveGeminiThinkingConfig(
+  model: string,
+  explicitLevel?: GeminiThinkingLevel
+): { thinkingLevel: string } | undefined {
+  const lowerModel = model.toLowerCase();
+
+  // Gemini 4 계열 (hydrogen, neon, carbon, argon): low/medium/high/xhigh만 지원 (MINIMAL·thinkingBudget 불가)
+  if (
+    lowerModel.includes("gemini-4") ||
+    lowerModel.includes("hydrogen") ||
+    lowerModel.includes("neon") ||
+    lowerModel.includes("carbon") ||
+    lowerModel.includes("argon")
+  ) {
+    const level =
+      explicitLevel && explicitLevel !== "MINIMAL"
+        ? explicitLevel.toLowerCase()
+        : "low";
+    return { thinkingLevel: level };
+  }
+
+  // Gemini 3.x / Flash 계열 (3.5-flash-lite, 3.1-flash-lite 등): MINIMAL/LOW/MEDIUM/HIGH (thinkingBudget 사용 시 400 오류)
+  if (lowerModel.includes("gemini-3") || lowerModel.includes("flash")) {
+    return { thinkingLevel: explicitLevel ?? "LOW" };
+  }
+
+  return undefined;
 }
 
 export function buildGeminiEndpoint(apiKey: string, modelName: string): string {
@@ -91,6 +192,7 @@ export async function callGeminiApi(params: {
   temperature?: number;
   maxOutputTokens?: number;
   responseSchema?: Record<string, unknown>;
+  thinkingLevel?: GeminiThinkingLevel;
   timeoutMs?: number;
 }): Promise<AiCallResult> {
   const startedAt = Date.now();
@@ -99,12 +201,10 @@ export async function callGeminiApi(params: {
 
   try {
     const endpoint = buildGeminiEndpoint(params.apiKey, params.model);
-    const lowerModel = params.model.toLowerCase();
-    const thinkingConfig = lowerModel.includes("hydrogen")
-      ? { thinkingLevel: "low" }
-      : lowerModel.includes("flash")
-        ? { thinkingBudget: 0 }
-        : undefined;
+    const thinkingConfig = resolveGeminiThinkingConfig(
+      params.model,
+      params.thinkingLevel
+    );
 
     const generationConfig: Record<string, unknown> = {
       temperature: params.temperature ?? 0.8,
@@ -168,7 +268,8 @@ export async function callGeminiApi(params: {
       params.model,
       promptTokens,
       outputTokens,
-      thinkingTokens
+      thinkingTokens,
+      cachedTokens
     );
 
     return {

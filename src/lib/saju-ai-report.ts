@@ -4,6 +4,7 @@ import {
   callDeepSeekApi,
   callGeminiApi,
   extractJsonObject,
+  getGeminiModelConfig,
   hasForeignLeakage,
   usdToKrw,
 } from "@/lib/ai-utils";
@@ -124,34 +125,30 @@ export async function enhanceSajuReportWithAi(
 2027 세운: ${detailedCalc.seun2027Summary}
 주의 달: ${baseReport.criticalMistake2027.dangerMonth}(최저: ${lowMonths}) | 횡재 달: ${baseReport.windfallTiming.bestMonth}(최고: ${topMonths})`;
 
-  const envModel = process.env.GEMINI_MODEL;
+  const geminiModels = getGeminiModelConfig();
   const isLowCostMenu =
     String(input.menu) === "today" || String(input.menu) === "lifetime";
   const isPremiumMenu = String(input.menu) !== "today";
 
+  // Ultra 월 크레딧 우선 활용: Gemini 3-Tier(lite ↔ standard) 주력, DeepSeek은 장애 비상 폴백
   type ModelCandidate = { provider: "deepseek" | "gemini"; model: string };
   const rawCandidates: ModelCandidate[] = isLowCostMenu
     ? [
-        ...(deepseekApiKey
-          ? [{ provider: "deepseek" as const, model: deepseekModel }]
-          : []),
         ...(geminiApiKey
           ? [
-              { provider: "gemini" as const, model: "gemini-3.5-flash-lite" },
-              { provider: "gemini" as const, model: "gemini-3.8-flash" },
-              { provider: "gemini" as const, model: "gemini-4-hydrogen" },
+              { provider: "gemini" as const, model: geminiModels.lite },
+              { provider: "gemini" as const, model: geminiModels.standard },
             ]
+          : []),
+        ...(deepseekApiKey
+          ? [{ provider: "deepseek" as const, model: deepseekModel }]
           : []),
       ]
     : [
         ...(geminiApiKey
           ? [
-              ...(envModel
-                ? [{ provider: "gemini" as const, model: envModel }]
-                : []),
-              { provider: "gemini" as const, model: "gemini-4-hydrogen" },
-              { provider: "gemini" as const, model: "gemini-3.5-flash-lite" },
-              { provider: "gemini" as const, model: "gemini-3.8-flash" },
+              { provider: "gemini" as const, model: geminiModels.standard },
+              { provider: "gemini" as const, model: geminiModels.lite },
             ]
           : []),
         ...(deepseekApiKey
@@ -242,6 +239,7 @@ export async function enhanceSajuReportWithAi(
               temperature: effectiveTemp,
               maxOutputTokens: isPremiumMenu ? 16384 : 1500,
               responseSchema: REPORT_RESPONSE_SCHEMA,
+              thinkingLevel: "LOW",
               timeoutMs: isPremiumMenu ? 25000 : 10000,
             });
 

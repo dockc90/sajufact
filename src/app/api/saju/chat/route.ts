@@ -22,6 +22,7 @@ interface ChatRequestBody {
   personaId?: ChatPersonaId;
   topicCategory?: string;
   topicDetail?: string;
+  chatTier?: "free" | "paid";
 }
 
 export async function POST(req: NextRequest) {
@@ -87,6 +88,9 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const resolvedChatTier: "free" | "paid" =
+      authorizedOrderCode || body.chatTier === "paid" ? "paid" : "free";
+
     const result = await generateSajuChatReply({
       message,
       history: body.history,
@@ -97,6 +101,7 @@ export async function POST(req: NextRequest) {
       topicCategory: body.topicCategory,
       topicDetail: body.topicDetail,
       orderCode: authorizedOrderCode || undefined,
+      chatTier: resolvedChatTier,
     });
 
     if (authorizedOrderCode) {
