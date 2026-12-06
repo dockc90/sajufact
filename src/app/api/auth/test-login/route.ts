@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
     return res;
   } catch {
     return NextResponse.json(
-      { ok: false, error: "광고계정 로그인 요청을 처리할 수 없습니다." },
+      { ok: false, error: "테스트 계정 로그인 요청을 처리할 수 없습니다." },
       { status: 400 }
     );
   }

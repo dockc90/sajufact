@@ -72,7 +72,7 @@ export function PhoneOtpAuthBox({
 
   const handleAdAccountLogin = async () => {
     if (!adId.trim() || !adPw) {
-      setErrorMsg("광고계정 아이디와 비밀번호를 모두 입력해 주세요.");
+      setErrorMsg("테스트 계정 아이디와 비밀번호를 모두 입력해 주세요.");
       return;
     }
     setErrorMsg(null);
@@ -117,7 +117,7 @@ export function PhoneOtpAuthBox({
         orders,
       });
     } catch {
-      setErrorMsg("광고계정 로그인 요청 중 오류가 발생했습니다.");
+      setErrorMsg("테스트 계정 로그인 요청 중 오류가 발생했습니다.");
     } finally {
       setAdLoading(false);
     }
@@ -431,7 +431,7 @@ export function PhoneOtpAuthBox({
           className="w-full py-1.5 text-[11px] font-semibold text-slate-400 hover:text-[#5c489b] inline-flex items-center justify-center gap-1 transition"
         >
           <KeyRound className="w-3 h-3" />
-          <span>{showAdLogin ? "광고계정 로그인 닫기" : "광고 · 테스트 계정 로그인"}</span>
+          <span>{showAdLogin ? "테스트 계정 로그인 닫기" : "테스트 계정 로그인"}</span>
         </button>
 
         {showAdLogin && (
@@ -443,7 +443,7 @@ export function PhoneOtpAuthBox({
                 setAdId(e.target.value);
                 setErrorMsg(null);
               }}
-              placeholder="광고계정 아이디"
+              placeholder="테스트 계정 아이디"
               autoComplete="username"
               className="w-full px-3 py-2 rounded-lg bg-white border border-violet-200 text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#5c489b]"
             />
@@ -460,7 +460,7 @@ export function PhoneOtpAuthBox({
                   void handleAdAccountLogin();
                 }
               }}
-              placeholder="광고계정 비밀번호"
+              placeholder="테스트 계정 비밀번호"
               autoComplete="current-password"
               className="w-full px-3 py-2 rounded-lg bg-white border border-violet-200 text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#5c489b]"
             />
@@ -470,7 +470,7 @@ export function PhoneOtpAuthBox({
               onClick={() => void handleAdAccountLogin()}
               className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 disabled:opacity-50 text-white text-xs font-black shadow-sm transition"
             >
-              {adLoading ? "인증 중..." : "광고 무료계정 로그인"}
+              {adLoading ? "인증 중..." : "테스트 계정 로그인"}
             </button>
           </div>
         )}
