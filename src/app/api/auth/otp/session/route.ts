@@ -49,19 +49,31 @@ export async function GET(req: NextRequest) {
       })
     : [];
 
+  const sanitizedWallet = walletRow
+    ? session.isAdAccount
+      ? {
+          ...sanitizeWalletRow(walletRow),
+          coins: Math.max(999, Number(walletRow.coins ?? 0)),
+        }
+      : sanitizeWalletRow(walletRow)
+    : null;
+
   const res = NextResponse.json({
     ok: true,
     authenticated: true,
+    isAdAccount: Boolean(session.isAdAccount),
     phoneMasked: session.phoneMasked,
     walletId: session.walletId,
     expiresAt: new Date(session.exp).toISOString(),
-    wallet: walletRow ? sanitizeWalletRow(walletRow) : null,
+    wallet: sanitizedWallet,
     orders,
   });
 
   // 잔여 기간이 150일 미만이면 방문 시 180일로 자동 연장
   if (shouldRefreshPhoneSession(session)) {
-    setPhoneSessionCookie(res, req, session.phoneDigits);
+    setPhoneSessionCookie(res, req, session.phoneDigits, {
+      isAdAccount: Boolean(session.isAdAccount),
+    });
   }
 
   return res;

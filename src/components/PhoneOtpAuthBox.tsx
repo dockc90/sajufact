@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   Info,
+  KeyRound,
   MessageSquareText,
   RefreshCw,
   ShieldCheck,
@@ -64,6 +65,63 @@ export function PhoneOtpAuthBox({
   const [verifying, setVerifying] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+  const [showAdLogin, setShowAdLogin] = useState(false);
+  const [adId, setAdId] = useState("");
+  const [adPw, setAdPw] = useState("");
+  const [adLoading, setAdLoading] = useState(false);
+
+  const handleAdAccountLogin = async () => {
+    if (!adId.trim() || !adPw) {
+      setErrorMsg("광고계정 아이디와 비밀번호를 모두 입력해 주세요.");
+      return;
+    }
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setAdLoading(true);
+    try {
+      const res = await fetch("/api/auth/test-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ id: adId.trim(), password: adPw, profile }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        phoneMasked?: string;
+        wallet?: SanitizedWallet | null;
+        walletToken?: string | null;
+        orders?: Array<SanitizedOrder & { accessToken: string }>;
+      };
+      if (!res.ok || !data.ok) {
+        setErrorMsg(data.error || "아이디 또는 비밀번호가 올바르지 않습니다.");
+        return;
+      }
+      if (data.wallet && data.walletToken) {
+        saveWalletSession({
+          walletId: data.wallet.walletId,
+          walletToken: data.walletToken,
+          phoneMasked: data.wallet.phoneMasked,
+        });
+      }
+      const orders = data.orders || [];
+      for (const item of orders) {
+        if (item.accessToken) {
+          saveOrderAccessToken(item.orderCode, item.accessToken);
+        }
+      }
+      onVerified({
+        phoneMasked: data.phoneMasked || "",
+        wallet: data.wallet ?? null,
+        walletToken: data.walletToken ?? null,
+        orders,
+      });
+    } catch {
+      setErrorMsg("광고계정 로그인 요청 중 오류가 발생했습니다.");
+    } finally {
+      setAdLoading(false);
+    }
+  };
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -361,6 +419,62 @@ export function PhoneOtpAuthBox({
           <span>{errorMsg}</span>
         </div>
       )}
+
+      {/* 마케팅·광고 무료계정 로그인 (접힘) */}
+      <div className="pt-1 border-t border-violet-100/80">
+        <button
+          type="button"
+          onClick={() => {
+            setShowAdLogin((v) => !v);
+            setErrorMsg(null);
+          }}
+          className="w-full py-1.5 text-[11px] font-semibold text-slate-400 hover:text-[#5c489b] inline-flex items-center justify-center gap-1 transition"
+        >
+          <KeyRound className="w-3 h-3" />
+          <span>{showAdLogin ? "광고계정 로그인 닫기" : "광고 · 테스트 계정 로그인"}</span>
+        </button>
+
+        {showAdLogin && (
+          <div className="mt-2 rounded-xl bg-violet-50/60 border border-violet-200/80 p-3 space-y-2">
+            <input
+              type="text"
+              value={adId}
+              onChange={(e) => {
+                setAdId(e.target.value);
+                setErrorMsg(null);
+              }}
+              placeholder="광고계정 아이디"
+              autoComplete="username"
+              className="w-full px-3 py-2 rounded-lg bg-white border border-violet-200 text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#5c489b]"
+            />
+            <input
+              type="password"
+              value={adPw}
+              onChange={(e) => {
+                setAdPw(e.target.value);
+                setErrorMsg(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void handleAdAccountLogin();
+                }
+              }}
+              placeholder="광고계정 비밀번호"
+              autoComplete="current-password"
+              className="w-full px-3 py-2 rounded-lg bg-white border border-violet-200 text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#5c489b]"
+            />
+            <button
+              type="button"
+              disabled={adLoading}
+              onClick={() => void handleAdAccountLogin()}
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 disabled:opacity-50 text-white text-xs font-black shadow-sm transition"
+            >
+              {adLoading ? "인증 중..." : "광고 무료계정 로그인"}
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

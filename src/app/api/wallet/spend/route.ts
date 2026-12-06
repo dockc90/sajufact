@@ -108,12 +108,14 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const isAdFreeSession = Boolean(phoneSession?.isAdAccount);
+
     const coinCost =
       action === "exchange_chat"
         ? Math.max(1, Math.min(30, Math.round(Number(body.exchangeQty ?? 1))))
         : Math.max(1, Math.min(10, Math.round(Number(body.cost ?? 1))));
 
-    if (currentCoins < coinCost) {
+    if (!isAdFreeSession && currentCoins < coinCost) {
       return NextResponse.json(
         {
           ok: false,
@@ -126,7 +128,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const nextCoins = currentCoins - coinCost;
+    const nextCoins = isAdFreeSession ? currentCoins : currentCoins - coinCost;
     const nextUnlocked =
       body.unlockKey &&
       (action === "unlock_report" ||
@@ -197,8 +199,8 @@ export async function POST(req: NextRequest) {
           phone_digits: phoneDigits || null,
           pin_hash: protectionMarker,
           order_status: "paid",
-          amount: coinCost * 990,
-          pay_method: "groble",
+          amount: isAdFreeSession ? 0 : coinCost * 990,
+          pay_method: isAdFreeSession ? "ad_free" : "groble",
           created_at: nowIso,
           updated_at: nowIso,
         };
@@ -230,10 +232,18 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const responseWallet = isAdFreeSession
+      ? {
+          ...sanitizeWalletRow(updated),
+          coins: Math.max(999, Number(updated.coins ?? 0)),
+        }
+      : sanitizeWalletRow(updated);
+
     return NextResponse.json({
       ok: true,
-      spentCoins: coinCost,
-      wallet: sanitizeWalletRow(updated),
+      spentCoins: isAdFreeSession ? 0 : coinCost,
+      isAdAccount: isAdFreeSession,
+      wallet: responseWallet,
       ...(createdOrder ? { order: createdOrder } : {}),
     });
   } catch (err) {

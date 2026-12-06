@@ -520,6 +520,9 @@ export async function GET(req: NextRequest) {
 
   for (const p of payments) {
     const amt = p.amount ?? 0;
+    const methodLower = (p.pay_method || "").toLowerCase();
+    // 광고 무료계정(0원/ad_free) 결제는 실제 매출 통계에서 제외
+    if (methodLower === "ad_free" || amt <= 0) continue;
     const status = (p.status || "").toLowerCase();
     const isRefunded =
       status === "refunded" || status === "cancelled" || status === "canceled";

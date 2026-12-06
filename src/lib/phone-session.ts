@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import type { NextRequest, NextResponse } from "next/server";
+import { getAdAccountCredentials } from "@/lib/ad-account";
 import { maskPhoneNumber, normalizePhoneDigits } from "@/lib/order-security";
 import { buildPhoneWalletId } from "@/lib/wallet-security";
 
@@ -11,6 +12,7 @@ export interface PhoneSessionPayload {
   phoneDigits: string;
   walletId: string;
   phoneMasked: string;
+  isAdAccount?: boolean;
   iat: number;
   exp: number;
   v: number;
@@ -27,7 +29,8 @@ function getPhoneSessionSecret(): string {
 
 export function createPhoneSessionCookieToken(
   phoneDigits: string,
-  ttlSeconds: number = PHONE_SESSION_MAX_AGE_SECONDS
+  ttlSeconds: number = PHONE_SESSION_MAX_AGE_SECONDS,
+  opts?: { isAdAccount?: boolean }
 ): string {
   const clean = normalizePhoneDigits(phoneDigits);
   const now = Date.now();
@@ -35,6 +38,7 @@ export function createPhoneSessionCookieToken(
     phoneDigits: clean,
     walletId: buildPhoneWalletId(clean),
     phoneMasked: maskPhoneNumber(clean),
+    ...(opts?.isAdAccount ? { isAdAccount: true } : {}),
     iat: now,
     exp: now + ttlSeconds * 1000,
     v: 2,
@@ -79,10 +83,15 @@ export function verifyPhoneSessionCookieToken(
       return null;
     }
 
+    if (parsed.isAdAccount && !getAdAccountCredentials()) {
+      return null;
+    }
+
     return {
       phoneDigits: normalizePhoneDigits(parsed.phoneDigits),
       walletId: parsed.walletId,
       phoneMasked: parsed.phoneMasked || maskPhoneNumber(parsed.phoneDigits),
+      isAdAccount: Boolean(parsed.isAdAccount),
       iat: Number(parsed.iat ?? 0),
       exp: parsed.exp,
       v: Number(parsed.v ?? 2),
@@ -106,9 +115,14 @@ export function shouldRefreshPhoneSession(session: PhoneSessionPayload): boolean
 export function setPhoneSessionCookie(
   res: NextResponse,
   req: NextRequest,
-  phoneDigits: string
+  phoneDigits: string,
+  opts?: { isAdAccount?: boolean }
 ): string {
-  const token = createPhoneSessionCookieToken(phoneDigits);
+  const token = createPhoneSessionCookieToken(
+    phoneDigits,
+    PHONE_SESSION_MAX_AGE_SECONDS,
+    opts
+  );
   res.cookies.set(PHONE_SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
