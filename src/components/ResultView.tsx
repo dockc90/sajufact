@@ -181,7 +181,7 @@ export function ResultView({
     const todayKey = getTodayKstDateKey();
     const unlocked = onUnlockWithCoins(`today_card_${todayKey}_${report.id}`, 1);
     if (!unlocked) {
-      showToast("🥕 당근이 부족해요! 그로블에서 당근을 충전하고 바로 열어보세요.");
+      showToast("🥕 당근이 부족해요! 당근을 충전하고 바로 열어보세요.");
       onOpenChargeModal?.();
       return;
     }

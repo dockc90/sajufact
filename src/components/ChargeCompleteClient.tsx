@@ -142,7 +142,7 @@ export function ChargeCompleteClient() {
           kind: "charge",
           title: `${data.intent.packName} (+${data.intent.creditedCoins || data.intent.expectedCoins}당근)`,
           amountText: `+🥕 ${data.intent.creditedCoins || data.intent.expectedCoins}개`,
-          detail: `${(data.intent.paidAmount ?? data.intent.expectedAmount).toLocaleString()}원 · 그로블 결제`,
+          detail: `${(data.intent.paidAmount ?? data.intent.expectedAmount).toLocaleString()}원 · 간편결제`,
           createdAt: new Date().toLocaleString("ko-KR"),
         });
         setPhase("completed");
@@ -230,7 +230,7 @@ export function ChargeCompleteClient() {
           <div className="py-6 space-y-3">
             <Loader2 className="w-8 h-8 animate-spin text-[#5c489b] mx-auto" />
             <h1 className="font-serif text-lg font-black text-[#261e3c]">
-              그로블 결제 승인 확인 중...
+              결제 승인 확인 중...
             </h1>
             <p className="text-xs text-slate-500 break-keep">
               당근이 지갑에 정상 적립되었는지 안전하게 검증하고 있어요.
@@ -305,7 +305,7 @@ export function ChargeCompleteClient() {
                 결제 완료 알림을 기다리고 있어요
               </h1>
               <p className="text-xs text-slate-600 leading-relaxed break-keep">
-                그로블 결제가 방금 끝났다면 몇 초 안에 자동으로 당근이 적립됩니다. 결제 앱에서 막 돌아오셨다면 자동으로 다시 확인하며, 아래 버튼으로도 바로 확인할 수 있어요.
+                결제가 방금 끝났다면 몇 초 안에 자동으로 당근이 적립됩니다. 결제 앱에서 막 돌아오셨다면 자동으로 다시 확인하며, 아래 버튼으로도 바로 확인할 수 있어요.
               </p>
               <p className="text-[11px] text-slate-400 leading-relaxed break-keep">
                 ※ 카카오톡·인스타 인앱 브라우저에서 Safari/Chrome으로 전환된 경우 휴대폰 6자리 문자 인증으로 즉시 동기화됩니다.

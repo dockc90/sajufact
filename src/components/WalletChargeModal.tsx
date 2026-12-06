@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import {
   AlertCircle,
   CheckCircle2,
-  ExternalLink,
+  CreditCard,
   LogOut,
   ShieldCheck,
   Sparkles,
@@ -442,17 +442,17 @@ export function WalletChargeModal({
           }}
         />
 
-        {/* 그로블 간편결제 안내 */}
+        {/* 간편결제 안내 */}
         <div className="mb-4 rounded-2xl bg-violet-50/75 border border-violet-200/70 px-3.5 py-2.5 flex items-center justify-between gap-2 text-left">
           <div className="min-w-0">
             <p className="text-[11.5px] font-black text-[#261e3c]">
-              그로블(Groble) 간편결제로 안전하게 결제돼요
+              카카오페이 · 네이버페이 · 토스페이 · 카드 간편결제
             </p>
             <p className="text-[10.5px] text-slate-500 mt-0.5">
-              카카오페이 · 네이버페이 · 토스페이 · 신용카드 지원 · 결제 완료 즉시 자동 충전
+              회원가입 없이 안전결제 · 결제 완료 즉시 당근 자동 충전
             </p>
           </div>
-          <ExternalLink className="w-4 h-4 text-[#5c489b] shrink-0" />
+          <CreditCard className="w-4 h-4 text-[#5c489b] shrink-0" />
         </div>
 
         {errorMsg && (
@@ -472,7 +472,7 @@ export function WalletChargeModal({
               <code className="font-mono font-bold">
                 {pendingConfigInfo.refCode}
               </code>
-              )가 생성되었으나, 아직 그로블 결제 링크(
+              )가 생성되었으나, 아직 결제 링크(
               <code className="font-mono">{pendingConfigInfo.missingEnvKey}</code>
               )가 연결되지 않았습니다.
             </p>
@@ -489,7 +489,7 @@ export function WalletChargeModal({
         >
           <Sparkles className="w-4 h-4 text-amber-200" />
           {isProcessing
-            ? "그로블 결제창으로 이동 준비 중..."
+            ? "안전결제창으로 이동 준비 중..."
             : !isAuthenticated
               ? "먼저 휴대폰 6자리 문자 인증을 완료해 주세요"
               : !isConsented
@@ -499,7 +499,7 @@ export function WalletChargeModal({
 
         <p className="text-[11px] text-slate-400 text-center mt-2.5 flex items-center justify-center gap-1 break-keep text-balance">
           <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-          그로블 결제 완료 후 자동으로 달토사주로 돌아오며 당근이 즉시 적립됩니다.
+          결제 완료 후 자동으로 달토사주로 돌아오며 당근이 즉시 적립됩니다.
         </p>
 
         {/* 서비스 제공기간 및 교환·환불·취소 규정 */}
