@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { BUSINESS_INFO } from "@/lib/legal";
 import { getSupabaseConfig } from "@/lib/order-db";
 
 export const OTP_TTL_SECONDS = 180; // 3분 유효
@@ -206,8 +207,7 @@ export async function prepareOtpIssue(
         ok: false,
         status: 429,
         retryAfterSeconds: 3600,
-        error:
-          "오늘 인증번호 발송 한도(5회)를 초과했습니다. 내일 다시 시도하거나 고객센터로 문의해 주세요.",
+        error: `오늘 인증번호 발송 한도(5회)를 초과했습니다. 내일 다시 시도하거나 고객센터 이메일(${BUSINESS_INFO.email})로 문의해 주세요.`,
       };
     }
   }

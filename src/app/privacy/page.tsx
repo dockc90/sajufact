@@ -98,7 +98,15 @@ export default function PrivacyPage() {
             <h2 className="font-bold text-slate-900">4. 보유 및 파기 절차</h2>
             <p>
               이용자의 개인정보는 서비스 이용 목적이 달성되거나 이용자의
-              삭제·탈퇴 요청 시 지체 없이 파기합니다. 단, 전자상거래 등에서의
+              삭제·탈퇴 요청 시 지체 없이 파기합니다. 개인정보 열람·정정·삭제
+              요청은 고객센터 이메일(
+              <a
+                href={BUSINESS_INFO.emailInquiryHref}
+                className="text-[#5c489b] font-semibold underline"
+              >
+                {BUSINESS_INFO.email}
+              </a>
+              )로 접수하실 수 있습니다. 단, 전자상거래 등에서의
               소비자보호에 관한 법률 등 관계 법령에 따라 보존할 필요가 있는
               결제·계약·청약철회 기록(5년) 및 소비자 불만·분쟁처리 기록(3년)은
               법정 보존 기간 동안 안전하게 보관 후 파기합니다.
@@ -114,8 +122,24 @@ export default function PrivacyPage() {
               <li>• 운영사: {BUSINESS_INFO.companyName}</li>
               <li>• 사업자등록번호: {BUSINESS_INFO.businessRegNo}</li>
               <li>• 통신판매업신고번호: {BUSINESS_INFO.ecommerceRegNo}</li>
-              <li>• 이메일: {BUSINESS_INFO.email}</li>
-              <li>• 전화번호: {BUSINESS_INFO.phone}</li>
+              <li>
+                • 문의 이메일:{" "}
+                <a
+                  href={BUSINESS_INFO.emailInquiryHref}
+                  className="text-[#5c489b] font-semibold underline"
+                >
+                  {BUSINESS_INFO.email}
+                </a>{" "}
+                <span className="text-slate-500">
+                  ({BUSINESS_INFO.supportHours})
+                </span>
+              </li>
+              <li>
+                • 대표번호: {BUSINESS_INFO.phone}{" "}
+                <span className="text-slate-400">
+                  (고객 문의는 이메일 접수)
+                </span>
+              </li>
               <li>• 시행일자: {BUSINESS_INFO.privacyEffectiveDate}</li>
             </ul>
           </section>

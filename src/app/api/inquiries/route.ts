@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
+import { BUSINESS_INFO } from "@/lib/legal";
 
 function getSupabaseConfig() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -310,7 +311,7 @@ export async function POST(req: NextRequest) {
               }${bonusCarrots > 0 ? " (무상 보너스 당근 제외)" : ""} 영업일 기준 2~3일 내 결제 수단으로 환불 처리될 예정입니다.`
             : "안녕하세요, 달토사주입니다. 요청하신 결제건(구매일로부터 7일 이내 및 미사용 잔여 당근 확인)에 대해 환불 접수가 완료되었습니다. 영업일 기준 2~3일 내 결제 수단으로 환불 처리될 예정입니다."
           : refundReview.eligible === false
-            ? `안녕하세요, 달토사주입니다. 확인 결과 ${refundReview.reason} 추가 확인이 필요하신 경우 고객센터로 회신 부탁드립니다.`
+            ? `안녕하세요, 달토사주입니다. 확인 결과 ${refundReview.reason} 추가 확인이 필요하신 경우 고객센터 이메일(${BUSINESS_INFO.email})로 회신 부탁드립니다.`
             : "안녕하세요, 달토사주입니다. 요청하신 환불 건은 담당자가 결제 내역 확인 후 영업일 기준 1~2일 내 순차적으로 안내해 드리겠습니다.";
       autoReviewNote = `\n\n[약관 자동 검토: ${statusLabel}]\n${refundReview.reason}\n\n[답변 초안]\n${draftReply}`;
     }

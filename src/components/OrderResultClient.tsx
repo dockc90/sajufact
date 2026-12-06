@@ -12,10 +12,12 @@ import {
   EyeOff,
   KeyRound,
   Lock,
+  Mail,
   MessageCircle,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { BUSINESS_INFO } from "@/lib/legal";
 import { AuraBackground } from "@/components/AuraBackground";
 import { ResultView } from "@/components/ResultView";
 import {
@@ -502,9 +504,13 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
                 <ArrowLeft className="w-3.5 h-3.5" />
                 홈으로 돌아가기
               </Link>
-              <span className="text-[11px] text-slate-400">
-                문의: 070-4519-8604
-              </span>
+              <a
+                href={BUSINESS_INFO.emailInquiryHref}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5c489b] hover:underline"
+              >
+                <Mail className="w-3 h-3 shrink-0" />
+                이메일 문의: {BUSINESS_INFO.email}
+              </a>
             </div>
           </div>
         </motion.div>
@@ -533,6 +539,16 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
             <ArrowLeft className="w-3.5 h-3.5" />
             달토사주 홈으로 이동
           </Link>
+          <p className="text-[11px] text-slate-500 pt-1">
+            계속 문제가 발생한다면{" "}
+            <a
+              href={BUSINESS_INFO.emailInquiryHref}
+              className="font-bold text-[#5c489b] underline underline-offset-2"
+            >
+              고객센터 이메일 ({BUSINESS_INFO.email})
+            </a>
+            로 문의해 주세요.
+          </p>
         </div>
       </div>
     );

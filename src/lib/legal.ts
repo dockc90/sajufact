@@ -4,6 +4,13 @@
 
 export const POLICY_VERSION = "2026-12-05";
 
+const INQUIRY_MAIL_SUBJECT = "[달토사주 문의] ";
+const INQUIRY_MAIL_BODY = [
+  "성함 / 휴대폰 번호: ",
+  "주문·참조번호(있는 경우): ",
+  "문의 내용: ",
+].join("\n");
+
 export const BUSINESS_INFO = {
   serviceName: "달토사주",
   serviceNameEn: "DaltoSaju",
@@ -19,6 +26,12 @@ export const BUSINESS_INFO = {
     "경기도 남양주시 진접읍 해밀예당1로 50-47, 506호 에이59(리첸타워)",
   phone: "070-4519-8604",
   email: "dawn-corp@naver.com",
+  emailHref: "mailto:dawn-corp@naver.com",
+  emailInquiryHref: `mailto:dawn-corp@naver.com?subject=${encodeURIComponent(
+    INQUIRY_MAIL_SUBJECT
+  )}&body=${encodeURIComponent(INQUIRY_MAIL_BODY)}`,
+  supportHours:
+    "이메일 24시간 접수 · 평일 10:00 ~ 18:00 순차 답변 (주말·공휴일 휴무)",
   termsEffectiveDate: "2026년 12월 5일",
   privacyEffectiveDate: "2026년 12월 5일",
 } as const;

@@ -244,8 +244,14 @@ export function CheckoutConsentBox({
                     ))}
                   </ul>
                   <p>
-                    • 개인정보 보호책임자: {BUSINESS_INFO.privacyOfficer} (
-                    {BUSINESS_INFO.email} / {BUSINESS_INFO.phone})
+                    • 개인정보 보호책임자: {BUSINESS_INFO.privacyOfficer} (이메일:{" "}
+                    <a
+                      href={BUSINESS_INFO.emailInquiryHref}
+                      className="text-[#5c489b] font-semibold underline"
+                    >
+                      {BUSINESS_INFO.email}
+                    </a>
+                    )
                   </p>
                 </>
               )}
@@ -256,9 +262,15 @@ export function CheckoutConsentBox({
                     <strong>1. 미사용 당근 전액 환불 (7일 이내)</strong>
                     <br />
                     전자상거래법 제17조에 따라 결제일로부터 7일 이내에 당근을
-                    전혀 사용하지 않은 경우 고객센터({BUSINESS_INFO.phone} /{" "}
-                    {BUSINESS_INFO.email})를 통해 전액 환불(결제 취소)할 수
-                    있습니다.
+                    전혀 사용하지 않은 경우 고객센터 이메일(
+                    <a
+                      href={BUSINESS_INFO.emailInquiryHref}
+                      className="text-[#5c489b] font-semibold underline"
+                    >
+                      {BUSINESS_INFO.email}
+                    </a>
+                    ) 또는 서비스 내 1:1 문의하기를 통해 전액 환불(결제 취소)할
+                    수 있습니다.
                   </p>
                   <p>
                     <strong>

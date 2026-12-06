@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { BUSINESS_INFO } from "@/lib/legal";
 import {
   createOrderAccessToken,
   isValidPin,
@@ -43,8 +44,7 @@ export async function POST(
           locked: true,
           retryAfterSeconds: lockStatus.retryAfterSeconds,
           lockedUntil: lockStatus.lockedUntil,
-          error:
-            "비밀번호를 5회 연속 잘못 입력하여 10분간 잠겼습니다. 잠시 후 다시 시도하거나 고객센터에 PIN 재설정을 요청해 주세요.",
+          error: `비밀번호를 5회 연속 잘못 입력하여 10분간 잠겼습니다. 잠시 후 다시 시도하거나 고객센터 이메일(${BUSINESS_INFO.email})로 PIN 재설정을 요청해 주세요.`,
         },
         {
           status: 429,
@@ -122,8 +122,7 @@ export async function POST(
             remainingAttempts: 0,
             retryAfterSeconds: failStatus.retryAfterSeconds,
             lockedUntil: failStatus.lockedUntil,
-            error:
-              "비밀번호를 5회 연속 잘못 입력하여 10분간 잠겼습니다. 잠시 후 다시 시도하거나 고객센터에 PIN 재설정을 요청해 주세요.",
+            error: `비밀번호를 5회 연속 잘못 입력하여 10분간 잠겼습니다. 잠시 후 다시 시도하거나 고객센터 이메일(${BUSINESS_INFO.email})로 PIN 재설정을 요청해 주세요.`,
           },
           {
             status: 429,

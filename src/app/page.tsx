@@ -12,6 +12,7 @@ import {
   HeartHandshake,
   HelpCircle,
   Home,
+  Mail,
   Menu,
   MessageCircle,
   Plus,
@@ -225,7 +226,7 @@ const HOME_FAQ_ITEMS = [
   },
   {
     q: "달토사주는 로그인·회원가입이 필요한가요? 기기를 바꾸면 당근과 결과지는 어떻게 되나요?",
-    a: "무료 오늘 운세와 사주 미리보기는 로그인 없이 바로 볼 수 있어요! 당근을 충전하거나 내 기록을 복구할 때만 비밀번호 없이 '휴대폰 6자리 문자 인증' 한 번으로 간편 로그인됩니다. 한 번 인증하면 이 기기에서 최대 180일간 로그인 상태가 자동 유지되며, 캐시가 지워지거나 기기를 바꾸셔도 같은 번호로 문자 인증 한 번만 하면 보유 당근·결제한 결과지·1:1 상담 내역이 100% 그대로 복구됩니다.",
+    a: `무료 오늘 운세와 사주 미리보기는 로그인 없이 바로 볼 수 있어요! 당근을 충전하거나 내 기록을 복구할 때만 비밀번호 없이 '휴대폰 6자리 문자 인증' 한 번으로 간편 로그인됩니다. 한 번 인증하면 이 기기에서 최대 180일간 로그인 상태가 자동 유지되며, 캐시가 지워지거나 기기를 바꾸셔도 같은 번호로 문자 인증 한 번만 하면 보유 당근·결제한 결과지·1:1 상담 내역이 100% 그대로 복구됩니다. 휴대폰 번호가 변경된 경우 고객센터 이메일(${BUSINESS_INFO.email})로 문의해 주세요.`,
   },
   {
     q: "990원 사주, 정말 990원인가요?",
@@ -249,7 +250,7 @@ const HOME_FAQ_ITEMS = [
   },
   {
     q: "환불 규정은 어떻게 되나요?",
-    a: "사용하지 않은 미사용 당근 패키지는 결제일로부터 7일 이내 우측 상단 문의하기(?)의 '환불 요청' 메뉴로 접수해 주시면 전액 환불 가능합니다. 이미 당근을 사용해 열람한 디지털 사주 리포트는 콘텐츠 특성상 환불이 제한됩니다.",
+    a: `사용하지 않은 미사용 당근 패키지는 결제일로부터 7일 이내 우측 상단 문의하기(?)의 '환불 요청' 메뉴 또는 고객센터 이메일(${BUSINESS_INFO.email})로 접수해 주시면 전액 환불 가능합니다. 이미 당근을 사용해 열람한 디지털 사주 리포트는 콘텐츠 특성상 환불이 제한됩니다.`,
   },
   {
     q: "사주를 보면 미래를 알 수 있나요?",
@@ -2133,17 +2134,33 @@ export default function HomePage() {
                     찾으시는 답변이 없나요?
                   </p>
                   <p className="text-[11px] text-slate-600 break-keep">
-                    결제·이용 오류나 궁금한 점은 달토 고객센터로 편하게 문의해 주세요.
+                    결제·이용 오류·환불 문의는 1:1 문의하기 또는 고객센터 이메일(
+                    <a
+                      href={BUSINESS_INFO.emailInquiryHref}
+                      className="font-bold text-[#5c489b] underline underline-offset-2"
+                    >
+                      {BUSINESS_INFO.email}
+                    </a>
+                    )로 편하게 접수해 주세요.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSupportOpen(true)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] to-[#6d42c7] hover:brightness-105 text-white px-4 py-2 text-xs font-extrabold shadow-xs transition shrink-0"
-                >
-                  1:1 문의하기
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  <a
+                    href={BUSINESS_INFO.emailInquiryHref}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white hover:bg-violet-50 border border-violet-200/90 text-[#4c3787] px-3.5 py-2 text-xs font-extrabold shadow-2xs transition shrink-0"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    이메일 문의
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setSupportOpen(true)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] to-[#6d42c7] hover:brightness-105 text-white px-4 py-2 text-xs font-extrabold shadow-xs transition shrink-0"
+                  >
+                    1:1 문의하기
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </>
           )}
@@ -2181,8 +2198,8 @@ export default function HomePage() {
           </section>
 
           {/* 결제 심사용 사업자 정보 & 약관 푸터 */}
-          <footer className="pt-5 pb-4 border-t border-violet-200/60 text-center text-[11px] text-slate-500 space-y-2.5">
-            <div className="flex items-center justify-center gap-3 text-xs font-bold text-slate-600">
+          <footer className="pt-5 pb-4 border-t border-violet-200/60 text-center text-[11px] text-slate-500 space-y-3">
+            <div className="flex items-center justify-center gap-3 text-xs font-bold text-slate-600 flex-wrap">
               <button
                 type="button"
                 onClick={() => setPolicyModal("terms")}
@@ -2198,6 +2215,35 @@ export default function HomePage() {
               >
                 개인정보처리방침
               </button>
+              <span className="text-slate-300">|</span>
+              <button
+                type="button"
+                onClick={() => setSupportOpen(true)}
+                className="hover:text-violet-700 underline underline-offset-2 text-[#5c489b]"
+              >
+                고객센터
+              </button>
+            </div>
+            <div className="max-w-xl mx-auto rounded-2xl bg-white/75 border border-violet-200/70 px-4 py-3 text-left space-y-1 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                <a
+                  href={BUSINESS_INFO.emailInquiryHref}
+                  className="inline-flex items-center gap-1.5 font-extrabold text-[#261e3c] hover:text-[#5c489b] transition"
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#5c489b] shrink-0" />
+                  <span>이메일 문의: {BUSINESS_INFO.email}</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setSupportOpen(true)}
+                  className="text-[11px] font-bold text-[#5c489b] hover:underline"
+                >
+                  1:1 문의 안내 →
+                </button>
+              </div>
+              <p className="text-[10.5px] text-slate-500 leading-relaxed break-keep">
+                {BUSINESS_INFO.supportHours} (빠르고 정확한 확인을 위해 이메일로 접수해 주세요)
+              </p>
             </div>
             <div className="text-[10.5px] text-slate-400 leading-relaxed space-y-0.5 max-w-xl mx-auto">
               <p>
@@ -2218,7 +2264,10 @@ export default function HomePage() {
                 사업장 소재지: {BUSINESS_INFO.address}
               </p>
               <p>
-                고객센터: {BUSINESS_INFO.phone} | 이메일: {BUSINESS_INFO.email}
+                대표번호: {BUSINESS_INFO.phone} | 이메일: {BUSINESS_INFO.email}
+              </p>
+              <p>
+                개인정보 보호책임자: {BUSINESS_INFO.privacyOfficer} ({BUSINESS_INFO.email})
               </p>
               <p className="pt-1 text-[10px] text-slate-400/90 break-keep">
                 {LEGAL_NOTICES.aiDisclosureShort}
@@ -2775,11 +2824,11 @@ export default function HomePage() {
                     1. 유료 재화(당근)는 결제일로부터 7일 이내에 전혀 사용하지 않은 잔여 수량에 한하여 전액 환불(청약철회)이 가능합니다.<br />
                     2. 전자상거래 등에서의 소비자보호에 관한 법률 제17조 제2항·제6항에 따라, 당근을 사용하여 즉시 열람·생성된 디지털 콘텐츠는 콘텐츠 제공이 개시된 이후 청약철회가 제한됩니다.<br />
                     3. 시스템 오류 또는 중복 결제 등 회사의 귀책사유로 정상적인 서비스 이용이 불가능한 경우, 확인 후 지체 없이 환불 또는 재화 복구 조치를 진행합니다.<br />
-                    4. 청약철회 및 환불 신청은 고객센터(이메일 또는 전화)를 통해 접수할 수 있으며, 접수일로부터 영업일 기준 3일 이내에 결제 수단과 동일한 방법으로 환불을 진행합니다.
+                    4. 청약철회 및 환불 신청은 정확한 주문·결제 내역 확인을 위해 고객센터 이메일({BUSINESS_INFO.email}) 또는 서비스 내 1:1 문의하기를 통해 접수할 수 있으며, 접수일로부터 영업일 기준 3일 이내에 결제 수단과 동일한 방법으로 환불을 진행합니다.
                   </p>
                   <p>
                     <strong>제5조 (사업자 정보 및 고객센터)</strong><br />
-                    상호명: {BUSINESS_INFO.companyName} | 대표자: {BUSINESS_INFO.ceoName} | 사업자등록번호: {BUSINESS_INFO.businessRegNo} | 통신판매업신고번호: {BUSINESS_INFO.ecommerceRegNo} | 고객센터: {BUSINESS_INFO.email} / {BUSINESS_INFO.phone} (시행일: {BUSINESS_INFO.termsEffectiveDate})
+                    상호명: {BUSINESS_INFO.companyName} | 대표자: {BUSINESS_INFO.ceoName} | 사업자등록번호: {BUSINESS_INFO.businessRegNo} | 통신판매업신고번호: {BUSINESS_INFO.ecommerceRegNo} | 고객센터 이메일: {BUSINESS_INFO.email} ({BUSINESS_INFO.supportHours}) | 대표번호: {BUSINESS_INFO.phone} (고객 문의는 이메일 접수 · 시행일: {BUSINESS_INFO.termsEffectiveDate})
                   </p>
                 </>
               ) : (
@@ -2803,7 +2852,7 @@ export default function HomePage() {
                   </p>
                   <p>
                     <strong>5. 개인정보 보호책임자 및 문의처</strong><br />
-                    개인정보 보호책임자: {BUSINESS_INFO.privacyOfficer} | 운영사: {BUSINESS_INFO.companyName} | 이메일: {BUSINESS_INFO.email} | 전화: {BUSINESS_INFO.phone} (시행일: {BUSINESS_INFO.privacyEffectiveDate})
+                    개인정보 보호책임자: {BUSINESS_INFO.privacyOfficer} | 운영사: {BUSINESS_INFO.companyName} | 문의 이메일: {BUSINESS_INFO.email} | 대표번호: {BUSINESS_INFO.phone} (고객 문의는 이메일 접수 · 시행일: {BUSINESS_INFO.privacyEffectiveDate})
                   </p>
                 </>
               )}

@@ -115,9 +115,17 @@ export default function TermsPage() {
               불가능한 경우, 확인 후 지체 없이 환불 또는 재화 복구 조치를 진행합니다.
             </p>
             <p>
-              4. 청약철회 및 환불 신청은 고객센터(이메일 또는 전화)를 통해 접수할 수
-              있으며, 회사는 접수일로부터 영업일 기준 3일 이내에 결제 수단과 동일한
-              방법으로 환불을 진행합니다.
+              4. 청약철회 및 환불 신청은 정확한 주문·결제 내역 확인을 위해
+              고객센터 이메일(
+              <a
+                href={BUSINESS_INFO.emailInquiryHref}
+                className="text-[#5c489b] font-semibold underline"
+              >
+                {BUSINESS_INFO.email}
+              </a>
+              ) 또는 서비스 내 1:1 문의하기를 통해 접수할 수 있으며, 회사는
+              접수일로부터 영업일 기준 3일 이내에 결제 수단과 동일한 방법으로
+              환불을 진행합니다.
             </p>
           </section>
 
@@ -139,8 +147,24 @@ export default function TermsPage() {
               </li>
               <li>• 통신판매업신고번호: {BUSINESS_INFO.ecommerceRegNo}</li>
               <li>• 사업장 소재지: {BUSINESS_INFO.address}</li>
-              <li>• 고객센터 이메일: {BUSINESS_INFO.email}</li>
-              <li>• 고객센터 전화번호: {BUSINESS_INFO.phone}</li>
+              <li>
+                • 고객센터 이메일:{" "}
+                <a
+                  href={BUSINESS_INFO.emailInquiryHref}
+                  className="text-[#5c489b] font-semibold underline"
+                >
+                  {BUSINESS_INFO.email}
+                </a>{" "}
+                <span className="text-slate-500">
+                  ({BUSINESS_INFO.supportHours})
+                </span>
+              </li>
+              <li>
+                • 대표번호: {BUSINESS_INFO.phone}{" "}
+                <span className="text-slate-400">
+                  (빠르고 정확한 확인을 위해 고객 문의는 이메일로 접수해 주세요)
+                </span>
+              </li>
               <li>• 시행일자: {BUSINESS_INFO.termsEffectiveDate}</li>
             </ul>
           </section>

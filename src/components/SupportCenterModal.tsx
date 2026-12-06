@@ -7,7 +7,9 @@ import {
   ArrowLeft,
   Check,
   ChevronRight,
+  Copy,
   ImagePlus,
+  Mail,
   MessageSquare,
   RefreshCw,
   Search,
@@ -15,6 +17,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { BUSINESS_INFO } from "@/lib/legal";
 import { MENU_ITEMS } from "@/lib/saju-engine";
 import { loadOrderDraft, loadRecentOrderBookmarks } from "@/lib/order-client";
 import { loadLocalArchive, type SavedReportRecord } from "./ArchiveModal";
@@ -236,6 +239,7 @@ export function SupportCenterModal({
   const [selectedDetail, setSelectedDetail] =
     useState<SupportInquiryRecord | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [copiedEmail, setCopiedEmail] = useState(false);
 
   // 오류 문의 상태
   const [reportQuery, setReportQuery] = useState("");
@@ -372,6 +376,17 @@ export function SupportCenterModal({
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 3200);
+  };
+
+  const handleCopySupportEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(BUSINESS_INFO.email);
+      setCopiedEmail(true);
+      showToast(`고객센터 이메일(${BUSINESS_INFO.email})이 복사되었어요.`);
+      window.setTimeout(() => setCopiedEmail(false), 1800);
+    } catch {
+      showToast(`고객센터 이메일: ${BUSINESS_INFO.email}`);
+    }
   };
 
   const isReportUnlocked = (rec: SavedReportRecord): boolean => {
@@ -703,6 +718,54 @@ export function SupportCenterModal({
                   </button>
                 );
               })}
+
+              <div className="bg-gradient-to-br from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] px-4 py-4 space-y-2.5 text-left">
+                <div className="space-y-1">
+                  <p className="text-[10.5px] font-extrabold tracking-wide text-[#5c489b]">
+                    이메일 고객센터 · {BUSINESS_INFO.companyName}
+                  </p>
+                  <p className="text-xs font-black text-[#261e3c]">
+                    이메일로도 편하게 문의해 주세요
+                  </p>
+                  <p className="text-[11px] text-slate-600 leading-relaxed break-keep">
+                    결제·주문 확인, 휴대폰 번호 변경, 환불 등 정확한 기록 기반 처리를 위해{" "}
+                    <strong className="text-[#261e3c]">1:1 문의 및 이메일 고객센터</strong>로
+                    안내해 드리고 있어요.
+                  </p>
+                  <p className="text-[10.5px] text-slate-500">
+                    {BUSINESS_INFO.supportHours}
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-1.5">
+                  <a
+                    href={BUSINESS_INFO.emailInquiryHref}
+                    className="w-full py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-xs font-extrabold shadow-xs transition flex items-center justify-center gap-1.5"
+                  >
+                    <Mail className="w-3.5 h-3.5 shrink-0" />
+                    <span>이메일로 문의하기 · {BUSINESS_INFO.email}</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopySupportEmail()}
+                    className="w-full py-2 px-3 rounded-xl bg-white/90 hover:bg-violet-50 border border-violet-200/90 text-[#4c3787] text-[11.5px] font-bold transition flex items-center justify-center gap-1.5"
+                  >
+                    {copiedEmail ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span>이메일 주소 복사 완료! ({BUSINESS_INFO.email})</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-[#5c489b] shrink-0" />
+                        <span>이메일 주소 복사하기</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <p className="text-[10px] text-slate-400 leading-relaxed break-keep">
+                  대표번호: {BUSINESS_INFO.phone} (빠르고 정확한 확인을 위해 이메일 또는 위 1:1 문의로 접수해 주세요)
+                </p>
+              </div>
 
               <div className="bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-4 py-3 text-center text-white flex items-center justify-center gap-1.5">
                 <p className="text-sm font-black">내 문의 내역</p>
@@ -1220,7 +1283,7 @@ export function SupportCenterModal({
                     type="text"
                     value={refundContact}
                     onChange={(e) => setRefundContact(e.target.value)}
-                    placeholder="선택 입력 (예: 010-0000-0000)"
+                    placeholder="선택 입력 (예: 회신받을 이메일 또는 휴대폰 번호)"
                     className="w-full rounded-xl bg-white border border-violet-200/80 px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-violet-400"
                   />
                 </div>
@@ -1260,7 +1323,14 @@ export function SupportCenterModal({
                 </button>
 
                 <p className="text-[11px] text-slate-400 text-center break-keep">
-                  환불 요청은 접수 후 영업일 기준 순차 처리되며, 진행 현황은 &lsquo;내 문의 내역&rsquo;에서 확인하실 수 있어요.
+                  환불 요청은 접수 후 영업일 기준 순차 처리되며, 진행 현황은 &lsquo;내 문의 내역&rsquo; 또는 고객센터 이메일(
+                  <a
+                    href={BUSINESS_INFO.emailInquiryHref}
+                    className="font-semibold text-[#5c489b] underline"
+                  >
+                    {BUSINESS_INFO.email}
+                  </a>
+                  )로 확인하실 수 있어요.
                 </p>
               </div>
             </div>

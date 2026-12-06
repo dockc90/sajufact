@@ -517,7 +517,14 @@ export function WalletChargeModal({
             <span className="font-semibold text-slate-600">
               교환·환불·취소 규정:
             </span>{" "}
-            미사용 당근은 결제일로부터 7일 이내 고객센터({BUSINESS_INFO.phone}) 또는 문의하기를 통해 전액 환불(결제 취소)이 가능합니다. 단, 당근을 사용하여 디지털 콘텐츠를 열람·이용한 이후에는 전자상거래법 제17조에 따라 청약철회가 제한됩니다.
+            미사용 당근은 결제일로부터 7일 이내 고객센터 이메일(
+            <a
+              href={BUSINESS_INFO.emailInquiryHref}
+              className="text-[#5c489b] font-semibold underline"
+            >
+              {BUSINESS_INFO.email}
+            </a>
+            ) 또는 1:1 문의하기를 통해 전액 환불(결제 취소)이 가능합니다. 단, 당근을 사용하여 디지털 콘텐츠를 열람·이용한 이후에는 전자상거래법 제17조에 따라 청약철회가 제한됩니다.
           </p>
         </div>
       </motion.div>

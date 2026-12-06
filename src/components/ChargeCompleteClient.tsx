@@ -7,9 +7,11 @@ import {
   ArrowLeft,
   CheckCircle2,
   Loader2,
+  Mail,
   RefreshCw,
   Sparkles,
 } from "lucide-react";
+import { BUSINESS_INFO } from "@/lib/legal";
 import { AuraBackground } from "@/components/AuraBackground";
 import {
   PhoneOtpAuthBox,
@@ -328,6 +330,13 @@ export function ChargeCompleteClient() {
                 <ArrowLeft className="w-3.5 h-3.5" />
                 홈으로 돌아가기
               </Link>
+              <a
+                href={BUSINESS_INFO.emailInquiryHref}
+                className="w-full py-2 rounded-xl text-[11px] font-bold text-[#5c489b] hover:underline inline-flex items-center justify-center gap-1"
+              >
+                <Mail className="w-3.5 h-3.5 shrink-0" />
+                결제 확인이 지연되나요? 이메일 문의 ({BUSINESS_INFO.email})
+              </a>
             </div>
           </div>
         )}
@@ -367,6 +376,13 @@ export function ChargeCompleteClient() {
               <ArrowLeft className="w-4 h-4" />
               홈으로 돌아가기
             </Link>
+            <a
+              href={BUSINESS_INFO.emailInquiryHref}
+              className="w-full py-2 rounded-xl text-[11px] font-bold text-[#5c489b] hover:underline inline-flex items-center justify-center gap-1"
+            >
+              <Mail className="w-3.5 h-3.5 shrink-0" />
+              고객센터 이메일 문의 ({BUSINESS_INFO.email})
+            </a>
           </div>
         )}
       </div>

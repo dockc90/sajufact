@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { MENU_ITEMS } from "@/lib/saju-engine";
+import { BUSINESS_INFO } from "@/lib/legal";
 import type { SanitizedOrder } from "@/lib/order-db";
 import type { SanitizedWallet } from "@/lib/wallet-db";
 import {
@@ -462,7 +463,15 @@ export function OrderLookupPanel({
         <p className="text-[10.5px] text-slate-400 leading-relaxed break-keep">
           ※ 브라우저 임시 바로가기이며, 캐시 삭제·기기 변경 시 위{" "}
           <strong className="text-slate-600">‘휴대폰 문자 인증’</strong>으로
-          언제든 당근 잔액과 사주 결과지를 100% 복구 열람할 수 있습니다.
+          언제든 당근 잔액과 사주 결과지를 100% 복구 열람할 수 있습니다. 번호
+          변경이나 인증 오류 시{" "}
+          <a
+            href={BUSINESS_INFO.emailInquiryHref}
+            className="font-semibold text-[#5c489b] underline underline-offset-2"
+          >
+            고객센터 이메일 ({BUSINESS_INFO.email})
+          </a>
+          로 문의해 주세요.
         </p>
       </div>
     </div>
