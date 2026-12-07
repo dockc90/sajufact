@@ -347,7 +347,7 @@ export async function renderDaltoCardPng(
     cardY,
     cardW,
     imgHeight,
-    isStemScene ? 0.52 : 0.25
+    isStemScene ? 0.52 : 0.48
   );
 
   // Soft bottom fade blend into panel

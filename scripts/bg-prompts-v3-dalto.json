@@ -1,0 +1,210 @@
+{
+  "version": "v3-dalto-a2-120",
+  "style_master": "Exquisite 4:3 landscape 2D Korean romantic webtoon and luminous botanical watercolor/gouache illustration, strictly matching the delicate dark-plum ink linework, translucent pastel pigment washes, pearlescent moonlight glow, and exact adorable cream-white baby moon-rabbit character design (plump soft cheeks, big glossy starry dark-brown eyes, tiny pink button nose, upright soft bunny ears with glowing stardust tips, charming small paws, ZERO human hair wig, ZERO 3D CGI, ZERO photo texture) of the attached reference image. NO human characters anywhere in the image — the cute baby moon-rabbit is the SOLE main hero. Create a COMPLETELY NEW dynamic pose, framing, lighting, and atmosphere for this specific scene (do NOT copy the static pose or stone wall of the reference). Clean 4:3 edge-to-edge full-bleed composition with generous 20-25% airy open sky/atmosphere headroom at top for mobile card badges and a soft pastel watercolor fade along the bottom edge. STRICTLY NO text, NO Korean/Chinese/English letters, NO signatures, NO frames, NO borders, NO watermarks.",
+  "variant_meta": {
+    "1": { "tier": "free", "label": "기본 정석", "mood": "대표 물상" },
+    "2": { "tier": "special", "label": "파스텔 새벽", "mood": "새벽빛 힐링" },
+    "3": { "tier": "special", "label": "황금 노을", "mood": "노을빛 감성" },
+    "4": { "tier": "special", "label": "한옥 툇마루", "mood": "빗소리·찻잔" },
+    "5": { "tier": "special", "label": "포근한 꽃잠", "mood": "잠든 달토끼" },
+    "6": { "tier": "special", "label": "달빛 여정", "mood": "나룻배·산책" },
+    "7": { "tier": "special", "label": "소원 연등제", "mood": "밤하늘 연등" },
+    "8": { "tier": "special", "label": "계절 눈보라", "mood": "휘날리는 기운" },
+    "9": { "tier": "hidden", "label": "초승달 그네", "mood": "히든 · 달그네" },
+    "10": { "tier": "hidden", "label": "은하수 오로라", "mood": "히든 · 은하수" },
+    "11": { "tier": "hidden", "label": "진주 프리즘", "mood": "히든 · 위시코어" },
+    "12": { "tier": "hidden", "label": "만월 마스터피스", "mood": "히든 · 만월수호" }
+  },
+  "themes": {
+    "wood-tree": {
+      "stem": "甲",
+      "nameKo": "갑목 · 큰나무",
+      "ref": "wood-tree.jpg",
+      "outfit": "dainty translucent forest-emerald and pale-ivory sheer organza hanbok capelet embroidered with delicate gold pine needles and tied with a forest-green silk ribbon bow, ear tips glowing softly in luminous mint-gold stardust",
+      "scenes": {
+        "2": "MISTY EMERALD DAWN: Sitting brightly on a dew-kissed ancient pine root at pale pastel sunrise, reaching one tiny paw toward a sparkling morning dewdrop on a fern leaf as golden-mint dawn sunbeams filter through tall misty Korean pine trees and soft peach-lavender morning clouds.",
+        "3": "GOLDEN FOREST SUNSET: Seated warmly on a mossy overlook beneath giant crimson-gold backlit pine boughs at golden sunset hour, ears backlit with warm amber-emerald rim light, holding a tiny glowing pinecone lantern while warm golden-peach sunset clouds glow behind forested mountain ridges.",
+        "4": "COZY FOREST HANOK VERANDA: Seated comfortably sideways on a warm wooden forest-pavilion veranda (툇마루) with a tiny steaming celadon teacup beside its paws and a miniature bonsai pine nearby, gazing peacefully out at misty emerald bamboo and tall pine silhouettes in warm golden lantern light.",
+        "5": "COZY MOSS NAP (SLEEPING BUNNY): Irresistibly curled up peacefully fast asleep with happy closed curved eyes on a soft plush pillow of emerald clover and velvety moss nestled inside the warm hollow root of a giant ancient pine tree, bathed in gentle glowing mint-gold fireflies and quiet starry moonlight.",
+        "6": "FOREST STREAM BOAT JOURNEY: Seated eagerly inside a tiny handcrafted wooden leaf-boat drifting smoothly along a tranquil mirror-clear emerald forest creek framed by overhanging ancient pine branches and tiny glowing paper lanterns floating past mossy rocks.",
+        "7": "SACRED FOREST SKY LANTERN FESTIVAL: Sitting on a grassy pine-ridge terrace gazing upward in starry-eyed wonder with tiny paws gently clasped as dozens of warm glowing golden wish lanterns drift upward past towering ancient pines into a deep indigo-emerald twilight sky.",
+        "8": "SWIRLING EMERALD LEAF MAGIC: Joyfully hopping slightly with bright sparkling eyes in a moonlit forest clearing as an enchanting swirling ribbon of glowing emerald pine needles, pastel spring blossoms, and golden stardust dances dramatically around it in the night breeze.",
+        "9": "HIDDEN RARE — CRESCENT MOON SWING ABOVE SACRED FOREST: Joyfully seated and swinging atop a giant glowing pale-gold crescent moon suspended by sparkling emerald vine-and-pearl garlands high above a misty moonlit pine forest canopy, surrounded by glowing fireflies and drifting emerald leaves against a deep starry sky (NO second moon in the sky).",
+        "10": "HIDDEN RARE — MILKY WAY & EMERALD AURORA SANCTUARY: Standing serenely atop a mossy ancient cliff pine beneath a breathtaking sweeping Milky Way galaxy and shimmering translucent emerald-and-lavender pastel aurora ribbons illuminating the starry mountain forest below.",
+        "11": "HIDDEN RARE — CRYSTAL DEWDROP & PEARL FOREST DREAM: Floating gently in a dreamy Wishcore forest glade surrounded by iridescent floating crystal dew bubbles, prismatic rainbow moonlight beams filtering through translucent emerald leaves, shimmering pearl droplets, and tiny luminous spirit motes.",
+        "12": "HIDDEN RARE — GRAND FULL-MOON FOREST GUARDIAN MASTERPIECE: Framed majestically against an enormous luminous pale-gold full moon with delicate celestial halo rings behind towering sacred pines, wearing an extra-ornate shimmering gold-embroidered emerald ceremonial sheer capelet as luminous jade-gold forest spirit ribbons spiral grandly around it."
+      }
+    },
+    "wood-flower": {
+      "stem": "乙",
+      "nameKo": "을목 · 화초 정원",
+      "ref": "wood-flower.jpg",
+      "outfit": "dainty translucent mint-sage and pastel-blush sheer organza hanbok capelet embroidered with delicate gold wildflowers and tied with a soft sage-mint silk ribbon bow, ear tips glowing softly in pastel mint-peach stardust",
+      "scenes": {
+        "2": "PASTEL DAWN BLOSSOM GARDEN: Sitting sweetly amidst dew-sparkling pastel pink, sky-blue, and lavender hydrangeas at soft rosy morning dawn, tilting its head playfully as a tiny iridescent butterfly lands near a blooming cherry-blossom branch bathed in gentle peach-cream sunrise rays.",
+        "3": "APRICOT SUNSET FLOWER ARBOR: Sitting happily under a curving wooden garden trellis draped in glowing peach-pink roses and wisteria at warm golden-rose sunset, holding a miniature woven flower basket overflowing with pastel blooms against a dreamy sunset-lavender sky.",
+        "4": "COZY FLOWER TEA VERANDA: Seated snugly on a soft lavender cushion on a warm wooden hanok porch beside a porcelain floral teapot and teacup, gazing gently out at a misty courtyard garden overflowing with blooming hydrangeas and soft falling flower petals in warm lantern light.",
+        "5": "PETAL CLOUD NAP (SLEEPING BUNNY): Irresistibly curled up fast asleep with serene happy closed eyes nestled inside a soft bed of giant pastel pink-and-lavender hydrangea petals, cradling a tiny daisy stem with glowing golden pollen fireflies twinkling softly above under starry twilight.",
+        "6": "LOTUS & HYDRANGEA GARDEN BRIDGE: Strolling cheerfully across an arched miniature mossy stone garden bridge over a petal-strewn brook, carrying a tiny glowing floral paper lantern while pastel cherry and hydrangea petals drift lazily across the moonlit water.",
+        "7": "BLOSSOM GARDEN WISH LANTERNS: Sitting on a flower-rimmed courtyard stone gazing up in sparkling wonder as dozens of warm peach-gold floating wish lanterns rise gently above blooming sakura and hydrangea trees into a deep pastel-violet starry night sky.",
+        "8": "SWIRLING CHERRY BLOSSOM PETAL STORM: Twirling happily with joyful bright eyes inside a breathtaking magical whirlwind of luminous pink cherry blossom petals, soft lavender hydrangea blooms, and fine golden stardust sweeping gracefully across a moonlit garden.",
+        "9": "HIDDEN RARE — FLORAL CRESCENT MOON SWING: Joyfully seated and swinging atop a giant glowing pale-gold crescent moon entwined with pastel roses, sakura blossoms, and delicate pearl-ribbon garlands floating high amidst cotton-candy lavender clouds and stars (NO second moon in the sky).",
+        "10": "HIDDEN RARE — STARLIGHT WISTERIA & MILKY WAY PAVILION: Seated gracefully beneath luminous cascading purple-and-pink glowing wisteria vines overlooking a pastel starry meadow under a sweeping lilac-and-mint Milky Way galaxy and soft glowing aurora veil.",
+        "11": "HIDDEN RARE — WISHCORE GLASS FLOWER & PEARL GARDEN: Floating dreamily amidst translucent iridescent crystal flower petals, shimmering soap-like pearl bubbles, rainbow sunlight-moonlight prisms, and tiny glowing blossom fairies in a luminous pastel mint-and-pink dreamscape.",
+        "12": "HIDDEN RARE — GRAND FULL-MOON BLOSSOM QUEEN MASTERPIECE: Framed majestically before a colossal glowing pale-gold full moon ringed by a delicate halo of floating pastel sakura, hydrangeas, and golden stardust ribbons, wearing an extra-ornate shimmering botanical gold-embroidered sheer capelet."
+      }
+    },
+    "fire-sun": {
+      "stem": "丙",
+      "nameKo": "병화 · 태양",
+      "ref": "fire-sun.jpg",
+      "outfit": "dainty translucent coral-vermilion and sunlit-gold sheer organza hanbok capelet embroidered with radiant gold sun-rays and tied with a warm coral-red silk ribbon bow, ear tips glowing brightly in warm sun-gold peach stardust",
+      "scenes": {
+        "2": "RADIANT GOLDEN SUNRISE CLIFF: Sitting cheerfully with sparkling happy eyes on a breezy sunrise ridge holding a tiny blooming sunflower bud as brilliant pastel rose-gold and buttercream dawn rays fan dramatically across a luminous sea of pink morning clouds.",
+        "3": "CRIMSON-GOLD TWILIGHT PAVILION: Seated on an ornate traditional Korean pavilion balcony bathed in breathtaking deep apricot, coral-rose, and burnished-gold sunset light, ears aglow with warm rim lighting while golden clouds shimmer over distant silhouetted peaks.",
+        "4": "SUNLIT HANOK COURTYARD TEA: Seated cozily on a sun-drenched wooden hanok veranda bathed in warm honey afternoon sunbeams filtering through paper lattice doors, resting beside a warm amber teacup and blooming coral camellias with peaceful golden dust motes floating in the air.",
+        "5": "SUNBEAM CLOUD NAP (SLEEPING BUNNY): Irresistibly curled up fast asleep with a sweet warm smile and closed curved eyes atop a fluffy golden-peach sunrise cloud cushion, hugging a tiny glowing miniature golden sun orb wrapped in warm twinkling solar sparkles.",
+        "6": "GOLDEN CLOUD BOAT ABOVE SUNRISE SEA: Seated excitedly inside a delicate gilded wooden boat gliding effortlessly across a glowing sea of pastel peach-and-gold clouds toward the radiant rising horizon, trailing shimmering golden stardust ribbons behind.",
+        "7": "RADIANT SKY LANTERN SUNSET FESTIVAL: Sitting atop a palace stone terrace looking up with joyful awe as hundreds of luminous golden-orange sky lanterns rise into a velvety twilight rose-indigo sky aglow with warm amber sparkles.",
+        "8": "SWIRLING GOLDEN SUN-PETAL & SPARK MAGIC: Leaping playfully with bright joyful eyes amidst a dazzling swirling ribbon of warm golden sunbeams, luminous coral-pink camellia petals, and shimmering amber stardust sparks dancing across a radiant sunset sky.",
+        "9": "HIDDEN RARE — SUN-GOLD CRESCENT SWING IN ROSE CLOUDS: Joyfully seated and swinging atop a radiant luminous golden crescent moon decorated with coral blossoms, satin sunset ribbons, and golden starlight garlands soaring above glowing peach-pink clouds (NO second moon or sun orb in the sky).",
+        "10": "HIDDEN RARE — ROSE-GOLD AURORA & SOLAR GALAXY: Perched gracefully on a luminous mountain peak beneath a breathtaking sky of rose-gold, coral-violet, and champagne-gold pastel aurora curtains weaving through a glittering twilight galaxy.",
+        "11": "HIDDEN RARE — PRISM SUNBEAM & GOLDEN PEARL DREAM: Floating weightlessly inside a radiant Wishcore sky sanctuary illuminated by prismatic rainbow sunbeams, shimmering iridescent champagne-gold bubbles, translucent peach crystal prisms, and floating golden pearls.",
+        "12": "HIDDEN RARE — GRAND RADIANT SOLAR HALO MASTERPIECE: Framed majestically in front of an enormous radiant golden sun-and-moon celestial halo mandala glowing behind billowing rose-gold clouds, wearing an extra-ornate shimmering gold sun-embroidered sheer ceremonial capelet with sweeping ribbons of luminous golden starlight."
+      }
+    },
+    "fire-candle": {
+      "stem": "丁",
+      "nameKo": "정화 · 촛불",
+      "ref": "fire-candle.jpg",
+      "outfit": "dainty translucent dusty-rose and warm candlelight-gold sheer organza hanbok capelet embroidered with delicate gold camellia and flame motifs and tied with a warm rose-crimson silk ribbon bow, ear tips glowing softly in warm amber-rose light",
+      "scenes": {
+        "2": "DAWN LANTERN GARDEN PATH: Sitting gently beside a softly glowing traditional glass-and-wood lantern on a dewy camellia garden path at quiet pastel lilac-rose dawn, tiny paws warming near the soft amber flame as early morning mist lifts.",
+        "3": "ROSE-TWILIGHT COURTYARD LAMPLIGHT: Seated beside an intricate carved palace stone lantern at romantic dusky-rose twilight, gently watching tiny warm golden firefly sparks rise from blooming crimson-pink camellias against a dreamy plum-peach evening sky.",
+        "4": "COZY CANDLELIT HANOK STUDY: Seated warmly on a soft cream silk cushion inside an intimate evening hanok veranda lit by a glowing pale-pink lotus candle and warm hanji sliding doors, holding a tiny steaming teacup while cool violet twilight glows outside.",
+        "5": "WARM CANDLELIGHT NAP (SLEEPING BUNNY): Irresistibly curled up peacefully fast asleep with happy closed eyes on a plump rose-cream embroidered silk cushion beside a gently flickering translucent lotus glass candle, bathed in cozy honey-amber glow and tiny floating golden sparkles.",
+        "6": "FLOATING LOTUS LANTERN STREAM: Seated sweetly on a tiny wooden boat gliding along a serene dark-mirror palace pond covered in dozens of softly glowing floating pink-and-gold lotus candle lanterns reflecting magical warm ripples across the night water.",
+        "7": "GRAND ROYAL LANTERN FESTIVAL NIGHT: Sitting on a stone courtyard terrace gazing upward with shining dark eyes as a breathtaking river of warm glowing red, peach, and golden silk lanterns floats up into a starry midnight-plum night sky.",
+        "8": "SWIRLING EMBER FIREFLY & CAMELLIA MAGIC: Gazing upward in wonder as an enchanting spiral of warm golden candle-sparks, tiny glowing fireflies, and crimson-peach camellia petals dances softly through a velvety moonlit courtyard.",
+        "9": "HIDDEN RARE — LANTERN-LIT CRESCENT MOON SWING: Joyfully seated and swinging atop a warm glowing honey-gold crescent moon hung with tiny miniature glowing lotus lanterns, dusty-rose silk ribbons, and golden pearls against a deep starry plum-lavender sky (NO second moon in the sky).",
+        "10": "HIDDEN RARE — STARLIGHT PALACE & ROSE AURORA NIGHT: Sitting serenely on a moonlit palace marble balustrade gazing at a breathtaking ribbon of shimmering rose-pink, amber-gold, and violet aurora light dancing across a glittering Milky Way sky above glowing palace eaves.",
+        "11": "HIDDEN RARE — CRYSTAL CANDLE ORB & PEARL DREAM: Floating dreamily in a luminous Wishcore night garden surrounded by translucent iridescent glass candle-orbs glowing softly inside floating bubbles, warm prismatic rainbow glints, rose petals, and shimmering pearls.",
+        "12": "HIDDEN RARE — GRAND FULL-MOON LOTUS FLAME MASTERPIECE: Framed majestically before a huge glowing pale-gold full moon with delicate golden ring halos, cradling a radiant blooming crystal-gold lotus flame in an extra-ornate rose-gold embroidered ceremonial sheer capelet surrounded by spiraling golden light."
+      }
+    },
+    "earth-mountain": {
+      "stem": "戊",
+      "nameKo": "무토 · 큰산",
+      "ref": "earth-mountain.jpg",
+      "outfit": "dainty translucent warm amber-terracotta and cream-ochre sheer organza hanbok capelet embroidered with delicate gold mountain-ridge and cloud motifs and tied with a warm ochre-gold silk ribbon bow, ear tips glowing softly in warm honey-amber light",
+      "scenes": {
+        "2": "PASTEL DAWN ABOVE CLOUD SEA: Sitting serenely on a smooth mossy mountain-summit boulder at luminous pastel apricot-and-lavender sunrise, gazing across an endless billowing sea of pink-cream clouds between majestic misty Korean granite peaks.",
+        "3": "AUTUMN MAPLE & GOLDEN MOUNTAIN SUNSET: Seated warmly on a rocky overlook framed by delicate glowing amber-gold and soft crimson autumn maple branches as rich honey-gold sunset light illuminates layered mountain ridges below.",
+        "4": "COZY MOUNTAIN PAVILION VERANDA: Seated comfortably on the warm wooden deck of a peaceful cliffside Korean mountain pavilion (정자) with a steaming celadon teacup and warm stone lantern beside it, overlooking tranquil misty valleys and drifting twilight clouds.",
+        "5": "CLOUD-PEAK NAP (SLEEPING BUNNY): Irresistibly curled up fast asleep with happy serene closed eyes on a soft velvety moss boulder beneath a miniature sheltering cliff pine, surrounded by gentle swirling cream-lavender mountain clouds and warm glowing golden fireflies.",
+        "6": "STONE LANTERN MOUNTAIN PATHWAY: Stepping cheerfully along a picturesque mossy stone staircase winding up a misty moonlit mountain ridge lined with tiny warm glowing carved stone lanterns and graceful crooked pine trees.",
+        "7": "MOUNTAIN SUMMIT WISH LANTERN NIGHT: Sitting proudly atop a high granite peak gazing up in wide-eyed awe as dozens of warm glowing golden wish lanterns ascend from the misty cloud valley below into a deep starry twilight-violet sky.",
+        "8": "SWIRLING GOLDEN AUTUMN LEAVES & CLOUD MIST: Sitting happily with bright sparkling eyes on a summit stone as a magical swirling ribbon of luminous golden ginkgo leaves, swirling cream mountain mist, and warm amber stardust dances gracefully around it.",
+        "9": "HIDDEN RARE — GOLDEN CRESCENT SWING ABOVE MOUNTAIN CLOUDS: Joyfully seated and swinging atop a giant glowing honey-gold crescent moon suspended by warm gold-and-pearl cloud garlands soaring high above majestic misty Korean mountain peaks and billowing cloud seas (NO second moon in the sky).",
+        "10": "HIDDEN RARE — STARRY MILKY WAY OVER SACRED PEAKS: Seated serenely atop the highest moonlit granite summit beneath an awe-inspiring sweeping Milky Way galaxy and shimmering champagne-gold and lavender aurora ribbons illuminating the misty mountain sea below.",
+        "11": "HIDDEN RARE — AMBER CRYSTAL & CLOUD PEARL SANCTUARY: Floating gently amidst translucent golden-amber crystal geodes, iridescent pearl cloud bubbles, warm rainbow moonlight prisms, and luminous golden stardust drifting over serene misty peaks.",
+        "12": "HIDDEN RARE — GRAND FULL-MOON MOUNTAIN GUARDIAN MASTERPIECE: Framed majestically before a colossal glowing pale-gold full moon with celestial gold-ring halos rising behind iconic Korean Five-Peaks silhouettes, wearing an extra-ornate shimmering amber-gold ceremonial sheer capelet encircled by glowing golden cloud scrolls."
+      }
+    },
+    "earth-field": {
+      "stem": "己",
+      "nameKo": "기토 · 논밭",
+      "ref": "earth-field.jpg",
+      "outfit": "dainty translucent warm honey-cream and soft butter-gold sheer organza hanbok capelet embroidered with delicate gold wheat and wildflower motifs and tied with a warm champagne-gold silk ribbon bow, ear tips glowing softly in warm butter-gold light",
+      "scenes": {
+        "2": "DEWY GOLDEN MORNING MEADOW: Sitting brightly in a lush sun-kissed terraced meadow of dewy pastel wildflowers and tender golden wheat stalks at luminous buttercream-and-lavender sunrise, reaching a tiny paw toward a fluttering pale-gold butterfly.",
+        "3": "WARM HONEY SUNSET HARVEST FIELD: Seated happily on a low weathered wooden fence post overlooking rolling golden barley and wheat waves bathed in glowing apricot-honey sunset light, holding a tiny woven harvest basket filled with wildflowers and a cute miniature carrot, warm glowing paper lanterns along the path (STRICTLY NO signposts, NO stone markers, NO writing anywhere).",
+        "4": "COZY COUNTRYSIDE HANOK PORCH: Seated warmly on a sunlit wooden hanok veranda overlooking a picturesque golden meadow and garden rows, beside a warm ceramic teacup, a small vase of yellow cosmos flowers, and softly glowing paper lanterns.",
+        "5": "GOLDEN WHEAT MEADOW NAP (SLEEPING BUNNY): Irresistibly curled up peacefully fast asleep with rosy cheeks and happy closed eyes inside a cozy soft nest of golden clover, chamomile daisies, and gentle wheat stalks bathed in warm firefly glow under a pastel starry sky.",
+        "6": "MEADOW STREAM WOODEN FOOTBRIDGE: Walking sweetly across a charming low wooden plank bridge spanning a clear sparkling countryside brook lined with glowing golden-yellow cosmos blossoms and warm tiny garden lanterns at lavender dusk.",
+        "7": "HARVEST MEADOW SKY LANTERN FESTIVAL: Sitting in a glowing golden field of gently swaying wheat gazing up with starry bright eyes as dozens of warm luminous honey-gold paper wish lanterns rise into a deep lavender-indigo harvest night sky.",
+        "8": "SWIRLING GOLDEN DANDELION & WILDFLOWER MAGIC: Sitting joyfully with ears perked in a moonlit golden meadow as a magical swirling breeze lifts hundreds of glowing dandelion seeds, warm yellow wildflower petals, and shimmering golden pollen stardust into the starry sky.",
+        "9": "HIDDEN RARE — HARVEST CRESCENT MOON SWING: Joyfully seated and swinging atop a giant glowing butter-cream crescent moon woven with golden wheat stalks, tiny chamomile daisies, and champagne-pearl garlands floating high over a luminous misty golden meadow (NO second moon in the sky).",
+        "10": "HIDDEN RARE — GOLDEN MEADOW UNDER MILKY WAY & AURORA: Seated serenely on a hillock in an infinite glowing golden meadow reflecting a breathtaking sweeping Milky Way galaxy and soft shimmering honey-gold and pastel-lilac aurora ribbons across the starry sky.",
+        "11": "HIDDEN RARE — HONEY DEW BUBBLE & GOLDEN PEARL DREAM: Floating dreamily in a luminous Wishcore meadow sky filled with shimmering iridescent golden-honey bubbles, tiny floating chamomile blossoms, rainbow sunlit prisms, and glowing champagne pearls.",
+        "12": "HIDDEN RARE — GRAND HARVEST FULL-MOON MASTERPIECE: Framed majestically against an enormous luminous harvest pale-gold full moon ringed by floating golden wheat crowns and stardust ribbons, wearing an extra-ornate champagne-gold embroidered ceremonial sheer capelet."
+      }
+    },
+    "metal-rock": {
+      "stem": "庚",
+      "nameKo": "경금 · 바위",
+      "ref": "metal-rock.jpg",
+      "outfit": "dainty translucent cool silver-blue, steel-slate, and crisp ivory sheer organza hanbok capelet embroidered with metallic silver cloud and crescent motifs and tied with a deep slate-indigo silk ribbon bow, ear tips shimmering crisply in cool silver-diamond stardust",
+      "scenes": {
+        "2": "SILVER DAWN GRANITE RIDGE: Sitting crisply on a pale-silver sculpted granite cliff ledge at clear pearl-blue morning dawn, cool crystalline mist drifting around angular stone peaks as pale silver-gold sunrise rays illuminate the ridge.",
+        "3": "LAVENDER-SILVER TWILIGHT CLIFF: Seated poised atop a dramatic moonlit granite crag silhouetted against a breathtaking cool twilight sky of slate-violet, dusty rose-silver, and luminous pearl clouds, holding a tiny glowing silver-jade moon chime.",
+        "4": "COZY STONE-COURTYARD MOON VERANDA: Seated calmly on a cool pale-slate stone terrace beside an elegant dark-wood hanok alcove with a silver-rimmed celadon teacup and minimalist silver-framed paper lantern, watching crisp white mist drift past rugged garden rocks.",
+        "5": "MOONLIT SILVER STONE NAP (SLEEPING BUNNY): Irresistibly curled up fast asleep with serene peaceful closed eyes on a soft pale-silver silk cushion atop a smooth flat granite rock, tucked beside a glowing silver-blue moon lantern under quiet shimmering silver stardust.",
+        "6": "MISTY GRANITE STEPPING STONES: Stepping poised across sculpted pale-silver stone stepping rocks spanning a clear glassy silver mountain stream framed by sleek dark cliff boulders and crisp pine needles under luminous moonlight.",
+        "7": "SILVER CLIFF WISH LANTERN NIGHT: Sitting regally on a high pale-granite outcrop gazing upward with bright luminous eyes as dozens of crisp pale-gold and silver-white glowing sky lanterns rise past dramatic rocky crags into a deep starry midnight sky.",
+        "8": "SWIRLING SILVER SNOWFLAKES & STARDUST: Sitting calmly with sparkling eyes on a sculpted moonlight boulder as an enchanting crisp whirlwind of shimmering silver-white snowflakes, metallic stardust sparkles, and cool silver mist spirals dramatically around it.",
+        "9": "HIDDEN RARE — SILVER CRESCENT MOON SWING ABOVE PEAKS: Joyfully seated and swinging atop a luminous pale silver-gold crescent moon suspended by shimmering platinum-pearl chains and ice-blue silk ribbons high above dramatic misty silver-granite peaks (NO second moon in the sky).",
+        "10": "HIDDEN RARE — SILVER AURORA & MILKY WAY CRAG: Seated majestically on a high silver cliff peak beneath a breathtaking sweeping starry Milky Way galaxy and crisp luminous silver-blue and icy-lavender aurora curtains lighting up the mist-veiled rocks below.",
+        "11": "HIDDEN RARE — SILVER CRYSTAL PRISM & GLASS DREAM: Full-bleed edge-to-edge twilight silver-blue starry background (NO white top band or empty white sky strip) — floating weightlessly in a serene Wishcore crystalline sanctuary surrounded by faceted translucent silver-diamond prisms, shimmering iridescent glass bubbles, cool rainbow moonlight refractions, and floating silver pearls filling the entire frame.",
+        "12": "HIDDEN RARE — GRAND SILVER FULL-MOON GUARDIAN MASTERPIECE: Framed majestically before a massive radiant silvery-white full moon ringed by crisp geometric celestial silver halo lines behind towering sculpted granite crags, wearing an extra-ornate platinum-silver embroidered ceremonial sheer capelet."
+      }
+    },
+    "metal-gem": {
+      "stem": "辛",
+      "nameKo": "신금 · 보석",
+      "ref": "metal-gem.jpg",
+      "outfit": "dainty translucent pearlescent ice-white and pale silver-lilac sheer organza hanbok capelet embroidered with delicate silver stars and crescent pearls and tied with a cool silver-lilac silk ribbon bow, ear tips shimmering softly in diamond-pearl stardust",
+      "scenes": {
+        "2": "PEARL-FROST WHITE PLUM DAWN: Sitting gracefully on a pale marble ledge beneath glistening white-silver plum blossoms at luminous pearl-pink and ice-blue morning dawn, reaching one tiny paw toward a sparkling frost-crystal dewdrop catching rainbow morning light.",
+        "3": "OPALESCENT LILAC TWILIGHT COURTYARD: Seated delicately beside a carved white-marble courtyard balustrade bathed in dreamy opalescent lilac, pearl-pink, and silver-blue twilight, cradling a small glowing pearlescent moonstone orb.",
+        "4": "COZY PEARL-LANTERN TEA ALCOVE: Seated sweetly on a plush pearl-white silk cushion inside a refined moonlit hanok window alcove with a delicate white-porcelain teacup and tiny faceted crystal prism catching soft silver-gold lamplight while white plum petals drift outside.",
+        "5": "CRYSTAL CLOUD NAP (SLEEPING BUNNY): Irresistibly curled up peacefully fast asleep with happy closed eyes atop a cloud-soft pearlescent white-lilac velvet cushion surrounded by tiny glowing floating diamond stardust sparkles and soft white plum petals.",
+        "6": "MOONLIT CRYSTAL GARDEN PAVILION: Sitting sweetly inside an airy white-marble lakeside gazebo hung with delicate twinkling crystal wind chimes and glowing silver-white paper lanterns reflecting pearlescent ripples on tranquil water.",
+        "7": "PEARLESCENT STARLIGHT LANTERN NIGHT: Sitting on a snowy-white plum-blossom terrace looking up in shining wonder as dozens of luminous pearl-white and pale-gold crystal lanterns float upward into a deep indigo-silver starry night sky.",
+        "8": "SWIRLING WHITE PLUM PETALS & DIAMOND SPARKLES: Sitting happily with dazzling bright eyes in a moonlit courtyard as a magical swirling ribbon of snowy white plum blossom petals, tiny glowing diamond facets, and shimmering silver stardust dances gracefully around it.",
+        "9": "HIDDEN RARE — PEARL & DIAMOND CRESCENT MOON SWING: Joyfully seated and swinging atop a luminous pearlescent pale-gold crescent moon draped with cascading pearl strands, delicate white plum blossoms, and faceted crystal drops high in a starry silver-lilac sky (NO second moon in the sky).",
+        "10": "HIDDEN RARE — OPALESCENT AURORA & CRYSTAL GALAXY: Seated serenely on a luminous crystal-dusted marble terrace beneath a breathtaking sweeping starry Milky Way galaxy and shimmering pearlescent ice-blue, opal-pink, and silver aurora ribbons.",
+        "11": "HIDDEN RARE — WISHCORE PRISM GEM & IRIDESCENT BUBBLE DREAM: Floating weightlessly in an ultra-dreamy Wishcore diamond-pearl sanctuary surrounded by glowing faceted ice-blue and lilac crystal prisms, rainbow light refractions, iridescent pearl bubbles, and shimmering silver ribbons.",
+        "12": "HIDDEN RARE — GRAND FULL-MOON JEWEL MASTERPIECE: Framed majestically before a colossal radiant silvery-pearl full moon surrounded by a luminous celestial halo of floating crystal stars and pearl constellations, wearing an extra-ornate diamond-silver embroidered sheer ceremonial capelet."
+      }
+    },
+    "water-ocean": {
+      "stem": "壬",
+      "nameKo": "임수 · 바다",
+      "ref": "water-ocean.jpg",
+      "outfit": "dainty translucent deep twilight-sapphire and iridescent starlight-silver sheer organza hanbok capelet embroidered with delicate silver ocean waves and tied with a deep navy-sapphire silk ribbon bow, ear tips glowing brightly in luminous aqua-starlight",
+      "scenes": {
+        "2": "PASTEL DAWN HORIZON OCEAN: Sitting brightly on a smooth sea-washed coastal rock overlooking a calm mirror-like pastel turquoise and pearl-pink sunrise sea, soft lavender dawn clouds reflecting seamlessly on gentle rippling waves.",
+        "3": "VIOLET-GOLD OCEAN SUNSET CLIFF: Seated warmly on a moonlit seaside stone pavilion overlooking vast shimmering sapphire-and-rose-gold sunset waves, sea breeze gently fluttering its sheer navy ribbon bow while golden-pink sunset rays glimmer across the open horizon.",
+        "4": "COZY SEASIDE PAVILION TEA: Seated snugly on a warm wooden coastal hanok pavilion veranda overlooking the starry dark-blue ocean, holding a tiny steaming celadon teacup beside a glowing wooden lantern while soft sea mist and aqua starlight drift past.",
+        "5": "STARRY SEA-SHELL NAP (SLEEPING BUNNY): Irresistibly curled up fast asleep with serene happy closed eyes nestled inside a giant smooth pearlescent iridescent sea-shell cushion resting on soft moonlit sand beside gentle glowing aqua waves and twinkling sea-foam sparkles.",
+        "6": "STARLIGHT CRESCENT BOAT ON OPEN SEA: Seated eagerly inside a graceful miniature wooden boat sailing across a breathtaking mirror-calm midnight ocean reflecting thousands of stars, with luminous glowing turquoise ripples trailing gently behind the hull.",
+        "7": "OCEAN HORIZON SKY LANTERN FESTIVAL: Sitting atop a coastal sea rock gazing upward in bright starry wonder as hundreds of warm glowing golden wish lanterns float out over the dark shimmering bioluminescent ocean waves into a vast starry sky.",
+        "8": "SWIRLING BIOLUMINESCENT WAVE MAGIC: Sitting with shining wide eyes on a coastal rock as majestic translucent ribbons of glowing aqua-turquoise bioluminescent ocean spray, shimmering sapphire foam, and silver starlight spiral dramatically around it.",
+        "9": "HIDDEN RARE — STARLIGHT CRESCENT SWING OVER NIGHT OCEAN: Joyfully seated and swinging atop a luminous pale-gold crescent moon hung with shimmering aqua-pearl garlands and silver wave ribbons floating high above vast glowing bioluminescent midnight ocean waves (NO second moon in the sky).",
+        "10": "HIDDEN RARE — MILKY WAY & OCEAN AURORA MIRROR: Seated serenely on a glassy tidal mirror rock as an awe-inspiring sweeping Milky Way galaxy and radiant aqua-turquoise and violet aurora curtains reflect symmetrically across the calm infinite midnight ocean.",
+        "11": "HIDDEN RARE — UNDERWATER PEARL & JELLYFISH DREAM: Floating weightlessly underwater in an enchanting Wishcore crystal-aqua sanctuary lit by rainbow prismatic sunbeams from above, surrounded by iridescent pearl bubbles, glowing miniature pastel jellyfish, and swirling sheer aqua ribbons.",
+        "12": "HIDDEN RARE — GRAND FULL-MOON OCEAN SOVEREIGN MASTERPIECE: Framed majestically against a colossal glowing pale-gold full moon rising straight out of a luminous bioluminescent sapphire sea, wearing an extra-ornate silver-wave embroidered sapphire ceremonial sheer capelet surrounded by spiraling glowing sea-starlight."
+      }
+    },
+    "water-rain": {
+      "stem": "癸",
+      "nameKo": "계수 · 빗물",
+      "ref": "water-rain.jpg",
+      "outfit": "dainty translucent misty sky-blue and aqua-periwinkle sheer organza hanbok capelet embroidered with delicate silver raindrop and wave motifs and tied with a soft twilight-blue silk ribbon bow, ear tips glowing softly in luminous aqua-pearl stardust",
+      "scenes": {
+        "2": "MISTY DAWN LOTUS POND: Sitting sweetly on a dew-covered lotus pond stone right after gentle spring rain at luminous pastel sky-blue and pale-pink dawn, touching one tiny paw to glowing water ripples beside blooming pink water lilies as early sunbeams break through soft mist.",
+        "3": "SUNSHOWERS & PASTEL RAINBOW GARDEN: Sitting happily under a delicate translucent pastel floral oil-paper parasol on a wet mossy garden path during a warm golden sunshower, gazing joyfully up at a soft luminous pastel rainbow arching across glowing peach-lavender clouds.",
+        "4": "COZY RAINY HANOK VERANDA (빗소리 힐링): Seated peacefully sideways on a warm polished wooden hanok veranda (툇마루) leaning near a pillar beside a steaming pale-celadon teacup and warm golden hanji-door light, watching soft silver spring rain fall onto blooming blue-violet hydrangeas outside.",
+        "5": "RAINY DAY CUSHION NAP (SLEEPING BUNNY): Irresistibly curled up fast asleep with cozy happy closed eyes on a plump misty-blue silk cushion under a warm hanok eave while gentle luminous silvery raindrops fall peacefully into a glowing lotus pond outside.",
+        "6": "LOTUS POND WOODEN BOAT IN MIST: Seated gently inside a tiny wooden lotus-pond boat drifting softly beneath misty overhanging willow branches and blooming pale-pink water lilies, with a warm glowing lantern on the bow and sparkling raindrop ripples all around.",
+        "7": "RAINY NIGHT LANTERN REFLECTIONS: Sitting on mossy lakeside stone steps holding its miniature floral parasol while dozens of warm glowing golden paper lanterns float gently into a misty drizzling starry twilight sky and shimmer in endless reflections on the pond.",
+        "8": "SWIRLING SILVER RAINDROP & LOTUS PETAL MAGIC: Sitting with shining delighted eyes on a mossy pond rock as magical suspended ribbons of luminous glowing aqua raindrops, shimmering water-pearl orbs, and drifting pink lotus petals swirl gracefully around it.",
+        "9": "HIDDEN RARE — RAINDROP PEARL CRESCENT MOON SWING: Joyfully seated and swinging atop a luminous pale-gold crescent moon strung with sparkling crystal raindrop beads, periwinkle silk ribbons, and floating pink lotus blossoms high above a misty starry lotus lake (NO second moon in the sky).",
+        "10": "HIDDEN RARE — MOONLIT WATERFALL & WHITE WISTERIA AURORA: Seated serenely on mossy stepping stones before a shimmering silver-blue moonlit waterfall framed by cascading white wisteria blossoms beneath a starry indigo sky glowing with soft aqua-periwinkle aurora mist.",
+        "11": "HIDDEN RARE — WISHCORE WATER-DROPLET & PEARL BUBBLE DREAM: Floating weightlessly inside a breathtaking pastel aqua-and-lilac crystal water-droplet dream realm filled with iridescent floating pearl bubbles, prismatic rainbow light beams, floating pink lotus petals, and sparkling water motes.",
+        "12": "HIDDEN RARE — GRAND FULL-MOON WATER SPIRIT MASTERPIECE: Framed majestically against an enormous luminous pale-gold full moon reflected perfectly in a mirror-still lotus lake, wearing an extra-ornate shimmering aqua-silver embroidered sheer ceremonial capelet encircled by a glowing halo of floating crystal water pearls."
+      }
+    }
+  }
+}

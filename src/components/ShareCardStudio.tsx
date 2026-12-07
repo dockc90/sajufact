@@ -7,12 +7,14 @@ import { OhaengSajuCard } from "@/components/OhaengSajuCard";
 import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
 import {
   STEM_BG_VARIANTS,
+  STEM_BG_VARIANT_META,
   getStemBgTheme,
   resolveStemVisual,
   type StemBgVariant,
 } from "@/lib/elementVisuals";
 import {
   LUCKY_RANK_VARIANTS,
+  LUCKY_RANK_VARIANT_META,
   getLuckyRankByScore,
   getLuckyRankImage,
   type LuckyRankVariant,
@@ -188,7 +190,14 @@ function RabbitIllustrationStrip({
   onSelectCollected,
   onPreviewLockedClick,
 }: {
-  items: Array<{ id: number; src: string; label: string }>;
+  items: Array<{
+    id: number;
+    src: string;
+    label: string;
+    isFree?: boolean;
+    isHidden?: boolean;
+    moodLabel?: string;
+  }>;
   selectedId: number;
   collectedIds: readonly number[];
   onSelectCollected?: (id: number) => void;
@@ -199,7 +208,7 @@ function RabbitIllustrationStrip({
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="text-[10.5px] font-extrabold text-[#4e3a8f] truncate">
-            토끼 일러스트 {items.length}종 미리보기
+            달토끼 일러스트 {items.length}종 미리보기
           </span>
           <span className="rounded-full bg-[#f5efff] border border-[#e9dff2] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[#6d42c7] whitespace-nowrap shrink-0">
             보유 {collectedIds.length}/{items.length}
@@ -210,7 +219,7 @@ function RabbitIllustrationStrip({
         </span>
       </div>
       <HorizontalScrollStrip
-        ariaLabel="토끼 일러스트 미리보기"
+        ariaLabel="달토끼 일러스트 미리보기"
         autoCenterActive
         activeKey={selectedId}
         contentClassName="flex items-center gap-2 p-0.5 pb-1"
@@ -238,7 +247,9 @@ function RabbitIllustrationStrip({
                   ? "border-[#6d42c7] ring-2 ring-[#6d42c7]/30 shadow-sm"
                   : isCollected
                     ? "border-[#c4b5fd] hover:border-[#6d42c7]"
-                    : "border-white/90 opacity-90 hover:opacity-100"
+                    : item.isHidden
+                      ? "border-[#f7d78c] ring-1 ring-[#f7d78c]/55 hover:brightness-105"
+                      : "border-white/90 opacity-90 hover:opacity-100"
               }`}
               title={
                 isSelected
@@ -261,11 +272,15 @@ function RabbitIllustrationStrip({
                 </span>
               ) : isCollected ? (
                 <span className="pointer-events-none absolute top-1.5 left-1.5 rounded-full bg-white/95 text-[#4e3a8f] border border-[#e9dff2] px-1.5 py-0.5 text-[9px] font-extrabold shadow-2xs">
-                  보유
+                  {item.isFree ? "무료 보유" : "보유"}
+                </span>
+              ) : item.isHidden ? (
+                <span className="pointer-events-none absolute top-1.5 left-1.5 rounded-full bg-gradient-to-r from-[#1b1334]/95 via-[#291c4d]/95 to-[#4e3a8f]/95 text-[#f7d78c] border border-[#f7d78c]/70 px-1.5 py-0.5 text-[9px] font-black shadow-sm">
+                  ✨ 히든
                 </span>
               ) : null}
-              <span className="pointer-events-none absolute bottom-1.5 right-1.5 rounded-full bg-[#261e3c]/65 text-white px-1.5 py-0.5 text-[9px] font-bold backdrop-blur-2xs">
-                #{item.id}
+              <span className="pointer-events-none absolute bottom-1.5 right-1.5 rounded-full bg-[#261e3c]/70 text-white px-1.5 py-0.5 text-[9px] font-bold backdrop-blur-2xs">
+                {item.moodLabel ? `#${item.id} ${item.moodLabel}` : `#${item.id}`}
               </span>
             </button>
           );
@@ -322,14 +337,8 @@ export function ShareCardStudio({
   const todayStory = buildTodayCardStory(report, todayData);
   const todayRank = getLuckyRankByScore(todayStory.score);
   const stemTheme = getStemBgTheme(report.dayMasterHanja);
-  const genderKey =
-    report.input.gender === "female"
-      ? "f"
-      : report.input.gender === "male"
-        ? "m"
-        : "d";
-  const sajuStorageKey = `saju:${report.id}:${stemTheme.themeKey}:${genderKey}`;
-  const todayStorageKey = `today:${report.id}:${todayRank.id}:${genderKey}`;
+  const sajuStorageKey = `saju:v3:${stemTheme.themeKey}`;
+  const todayStorageKey = `today:v3:${todayRank.id}`;
 
   const [sajuImageVariant, setSajuImageVariant] = useState<StemBgVariant>(1);
   const [collectedSajuVariants, setCollectedSajuVariants] = useState<
@@ -409,10 +418,13 @@ export function ShareCardStudio({
       ? collectedSajuVariants
       : [...collectedSajuVariants, next];
     applySajuVariant(next, nextCollected);
+    const meta = STEM_BG_VARIANT_META[next];
     showToast(
       unseen.length > 0
-        ? `✨ 사주카드 새 일러스트 #${next} 적용! (보유 ${nextCollected.length}/${STEM_BG_VARIANTS.length})`
-        : `✨ 보유 중인 사주카드 일러스트 #${next}로 전환했어요!`
+        ? meta.tier === "hidden"
+          ? `🌟 히든 일러스트 #${next} '${meta.label}' 소환 성공! (보유 ${nextCollected.length}/${STEM_BG_VARIANTS.length})`
+          : `✨ 사주카드 새 일러스트 #${next} '${meta.label}' 적용! (보유 ${nextCollected.length}/${STEM_BG_VARIANTS.length})`
+        : `✨ 보유 중인 사주카드 일러스트 #${next} '${meta.label}'로 전환했어요!`
     );
   };
 
@@ -429,10 +441,13 @@ export function ShareCardStudio({
       ? collectedTodayVariants
       : [...collectedTodayVariants, next];
     applyTodayVariant(next, nextCollected);
+    const meta = LUCKY_RANK_VARIANT_META[next];
     showToast(
       unseen.length > 0
-        ? `✨ 행운카드 새 일러스트 #${next} 적용! (보유 ${nextCollected.length}/${LUCKY_RANK_VARIANTS.length})`
-        : `✨ 보유 중인 행운카드 일러스트 #${next}로 전환했어요!`
+        ? meta.tier === "hidden"
+          ? `🌟 히든 행운카드 #${next} '${meta.label}' 소환 성공! (보유 ${nextCollected.length}/${LUCKY_RANK_VARIANTS.length})`
+          : `✨ 행운카드 새 일러스트 #${next} '${meta.label}' 적용! (보유 ${nextCollected.length}/${LUCKY_RANK_VARIANTS.length})`
+        : `✨ 보유 중인 행운카드 일러스트 #${next} '${meta.label}'로 전환했어요!`
     );
   };
 
@@ -450,16 +465,29 @@ export function ShareCardStudio({
     report.input.gender
   );
 
-  const sajuThumbnails = stemVisuals.map((v, idx) => ({
-    id: idx + 1,
-    src: v.bgImage,
-    label: `일러스트 ${idx + 1}`,
-  }));
-  const todayThumbnails = LUCKY_RANK_VARIANTS.map((v) => ({
-    id: v,
-    src: getLuckyRankImage(todayRank, v, report.input.gender),
-    label: `일러스트 ${v}`,
-  }));
+  const sajuThumbnails = stemVisuals.map((v, idx) => {
+    const id = (idx + 1) as StemBgVariant;
+    const meta = STEM_BG_VARIANT_META[id];
+    return {
+      id,
+      src: v.bgImage,
+      label: `#${id} ${meta.label}`,
+      isFree: meta.tier === "free",
+      isHidden: meta.tier === "hidden",
+      moodLabel: meta.label,
+    };
+  });
+  const todayThumbnails = LUCKY_RANK_VARIANTS.map((v) => {
+    const meta = LUCKY_RANK_VARIANT_META[v];
+    return {
+      id: v,
+      src: getLuckyRankImage(todayRank, v, report.input.gender),
+      label: `#${v} ${meta.label}`,
+      isFree: meta.tier === "free",
+      isHidden: meta.tier === "hidden",
+      moodLabel: meta.label,
+    };
+  });
   const cleanSajuHeadline = nature.cardHeadline.replace(/\s*팔자$/u, "");
 
   const todayVariant: CardVariant =
@@ -590,10 +618,18 @@ export function ShareCardStudio({
     <section className="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5 border border-white/90">
       <div className="space-y-1.5 text-left">
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-violet-700 bg-violet-100/80 px-2.5 py-0.5 rounded-full">
-            <Camera className="w-3 h-3" />
-            {effectiveKind === "today" ? "오늘의 행운카드" : "나의 사주 카드"}
-          </span>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-violet-700 bg-violet-100/80 px-2.5 py-0.5 rounded-full">
+              <Camera className="w-3 h-3" />
+              {effectiveKind === "today" ? "오늘의 행운카드" : "나의 사주 카드"}
+            </span>
+            {((effectiveKind === "saju" && !isSajuCardLocked) ||
+              (effectiveKind === "today" && !isTodayCardLocked)) && (
+              <span className="inline-flex items-center rounded-full bg-[#ecfdf5] text-[#047857] border border-emerald-200 px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap">
+                #1 기본 무료 · 12종 컬렉션
+              </span>
+            )}
+          </div>
           <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
             {effectiveKind === "today"
               ? isTodayCardLocked
@@ -741,7 +777,7 @@ export function ShareCardStudio({
             </div>
             <div className="p-3.5 bg-white/92 backdrop-blur-sm border-t border-white text-center space-y-2.5">
               <p className="text-xs text-slate-600 font-semibold break-keep text-balance">
-                ✨ 조선 20단계 신분 · 성별 맞춤 10종 토끼 행운카드{" "}
+                ✨ 조선 20단계 신분 · 12종 공용 달토끼 행운카드{" "}
                 <span className="whitespace-nowrap">({ratio} 사진 저장)</span>
               </p>
               <button
@@ -774,7 +810,7 @@ export function ShareCardStudio({
                 imageAlt={`${todayRank.titleKo} (${todayStory.score}점) 달토 일러스트`}
                 fallbackGradient={stemVisual.fallbackGradient}
                 fadeColorClass={todayTierTheme.fadeColor}
-                objectPositionClass="object-[50%_52%]"
+                objectPositionClass="object-[50%_50%]"
                 heightClassName={ratio === "9:16" ? "h-[58%]" : "h-[61%]"}
               />
 
@@ -911,7 +947,7 @@ export function ShareCardStudio({
             </span>
             <span className="rounded-full bg-white/90 border border-pink-200/80 px-2 py-0.5 text-[10px] font-bold text-[#b54872] shrink-0">
               {hasAllTodayVariants
-                ? "10/10 보유 · 무료"
+                ? `${LUCKY_RANK_VARIANTS.length}/${LUCKY_RANK_VARIANTS.length} 보유 · 무료`
                 : walletCoins >= 1
                   ? "🥕 1개"
                   : "🥕 충전"}
@@ -924,12 +960,16 @@ export function ShareCardStudio({
             collectedIds={collectedTodayVariants}
             onSelectCollected={(id) => {
               const target = id as LuckyRankVariant;
+              const meta = LUCKY_RANK_VARIANT_META[target];
               applyTodayVariant(target, collectedTodayVariants);
-              showToast(`✨ 보유 중인 행운카드 일러스트 #${id}로 변경했어요!`);
+              showToast(`✨ 보유 중인 #${id} '${meta.label}' 일러스트로 변경했어요!`);
             }}
             onPreviewLockedClick={(id) => {
+              const meta = LUCKY_RANK_VARIANT_META[id as LuckyRankVariant];
               showToast(
-                `#${id} 일러스트는 위 '다른 토끼 일러스트 뽑기'로 소환할 수 있어요 🥕`
+                meta?.tier === "hidden"
+                  ? `🌟 #${id} '${meta.label}' 히든 일러스트는 위 '다른 토끼 일러스트 뽑기'로 소환할 수 있어요 🥕`
+                  : `#${id} '${meta?.label ?? "스페셜"}' 일러스트는 위 '다른 토끼 일러스트 뽑기'로 소환할 수 있어요 🥕`
               );
             }}
           />
@@ -966,7 +1006,7 @@ export function ShareCardStudio({
           </div>
           <div className="p-3.5 bg-white/90 backdrop-blur-sm border-t border-white text-center space-y-2.5">
             <p className="text-xs text-slate-600 font-semibold break-keep text-balance">
-              ✨ 나의 10천간 오행 · 성별 맞춤 10종 달토 사주 카드{" "}
+              ✨ 나의 10천간 오행 12종 달토 사주 카드{" "}
               <span className="whitespace-nowrap">({ratio} 사진 저장)</span>
             </p>
             <button
@@ -999,7 +1039,7 @@ export function ShareCardStudio({
                 imageAlt={`${stemVisual.themeLabel}(${stemVisual.stemLabelKo}) 달토 일러스트`}
                 fallbackGradient={stemVisual.fallbackGradient}
                 fadeColorClass={tierTheme.fadeColor}
-                objectPositionClass="object-[50%_58%]"
+                objectPositionClass="object-[50%_52%]"
                 heightClassName={ratio === "9:16" ? "h-[58%]" : "h-[61%]"}
               />
 
@@ -1125,11 +1165,11 @@ export function ShareCardStudio({
             <span>
               {hasAllSajuVariants
                 ? "보유 일러스트 랜덤 전환"
-                : "다른 토끼 일러스트 뽑기"}
+                : "다른 달토끼 일러스트 뽑기"}
             </span>
             <span className="rounded-full bg-white/90 border border-pink-200/80 px-2 py-0.5 text-[10px] font-bold text-[#b54872] shrink-0">
               {hasAllSajuVariants
-                ? "10/10 보유 · 무료"
+                ? `${STEM_BG_VARIANTS.length}/${STEM_BG_VARIANTS.length} 보유 · 무료`
                 : walletCoins >= 1
                   ? "🥕 1개"
                   : "🥕 충전"}
@@ -1142,12 +1182,16 @@ export function ShareCardStudio({
             collectedIds={collectedSajuVariants}
             onSelectCollected={(id) => {
               const target = id as StemBgVariant;
+              const meta = STEM_BG_VARIANT_META[target];
               applySajuVariant(target, collectedSajuVariants);
-              showToast(`✨ 보유 중인 사주카드 일러스트 #${id}로 변경했어요!`);
+              showToast(`✨ 보유 중인 #${id} '${meta.label}' 일러스트로 변경했어요!`);
             }}
             onPreviewLockedClick={(id) => {
+              const meta = STEM_BG_VARIANT_META[id as StemBgVariant];
               showToast(
-                `#${id} 일러스트는 위 '다른 토끼 일러스트 뽑기'로 소환할 수 있어요 🥕`
+                meta?.tier === "hidden"
+                  ? `🌟 #${id} '${meta.label}' 히든 일러스트는 위 '다른 달토끼 일러스트 뽑기'로 소환할 수 있어요 🥕`
+                  : `#${id} '${meta?.label ?? "스페셜"}' 일러스트는 위 '다른 달토끼 일러스트 뽑기'로 소환할 수 있어요 🥕`
               );
             }}
           />

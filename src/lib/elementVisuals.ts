@@ -95,7 +95,7 @@ export const TEN_STEM_BG_THEMES: Record<StemHanjaKey, StemBgTheme> = {
     themeKey: "wood-tree",
     themeLabel: "큰나무",
     element: "wood",
-    bgImage: "/images/bg/wood-tree-m.webp",
+    bgImage: "/images/bg/wood-tree.webp",
     emoji: "🌲",
     fallbackGradient: "from-[#d4f4e2] via-[#e8fbf0] to-[#c7ebd9]",
   },
@@ -106,7 +106,7 @@ export const TEN_STEM_BG_THEMES: Record<StemHanjaKey, StemBgTheme> = {
     themeKey: "wood-flower",
     themeLabel: "화초 정원",
     element: "wood",
-    bgImage: "/images/bg/wood-flower-f.webp",
+    bgImage: "/images/bg/wood-flower.webp",
     emoji: "🌿",
     fallbackGradient: "from-[#fde7f3] via-[#eafbf0] to-[#f4ecff]",
   },
@@ -117,7 +117,7 @@ export const TEN_STEM_BG_THEMES: Record<StemHanjaKey, StemBgTheme> = {
     themeKey: "fire-sun",
     themeLabel: "태양",
     element: "fire",
-    bgImage: "/images/bg/fire-sun-f.webp",
+    bgImage: "/images/bg/fire-sun.webp",
     emoji: "☀️",
     fallbackGradient: "from-[#ffe4cc] via-[#ffd7dc] to-[#fff4d4]",
   },
@@ -128,7 +128,7 @@ export const TEN_STEM_BG_THEMES: Record<StemHanjaKey, StemBgTheme> = {
     themeKey: "fire-candle",
     themeLabel: "촛불",
     element: "fire",
-    bgImage: "/images/bg/fire-candle-m.webp",
+    bgImage: "/images/bg/fire-candle.webp",
     emoji: "🕯️",
     fallbackGradient: "from-[#e9dcff] via-[#ffe2d8] to-[#fdf0d5]",
   },
@@ -139,7 +139,7 @@ export const TEN_STEM_BG_THEMES: Record<StemHanjaKey, StemBgTheme> = {
     themeKey: "earth-mountain",
     themeLabel: "큰산",
     element: "earth",
-    bgImage: "/images/bg/earth-mountain-m.webp",
+    bgImage: "/images/bg/earth-mountain.webp",
     emoji: "⛰️",
     fallbackGradient: "from-[#f6e8d5] via-[#efe5f8] to-[#fff3db]",
   },
@@ -150,7 +150,7 @@ export const TEN_STEM_BG_THEMES: Record<StemHanjaKey, StemBgTheme> = {
     themeKey: "earth-field",
     themeLabel: "논밭",
     element: "earth",
-    bgImage: "/images/bg/earth-field-m.webp",
+    bgImage: "/images/bg/earth-field.webp",
     emoji: "🌾",
     fallbackGradient: "from-[#fdf2d0] via-[#edf7dc] to-[#fcead7]",
   },
@@ -161,7 +161,7 @@ export const TEN_STEM_BG_THEMES: Record<StemHanjaKey, StemBgTheme> = {
     themeKey: "metal-rock",
     themeLabel: "바위",
     element: "metal",
-    bgImage: "/images/bg/metal-rock-m.webp",
+    bgImage: "/images/bg/metal-rock.webp",
     emoji: "🪨",
     fallbackGradient: "from-[#e0e8f8] via-[#edf2fc] to-[#e9e4f8]",
   },
@@ -172,7 +172,7 @@ export const TEN_STEM_BG_THEMES: Record<StemHanjaKey, StemBgTheme> = {
     themeKey: "metal-gem",
     themeLabel: "보석",
     element: "metal",
-    bgImage: "/images/bg/metal-gem-f.webp",
+    bgImage: "/images/bg/metal-gem.webp",
     emoji: "💎",
     fallbackGradient: "from-[#eae6ff] via-[#e4f3ff] to-[#fdebf7]",
   },
@@ -183,7 +183,7 @@ export const TEN_STEM_BG_THEMES: Record<StemHanjaKey, StemBgTheme> = {
     themeKey: "water-ocean",
     themeLabel: "바다",
     element: "water",
-    bgImage: "/images/bg/water-ocean-m.webp",
+    bgImage: "/images/bg/water-ocean.webp",
     emoji: "🌊",
     fallbackGradient: "from-[#d8e6ff] via-[#e4ddff] to-[#d9f1ff]",
   },
@@ -194,7 +194,7 @@ export const TEN_STEM_BG_THEMES: Record<StemHanjaKey, StemBgTheme> = {
     themeKey: "water-rain",
     themeLabel: "빗물",
     element: "water",
-    bgImage: "/images/bg/water-rain-f.webp",
+    bgImage: "/images/bg/water-rain.webp",
     emoji: "🌧️",
     fallbackGradient: "from-[#e0ecff] via-[#e8e3ff] to-[#d9f5f5]",
   },
@@ -225,17 +225,40 @@ export function getStemBgTheme(stemInput?: string): StemBgTheme {
   return TEN_STEM_BG_THEMES["甲"];
 }
 
-export const STEM_BG_VARIANTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+export const STEM_BG_VARIANTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 export type StemBgVariant = (typeof STEM_BG_VARIANTS)[number];
+
+export type StemBgVariantTier = "free" | "special" | "hidden";
+
+export interface StemBgVariantMeta {
+  id: StemBgVariant;
+  tier: StemBgVariantTier;
+  label: string;
+  shortTag: string;
+}
+
+export const STEM_BG_VARIANT_META: Record<StemBgVariant, StemBgVariantMeta> = {
+  1: { id: 1, tier: "free", label: "기본 정석", shortTag: "무료" },
+  2: { id: 2, tier: "special", label: "파스텔 새벽", shortTag: "스페셜" },
+  3: { id: 3, tier: "special", label: "황금 노을", shortTag: "스페셜" },
+  4: { id: 4, tier: "special", label: "한옥 툇마루", shortTag: "스페셜" },
+  5: { id: 5, tier: "special", label: "포근한 꽃잠", shortTag: "스페셜" },
+  6: { id: 6, tier: "special", label: "달빛 여정", shortTag: "스페셜" },
+  7: { id: 7, tier: "special", label: "소원 연등제", shortTag: "스페셜" },
+  8: { id: 8, tier: "special", label: "계절 눈보라", shortTag: "스페셜" },
+  9: { id: 9, tier: "hidden", label: "초승달 그네", shortTag: "✨ 히든" },
+  10: { id: 10, tier: "hidden", label: "은하수 오로라", shortTag: "✨ 히든" },
+  11: { id: 11, tier: "hidden", label: "진주 프리즘", shortTag: "✨ 히든" },
+  12: { id: 12, tier: "hidden", label: "만월 마스터피스", shortTag: "✨ 히든" },
+};
 
 export function getStemBgImage(
   themeKey: string,
-  gender?: string,
+  _gender?: string,
   variant: StemBgVariant = 1
 ): string {
-  const g = gender === "female" ? "f" : "m";
   const suffix = variant > 1 ? `-${variant}` : "";
-  return `/images/bg/${themeKey}-${g}${suffix}.webp`;
+  return `/images/bg/${themeKey}${suffix}.webp`;
 }
 
 export function resolveStemVisual(
@@ -244,11 +267,7 @@ export function resolveStemVisual(
   variant: StemBgVariant = 1
 ): StemBgTheme & { badgeLabel: string } {
   const theme = getStemBgTheme(dayMasterHanja);
-  const bgImage = gender
-    ? getStemBgImage(theme.themeKey, gender, variant)
-    : variant > 1
-      ? theme.bgImage.replace(/\.webp$/, `-${variant}.webp`)
-      : theme.bgImage;
+  const bgImage = getStemBgImage(theme.themeKey, gender, variant);
   return {
     ...theme,
     bgImage,

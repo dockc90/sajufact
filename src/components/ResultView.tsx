@@ -85,7 +85,7 @@ type DeepSubTab =
 export function ResultView({
   initialReport,
   initialPaidPlan = null,
-  initialTodayCardUnlocked = false,
+  initialTodayCardUnlocked: _initialTodayCardUnlocked = false,
   initialTab,
   initialPhone = "",
   existingOrderCode = null,
@@ -105,9 +105,7 @@ export function ResultView({
   const [report, setReport] = useState<SajuReport>(initialReport);
   const [localPaidPlan, setLocalPaidPlan] = useState<PaymentPlan | null>(null);
   const paidPlan = localPaidPlan ?? initialPaidPlan;
-  const [localTodayCardUnlocked, setLocalTodayCardUnlocked] = useState<boolean>(false);
-  const todayCardUnlocked =
-    localTodayCardUnlocked || Boolean(initialTodayCardUnlocked);
+  void _initialTodayCardUnlocked;
   const [keeperPhone] = useState<string>(initialPhone);
   const [collectionSyncKey, setCollectionSyncKey] = useState(0);
 
@@ -185,7 +183,6 @@ export function ResultView({
       onOpenChargeModal?.();
       return;
     }
-    setLocalTodayCardUnlocked(true);
     onTodayCardUnlocked?.(report.id);
     upsertLocalArchive(report, paidPlan, keeperPhone || undefined);
     showToast(
@@ -311,7 +308,7 @@ export function ResultView({
                 mode="today"
                 report={report}
                 liveToday={liveToday}
-                isTodayCardLocked={!todayCardUnlocked}
+                isTodayCardLocked={false}
                 walletCoins={walletCoins}
                 coinCost={1}
                 syncVersion={collectionSyncKey}
@@ -330,8 +327,8 @@ export function ResultView({
                 mode="saju"
                 report={report}
                 liveToday={liveToday}
-                isTodayCardLocked={!todayCardUnlocked}
-                isSajuCardLocked={!paidPlan}
+                isTodayCardLocked={false}
+                isSajuCardLocked={false}
                 walletCoins={walletCoins}
                 coinCost={coinCost}
                 syncVersion={collectionSyncKey}
@@ -462,7 +459,7 @@ export function ResultView({
                   <Lock className="w-3.5 h-3.5 text-violet-600 shrink-0" />
                   <span>
                     {report.input.menu === "lifetime"
-                      ? "전체 풀이 · 전용 사주 카드 한 번에 열기"
+                      ? "나머지 70% 전체 사주 원국 풀이 한 번에 열기"
                       : "나머지 70% 전체 정밀 풀이 한 번에 열기"}
                   </span>
                 </span>
@@ -1601,7 +1598,7 @@ export function ResultView({
                       <p className="text-xs sm:text-sm font-black text-slate-900 break-keep text-balance">
                         {preventKoreanWidow(
                           report.input.menu === "lifetime"
-                            ? "뒤에 이어지는 전체 핵심 풀이·전용 사주 카드까지 바로 보시겠어요?"
+                            ? "뒤에 이어지는 전체 핵심 사주 풀이까지 바로 보시겠어요?"
                             : "뒤에 이어지는 나머지 70% 전체 정밀 풀이를 바로 보시겠어요?"
                         )}
                       </p>

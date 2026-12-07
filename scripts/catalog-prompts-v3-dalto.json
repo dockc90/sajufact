@@ -1,0 +1,54 @@
+{
+  "version": "v3-dalto-catalog-8",
+  "style_master": "Exquisite 3:4 vertical portrait 2D Korean romantic webtoon and luminous watercolor/gouache storybook illustration, strictly matching the delicate dark-plum ink linework, translucent pastel watercolor washes, and the EXACT adorable cream-white baby moon-rabbit character design (plump soft cheeks, glossy dark-brown eyes, tiny pink nose, tall soft upright ears with subtle pastel glowing tips, cute compact chubby bunny proportions — ZERO human hair wigs, ZERO beards, ZERO 3D CGI, ZERO photorealistic fur texture) shown in the attached face-only reference. CRITICAL: Use the attached cropped face reference ONLY to keep the rabbit species, face proportions, and 2D watercolor-ink art style consistent. Follow the EXACT unique EXPRESSION, dynamic POSE, CAMERA ANGLE, TIME OF DAY, COLOR PALETTE, OUTFIT, and ENVIRONMENT described below. NO human characters or human hands anywhere. STRICT FULL-BLEED edge-to-edge painted artwork filling 100% of the entire 3:4 vertical canvas from top pixel to bottom pixel — ZERO white top strips, ZERO white placeholder shapes, ZERO ribbon/shield/badge icons, ZERO blank margins, ZERO borders. Frame the adorable rabbit hero gracefully in the center-to-lower two-thirds with natural continuous painted sky/foliage filling the top third. STRICTLY NO text, NO numbers, NO English/Korean/Chinese letters, NO watermarks, NO logos, NO Gemini sparkles.",
+  "items": [
+    {
+      "id": "dalto-basic-v3",
+      "menuId": "lifetime",
+      "titleKo": "990원 사주",
+      "prompt": "THEME: Five-Elements Moonlight Destiny Oracle (990원 사주 — 타고난 원국 & 오행). OUTFIT: Dreamy sheer lavender-violet and warm gold-embroidered moonlight silk capelet tied with a soft dusty-rose ribbon bow. EXPRESSION: Gentle, enchanting, serene welcoming smile with big luminous starry dark eyes and rosy cheeks. POSE & ACTION: Seated gracefully atop a fluffy drifting pastel moonlight cloud-scroll holding a softly glowing miniature crystal lantern in both paws as FIVE distinct glowing pastel elemental essence orbs (emerald leaf-spark, rose-coral flame, warm amber-gold crystal, silver-pearl droplet, translucent aqua wave) orbit gracefully in a luminous magical ring around the rabbit! BACKGROUND & LIGHTING (DREAMY MOONLIGHT ATELIER TWILIGHT): Velvety twilight pastel-indigo and lavender-plum sky sprinkled with twinkling delicate gold constellations and one luminous pale-gold crescent moon framing the sky behind."
+    },
+    {
+      "id": "dalto-newyear2027-v3",
+      "menuId": "newyear2027",
+      "titleKo": "2027 정미년 신년운세",
+      "prompt": "THEME: Radiant Golden New Year First Sunrise (2027 정미년 신년운세). OUTFIT: Festive warm coral-peach and ivory silk Korean New Year capelet (설빔) delicately embroidered with golden plum blossoms and tied with a shimmering red-gold silk tassel. EXPRESSION: Bright, sparkling, joyful hopeful smile gazing upward with shining excited eyes and rosy cheeks. POSE & ACTION: Standing joyfully on a sunlit royal mountain pavilion terrace with tiny paws happily lifting a plump embroidered crimson-and-gold silk lucky fortune pouch (복주머니) glowing with warm golden sparks! BACKGROUND & LIGHTING (BRILLIANT GOLDEN-APRICOT SUNRISE MORNING — STRICTLY NO NIGHT SKY, NO NUMBERS OR TEXT): Magnificent golden sunrise disk rising above pastel-peach clouds and misty blue-violet Korean mountain peaks, warm radiant golden dawn beams streaming downward while delicate red-pink winter plum blossom petals drift through crisp bright morning air."
+    },
+    {
+      "id": "dalto-love-v3",
+      "menuId": "love",
+      "titleKo": "연애·도화살 운세",
+      "prompt": "THEME: Romantic Peach-Blossom Do-hwa Fate Garden (연애·도화살 운세). OUTFIT: Romantic blush-pink sheer chiffon hanbok capelet adorned with a dainty blooming pink peach blossom flower (도화) tucked neatly beside one upright ear and a delicate pearl-pink silk ribbon bow. EXPRESSION: Heart-meltingly sweet, shyly blushing dreamy smile with sparkling affectionate eyes and soft rosy cheeks. POSE & ACTION: Charming angled three-quarter pose leaning playfully forward on a warm wooden garden veranda railing, clutching a sealed pastel-pink love envelope with a glowing ruby-heart wax seal while a shimmering crimson silk thread of destiny winds gracefully from its tiny paw out across blooming peach-blossom branches! BACKGROUND & LIGHTING (DREAMY PASTEL ROSE-PEACH SPRING SUNSET — NO NIGHT SKY): Lush overhanging branches bursting with soft pink peach blossoms (도화), swirling heart-shaped pink flower petals and warm golden-rose sunset bokeh filling a dreamy pastel-pink sky."
+    },
+    {
+      "id": "dalto-compat-v3",
+      "menuId": "compatibility",
+      "titleKo": "너와 나의 오행 궁합",
+      "prompt": "THEME: Twin Moon-Rabbits Destiny Chemistry (너와 나의 오행 궁합). CHARACTERS: TWO equally adorable cream-white A-2 baby moon-rabbits matching the exact face-only reference style — Left bunny wearing a soft blush-pink ribbon & peach-rose silk capelet, Right bunny wearing a soft periwinkle-sky ribbon & pastel-blue silk capelet! EXPRESSION & POSE: Both fluffy bunnies sitting cozily snuggled side by side atop a plush pastel lavender-flower cushion, gently booping their tiny pink noses together with blissful happy curved-arc eyes and rosy cheeks as a delicate glowing golden-pink destiny thread loops up into a soft sparkling heart aura right between their ears! BACKGROUND & LIGHTING (ENCHANTED PASTEL VIOLET-BLUSH EVENING): Dreamy twilight garden arch draped in cascading pastel wisteria blossoms, warm twinkling golden fireflies, and ONE soft glowing pale-gold crescent moon in the starry lilac sky above."
+    },
+    {
+      "id": "dalto-daeun-v3",
+      "menuId": "daeun",
+      "titleKo": "인생 10년 대운",
+      "prompt": "THEME: Grand 10-Year Celestial Turning-Point Starlight Bridge (인생 10년 대운). OUTFIT: Majestic deep royal-indigo and antique-gold starlight traveler cloak capelet fastened with a gleaming crescent-moon brass clasp. EXPRESSION: Poised, visionary, awe-inspired confident smile with brilliant starlight reflections inside its dark eyes. POSE & ACTION: Dynamic forward-striding three-quarter pose stepping gracefully across a grand illuminated starry stone-and-cloud bridge curving upward into the sky, holding a glowing antique golden celestial compass / astrolabe that projects delicate golden star-rings and constellations! BACKGROUND & LIGHTING (TRANSCENDENT MILKY WAY & PASTEL AURORA NIGHT): Sweeping pastel mint-aqua, lavender, and rose-gold aurora ribbons flowing across a luminous starry Milky Way galaxy over vast billowing lavender-gold sea of clouds and distant misty mountain peaks."
+    },
+    {
+      "id": "dalto-yeonun-v3",
+      "menuId": "yeonun",
+      "titleKo": "2026~2028 3년 흐름",
+      "prompt": "THEME: Soaring Three-Year Rising Momentum Voyage (2026~2028 3년 흐름). OUTFIT: Breezy pastel sky-blue and warm cream adventurer capelet with a fluttering golden-amber scarf billowing dynamically in the wind. EXPRESSION: Exhilarated, beaming, adventurous triumphant smile with sparkling bright eyes and ears swept joyfully back by the breeze. POSE & ACTION: Riding cheerfully aboard a whimsical miniature gilded wooden cloud-skiff soaring diagonally upward on swirling sparkling cloud-waves, leaning forward holding a cute shining antique brass telescope pointing toward bright horizons ahead as THREE radiant ascending golden star-halo rings float along its upward flight path! BACKGROUND & LIGHTING (CRISP LUMINOUS SKY-BLUE & GOLDEN-PEACH DAYTIME — STRICTLY NO NIGHT SKY, NO NUMBERS OR TEXT): Vast uplifting clear turquoise-blue daytime sky filled with sunlit billowing ivory-and-peach cumulus clouds, shimmering golden wind-sparkles, and ascending origami paper-lantern birds."
+    },
+    {
+      "id": "dalto-taekil-v3",
+      "menuId": "taekil",
+      "titleKo": "계약·이직·고백 길일",
+      "prompt": "THEME: Golden Lucky-Day Hourglass & Auspicious Charms (계약·이직·고백 길일). OUTFIT: Refined sage-emerald and warm cream-ivory scholar-advisor silk vest capelet tied neatly with a slim braided gold cord. EXPRESSION: Clever, delighted, sparkling-eyed 'Aha! Found the perfect golden day!' cheerful wink-smile with rosy cheeks. POSE & ACTION: Seated eagerly at a sunlit polished traditional wooden table leaning forward while lifting a gleaming miniature antique golden hourglass (황금 모래시계) full of sparkling stardust sand in one paw, and gesturing happily with the other paw toward three shining auspicious charm tokens (a glowing emerald four-leaf clover, a gleaming golden lotus coin, and a blooming pink plum charm — STRICTLY ZERO letters or numbers) resting on an embroidered pastel silk mat! BACKGROUND & LIGHTING (BRIGHT WARM SUNLIT MORNING ATELIER — NO NIGHT SKY): Airy sunlit traditional Korean lattice-window pavilion bathed in crisp golden-honey morning light, a delicate potted miniature pine bonsai and floating golden dust motes."
+    },
+    {
+      "id": "dalto-exam-v3",
+      "menuId": "exam",
+      "titleKo": "시험·합격운",
+      "prompt": "THEME: Triumphant Study-to-Victory Pass Fortune (시험·합격운). OUTFIT: Adorable smart royal-navy and warm cream academy hanbok capelet tied with a celebratory crimson-gold silk ribbon bow, tiny cute round antique gold-rimmed study spectacles perched neatly on its cheeks, and a festive pastel spring cherry-blossom sprig tucked beside one ear. EXPRESSION: Super-confident, radiant, ecstatic 'I nailed it!' beaming triumphant grin with glistening star-bright eyes! POSE & ACTION: Energetic celebratory pose sitting enthusiastically atop a neat stack of classic thread-bound blank study books (NO text), pumping one tiny paw high in a victorious cheer while hugging a crimson-ribboned rolled victory scroll (NO text) and a gleaming golden four-leaf clover bookmark! BACKGROUND & LIGHTING (VIBRANT SUNNY SPRING CELEBRATION DAYTIME — STRICTLY NO NIGHT SKY, NO TEXT): Radiant pastel sky-blue and sunshine-cream spring garden courtyard bursting with swirling pink cherry blossom petals, fluttering celebratory golden confetti, and soft sunlight rays."
+    }
+  ]
+}

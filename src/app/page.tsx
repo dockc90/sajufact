@@ -153,7 +153,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     subtitle: "타고난 자연 물상 · 기질 · 재물 · 개운 사물 총정리",
     coinCost: 1,
     badge: "BEST",
-    image: "/mascot/dalto-basic-v2.jpg",
+    image: "/mascot/dalto-basic-v3.webp",
   },
   {
     id: "newyear2027",
@@ -162,7 +162,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     subtitle: "월별 상승·주의 흐름과 올해 황금 타이밍",
     coinCost: 1,
     badge: "NEW",
-    image: "/mascot/dalto-newyear2027-v2.jpg",
+    image: "/mascot/dalto-newyear2027-v3.webp",
   },
   {
     id: "love",
@@ -170,7 +170,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     title: "연애·도화살 운세",
     subtitle: "끌리는 인연 유형, 썸·결혼·재회 흐름",
     coinCost: 1,
-    image: "/mascot/dalto-love-v2.jpg",
+    image: "/mascot/dalto-love-v3.webp",
   },
   {
     id: "compatibility",
@@ -179,7 +179,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     subtitle: "상대방·관계별 궁합 점수, 오늘·내일 케미 & 추천 행동",
     coinCost: 1,
     badge: "인기",
-    image: "/mascot/dalto-compat-v2.jpg",
+    image: "/mascot/dalto-compat-v3.webp",
   },
   {
     id: "daeun",
@@ -187,7 +187,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     title: "인생 10년 대운",
     subtitle: "10년 주기 인생 전성기와 전환점 스캔",
     coinCost: 2,
-    image: "/mascot/dalto-daeun-v2.jpg",
+    image: "/mascot/dalto-daeun-v3.webp",
   },
   {
     id: "yeonun",
@@ -195,7 +195,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     title: "2026~2028 3년 흐름",
     subtitle: "3개년 커리어·재물 상승곡선 비교",
     coinCost: 1,
-    image: "/mascot/dalto-yeonun-v2.jpg",
+    image: "/mascot/dalto-yeonun-v3.webp",
   },
   {
     id: "taekil",
@@ -203,7 +203,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     title: "계약·이직·고백 길일",
     subtitle: "내 일주와 합이 맞는 대박 날짜 3선",
     coinCost: 1,
-    image: "/mascot/dalto-taekil-v2.jpg",
+    image: "/mascot/dalto-taekil-v3.webp",
   },
   {
     id: "exam",
@@ -212,7 +212,7 @@ const SAJU_CATALOG_ITEMS: Array<{
     subtitle: "수능·자격증·공무원·이직 면접 합격 타이밍 스캔",
     coinCost: 1,
     badge: "NEW",
-    image: "/mascot/dalto-exam-v2.jpg",
+    image: "/mascot/dalto-exam-v3.webp",
   },
 ];
 
@@ -227,7 +227,7 @@ const HOME_FAQ_ITEMS = [
   },
   {
     q: "990원 사주, 정말 990원인가요?",
-    a: "네, 정말 990원이에요! 당근 1개(990원)만 사용하면 990원 사주(내 사주 원국 풀이) 전체 리포트와 전용 사주 카드(9:16·4:5)까지 추가 결제 없이 한 번에 열리고, 한 번 열어본 리포트는 내 보관함에서 결제일로부터 최대 1년간 다시 열람할 수 있습니다.",
+    a: "네, 정말 990원이에요! 내 사주 카드 기본 #1(9:16·4:5 저장)은 무료로 먼저 받아볼 수 있고, 당근 1개(990원)만 사용하면 990원 사주(내 사주 원국 풀이) 전체 리포트가 한 번에 열리며 내 보관함에서 결제일로부터 최대 1년간 다시 열람할 수 있습니다.",
   },
   {
     q: "사주 해설은 무엇을 근거로 만들어지나요?",
@@ -239,7 +239,7 @@ const HOME_FAQ_ITEMS = [
   },
   {
     q: "무료로 볼 수 있는 건 무엇인가요?",
-    a: "오늘의 일진(오늘 운세 총평·오행 흐름)은 완전 무료로 이용할 수 있어요. 모든 정밀 사주 리포트와 내 사주 카드도 앞부분 30%를 무료로 미리 확인해 보실 수 있으며, 달토 1:1 상담실에서는 매일 밤 11시마다 무료 수다권 1장(수다 3회)이 자동 충전됩니다.",
+    a: "오늘의 일진(오늘 운세 총평·오행 흐름)과 오늘의 행운카드 #1 · 내 사주 카드 #1(9:16·4:5 사진 저장)을 완전 무료로 이용할 수 있어요! 나머지 #2~#12 스페셜·히든 달토끼 카드는 당근 1개로 중복 없이 다시 뽑아 소장할 수 있으며, 모든 정밀 사주 리포트 앞부분 30% 미리보기와 매일 밤 11시 무료 수다권 1장(수다 3회)도 제공됩니다.",
   },
   {
     q: "달토 1:1 상담실 수다권과 당근 차감은 어떻게 되나요?",
@@ -1261,7 +1261,7 @@ export default function HomePage() {
       amountText: `-🥕 ${coinCost}개`,
       detail: isTodayCard
         ? "오늘의 신분 토끼 카드 잠금 해제"
-        : "전체 풀이 · 사주 카드 잠금 해제",
+        : "정밀 사주 전체 풀이 잠금 해제",
       createdAt: new Date().toLocaleString("ko-KR"),
     });
     return true;
@@ -1590,8 +1590,11 @@ export default function HomePage() {
                   <img
                     src={previewLuckyImage}
                     alt={`오늘의 행운카드 ${previewLuckyRank.titleKo} 등급 예시`}
-                    className="block w-full h-full object-cover object-[50%_42%]"
+                    className="block w-full h-full object-cover object-[50%_50%]"
                   />
+                  <span className="absolute top-2 left-2 rounded-full bg-[#047857]/90 text-white px-2 py-0.5 text-[9px] sm:text-[10px] font-black shadow-sm backdrop-blur-2xs">
+                    #1 무료
+                  </span>
                   <div className="absolute inset-x-0 -bottom-px h-8 bg-gradient-to-t from-[#fffaf0] to-transparent pointer-events-none" />
                 </div>
                 <div className="flex-1 px-2.5 pb-2.5 pt-1 text-center flex flex-col justify-between gap-1">
@@ -1605,8 +1608,8 @@ export default function HomePage() {
                   <p className="font-serif text-[10.5px] sm:text-[12.5px] font-black leading-snug text-[#261e3c] break-keep text-balance line-clamp-2 min-h-[2.7em] flex items-center justify-center">
                     “{preventKoreanWidow(previewLuckyRank.moodHeadline)}”
                   </p>
-                  <p className="text-[9px] sm:text-[10px] font-bold text-slate-500">
-                    오늘의 행운카드 (예시)
+                  <p className="text-[9px] sm:text-[10px] font-bold text-[#047857]">
+                    오늘의 행운카드 · #1 무료 저장
                   </p>
                 </div>
               </button>
@@ -1620,8 +1623,11 @@ export default function HomePage() {
                   <img
                     src={previewStemImage}
                     alt={`내 사주 카드 ${previewStemTheme.themeLabel} 예시`}
-                    className="block w-full h-full object-cover object-[50%_58%]"
+                    className="block w-full h-full object-cover object-[50%_52%]"
                   />
+                  <span className="absolute top-2 left-2 rounded-full bg-[#047857]/90 text-white px-2 py-0.5 text-[9px] sm:text-[10px] font-black shadow-sm backdrop-blur-2xs">
+                    #1 무료
+                  </span>
                   <div className="absolute inset-x-0 -bottom-px h-8 bg-gradient-to-t from-[#fffaf0] to-transparent pointer-events-none" />
                 </div>
                 <div className="flex-1 px-2.5 pb-2.5 pt-1 text-center flex flex-col justify-between gap-1">
@@ -1637,8 +1643,8 @@ export default function HomePage() {
                   <p className="font-serif text-[10.5px] sm:text-[12.5px] font-black leading-snug text-[#261e3c] break-keep text-balance line-clamp-2 min-h-[2.7em] flex items-center justify-center">
                     “{preventKoreanWidow(`${previewStemTheme.stemLabelKo}의 기운이 담긴 카드`)}”
                   </p>
-                  <p className="text-[9px] sm:text-[10px] font-bold text-slate-500">
-                    내 사주 카드 (예시)
+                  <p className="text-[9px] sm:text-[10px] font-bold text-[#047857]">
+                    내 사주 카드 · #1 무료 저장
                   </p>
                 </div>
               </button>
@@ -1651,14 +1657,14 @@ export default function HomePage() {
                 onClick={() => void runAnalysis("today", activeProfile ?? undefined)}
                 className="py-3 px-2 sm:px-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-[11.5px] sm:text-sm font-black shadow-md transition whitespace-nowrap"
               >
-                ☀️ 오늘 행운카드 보기
+                ☀️ 오늘 행운카드 무료 보기
               </button>
               <button
                 type="button"
                 onClick={() => void runAnalysis("lifetime", activeProfile ?? undefined)}
                 className="py-3 px-2 sm:px-3 rounded-2xl bg-white text-[#291c4d] hover:bg-amber-50 text-[11.5px] sm:text-sm font-black shadow-md transition whitespace-nowrap"
               >
-                🎴 내 사주 카드 만들기
+                🎴 내 사주 카드 무료 만들기
               </button>
             </div>
           </section>
@@ -1673,8 +1679,8 @@ export default function HomePage() {
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="text-base">☀️</span>
-                  <span className="rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-black">
-                    오늘 일진 무료 · 카드 🥕 1
+                  <span className="rounded-full bg-[#ecfdf5] text-[#047857] border border-emerald-200 px-2 py-0.5 text-[10px] font-black">
+                    오늘 일진 · 카드 #1 무료
                   </span>
                 </div>
                 <p className="text-sm font-black text-slate-900">
@@ -1784,7 +1790,7 @@ export default function HomePage() {
                   달토 정밀 사주 리포트
                 </h2>
                 <p className="text-xs text-slate-500">
-                  모든 리포트 앞부분 30% 무료 확인 · 990원 사주 해제 시 전용 사주 카드(9:16·4:5)도 함께 열려요
+                  내 사주 카드 #1 무료 저장 · 모든 정밀 리포트 앞부분 30% 무료 미리보기
                 </p>
               </div>
               <div className="flex items-center gap-1 bg-white/90 border border-violet-100 p-1 rounded-xl">
