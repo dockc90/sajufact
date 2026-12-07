@@ -89,18 +89,18 @@ export function AnalyzingView({
 
         <div
           style={{ WebkitMaskImage: "-webkit-radial-gradient(white, black)" }}
-          className="relative z-10 isolate w-full max-w-xl sm:max-w-2xl aspect-video rounded-3xl overflow-hidden shadow-[0_22px_60px_rgba(92,72,155,0.22)] bg-[#f3e6d6]"
+          className="relative z-10 isolate w-full max-w-xl sm:max-w-2xl aspect-video rounded-3xl overflow-hidden shadow-[0_22px_60px_rgba(92,72,155,0.22)] bg-[#291c4d]"
         >
           <video
-            src="/mascot/dalto-mortar-loop.mp4"
-            poster="/mascot/dalto-mortar.jpg"
+            src="/mascot/dalto-mortar-loop-v3.mp4"
+            poster="/mascot/dalto-mortar-v3.webp"
             autoPlay
             loop
             muted
             playsInline
             preload="auto"
-            aria-label="절구 찧는 달토끼 달토 애니메이션"
-            className="block w-full h-full object-cover object-center scale-[1.06] transform-gpu"
+            aria-label="달 위에서 절구 찧는 2D 수채화 달토끼 달토 애니메이션"
+            className="block w-full h-full object-cover object-center scale-[1.03] transform-gpu"
           />
         </div>
 

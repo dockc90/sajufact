@@ -1392,7 +1392,7 @@ export function SajuChatDrawer({
             >
               <div className="absolute -top-10 left-5 flex items-end gap-2">
                 <img
-                  src="/mascot/dalto-rabbit.jpg"
+                  src="/mascot/dalto-rabbit-v3.webp"
                   alt="달토 마스코트"
                   className="w-16 h-16 rounded-2xl object-cover border-2 border-white shadow-lg"
                 />

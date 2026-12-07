@@ -44,7 +44,7 @@ export function FortuneCatcherDevice({
           }`}
         >
           <img
-            src="/mascot/mystic-moon.jpg"
+            src="/mascot/mystic-moon-v3.webp"
             alt="영험한 달"
             className={`w-full h-full object-cover object-center scale-[1.06] transition duration-500 ${
               mode === "off"
