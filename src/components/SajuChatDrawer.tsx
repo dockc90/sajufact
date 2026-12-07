@@ -48,6 +48,7 @@ interface SajuChatDrawerProps {
   freeChatTickets?: number;
   followUpCredits?: number;
   initialContext?: string;
+  initialPersonaId?: ChatPersonaId;
   activeReport?: SajuReport | null;
   onClose: () => void;
   onConsumeForChat: () => ChatConsumptionReceipt | null;
@@ -316,6 +317,7 @@ export function SajuChatDrawer({
   freeChatTickets = 0,
   followUpCredits = 0,
   initialContext,
+  initialPersonaId,
   activeReport = null,
   onClose,
   onConsumeForChat,
@@ -365,9 +367,14 @@ export function SajuChatDrawer({
   useEffect(() => {
     if (!open) return;
     queueMicrotask(() => {
+      if (initialPersonaId) {
+        setSelectedPersonaId(initialPersonaId);
+      }
       // 주문 연계 1:1 상담에서 서버 대화 기록이 있으면 바로 채팅 화면으로 복원
       if (orderCode && initialServerMessages && initialServerMessages.length > 0) {
         setStep("chat");
+      } else if (initialPersonaId) {
+        setStep("select-topic");
       } else {
         setStep("select-model");
       }
@@ -386,7 +393,7 @@ export function SajuChatDrawer({
     }, 60000);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, walletId, initialContext, orderCode]);
+  }, [open, walletId, initialContext, initialPersonaId, orderCode]);
 
   useEffect(() => {
     if (!open) return;

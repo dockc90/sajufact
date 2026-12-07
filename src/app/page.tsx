@@ -31,6 +31,7 @@ import { HomeMicroDemoSection } from "@/components/HomeMicroDemoSection";
 import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
 import { SiteFooter } from "@/components/SiteFooter";
 import type {
+  ChatPersonaId,
   DailyCatcherDraw,
   MenuCategory,
   PaymentPlan,
@@ -40,6 +41,7 @@ import type {
   WalletProfile,
   WalletState,
 } from "@/lib/saju-types";
+import { captureUtmFromCurrentUrl, getStoredUtm } from "@/lib/utm";
 import { AuraBackground } from "@/components/AuraBackground";
 import {
   LUCKY_RANK_VARIANTS,
@@ -269,8 +271,35 @@ function getTodayKstDateKey(): string {
 
 type PendingAction =
   | { type: "menu"; menu: MenuCategory }
-  | { type: "chat"; context?: string }
+  | { type: "catcher" }
+  | { type: "chat"; context?: string; personaId?: ChatPersonaId }
   | null;
+
+const VALID_START_PERSONAS = new Set<ChatPersonaId>([
+  "fact",
+  "master",
+  "warm",
+  "strategist",
+]);
+
+const START_MENU_ALIASES: Record<string, MenuCategory> = {
+  today: "today",
+  rank: "today",
+  lifetime: "lifetime",
+  "990": "lifetime",
+  saju: "lifetime",
+  newyear2027: "newyear2027",
+  "2027": "newyear2027",
+  newyear: "newyear2027",
+  love: "love",
+  destiny: "love",
+  compat: "compatibility",
+  compatibility: "compatibility",
+  daeun: "daeun",
+  yeonun: "yeonun",
+  taekil: "taekil",
+  exam: "exam",
+};
 
 export default function HomePage() {
   const router = useRouter();
@@ -378,6 +407,13 @@ export default function HomePage() {
   const [chargeOpen, setChargeOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatContext, setChatContext] = useState<string | undefined>(undefined);
+  const [chatInitialPersonaId, setChatInitialPersonaId] = useState<
+    ChatPersonaId | undefined
+  >(undefined);
+  const [autoRunDeepLink, setAutoRunDeepLink] = useState<{
+    menu: MenuCategory;
+    profile: SavedSajuProfile;
+  } | null>(null);
   const [isRestoringUrl, setIsRestoringUrl] = useState(false);
   const [profileInitialForm, setProfileInitialForm] = useState(false);
   const [catcherModalOpen, setCatcherModalOpen] = useState(false);
@@ -591,7 +627,10 @@ export default function HomePage() {
       method: "POST",
       headers: buildWalletAuthHeaders({ "Content-Type": "application/json" }),
       credentials: "include",
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        ...payload,
+        utm: getStoredUtm(),
+      }),
     })
       .then(async (res) => {
         if (res.status === 401) {
@@ -789,6 +828,7 @@ export default function HomePage() {
         .catch(() => {});
 
       // 2) 저장된 프로필 수첩 로드 (비로그인 기기 로컬 저장, 기존 로그인 키 하위 호환 마이그레이션 포함)
+      let resolvedInitialProfile: SavedSajuProfile | null = null;
       try {
         let localProfs: SavedSajuProfile[] = [];
         const rawProfs = localStorage.getItem(PROFILES_STORAGE_KEY);
@@ -830,8 +870,11 @@ export default function HomePage() {
         const savedActiveId = localStorage.getItem(ACTIVE_PROFILE_STORAGE_KEY);
         if (savedActiveId) {
           setActiveProfileId(savedActiveId);
+          resolvedInitialProfile =
+            localProfs.find((p) => p.id === savedActiveId) ?? localProfs[0] ?? null;
         } else if (localProfs[0]) {
           setActiveProfileId(localProfs[0].id);
+          resolvedInitialProfile = localProfs[0];
         }
 
         const kst = new Date(Date.now() + 9 * 3600000);
@@ -849,12 +892,18 @@ export default function HomePage() {
         // ignore invalid saved profiles
       }
 
-      // 3) URL 파라미터(?inviter= / ?saved= / ?support=1) 처리
+      // 3) UTM 7일 추적 캡처 + URL 딥링크(?inviter= / ?saved= / ?support=1 / ?start= / ?persona=) 처리
+      captureUtmFromCurrentUrl();
       const params = new URLSearchParams(window.location.search);
       const inviter = params.get("inviter");
       const inviterBirth = params.get("inviterBirth");
       const savedId = params.get("saved");
       const supportParam = params.get("support");
+      const startParam = (params.get("start") || "").trim().toLowerCase();
+      const personaRaw = (params.get("persona") || "").trim().toLowerCase();
+      const startPersona = VALID_START_PERSONAS.has(personaRaw as ChatPersonaId)
+        ? (personaRaw as ChatPersonaId)
+        : undefined;
 
       if (inviter && inviterBirth) {
         setInviterBanner({ name: inviter, birth: inviterBirth });
@@ -868,6 +917,49 @@ export default function HomePage() {
         router.replace(`/result/${encodeURIComponent(savedId)}`);
       } else if (supportParam === "1") {
         setSupportOpen(true);
+      } else if (startParam) {
+        if (startParam === "mypage") {
+          setMenuOpen(true);
+        } else if (startParam === "catcher") {
+          if (resolvedInitialProfile) {
+            setCatcherModalOpen(true);
+          } else {
+            setPendingAction({ type: "catcher" });
+            setProfileInitialForm(true);
+            setProfileModalOpen(true);
+          }
+        } else if (startParam === "chat") {
+          setChatInitialPersonaId(startPersona);
+          if (resolvedInitialProfile) {
+            setChatContext(undefined);
+            setChatOpen(true);
+          } else {
+            setPendingAction({ type: "chat", personaId: startPersona });
+            setProfileInitialForm(true);
+            setProfileModalOpen(true);
+          }
+        } else if (startParam in START_MENU_ALIASES) {
+          const targetMenu = START_MENU_ALIASES[startParam];
+          if (targetMenu === "compatibility") {
+            setHomeTab("reports");
+            if (resolvedInitialProfile) {
+              setCompatSheetOpen(true);
+            } else {
+              setPendingAction({ type: "menu", menu: "compatibility" });
+              setProfileInitialForm(true);
+              setProfileModalOpen(true);
+            }
+          } else if (resolvedInitialProfile) {
+            setAutoRunDeepLink({
+              menu: targetMenu,
+              profile: resolvedInitialProfile,
+            });
+          } else {
+            setPendingAction({ type: "menu", menu: targetMenu });
+            setProfileInitialForm(true);
+            setProfileModalOpen(true);
+          }
+        }
       }
     });
     return () => {
@@ -1064,18 +1156,30 @@ export default function HomePage() {
 
   const handleOpenChat = (
     contextText?: string,
-    overrideProfile?: SavedSajuProfile
+    overrideProfile?: SavedSajuProfile,
+    personaId?: ChatPersonaId
   ) => {
     const targetProf = overrideProfile ?? activeProfile;
     if (!targetProf || !targetProf.name.trim()) {
-      setPendingAction({ type: "chat", context: contextText });
+      setPendingAction({ type: "chat", context: contextText, personaId });
       setProfileInitialForm(true);
       setProfileModalOpen(true);
       return;
     }
+    setChatInitialPersonaId(personaId);
     setChatContext(contextText);
     setChatOpen(true);
   };
+
+  useEffect(() => {
+    if (!autoRunDeepLink) return;
+    const { menu, profile } = autoRunDeepLink;
+    queueMicrotask(() => {
+      setAutoRunDeepLink(null);
+      void runAnalysis(menu, profile);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRunDeepLink]);
 
   const runPendingWithProfile = (prof: SavedSajuProfile) => {
     const action = pendingAction;
@@ -1083,8 +1187,10 @@ export default function HomePage() {
     if (!action) return;
     if (action.type === "menu") {
       void runAnalysis(action.menu, prof);
+    } else if (action.type === "catcher") {
+      setCatcherModalOpen(true);
     } else if (action.type === "chat") {
-      handleOpenChat(action.context, prof);
+      handleOpenChat(action.context, prof, action.personaId);
     }
   };
 
@@ -2455,13 +2561,17 @@ export default function HomePage() {
         activeProfileId={activeProfile?.id ?? null}
         initialOpenForm={profileInitialForm}
         pendingActionLabel={
-          pendingAction?.type === "menu"
-            ? `${
-                SAJU_CATALOG_ITEMS.find((c) => c.id === pendingAction.menu)
-                  ?.title ?? "오늘의 운세"
-              } 보기`
+          pendingAction?.type === "catcher"
+            ? "🌕 오늘 내 조선 신분 · 달빛 행운 뽑기"
+            : pendingAction?.type === "menu"
+            ? pendingAction.menu === "today"
+              ? "☀️ 오늘 일진 · 조선 신분 행운카드 #1 무료 보기"
+              : `${
+                  SAJU_CATALOG_ITEMS.find((c) => c.id === pendingAction.menu)
+                    ?.title ?? "오늘의 운세"
+                } 보기`
             : pendingAction?.type === "chat"
-            ? "달토 1:1 상담실 입장하기"
+            ? "💬 달토 1:1 상담실 (무료 수다권 3회) 입장하기"
             : undefined
         }
         onClose={() => {
@@ -2603,8 +2713,12 @@ export default function HomePage() {
           freeChatTickets={wallet.freeChatTickets}
           followUpCredits={wallet.chatFollowUpCredits ?? 0}
           initialContext={chatContext}
+          initialPersonaId={chatInitialPersonaId}
           activeReport={chatContext ? report : null}
-          onClose={() => setChatOpen(false)}
+          onClose={() => {
+            setChatOpen(false);
+            setChatInitialPersonaId(undefined);
+          }}
           onConsumeForChat={handleConsumeForChat}
           onRefundForChat={handleRefundForChat}
           onOpenChargeModal={() => setChargeOpen(true)}

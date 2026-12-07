@@ -15,6 +15,7 @@ import {
   Lightbulb,
   Loader2,
   LogOut,
+  Megaphone,
   Receipt,
   RefreshCw,
   Search,
@@ -24,10 +25,15 @@ import {
   Wallet,
 } from "lucide-react";
 import { AdminLoginView } from "@/components/admin/AdminLoginView";
+import type { UtmAnalyticsData } from "@/components/admin/AdminUtmTab";
 
 const AdminWalletsTab = dynamic(
   () =>
     import("@/components/admin/AdminWalletsTab").then((m) => m.AdminWalletsTab),
+  { ssr: false }
+);
+const AdminUtmTab = dynamic(
+  () => import("@/components/admin/AdminUtmTab").then((m) => m.AdminUtmTab),
   { ssr: false }
 );
 
@@ -36,6 +42,7 @@ type AdminTab =
   | "orders"
   | "analytics"
   | "sales"
+  | "utm"
   | "wallets"
   | "insights"
   | "inquiries"
@@ -264,6 +271,7 @@ interface AnalyticsData {
       createdAt: string;
     }>;
   };
+  utmAnalytics?: UtmAnalyticsData;
 }
 
 const PERIOD_OPTIONS: Array<{ key: PeriodDays; label: string }> = [
@@ -1126,6 +1134,12 @@ export default function AdminPage() {
                   alertCount: 0,
                 },
                 {
+                  key: "utm",
+                  label: `SNS · UTM (${analytics?.utmAnalytics?.summary.paidOrders ?? 0})`,
+                  icon: Megaphone,
+                  alertCount: 0,
+                },
+                {
                   key: "wallets",
                   label: "유저 · 당근",
                   icon: Wallet,
@@ -1181,6 +1195,7 @@ export default function AdminPage() {
       <main className="mx-auto max-w-6xl px-4 py-6">
         {(activeTab === "analytics" ||
           activeTab === "sales" ||
+          activeTab === "utm" ||
           activeTab === "insights") && (
           <div className="glass-card mb-5 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-4 py-2.5">
             <div className="flex items-center gap-2">
@@ -2542,6 +2557,8 @@ export default function AdminPage() {
               </div>
             );
           })()
+        ) : activeTab === "utm" && analytics ? (
+          <AdminUtmTab data={analytics.utmAnalytics} onToast={showToast} />
         ) : activeTab === "wallets" ? (
           <AdminWalletsTab
             key={walletSearchSeed}

@@ -71,9 +71,19 @@ export const DALTO_PILLAR_META: Record<
   },
 };
 
+export const AUTO_REFERRAL_CAMPAIGN = "auto_referral";
+
+const EXTRA_CAMPAIGN_LABELS: Record<string, string> = {
+  [AUTO_REFERRAL_CAMPAIGN]: "프로필 · 링크 자연 유입 (자동 감지)",
+};
+
 export function getDaltoPillarLabel(campaign?: string | null): string {
   if (!campaign) return "(미분류)";
-  return DALTO_PILLAR_META[campaign]?.label ?? campaign;
+  return (
+    DALTO_PILLAR_META[campaign]?.label ??
+    EXTRA_CAMPAIGN_LABELS[campaign] ??
+    campaign
+  );
 }
 
 function cleanStr(
@@ -215,10 +225,116 @@ export function getStoredUtm(): UtmAttribution | null {
   return null;
 }
 
+export interface AutoReferralMatch {
+  source: string;
+  via: "referrer" | "click_id" | "inapp_ua";
+  referrerHost?: string;
+}
+
+function hostMatchesDomain(hostname: string, domain: string): boolean {
+  return hostname === domain || hostname.endsWith(`.${domain}`);
+}
+
+/**
+ * 명시적 utm_* 파라미터가 없는 순수 URL(예: https://daltosaju.com) 유입 시
+ * document.referrer · 플랫폼 클릭 파라미터(igsh 등) · 인앱 브라우저 User-Agent로
+ * SNS 유입 채널(instagram, threads 등)을 자동 판별합니다.
+ */
+export function detectAutoReferralSource(input: {
+  referrer?: string | null;
+  userAgent?: string | null;
+  searchParams?: URLSearchParams | null;
+  currentHost?: string | null;
+}): AutoReferralMatch | null {
+  const currentNormHost = (input.currentHost || "")
+    .toLowerCase()
+    .replace(/^www\./, "");
+
+  let externalReferrerHost: string | undefined;
+  let refHostname = "";
+
+  if (input.referrer) {
+    try {
+      const refUrl = new URL(input.referrer);
+      const normRefHost = refUrl.host.toLowerCase().replace(/^www\./, "");
+      if (!currentNormHost || normRefHost !== currentNormHost) {
+        refHostname = refUrl.hostname.toLowerCase();
+        externalReferrerHost = cleanStr(
+          `${refUrl.host}${refUrl.pathname}`,
+          300
+        );
+      }
+    } catch {
+      // ignore invalid referrer
+    }
+  }
+
+  // 1) 외부 Referrer 도메인 기반 판별 (PC 웹 + 모바일 리퍼러 유지 케이스)
+  if (refHostname) {
+    const referrerRules: Array<{ source: string; domains: string[] }> = [
+      { source: "threads", domains: ["threads.net", "threads.com"] },
+      { source: "instagram", domains: ["instagram.com", "ig.me"] },
+      { source: "youtube", domains: ["youtube.com", "youtu.be"] },
+      { source: "tiktok", domains: ["tiktok.com"] },
+      { source: "x", domains: ["t.co", "x.com", "twitter.com"] },
+      { source: "naver", domains: ["naver.com", "naver.me"] },
+      { source: "kakao", domains: ["kakao.com", "kakaocorp.com"] },
+      { source: "facebook", domains: ["facebook.com", "fb.com"] },
+    ];
+
+    for (const rule of referrerRules) {
+      if (rule.domains.some((d) => hostMatchesDomain(refHostname, d))) {
+        return {
+          source: rule.source,
+          via: "referrer",
+          referrerHost: externalReferrerHost,
+        };
+      }
+    }
+  }
+
+  // 2) 플랫폼 고유 공유 파라미터 (인스타 공유 링크의 igsh / igshid)
+  if (
+    input.searchParams &&
+    (input.searchParams.has("igsh") || input.searchParams.has("igshid"))
+  ) {
+    return {
+      source: "instagram",
+      via: "click_id",
+      referrerHost: externalReferrerHost,
+    };
+  }
+
+  // 3) 모바일 인앱 브라우저 User-Agent 기반 판별 (iOS/Android에서 referrer가 비어있을 때)
+  const ua = input.userAgent || "";
+  if (ua) {
+    const uaRules: Array<{ source: string; pattern: RegExp }> = [
+      { source: "threads", pattern: /\bBarcelona[\s/]\d|\bThreads[\s/]\d/i },
+      { source: "instagram", pattern: /\bInstagram\b/i },
+      { source: "tiktok", pattern: /BytedanceWebview|musical_ly|\bTikTok\b/i },
+      { source: "kakao", pattern: /\bKAKAOTALK\b/i },
+      { source: "naver", pattern: /\bNAVER\(/i },
+      { source: "facebook", pattern: /\bFBAN\/|\bFBAV\//i },
+    ];
+
+    for (const rule of uaRules) {
+      if (rule.pattern.test(ua)) {
+        return {
+          source: rule.source,
+          via: "inapp_ua",
+          referrerHost: externalReferrerHost,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
 /**
  * URL 쿼리스트링의 UTM 파라미터를 7일간 localStorage + Cookie(dalto_utm)에 보존합니다.
  * - URL에 새 UTM 파라미터가 있으면 Last-Touch 기준으로 갱신
- * - URL에 UTM 파라미터가 없으면 기존 7일 유효 UTM을 그대로 유지
+ * - URL에 UTM 파라미터가 없으면 Referrer/인앱브라우저 자동 감지로 SNS 채널 보완 (기존 명시적 UTM은 보존)
  */
 export function captureUtmFromCurrentUrl(): UtmAttribution | null {
   if (typeof window === "undefined") return null;
@@ -234,23 +350,15 @@ export function captureUtmFromCurrentUrl(): UtmAttribution | null {
     utm_source || utm_medium || utm_campaign || utm_content || utm_term
   );
 
-  if (!hasAnyUtm) {
-    const existing = getStoredUtm();
-    if (existing) {
-      // localStorage에만 있고 쿠키가 비어있다면 쿠키 동기화
-      if (!readCookieValue(UTM_COOKIE_NAME)) {
-        writeUtmCookie(existing);
-      }
-    }
-    return existing;
-  }
-
   const now = Date.now();
+  const rawReferrer = typeof document !== "undefined" ? document.referrer : "";
   let referrerHost: string | undefined;
-  if (typeof document !== "undefined" && document.referrer) {
+  if (rawReferrer) {
     try {
-      const refUrl = new URL(document.referrer);
-      if (refUrl.host !== window.location.host) {
+      const refUrl = new URL(rawReferrer);
+      const normRef = refUrl.host.toLowerCase().replace(/^www\./, "");
+      const normCur = window.location.host.toLowerCase().replace(/^www\./, "");
+      if (normRef !== normCur) {
         referrerHost = cleanStr(`${refUrl.host}${refUrl.pathname}`, 300);
       }
     } catch {
@@ -265,6 +373,53 @@ export function captureUtmFromCurrentUrl(): UtmAttribution | null {
       : window.location.pathname,
     200
   );
+
+  if (!hasAnyUtm) {
+    const existing = getStoredUtm();
+    const detected = detectAutoReferralSource({
+      referrer: rawReferrer,
+      userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "",
+      searchParams: params,
+      currentHost: window.location.host,
+    });
+
+    const canOverwriteExisting =
+      !existing ||
+      (existing.utm_campaign === AUTO_REFERRAL_CAMPAIGN &&
+        detected !== null &&
+        (detected.via === "referrer" || detected.via === "click_id") &&
+        detected.source !== existing.utm_source);
+
+    if (detected && canOverwriteExisting) {
+      const autoAttribution: UtmAttribution = {
+        utm_source: detected.source,
+        utm_medium: detected.via === "inapp_ua" ? "inapp" : "referral",
+        utm_campaign: AUTO_REFERRAL_CAMPAIGN,
+        ...(landing_path ? { landing_path } : {}),
+        ...(detected.referrerHost ? { referrer: detected.referrerHost } : {}),
+        captured_at: new Date(now).toISOString(),
+        expires_at: new Date(now + UTM_TTL_MS).toISOString(),
+      };
+      try {
+        window.localStorage.setItem(
+          UTM_STORAGE_KEY,
+          JSON.stringify(autoAttribution)
+        );
+      } catch {
+        // ignore storage errors
+      }
+      writeUtmCookie(autoAttribution);
+      return autoAttribution;
+    }
+
+    if (existing) {
+      // localStorage에만 있고 쿠키가 비어있다면 쿠키 동기화
+      if (!readCookieValue(UTM_COOKIE_NAME)) {
+        writeUtmCookie(existing);
+      }
+    }
+    return existing;
+  }
 
   const attribution: UtmAttribution = {
     utm_source: utm_source || "direct",
