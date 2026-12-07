@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -75,6 +75,26 @@ export function PhoneOtpAuthBox({
   const [adId, setAdId] = useState("");
   const [adPw, setAdPw] = useState("");
   const [adLoading, setAdLoading] = useState(false);
+  const adRevealTapCountRef = useRef(0);
+  const adRevealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleGuidanceSecretTap = () => {
+    if (canShowAdLogin) return;
+    if (adRevealTimerRef.current) {
+      clearTimeout(adRevealTimerRef.current);
+      adRevealTimerRef.current = null;
+    }
+    adRevealTapCountRef.current += 1;
+    if (adRevealTapCountRef.current >= 5) {
+      adRevealTapCountRef.current = 0;
+      setCanShowAdLogin(true);
+      return;
+    }
+    adRevealTimerRef.current = setTimeout(() => {
+      adRevealTapCountRef.current = 0;
+      adRevealTimerRef.current = null;
+    }, 1500);
+  };
 
   const handleAdAccountLogin = async () => {
     if (!adId.trim() || !adPw) {
@@ -142,6 +162,12 @@ export function PhoneOtpAuthBox({
         }
       }
     });
+    return () => {
+      if (adRevealTimerRef.current) {
+        clearTimeout(adRevealTimerRef.current);
+        adRevealTimerRef.current = null;
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -319,7 +345,10 @@ export function PhoneOtpAuthBox({
       )}
 
       {showGuidance && (
-        <div className="rounded-2xl bg-gradient-to-r from-[#fff4e8] via-[#fdf3fa] to-[#f5efff] border border-violet-200/80 p-3 text-[11px] text-slate-700 leading-relaxed space-y-1 break-keep">
+        <div
+          onClick={handleGuidanceSecretTap}
+          className="rounded-2xl bg-gradient-to-r from-[#fff4e8] via-[#fdf3fa] to-[#f5efff] border border-violet-200/80 p-3 text-[11px] text-slate-700 leading-relaxed space-y-1 break-keep select-none touch-manipulation"
+        >
           <p className="font-black text-[#261e3c] flex items-center gap-1">
             <Info className="w-3.5 h-3.5 text-[#5c489b] shrink-0" />
             <span>달토사주 간편 로그인 · 자동 유지 안내</span>
@@ -477,7 +506,7 @@ export function PhoneOtpAuthBox({
         </div>
       )}
 
-      {/* 마케팅·광고 무료계정 로그인 (로컬 개발 또는 ?ad_login=1 전용 — 일반 소비자 노출 차단) */}
+      {/* 마케팅·광고 무료계정 로그인 (로컬 개발, ?ad_login=1, 또는 간편 로그인 안내 5회 연속 탭 전용 — 일반 소비자 노출 차단) */}
       {canShowAdLogin && (
         <div className="pt-1 border-t border-violet-100/80">
           <button
