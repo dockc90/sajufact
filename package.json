@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "sync": "node scripts/sync.mjs",
+    "env:push": "node scripts/env-push.mjs",
     "deploy:preview": "npx vercel",
     "deploy:prod": "npx vercel --prod"
   },
