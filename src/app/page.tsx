@@ -261,6 +261,23 @@ function buildWalletId(profile: WalletProfile): string {
   return `w_${cleanName}_${profile.birthDate}_${profile.birthHour}`;
 }
 
+function isPhoneBackedWalletId(walletId?: string | null): boolean {
+  return Boolean(walletId && walletId.startsWith("wp_"));
+}
+
+function readStoredWallet(): WalletState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(WALLET_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<WalletState>;
+    if (!parsed?.profile) return null;
+    return parsed as WalletState;
+  } catch {
+    return null;
+  }
+}
+
 function getTodayKstDateKey(): string {
   const kst = new Date(Date.now() + 9 * 3600000);
   return `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(
@@ -308,6 +325,7 @@ export default function HomePage() {
   // 180일 HttpOnly 휴대폰 OTP 인증 세션 상태
   const [authenticatedPhoneMasked, setAuthenticatedPhoneMasked] = useState("");
   const authPhoneRef = useRef("");
+  const lastSessionSyncAtRef = useRef(0);
 
   // 저장된 다중 사주 프로필 (기기 로컬 보관)
   const [savedProfiles, setSavedProfiles] = useState<SavedSajuProfile[]>([]);
@@ -609,6 +627,27 @@ export default function HomePage() {
     return next;
   };
 
+  const clearUnauthenticatedWalletCoins = () => {
+    authPhoneRef.current = "";
+    setAuthenticatedPhoneMasked("");
+    const cur = walletRef.current;
+    const needsWalletIdReset = isPhoneBackedWalletId(cur.walletId);
+    const needsCoinReset = cur.coins !== 0;
+    if (!needsWalletIdReset && !needsCoinReset) return;
+    const next: WalletState = {
+      ...cur,
+      walletId: needsWalletIdReset ? buildWalletId(cur.profile) : cur.walletId,
+      coins: 0,
+    };
+    walletRef.current = next;
+    setWallet(next);
+    try {
+      localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage quota
+    }
+  };
+
   const syncServerWalletSpend = (payload: {
     action:
       | "unlock_report"
@@ -635,10 +674,12 @@ export default function HomePage() {
       .then(async (res) => {
         if (res.status === 401) {
           clearWalletSession();
+          clearUnauthenticatedWalletCoins();
           return;
         }
         const data = (await res.json()) as {
           ok?: boolean;
+          coins?: number;
           wallet?: SanitizedWallet;
           order?: {
             orderCode: string;
@@ -646,6 +687,18 @@ export default function HomePage() {
             order: SanitizedOrder;
           };
         };
+        if (res.status === 402 && typeof data.coins === "number") {
+          const next: WalletState = {
+            ...walletRef.current,
+            coins: Math.max(0, data.coins),
+          };
+          walletRef.current = next;
+          setWallet(next);
+          try {
+            localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify(next));
+          } catch {}
+          return;
+        }
         if (res.ok && data.ok) {
           if (data.wallet) {
             applyServerWallet(data.wallet);
@@ -675,7 +728,14 @@ export default function HomePage() {
   const updateWallet = (
     updater: (prev: WalletState) => WalletState
   ): WalletState => {
-    const next = updater(walletRef.current);
+    const rawNext = updater(walletRef.current);
+    const isAuthedWallet =
+      Boolean(authPhoneRef.current) ||
+      Boolean(loadWalletSession()) ||
+      isPhoneBackedWalletId(rawNext.walletId);
+    const next: WalletState = isAuthedWallet
+      ? rawNext
+      : { ...rawNext, coins: 0 };
     walletRef.current = next;
     setWallet(next);
     try {
@@ -683,7 +743,7 @@ export default function HomePage() {
     } catch {
       // ignore storage quota
     }
-    if (!next.walletId.startsWith("wp_")) {
+    if (!isPhoneBackedWalletId(next.walletId)) {
       void fetch("/api/wallet", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -694,10 +754,46 @@ export default function HomePage() {
   };
 
   useEffect(() => {
+    let active = true;
+
+    const mergeFromStorageIfPresent = (): WalletState => {
+      const stored = readStoredWallet();
+      if (!stored) return walletRef.current;
+      const isAuthedOrPhone =
+        Boolean(authPhoneRef.current) ||
+        Boolean(loadWalletSession()) ||
+        isPhoneBackedWalletId(stored.walletId);
+      const normalized: WalletState = {
+        ...walletRef.current,
+        ...stored,
+        coins: isAuthedOrPhone ? Math.max(0, Number(stored.coins ?? 0)) : 0,
+        freeChatTickets: Math.max(0, Number(stored.freeChatTickets ?? 0)),
+        chatFollowUpCredits: Math.max(0, Number(stored.chatFollowUpCredits ?? 0)),
+        unlockedReportIds: Array.isArray(stored.unlockedReportIds)
+          ? stored.unlockedReportIds
+          : walletRef.current.unlockedReportIds,
+      };
+      const cur = walletRef.current;
+      const changed =
+        cur.walletId !== normalized.walletId ||
+        cur.coins !== normalized.coins ||
+        cur.freeChatTickets !== normalized.freeChatTickets ||
+        (cur.chatFollowUpCredits ?? 0) !== (normalized.chatFollowUpCredits ?? 0) ||
+        cur.lastFreeResetKey !== normalized.lastFreeResetKey ||
+        cur.unlockedReportIds.length !== normalized.unlockedReportIds.length;
+      if (changed) {
+        walletRef.current = normalized;
+        setWallet(normalized);
+      }
+      return normalized;
+    };
+
     const syncCountdownAndRecharge = () => {
+      if (!active) return;
       setCountdownLabel(getNext23KstCountdown());
       const cycleKey = getKst23ResetCycleKey();
-      const cur = walletRef.current;
+      // 23시 무료 수다권 리셋 전 localStorage 최신값을 먼저 병합해 구 탭이 최신 당근 잔액을 덮어쓰지 않도록 보호
+      const cur = mergeFromStorageIfPresent();
       if (cur.lastFreeResetKey && cur.lastFreeResetKey !== cycleKey) {
         updateWallet((prev) => ({
           ...prev,
@@ -716,16 +812,68 @@ export default function HomePage() {
         return prev;
       });
     };
-    syncCountdownAndRecharge();
-    const timer = setInterval(syncCountdownAndRecharge, 30000);
-    const handleVisibility = () => {
-      if (document.visibilityState === "visible") {
-        syncCountdownAndRecharge();
+
+    const handleStorage = (e: StorageEvent) => {
+      if (!active || e.key !== WALLET_STORAGE_KEY) return;
+      if (!e.newValue) {
+        clearUnauthenticatedWalletCoins();
+        return;
+      }
+      const next = mergeFromStorageIfPresent();
+      if (!isPhoneBackedWalletId(next.walletId) && authPhoneRef.current) {
+        authPhoneRef.current = "";
+        setAuthenticatedPhoneMasked("");
       }
     };
+
+    const handleVisibility = () => {
+      if (!active || document.visibilityState !== "visible") return;
+      syncCountdownAndRecharge();
+      const now = Date.now();
+      const shouldResyncServer =
+        Boolean(authPhoneRef.current) ||
+        Boolean(loadWalletSession()) ||
+        isPhoneBackedWalletId(walletRef.current.walletId) ||
+        walletRef.current.coins > 0;
+      if (shouldResyncServer && now - lastSessionSyncAtRef.current >= 15_000) {
+        lastSessionSyncAtRef.current = now;
+        void fetch("/api/auth/otp/session", {
+          credentials: "include",
+          cache: "no-store",
+        })
+          .then(async (res) => {
+            if (!active) return;
+            const data = (await res.json()) as {
+              ok?: boolean;
+              authenticated?: boolean;
+              phoneMasked?: string;
+              wallet?: SanitizedWallet | null;
+            };
+            if (res.ok && data.ok && data.authenticated) {
+              const masked = data.phoneMasked || "인증됨";
+              authPhoneRef.current = masked;
+              setAuthenticatedPhoneMasked(masked);
+              if (data.wallet) {
+                applyServerWallet(data.wallet);
+              }
+              return;
+            }
+            if (res.ok && data.ok && !data.authenticated && !loadWalletSession()) {
+              clearUnauthenticatedWalletCoins();
+            }
+          })
+          .catch(() => {});
+      }
+    };
+
+    queueMicrotask(syncCountdownAndRecharge);
+    const timer = setInterval(syncCountdownAndRecharge, 30000);
+    window.addEventListener("storage", handleStorage);
     document.addEventListener("visibilitychange", handleVisibility);
     return () => {
+      active = false;
       clearInterval(timer);
+      window.removeEventListener("storage", handleStorage);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, []);
@@ -735,7 +883,7 @@ export default function HomePage() {
     queueMicrotask(() => {
       if (!active || typeof window === "undefined") return;
 
-      // 1) 로컬 지갑 로드 (매일 밤 11시 무료 수다권 리셋 + 당근)
+      // 1) 로컬 지갑 로드 (매일 밤 11시 무료 수다권 리셋; 비로그인 게스트의 로컬 잔여 당근은 항상 0으로 정리)
       const cycleKey = getKst23ResetCycleKey();
       try {
         const rawWallet = localStorage.getItem(WALLET_STORAGE_KEY);
@@ -745,8 +893,15 @@ export default function HomePage() {
             const needsReset = parsed.lastFreeResetKey !== cycleKey;
             const needsPaywallMigration =
               parsed.paywallVersion !== PAYWALL_SCHEMA_VERSION;
+            const isPhoneWallet = isPhoneBackedWalletId(parsed.walletId);
+            const sanitizedCoins = isPhoneWallet
+              ? Math.max(0, Number(parsed.coins ?? 0))
+              : 0;
+            const hadStaleGuestCoins =
+              !isPhoneWallet && Number(parsed.coins ?? 0) !== 0;
             const loadedWallet: WalletState = {
               ...parsed,
+              coins: sanitizedCoins,
               freeChatTickets: needsReset
                 ? Math.max(1, parsed.freeChatTickets ?? 0)
                 : (parsed.freeChatTickets ?? 0),
@@ -758,12 +913,12 @@ export default function HomePage() {
             };
             walletRef.current = loadedWallet;
             setWallet(loadedWallet);
-            if (needsReset || needsPaywallMigration) {
+            if (needsReset || needsPaywallMigration || hadStaleGuestCoins) {
               try {
                 localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify(loadedWallet));
               } catch {}
             }
-            if (needsPaywallMigration) {
+            if (needsPaywallMigration && !isPhoneWallet) {
               void fetch("/api/wallet", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -774,6 +929,7 @@ export default function HomePage() {
         } else {
           updateWallet((prev) => ({
             ...prev,
+            coins: 0,
             freeChatTickets: 1,
             lastFreeResetKey: cycleKey,
             paywallVersion: PAYWALL_SCHEMA_VERSION,
@@ -784,6 +940,7 @@ export default function HomePage() {
       }
 
       // 1-2) 180일 HttpOnly 휴대폰 OTP 세션 쿠키(또는 기존 지갑 토큰)로 서버 원장에서 최신 당근 잔액 동기화
+      lastSessionSyncAtRef.current = Date.now();
       void fetch("/api/auth/otp/session", {
         credentials: "include",
         cache: "no-store",
@@ -814,6 +971,7 @@ export default function HomePage() {
             if (!active) return;
             if (meRes.status === 401) {
               clearWalletSession();
+              clearUnauthenticatedWalletCoins();
               return;
             }
             const meData = (await meRes.json()) as {
@@ -822,7 +980,11 @@ export default function HomePage() {
             };
             if (meRes.ok && meData.ok && meData.wallet) {
               applyServerWallet(meData.wallet);
+              return;
             }
+          }
+          if (res.ok && data.ok && !data.authenticated) {
+            clearUnauthenticatedWalletCoins();
           }
         })
         .catch(() => {});
@@ -986,13 +1148,14 @@ export default function HomePage() {
       calendarType: prof.calendarType,
       birthHour: prof.birthHour,
     };
-    const nextWalletId = buildWalletId(walletProfile);
     const cycleKey = getKst23ResetCycleKey();
     updateWallet((prev) => {
       const needsReset = prev.lastFreeResetKey !== cycleKey;
+      const keepPhoneWalletId =
+        isPhoneBackedWalletId(prev.walletId) || Boolean(authPhoneRef.current);
       return {
         ...prev,
-        walletId: nextWalletId,
+        walletId: keepPhoneWalletId ? prev.walletId : buildWalletId(walletProfile),
         profile: walletProfile,
         freeChatTickets: needsReset
           ? Math.max(1, prev.freeChatTickets ?? 0)
@@ -1100,6 +1263,12 @@ export default function HomePage() {
           new Set([...prev.unlockedReportIds, previewReport.id])
         ),
       }));
+      syncServerWalletSpend({
+        action: "unlock_report",
+        cost: coinCost,
+        unlockKey: previewReport.id,
+        report: previewReport,
+      });
       forcedPaidUnlock = true;
     }
 
@@ -2750,8 +2919,7 @@ export default function HomePage() {
             applyServerWallet(serverWallet);
           }}
           onSessionCleared={() => {
-            authPhoneRef.current = "";
-            setAuthenticatedPhoneMasked("");
+            clearUnauthenticatedWalletCoins();
           }}
         />
       )}
@@ -2789,8 +2957,7 @@ export default function HomePage() {
           applyServerWallet(restoredWallet);
         }}
         onSessionCleared={() => {
-          authPhoneRef.current = "";
-          setAuthenticatedPhoneMasked("");
+          clearUnauthenticatedWalletCoins();
         }}
         onClearDeviceCache={handleClearDeviceCache}
         onOpenPolicy={(type) => {
