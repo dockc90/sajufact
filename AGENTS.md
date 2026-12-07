@@ -18,4 +18,4 @@ When the user sends these short Korean requests in chat, run the corresponding c
 
 - **"동기화해줘"** / **"최신 코드랑 환경변수 동기화해줘"** → run `npm.cmd run sync` (`git pull --ff-only`, conditional `npm install`, and `vercel env pull .env.local --yes`).
 - **"환경변수 올려줘"** → run `npm.cmd run env:push` (uploads changed local `.env.local` keys to Vercel `Development` only, protecting shared Production/Preview keys).
-- **"환경변수 올리고 커밋 푸시해줘"** → run `npm.cmd run env:push`, then stage, commit, and `git push` (never commit `.env*` files except `.env.example`).
+- **"다 올려줘"** / **"환경변수 올리고 커밋 푸시해줘"** → run `npm.cmd run env:push`, then stage, commit, and `git push` (never commit `.env*` files except `.env.example`).
