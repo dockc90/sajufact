@@ -147,7 +147,7 @@ let skippedProtectedCount = 0;
 
 function buildEnvAddArgs(key, { force = false } = {}) {
   const args = ["vercel", "env", "add", key, "--environment", "development"];
-  if (key.startsWith("NEXT_PUBLIC_")) {
+  if (key.startsWith("NEXT_PUBLIC_") || key.startsWith("VITE_")) {
     args.push("--type", "config");
   }
   if (force) {
