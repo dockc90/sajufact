@@ -54,6 +54,32 @@
     overflow-wrap: break-word;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    -webkit-touch-callout: none;
+  }
+
+  img:not([data-allow-save="true"]),
+  picture:not([data-allow-save="true"]) {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    pointer-events: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable="true"] {
+    -webkit-touch-callout: default;
+    -webkit-user-select: auto;
+    user-select: auto;
+  }
+
+  img[data-allow-save="true"],
+  picture[data-allow-save="true"] {
+    -webkit-touch-callout: default;
+    -webkit-user-select: auto;
+    user-select: auto;
+    pointer-events: auto;
   }
 
   h1,

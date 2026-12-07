@@ -773,7 +773,8 @@ export function ShareCardStudio({
                 fill
                 sizes="(max-width: 640px) 92vw, 480px"
                 quality={60}
-                className="object-cover object-[50%_52%] blur-[16px] scale-110 opacity-85"
+                draggable={false}
+                className="object-cover object-[50%_52%] blur-[16px] scale-110 opacity-85 pointer-events-none select-none"
               />
               <div className="absolute inset-0 bg-gradient-to-b from-amber-950/25 via-violet-950/35 to-[#fff8fc]/90 flex flex-col items-center justify-center p-4 text-center">
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-[10.5px] font-extrabold text-amber-800 mb-1.5 shadow">
@@ -1007,7 +1008,8 @@ export function ShareCardStudio({
               fill
               sizes="(max-width: 640px) 92vw, 480px"
               quality={60}
-              className="object-cover object-[50%_58%] blur-[14px] scale-110 opacity-85"
+              draggable={false}
+              className="object-cover object-[50%_58%] blur-[14px] scale-110 opacity-85 pointer-events-none select-none"
             />
             <div className="absolute inset-0 bg-gradient-to-b from-violet-950/25 via-violet-950/35 to-[#fff8fc]/90 flex flex-col items-center justify-center p-4 text-center">
               <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-[10.5px] font-extrabold text-violet-700 mb-1.5 shadow">
@@ -1262,6 +1264,7 @@ export function ShareCardStudio({
               <img
                 src={savePreview.dataUrl}
                 alt="저장용 달토 카드"
+                data-allow-save="true"
                 decoding="async"
                 className="max-h-[46vh] w-auto mx-auto rounded-2xl shadow-xl border-2 border-white select-auto"
               />

@@ -2911,6 +2911,7 @@ export default function AdminPage() {
                               key={idx}
                               src={src}
                               alt={`첨부 이미지 ${idx + 1}`}
+                              data-allow-save="true"
                               className="h-24 w-24 rounded-2xl border border-violet-100 object-cover"
                             />
                           ))}

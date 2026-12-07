@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Noto_Sans_KR, Noto_Serif_KR } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
+import { ContentProtection } from "@/components/ContentProtection";
 import { UtmTracker } from "@/components/UtmTracker";
 import "./globals.css";
 
@@ -79,6 +80,7 @@ export default function RootLayout({
         <main className="min-h-screen w-full flex flex-col relative overflow-x-clip">
           {children}
         </main>
+        <ContentProtection />
         <UtmTracker />
         <Analytics />
       </body>

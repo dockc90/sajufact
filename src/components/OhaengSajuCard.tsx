@@ -28,7 +28,7 @@ export function OhaengSajuCard({
 }: OhaengSajuCardProps) {
   return (
     <div
-      className={`relative w-full overflow-hidden shrink-0 bg-gradient-to-br ${fallbackGradient} ${heightClassName}`}
+      className={`relative w-full overflow-hidden shrink-0 select-none bg-gradient-to-br ${fallbackGradient} ${heightClassName}`}
     >
       {/* 나의 오행 풀블리드 배경 일러스트 */}
       <Image
@@ -37,12 +37,19 @@ export function OhaengSajuCard({
         fill
         sizes="(max-width: 640px) 300px, 340px"
         quality={80}
-        className={`object-cover ${objectPositionClass}`}
+        draggable={false}
+        className={`object-cover pointer-events-none select-none ${objectPositionClass}`}
+      />
+
+      {/* 모바일 길게 누르기 이미지 저장 방지용 투명 보호 레이어 */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 z-[1] select-none"
       />
 
       {/* 상단 가장자리 배지 */}
       {(topLeftBadge || topRightBadge) && (
-        <div className="absolute inset-x-0 top-0 px-3 pt-3 flex items-center justify-between gap-2 pointer-events-none">
+        <div className="absolute inset-x-0 top-0 z-10 px-3 pt-3 flex items-center justify-between gap-2 pointer-events-none">
           {topLeftBadge}
           {topRightBadge}
         </div>
@@ -51,7 +58,7 @@ export function OhaengSajuCard({
       {/* 하단 패널 경계 부드러운 페이드 */}
       <div
         aria-hidden="true"
-        className={`absolute inset-x-0 bottom-0 h-11 bg-gradient-to-t ${fadeColorClass} to-transparent pointer-events-none`}
+        className={`absolute inset-x-0 bottom-0 z-[2] h-11 bg-gradient-to-t ${fadeColorClass} to-transparent pointer-events-none`}
       />
 
       {/* 좌측 하단 나의 오행 라벨 (선택) */}
