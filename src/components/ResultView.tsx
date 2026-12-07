@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { motion } from "framer-motion";
+import { useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -22,15 +21,14 @@ import {
   BIRTH_HOUR_OPTIONS,
   ELEMENT_THEMES,
   MENU_ITEMS,
-  buildCompatibilityReport,
   calculateTodayFortune,
   toShortCardFact,
-} from "@/lib/saju-engine";
+} from "@/lib/saju-constants";
 import { ELEMENT_BADGE_STYLES } from "@/lib/elementVisuals";
 import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
 import type { PaymentPlan, SajuReport } from "@/lib/saju-types";
 import { preventKoreanWidow } from "@/lib/text-balance";
-import { upsertLocalArchive } from "./ArchiveModal";
+import { upsertLocalArchive } from "@/lib/client-storage";
 import { ShareCardStudio } from "./ShareCardStudio";
 import { FiveElementRadarSvg, TalismanSealSvg } from "./OrientalArtSvg";
 import { MonthlyWaveChart } from "./MonthlyWaveChart";
@@ -38,7 +36,6 @@ import { DestinyMatchCard } from "./DestinyMatchCard";
 import { LuckyWallpaperCard } from "./LuckyWallpaperCard";
 import { InteractiveReflectionCut } from "./InteractiveReflectionCut";
 import { buildOrderAuthHeaders } from "@/lib/order-client";
-import { downloadTaekilDatesIcs } from "@/lib/ics-generator";
 import { withParticle } from "@/lib/korean";
 import { LEGAL_NOTICES } from "@/lib/legal";
 
@@ -143,20 +140,26 @@ export function ResultView({
   const [extraPartnerBirthHour, setExtraPartnerBirthHour] = useState("unknown");
 
   const theme = ELEMENT_THEMES[report.dominantElement];
-  const nature = buildNatureStory(report);
+  const nature = useMemo(() => buildNatureStory(report), [report]);
   const activeMenuMeta =
     MENU_ITEMS.find((m) => m.id === report.input.menu) ?? MENU_ITEMS[1];
   const coinCost = Math.max(1, activeMenuMeta.coinCost || 1);
 
-  const liveToday =
-    report.todayReport ??
-    calculateTodayFortune(
-      report.input,
-      report.dayMasterHanja,
-      report.dayBranchHanja || "午",
-      report.weakestElement
-    );
-  const todayStory = buildTodayCardStory(report, liveToday);
+  const liveToday = useMemo(
+    () =>
+      report.todayReport ??
+      calculateTodayFortune(
+        report.input,
+        report.dayMasterHanja,
+        report.dayBranchHanja || "午",
+        report.weakestElement
+      ),
+    [report]
+  );
+  const todayStory = useMemo(
+    () => buildTodayCardStory(report, liveToday),
+    [report, liveToday]
+  );
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -213,7 +216,7 @@ export function ResultView({
     );
   };
 
-  const handleRunCompatWithCoins = () => {
+  const handleRunCompatWithCoins = async () => {
     const cleanPartner = extraPartnerName.trim();
     if (!cleanPartner) {
       showToast("상대방 이름을 입력해 주세요.");
@@ -232,6 +235,7 @@ export function ResultView({
         return;
       }
     }
+    const { buildCompatibilityReport } = await import("@/lib/saju-engine");
     const compat = buildCompatibilityReport(
       report.input.name,
       report.input.birthDate,
@@ -288,14 +292,10 @@ export function ResultView({
 
       {/* 토스트 알림 */}
       {toastMsg && (
-        <motion.div
-          initial={{ opacity: 0, y: -12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="sticky top-16 z-40 rounded-2xl bg-slate-900 text-white text-xs font-bold px-4 py-3 shadow-xl flex items-center gap-2"
-        >
+        <div className="animate-toast-slide sticky top-16 z-40 rounded-2xl bg-slate-900 text-white text-xs font-bold px-4 py-3 shadow-xl flex items-center gap-2">
           <Check className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{toastMsg}</span>
-        </motion.div>
+        </div>
       )}
 
       {/* 중앙 단일 컬럼 레이아웃 */}
@@ -696,7 +696,11 @@ export function ResultView({
                       <button
                         type="button"
                         onClick={() => {
-                          downloadTaekilDatesIcs(report);
+                          void import("@/lib/ics-generator").then(
+                            ({ downloadTaekilDatesIcs }) => {
+                              downloadTaekilDatesIcs(report);
+                            }
+                          );
                         }}
                         className="w-full py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-[#fff4e8] via-[#fdf3fa] to-[#f5efff] hover:brightness-98 border border-emerald-200/90 text-emerald-900 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs transition"
                       >

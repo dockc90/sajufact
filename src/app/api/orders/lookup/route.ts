@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { BUSINESS_INFO } from "@/lib/legal";
 import {
   createOrderAccessToken,
@@ -136,7 +136,11 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      await resetPinAttempts(scope);
+      try {
+        after(() => resetPinAttempts(scope));
+      } catch {
+        void resetPinAttempts(scope);
+      }
 
       const items = matched.map((row) => {
         const sanitized = sanitizeOrderRow(row);
@@ -307,7 +311,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await resetPinAttempts(scope);
+    try {
+      after(() => resetPinAttempts(scope));
+    } catch {
+      void resetPinAttempts(scope);
+    }
     const sanitized = sanitizeOrderRow(row);
     const accessToken = createOrderAccessToken(
       sanitized.orderCode,

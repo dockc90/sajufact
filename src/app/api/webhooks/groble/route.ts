@@ -136,6 +136,7 @@ function mergeIntentRawPayload(
   return {
     ...base,
     ...(base.consent ? { consent: base.consent } : {}),
+    ...(base.utm ? { utm: base.utm } : {}),
     [webhookKey]: webhookJson,
     lastWebhookAt: new Date().toISOString(),
   };

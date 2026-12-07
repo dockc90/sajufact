@@ -81,30 +81,31 @@ export async function POST(req: NextRequest) {
         ? body.personaId
         : "fact";
 
-    if (authorizedOrderCode) {
-      await insertOrderChatMessage({
-        orderCode: authorizedOrderCode,
-        personaId,
-        role: "user",
-        content: message,
-      });
-    }
-
     const resolvedChatTier: "free" | "paid" =
       authorizedOrderCode || body.chatTier === "paid" ? "paid" : "free";
 
-    const result = await generateSajuChatReply({
-      message,
-      history: body.history,
-      profile: resolvedProfile,
-      reportContext: body.reportContext,
-      reportMenu: resolvedReportMenu,
-      personaId,
-      topicCategory: body.topicCategory,
-      topicDetail: body.topicDetail,
-      orderCode: authorizedOrderCode || undefined,
-      chatTier: resolvedChatTier,
-    });
+    const [, result] = await Promise.all([
+      authorizedOrderCode
+        ? insertOrderChatMessage({
+            orderCode: authorizedOrderCode,
+            personaId,
+            role: "user",
+            content: message,
+          })
+        : Promise.resolve(null),
+      generateSajuChatReply({
+        message,
+        history: body.history,
+        profile: resolvedProfile,
+        reportContext: body.reportContext,
+        reportMenu: resolvedReportMenu,
+        personaId,
+        topicCategory: body.topicCategory,
+        topicDetail: body.topicDetail,
+        orderCode: authorizedOrderCode || undefined,
+        chatTier: resolvedChatTier,
+      }),
+    ]);
 
     if (authorizedOrderCode) {
       await insertOrderChatMessage({

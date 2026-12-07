@@ -204,3 +204,47 @@
 .animate-pixel-hop {
   animation: pixel-hop 0.75s steps(2, end) infinite;
 }
+
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-modal-pop {
+  animation: modal-pop 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes toast-slide {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-toast-slide {
+  animation: toast-slide 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-aura-slow,
+  .animate-aura-slower,
+  .animate-aura-pulse,
+  .animate-dalto-float,
+  .animate-mortar-pound,
+  .animate-marquee,
+  .animate-pixel-hop,
+  .animate-modal-pop,
+  .animate-toast-slide {
+    animation: none !important;
+  }
+}

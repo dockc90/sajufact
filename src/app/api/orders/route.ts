@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { generateSajuReport } from "@/lib/saju-engine";
 import type { PaymentPlan, SajuInput, SajuReport } from "@/lib/saju-types";
 import {
@@ -273,27 +273,34 @@ export async function POST(req: NextRequest) {
     const insertedRows = (await insertRes.json()) as OrderDbRow[];
     const savedRow = insertedRows[0] ?? (insertPayload as unknown as OrderDbRow);
 
-    // 결제 내역 영구 기록
+    // 결제 내역 영구 기록 (응답 차단 없이 after()로 완료 보장)
     const merchantUid =
       body.merchantUid?.trim() || `sf-${orderCode}-${Date.now()}`;
-    await fetch(`${supabaseUrl}/rest/v1/saju_payments`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: supabaseKey,
-        Authorization: `Bearer ${supabaseKey}`,
-        Prefer: "return=minimal",
-      },
-      body: JSON.stringify({
-        report_id: orderCode,
-        merchant_uid: merchantUid,
-        plan: paidPlan,
-        amount,
-        pay_method: payMethod,
-        status: "paid",
-      }),
-      cache: "no-store",
-    }).catch(() => {});
+    const recordPayment = async () => {
+      await fetch(`${supabaseUrl}/rest/v1/saju_payments`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: supabaseKey,
+          Authorization: `Bearer ${supabaseKey}`,
+          Prefer: "return=minimal",
+        },
+        body: JSON.stringify({
+          report_id: orderCode,
+          merchant_uid: merchantUid,
+          plan: paidPlan,
+          amount,
+          pay_method: payMethod,
+          status: "paid",
+        }),
+        cache: "no-store",
+      }).catch(() => {});
+    };
+    try {
+      after(recordPayment);
+    } catch {
+      void recordPayment();
+    }
 
     const accessToken = createOrderAccessToken(orderCode, pinHash);
     const sanitized = sanitizeOrderRow(savedRow);

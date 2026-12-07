@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import { Camera, Check, Download, Lock, RefreshCw, Share2, Smartphone, X } from "lucide-react";
-import { renderDaltoCardPng } from "@/lib/card-canvas-renderer";
 import { OhaengSajuCard } from "@/components/OhaengSajuCard";
 import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
 import {
@@ -26,7 +26,7 @@ import {
   type CardVariant,
 } from "@/lib/card-collection";
 import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
-import { ELEMENT_THEMES, calculateTodayFortune } from "@/lib/saju-engine";
+import { ELEMENT_THEMES, calculateTodayFortune } from "@/lib/saju-constants";
 import type { SajuReport, TodayFortuneReport } from "@/lib/saju-types";
 import { preventKoreanWidow } from "@/lib/text-balance";
 
@@ -259,12 +259,14 @@ function RabbitIllustrationStrip({
                     : `${item.label} (미리보기 · 다시 뽑기로 획득)`
               }
             >
-              <img
+              <Image
                 src={item.src}
                 alt={item.label}
-                loading="lazy"
+                fill
+                sizes="(max-width: 640px) 42vw, 180px"
+                quality={70}
                 draggable={false}
-                className="w-full h-full object-cover pointer-events-none"
+                className="object-cover pointer-events-none"
               />
               {isSelected ? (
                 <span className="pointer-events-none absolute top-1.5 left-1.5 rounded-full bg-[#4e3a8f] text-white px-1.5 py-0.5 text-[9px] font-black shadow-2xs">
@@ -322,19 +324,25 @@ export function ShareCardStudio({
     mode === "today" ? "today" : mode === "saju" ? "saju" : cardKind;
 
   const theme = ELEMENT_THEMES[report.dominantElement];
-  const nature = buildNatureStory(report);
+  const nature = useMemo(() => buildNatureStory(report), [report]);
   const cardTier = resolveCardTier(report.tierBadge);
 
-  const todayData =
-    liveToday ??
-    report.todayReport ??
-    calculateTodayFortune(
-      report.input,
-      report.dayMasterHanja,
-      report.dayBranchHanja || "午",
-      report.weakestElement
-    );
-  const todayStory = buildTodayCardStory(report, todayData);
+  const todayData = useMemo(
+    () =>
+      liveToday ??
+      report.todayReport ??
+      calculateTodayFortune(
+        report.input,
+        report.dayMasterHanja,
+        report.dayBranchHanja || "午",
+        report.weakestElement
+      ),
+    [liveToday, report]
+  );
+  const todayStory = useMemo(
+    () => buildTodayCardStory(report, todayData),
+    [report, todayData]
+  );
   const todayRank = getLuckyRankByScore(todayStory.score);
   const stemTheme = getStemBgTheme(report.dayMasterHanja);
   const sajuStorageKey = `saju:v3:${stemTheme.themeKey}`;
@@ -519,6 +527,7 @@ export function ShareCardStudio({
     const fileName = createCardFileName(effectiveKind);
 
     try {
+      const { renderDaltoCardPng } = await import("@/lib/card-canvas-renderer");
       const rendered = await renderDaltoCardPng({
         kind: effectiveKind,
         ratio: targetRatio,
@@ -758,10 +767,13 @@ export function ShareCardStudio({
             className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fef3c7] via-[#fff5eb] to-[#f3e8ff] text-[#261e3c] shadow-lg cursor-pointer hover:brightness-[0.99] transition"
           >
             <div className="relative h-56 overflow-hidden">
-              <img
+              <Image
                 src={todayRankImage}
                 alt="오늘의 행운카드 잠금 미리보기"
-                className="w-full h-full object-cover object-[50%_52%] blur-[16px] scale-110 opacity-85"
+                fill
+                sizes="(max-width: 640px) 92vw, 480px"
+                quality={60}
+                className="object-cover object-[50%_52%] blur-[16px] scale-110 opacity-85"
               />
               <div className="absolute inset-0 bg-gradient-to-b from-amber-950/25 via-violet-950/35 to-[#fff8fc]/90 flex flex-col items-center justify-center p-4 text-center">
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-[10.5px] font-extrabold text-amber-800 mb-1.5 shadow">
@@ -989,10 +1001,13 @@ export function ShareCardStudio({
           className="rounded-3xl overflow-hidden border-2 border-white bg-gradient-to-br from-[#fce7f3] via-[#fff2ea] to-[#f4ecff] text-[#261e3c] shadow-lg cursor-pointer hover:brightness-[0.99] transition"
         >
           <div className="relative h-56 overflow-hidden">
-            <img
+            <Image
               src={stemVisual.bgImage}
               alt={`${stemVisual.themeLabel}(${stemVisual.stemLabelKo}) 달토 사주 카드`}
-              className="w-full h-full object-cover object-[50%_58%] blur-[14px] scale-110 opacity-85"
+              fill
+              sizes="(max-width: 640px) 92vw, 480px"
+              quality={60}
+              className="object-cover object-[50%_58%] blur-[14px] scale-110 opacity-85"
             />
             <div className="absolute inset-0 bg-gradient-to-b from-violet-950/25 via-violet-950/35 to-[#fff8fc]/90 flex flex-col items-center justify-center p-4 text-center">
               <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-[10.5px] font-extrabold text-violet-700 mb-1.5 shadow">
@@ -1247,6 +1262,7 @@ export function ShareCardStudio({
               <img
                 src={savePreview.dataUrl}
                 alt="저장용 달토 카드"
+                decoding="async"
                 className="max-h-[46vh] w-auto mx-auto rounded-2xl shadow-xl border-2 border-white select-auto"
               />
             </div>

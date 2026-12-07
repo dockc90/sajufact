@@ -19,6 +19,7 @@ import {
   type WalletDbRow,
 } from "@/lib/wallet-db";
 import { POLICY_VERSION } from "@/lib/legal";
+import { extractUtmFromRequest, type UtmAttribution } from "@/lib/utm";
 import {
   generateChargeRefCode,
   parseWalletTokenSubject,
@@ -36,6 +37,7 @@ interface ChargeIntentRequestBody {
     digitalWithdrawal?: boolean;
   };
   policyVersion?: string;
+  utm?: Partial<UtmAttribution> | null;
   profile?: {
     name?: string;
     birthDate?: string;
@@ -94,6 +96,8 @@ export async function POST(req: NextRequest) {
     let walletRow: WalletDbRow | null = null;
     let phoneDigits = "";
 
+    const utm = extractUtmFromRequest(req, body.utm);
+
     // 1) 180일 HttpOnly 휴대폰 OTP 세션 쿠키 확인 (기본 인증)
     const phoneSession = getPhoneSessionFromRequest(req);
     if (phoneSession) {
@@ -105,6 +109,7 @@ export async function POST(req: NextRequest) {
           pinHash: null,
           profile: body.profile,
           initialCoins: 0,
+          utm,
         });
         walletRow = created.row;
       }
@@ -170,8 +175,10 @@ export async function POST(req: NextRequest) {
       packId: pkg.id,
       expectedAmount: pkg.price,
       expectedCoins: pkg.totalCoins,
+      utm,
       rawPayload: {
         consent: consentSnapshot,
+        ...(utm ? { utm } : {}),
       },
     });
 

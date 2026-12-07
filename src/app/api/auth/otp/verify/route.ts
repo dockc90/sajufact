@@ -14,6 +14,7 @@ import {
   sanitizeWalletRow,
 } from "@/lib/wallet-db";
 import { createWalletAccessToken } from "@/lib/wallet-security";
+import { extractUtmFromRequest, type UtmAttribution } from "@/lib/utm";
 
 export async function GET() {
   return NextResponse.json(
@@ -30,6 +31,7 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as {
       phone?: string;
       code?: string;
+      utm?: Partial<UtmAttribution> | null;
       profile?: {
         name?: string;
         birthDate?: string;
@@ -72,6 +74,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 기존 휴대폰 지갑 조회 또는 신규 생성 (초기 당근 0, PIN 없음)
+    const utm = extractUtmFromRequest(req, body.utm);
     let walletRow = await findWalletByPhoneDigits(phoneDigits);
     if (!walletRow) {
       const created = await createPhoneWallet({
@@ -79,6 +82,7 @@ export async function POST(req: NextRequest) {
         pinHash: null,
         profile: body.profile,
         initialCoins: 0,
+        utm,
       });
       if (!created.row) {
         return NextResponse.json(

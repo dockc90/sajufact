@@ -28,7 +28,16 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  let walletRow = await findWalletByPhoneDigits(session.phoneDigits);
+  const includeOrders = req.nextUrl.searchParams.get("includeOrders") === "1";
+
+  const [initialWalletRow, rawOrders] = await Promise.all([
+    findWalletByPhoneDigits(session.phoneDigits),
+    includeOrders
+      ? findOrdersByPhoneDigits(session.phoneDigits)
+      : Promise.resolve([]),
+  ]);
+  let walletRow = initialWalletRow;
+
   if (!walletRow) {
     const created = await createPhoneWallet({
       phoneDigits: session.phoneDigits,
@@ -38,9 +47,8 @@ export async function GET(req: NextRequest) {
     walletRow = created.row;
   }
 
-  const includeOrders = req.nextUrl.searchParams.get("includeOrders") === "1";
   const orders = includeOrders
-    ? (await findOrdersByPhoneDigits(session.phoneDigits)).map((row) => {
+    ? rawOrders.map((row) => {
         const sanitized = sanitizeOrderRow(row);
         return {
           ...sanitized,

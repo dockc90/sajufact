@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import type { SajuReport } from "@/lib/saju-types";
 import { getSupabaseConfig, sanitizeOrderRow, type OrderDbRow } from "@/lib/order-db";
 import {
@@ -20,6 +20,11 @@ import {
   verifyWalletAccessToken,
   WALLET_TOKEN_HEADER,
 } from "@/lib/wallet-security";
+import {
+  extractUtmFromRequest,
+  toUtmDbFields,
+  type UtmAttribution,
+} from "@/lib/utm";
 
 type SpendAction =
   | "unlock_report"
@@ -35,6 +40,7 @@ interface SpendRequestBody {
   unlockKey?: string;
   exchangeQty?: number;
   report?: SajuReport;
+  utm?: Partial<UtmAttribution> | null;
 }
 
 export async function POST(req: NextRequest) {
@@ -175,9 +181,14 @@ export async function POST(req: NextRequest) {
           id: orderCode,
           createdAt: body.report.createdAt || nowIso,
         };
+        const utm = isAdFreeSession
+          ? null
+          : extractUtmFromRequest(req, body.utm);
+        const utmFields = toUtmDbFields(utm);
+
         // 휴대폰 OTP 보호 센티넬("otp_protected"): 본인 휴대폰 세션/토큰/관리자만 열람 가능 (타인 열람 차단)
         const protectionMarker = wallet.pin_hash || "otp_protected";
-        const insertPayload = {
+        const baseInsertPayload = {
           id: orderCode,
           order_code: orderCode,
           user_name: (orderReport.input?.name || wallet.user_name || "고객").slice(
@@ -205,7 +216,17 @@ export async function POST(req: NextRequest) {
           updated_at: nowIso,
         };
 
-        const insertRes = await fetch(`${supabaseUrl}/rest/v1/saju_reports`, {
+        const insertPayload = utmFields.utm_source
+          ? {
+              ...baseInsertPayload,
+              utm_source: utmFields.utm_source,
+              utm_medium: utmFields.utm_medium,
+              utm_campaign: utmFields.utm_campaign,
+              utm_content: utmFields.utm_content,
+            }
+          : baseInsertPayload;
+
+        let insertRes = await fetch(`${supabaseUrl}/rest/v1/saju_reports`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -217,6 +238,21 @@ export async function POST(req: NextRequest) {
           cache: "no-store",
         });
 
+        // UTM 컬럼 마이그레이션 미적용 DB 호환 폴백
+        if (!insertRes.ok && utmFields.utm_source && insertRes.status === 400) {
+          insertRes = await fetch(`${supabaseUrl}/rest/v1/saju_reports`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: supabaseKey,
+              Authorization: `Bearer ${supabaseKey}`,
+              Prefer: "return=representation",
+            },
+            body: JSON.stringify(baseInsertPayload),
+            cache: "no-store",
+          });
+        }
+
         if (insertRes.ok) {
           const rows = (await insertRes.json()) as OrderDbRow[];
           const savedRow = rows[0] ?? (insertPayload as unknown as OrderDbRow);
@@ -225,9 +261,16 @@ export async function POST(req: NextRequest) {
             accessToken: createOrderAccessToken(orderCode, protectionMarker),
             order: sanitizeOrderRow(savedRow),
           };
-          await updateWalletFields(wallet.wallet_id, {
-            unlocked_themes: Array.from(new Set([...nextUnlocked, orderCode])),
-          });
+          const syncUnlockedOrder = async () => {
+            await updateWalletFields(wallet.wallet_id, {
+              unlocked_themes: Array.from(new Set([...nextUnlocked, orderCode])),
+            }).catch(() => {});
+          };
+          try {
+            after(syncUnlockedOrder);
+          } catch {
+            void syncUnlockedOrder();
+          }
         }
       }
     }

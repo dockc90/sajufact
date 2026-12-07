@@ -33,10 +33,12 @@ export async function POST(req: NextRequest) {
           process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
     );
 
-    // 1단계: 만세력 0원 계산 + 캐시 조회
+    // 1단계: 만세력 0원 계산 + LRU 캐시 조회
     const baseReport = generateSajuReport(input);
     const cachedReport = REPORT_CACHE.get(baseReport.id);
     if (cachedReport) {
+      REPORT_CACHE.delete(baseReport.id);
+      REPORT_CACHE.set(baseReport.id, cachedReport);
       return NextResponse.json({
         report: cachedReport,
         savedToDb: supabaseConfigured,

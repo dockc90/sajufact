@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import {
   ArrowRight,
   ChevronDown,
@@ -23,10 +23,9 @@ import {
 } from "lucide-react";
 import {
   BIRTH_HOUR_OPTIONS,
-  generateSajuReport,
   getKst23ResetCycleKey,
   getNext23KstCountdown,
-} from "@/lib/saju-engine";
+} from "@/lib/saju-constants";
 import { BUSINESS_INFO } from "@/lib/legal";
 import { HomeMicroDemoSection } from "@/components/HomeMicroDemoSection";
 import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
@@ -331,6 +330,7 @@ export default function HomePage() {
   const [previewFallbackGender, setPreviewFallbackGender] = useState<
     "male" | "female" | undefined
   >(undefined);
+  const [previewReady, setPreviewReady] = useState(false);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -355,6 +355,7 @@ export default function HomePage() {
       if (randomTheme) {
         setPreviewStemTheme(randomTheme);
       }
+      setPreviewReady(true);
     });
   }, []);
 
@@ -985,6 +986,7 @@ export default function HomePage() {
     const isPaidMenu = menu !== "today";
     const catalogMeta = SAJU_CATALOG_ITEMS.find((m) => m.id === menu);
     const coinCost = catalogMeta?.coinCost ?? 1;
+    const { generateSajuReport } = await import("@/lib/saju-engine");
     const previewReport = generateSajuReport(payload);
     // 유료 리포트는 실제로 당근/결제로 잠금 해제된 unlockedReportIds가 있을 때만 열린 상태로 복원
     // 미해제 상태에서도 차단 팝업 없이 모든 기능을 앞부분 30% 무료 미리보기 + 나머지 70% 블러로 바로 열람
@@ -1323,11 +1325,13 @@ export default function HomePage() {
             title="홈으로 이동"
             className="group flex items-center gap-1 sm:gap-2 text-left shrink-0"
           >
-            <span className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#2b1e4c] via-[#4a327a] to-[#7951a3] border border-violet-300/60 shadow-sm flex items-center justify-center p-0.5 group-hover:scale-105 active:scale-95 transition">
-              <img
+            <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl overflow-hidden border border-[#dcc8f2] bg-[#f8effd] shadow-[0_2px_10px_rgba(109,66,199,0.18)] flex items-center justify-center group-hover:scale-105 active:scale-95 transition">
+              <Image
                 src="/logo/dalto-logo.png"
                 alt="달토사주 로고"
-                className="w-5 h-5 sm:w-8 sm:h-8 object-contain scale-110 brightness-110 contrast-125 saturate-150 drop-shadow-[0_0_5px_rgba(255,225,248,0.7)]"
+                width={40}
+                height={40}
+                className="w-full h-full object-cover"
               />
             </span>
             <span className="font-serif text-[13px] sm:text-lg font-black tracking-tight text-[#261e3c] whitespace-nowrap">
@@ -1587,15 +1591,26 @@ export default function HomePage() {
                 className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#faf5ff] text-[#261e3c] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:border-amber-200 active:border-amber-200 hover:ring-2 hover:ring-amber-200/60 active:ring-2 active:ring-amber-200/60 hover:shadow-[0_0_24px_rgba(251,191,36,0.32),0_16px_36px_rgba(12,8,30,0.45)] active:shadow-[0_0_24px_rgba(251,191,36,0.32),0_16px_36px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition-[box-shadow,border-color] duration-200 flex flex-col"
               >
                 <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0] shrink-0">
-                  <img
-                    src={previewLuckyImage}
-                    alt={`오늘의 행운카드 ${previewLuckyRank.titleKo} 등급 예시`}
-                    className="block w-full h-full object-cover object-[50%_50%]"
-                  />
-                  <span className="absolute top-2 left-2 rounded-full bg-[#047857]/90 text-white px-2 py-0.5 text-[9px] sm:text-[10px] font-black shadow-sm backdrop-blur-2xs">
+                  {previewReady ? (
+                    <Image
+                      src={previewLuckyImage}
+                      alt={`오늘의 행운카드 ${previewLuckyRank.titleKo} 등급 예시`}
+                      fill
+                      sizes="(max-width: 640px) 46vw, 320px"
+                      quality={75}
+                      fetchPriority="high"
+                      className="block object-cover object-[50%_50%]"
+                    />
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className="w-full h-full bg-gradient-to-b from-[#f5edff] via-[#fff6ec] to-[#fffaf0]"
+                    />
+                  )}
+                  <span className="absolute top-2 left-2 z-10 rounded-full bg-[#047857]/90 text-white px-2 py-0.5 text-[9px] sm:text-[10px] font-black shadow-sm backdrop-blur-2xs">
                     #1 무료
                   </span>
-                  <div className="absolute inset-x-0 -bottom-px h-8 bg-gradient-to-t from-[#fffaf0] to-transparent pointer-events-none" />
+                  <div className="absolute inset-x-0 -bottom-px z-10 h-8 bg-gradient-to-t from-[#fffaf0] to-transparent pointer-events-none" />
                 </div>
                 <div className="flex-1 px-2.5 pb-2.5 pt-1 text-center flex flex-col justify-between gap-1">
                   <div className="flex items-center justify-center">
@@ -1620,15 +1635,26 @@ export default function HomePage() {
                 className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#f5f3ff] text-[#261e3c] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:border-violet-200 active:border-violet-200 hover:ring-2 hover:ring-violet-200/60 active:ring-2 active:ring-violet-200/60 hover:shadow-[0_0_24px_rgba(196,181,253,0.35),0_16px_36px_rgba(12,8,30,0.45)] active:shadow-[0_0_24px_rgba(196,181,253,0.35),0_16px_36px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition-[box-shadow,border-color] duration-200 flex flex-col"
               >
                 <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0] shrink-0">
-                  <img
-                    src={previewStemImage}
-                    alt={`내 사주 카드 ${previewStemTheme.themeLabel} 예시`}
-                    className="block w-full h-full object-cover object-[50%_52%]"
-                  />
-                  <span className="absolute top-2 left-2 rounded-full bg-[#047857]/90 text-white px-2 py-0.5 text-[9px] sm:text-[10px] font-black shadow-sm backdrop-blur-2xs">
+                  {previewReady ? (
+                    <Image
+                      src={previewStemImage}
+                      alt={`내 사주 카드 ${previewStemTheme.themeLabel} 예시`}
+                      fill
+                      sizes="(max-width: 640px) 46vw, 320px"
+                      quality={75}
+                      fetchPriority="high"
+                      className="block object-cover object-[50%_52%]"
+                    />
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className="w-full h-full bg-gradient-to-b from-[#ede9fe] via-[#faf5ff] to-[#fffaf0]"
+                    />
+                  )}
+                  <span className="absolute top-2 left-2 z-10 rounded-full bg-[#047857]/90 text-white px-2 py-0.5 text-[9px] sm:text-[10px] font-black shadow-sm backdrop-blur-2xs">
                     #1 무료
                   </span>
-                  <div className="absolute inset-x-0 -bottom-px h-8 bg-gradient-to-t from-[#fffaf0] to-transparent pointer-events-none" />
+                  <div className="absolute inset-x-0 -bottom-px z-10 h-8 bg-gradient-to-t from-[#fffaf0] to-transparent pointer-events-none" />
                 </div>
                 <div className="flex-1 px-2.5 pb-2.5 pt-1 text-center flex flex-col justify-between gap-1">
                   <div className="flex items-center justify-center">
@@ -1823,23 +1849,24 @@ export default function HomePage() {
                 (item) =>
                   catalogFilter === "all" || item.category === catalogFilter
               ).map((item) => (
-                <motion.button
+                <button
                   key={item.id}
                   type="button"
-                  whileHover={{ y: -3, scale: 1.01 }}
-                  whileTap={{ scale: 0.98 }}
                   onClick={() => void runAnalysis(item.id)}
-                  className="text-left rounded-[26px] bg-white/95 border border-violet-100 hover:border-violet-300 p-2.5 sm:p-3.5 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-2.5"
+                  className="text-left rounded-[26px] bg-white/95 border border-violet-100 hover:border-violet-300 p-2.5 sm:p-3.5 shadow-sm hover:shadow-md hover:-translate-y-[3px] hover:scale-[1.01] active:scale-[0.98] transition-all duration-150 flex flex-col justify-between gap-2.5"
                 >
                   <div className="relative aspect-[3/4] w-full rounded-[20px] overflow-hidden bg-violet-50 border border-violet-100/80">
-                    <img
+                    <Image
                       src={item.image}
                       alt={item.title}
-                      className="w-full h-full object-cover object-top"
+                      fill
+                      sizes="(max-width: 768px) 46vw, 280px"
+                      quality={75}
+                      className="object-cover object-top"
                     />
                     {item.badge && (
                       <span
-                        className={`absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 text-[10px] sm:text-[11px] font-black text-white shadow-sm ${
+                        className={`absolute top-2.5 left-2.5 z-10 rounded-full px-2.5 py-0.5 text-[10px] sm:text-[11px] font-black text-white shadow-sm ${
                           item.badge === "BEST"
                             ? "bg-[#be123c]"
                             : item.badge === "NEW"
@@ -1861,7 +1888,7 @@ export default function HomePage() {
                       </p>
                     </div>
                   </div>
-                </motion.button>
+                </button>
               ))}
             </div>
           </section>
@@ -2179,11 +2206,9 @@ export default function HomePage() {
             setCompatError(null);
           }}
         >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
+          <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl bg-gradient-to-b from-[#fdf7f2] via-[#fdf2f7] to-[#fff9f3] border border-[#e9dff2] p-5 shadow-[0_24px_60px_rgba(42,29,79,0.22)] space-y-4 text-left"
+            className="animate-modal-pop w-full max-w-md rounded-3xl bg-gradient-to-b from-[#fdf7f2] via-[#fdf2f7] to-[#fff9f3] border border-[#e9dff2] p-5 shadow-[0_24px_60px_rgba(42,29,79,0.22)] space-y-4 text-left"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1">
@@ -2420,7 +2445,7 @@ export default function HomePage() {
                 ? `💕 ${partnerName.trim()}님과의 궁합 알아보기 →`
                 : "💕 궁합 알아보기 →"}
             </button>
-          </motion.div>
+          </div>
         </div>
       )}
 

@@ -1,4 +1,4 @@
-import { calculateTodayFortune } from "@/lib/saju-engine";
+import { calculateTodayFortune } from "@/lib/saju-constants";
 import type { ChatMessage, ChatPersonaId, PaymentPlan, SajuReport } from "@/lib/saju-types";
 import { maskPhoneNumber, normalizePhoneDigits } from "@/lib/order-security";
 

@@ -24,6 +24,7 @@ import {
 import type { SanitizedOrder } from "@/lib/order-db";
 import type { SanitizedWallet } from "@/lib/wallet-db";
 import { saveWalletSession } from "@/lib/wallet-client";
+import { getStoredUtm } from "@/lib/utm";
 
 export interface OtpVerifiedPayload {
   phoneMasked: string;
@@ -238,7 +239,7 @@ export function PhoneOtpAuthBox({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ phone, code, profile }),
+        body: JSON.stringify({ phone, code, profile, utm: getStoredUtm() }),
       });
 
       const data = (await res.json()) as {

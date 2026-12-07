@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Check, Download, Smartphone } from "lucide-react";
 import type { SajuReport } from "@/lib/saju-types";
 import { buildNatureStory } from "@/lib/nature-story";
-import { renderLuckyWallpaperPng } from "@/lib/card-canvas-renderer";
 
 interface LuckyWallpaperCardProps {
   report: SajuReport;
@@ -14,12 +13,15 @@ export function LuckyWallpaperCard({ report }: LuckyWallpaperCardProps) {
   const [showClockOverlay, setShowClockOverlay] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [doneToast, setDoneToast] = useState<string | null>(null);
-  const nature = buildNatureStory(report);
+  const nature = useMemo(() => buildNatureStory(report), [report]);
 
   const handleSaveWallpaper = async () => {
     if (downloading) return;
     setDownloading(true);
     try {
+      const { renderLuckyWallpaperPng } = await import(
+        "@/lib/card-canvas-renderer"
+      );
       const rendered = await renderLuckyWallpaperPng({ report });
       const canShareFile =
         typeof navigator !== "undefined" &&

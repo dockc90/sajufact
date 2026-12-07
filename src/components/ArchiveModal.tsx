@@ -9,7 +9,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { ELEMENT_THEMES, MENU_ITEMS } from "@/lib/saju-engine";
+import { ELEMENT_THEMES, MENU_ITEMS } from "@/lib/saju-constants";
 import type { PaymentPlan, SajuReport } from "@/lib/saju-types";
 import { OrderLookupPanel } from "@/components/OrderLookupPanel";
 

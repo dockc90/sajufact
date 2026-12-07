@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -23,7 +24,12 @@ import {
   Wallet,
 } from "lucide-react";
 import { AdminLoginView } from "@/components/admin/AdminLoginView";
-import { AdminWalletsTab } from "@/components/admin/AdminWalletsTab";
+
+const AdminWalletsTab = dynamic(
+  () =>
+    import("@/components/admin/AdminWalletsTab").then((m) => m.AdminWalletsTab),
+  { ssr: false }
+);
 
 type InquiryType = "error" | "feedback" | "review" | "refund";
 type AdminTab =

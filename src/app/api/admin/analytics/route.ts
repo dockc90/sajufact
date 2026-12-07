@@ -4,6 +4,7 @@ import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
 import { fetchAiUsageLogs, type AiUsageLogRow } from "@/lib/ai-usage-db";
 import { getGrobleConfiguredPackageCount } from "@/lib/carrot-packages";
 import { getSolapiConfigStatus } from "@/lib/solapi";
+import { getDaltoPillarLabel, sanitizeUtmPayload } from "@/lib/utm";
 
 export const maxDuration = 30;
 
@@ -35,6 +36,35 @@ async function fetchTable<T>(
     return (await res.json()) as T[];
   } catch {
     return [];
+  } finally {
+    clearTimeout(tid);
+  }
+}
+
+async function fetchTableWithFallback<T>(
+  supabaseUrl: string,
+  serviceKey: string,
+  primaryPath: string,
+  fallbackPath: string
+): Promise<{ rows: T[]; usedFallback: boolean }> {
+  const controller = new AbortController();
+  const tid = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const res = await fetch(`${supabaseUrl}/rest/v1/${primaryPath}`, {
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    if (res.ok) {
+      return { rows: (await res.json()) as T[], usedFallback: false };
+    }
+    const fallbackRows = await fetchTable<T>(supabaseUrl, serviceKey, fallbackPath);
+    return { rows: fallbackRows, usedFallback: true };
+  } catch {
+    return { rows: [], usedFallback: true };
   } finally {
     clearTimeout(tid);
   }
@@ -194,6 +224,11 @@ interface ReportRow {
   dominant_element: string | null;
   worry: string | null;
   paid_plan: string | null;
+  pay_method?: string | null;
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
+  utm_content?: string | null;
   created_at: string;
 }
 
@@ -205,8 +240,28 @@ interface WalletRow {
   coins: number | null;
   free_chat_tickets: number | null;
   unlocked_themes: string[] | null;
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
+  utm_content?: string | null;
   created_at: string;
   updated_at: string | null;
+}
+
+interface ChargeIntentRow {
+  ref_code: string;
+  wallet_id: string | null;
+  pack_id: string | null;
+  expected_amount: number | null;
+  paid_amount: number | null;
+  status: string | null;
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
+  utm_content?: string | null;
+  utm_raw?: Record<string, unknown> | null;
+  created_at: string;
+  completed_at?: string | null;
 }
 
 interface PaymentRow {
@@ -242,6 +297,8 @@ let ANALYTICS_RAW_CACHE: {
   allReports: ReportRow[];
   allWallets: WalletRow[];
   allPayments: PaymentRow[];
+  allChargeIntents: ChargeIntentRow[];
+  utmSchemaReady: boolean;
   allChats: ChatRow[];
   allInquiries: InquiryRow[];
   allAiLogs: AiUsageLogRow[] | null;
@@ -282,6 +339,8 @@ export async function GET(req: NextRequest) {
   let allReports: ReportRow[];
   let allWallets: WalletRow[];
   let allPayments: PaymentRow[];
+  let allChargeIntents: ChargeIntentRow[];
+  let utmSchemaReady: boolean;
   let allChats: ChatRow[];
   let allInquiries: InquiryRow[];
   let allAiLogs: AiUsageLogRow[] | null;
@@ -291,43 +350,76 @@ export async function GET(req: NextRequest) {
     ANALYTICS_RAW_CACHE &&
     now - ANALYTICS_RAW_CACHE.fetchedAt < ANALYTICS_CACHE_TTL_MS
   ) {
-    ({ allReports, allWallets, allPayments, allChats, allInquiries, allAiLogs } =
-      ANALYTICS_RAW_CACHE);
+    ({
+      allReports,
+      allWallets,
+      allPayments,
+      allChargeIntents,
+      utmSchemaReady,
+      allChats,
+      allInquiries,
+      allAiLogs,
+    } = ANALYTICS_RAW_CACHE);
   } else {
-    [allReports, allWallets, allPayments, allChats, allInquiries, allAiLogs] =
-      await Promise.all([
-        fetchTable<ReportRow & { ai_usage?: Record<string, unknown> | null }>(
-          supabaseUrl,
-          serviceKey,
-          "saju_reports?select=id,user_name,gender,birth_date,menu,dominant_element,worry,paid_plan,created_at,ai_usage:report_json->aiUsage&order=created_at.desc&limit=2000"
-        ),
-        fetchTable<WalletRow>(
-          supabaseUrl,
-          serviceKey,
-          "saju_wallets?select=wallet_id,user_name,gender,birth_date,coins,free_chat_tickets,unlocked_themes,created_at,updated_at&order=created_at.desc&limit=2000"
-        ),
-        fetchTable<PaymentRow>(
-          supabaseUrl,
-          serviceKey,
-          "saju_payments?select=id,report_id,merchant_uid,plan,amount,pay_method,status,created_at&order=created_at.desc&limit=2000"
-        ),
-        fetchTable<ChatRow>(
-          supabaseUrl,
-          serviceKey,
-          "saju_chat_messages?select=id,wallet_id,role,created_at&order=created_at.desc&limit=2000"
-        ),
-        fetchTable<InquiryRow>(
-          supabaseUrl,
-          serviceKey,
-          "saju_inquiries?select=id,type,status,rating,marketing_agreed,created_at&order=created_at.desc&limit=1000"
-        ),
-        fetchAiUsageLogs(2000),
-      ]);
+    const [
+      reportsRes,
+      walletsRes,
+      fetchedPayments,
+      intentsRes,
+      fetchedChats,
+      fetchedInquiries,
+      fetchedAiLogs,
+    ] = await Promise.all([
+      fetchTableWithFallback<ReportRow & { ai_usage?: Record<string, unknown> | null }>(
+        supabaseUrl,
+        serviceKey,
+        "saju_reports?select=id,user_name,gender,birth_date,menu,dominant_element,worry,paid_plan,pay_method,utm_source,utm_medium,utm_campaign,utm_content,created_at,ai_usage:report_json->aiUsage&order=created_at.desc&limit=2000",
+        "saju_reports?select=id,user_name,gender,birth_date,menu,dominant_element,worry,paid_plan,created_at,ai_usage:report_json->aiUsage&order=created_at.desc&limit=2000"
+      ),
+      fetchTableWithFallback<WalletRow>(
+        supabaseUrl,
+        serviceKey,
+        "saju_wallets?select=wallet_id,user_name,gender,birth_date,coins,free_chat_tickets,unlocked_themes,utm_source,utm_medium,utm_campaign,utm_content,created_at,updated_at&order=created_at.desc&limit=2000",
+        "saju_wallets?select=wallet_id,user_name,gender,birth_date,coins,free_chat_tickets,unlocked_themes,created_at,updated_at&order=created_at.desc&limit=2000"
+      ),
+      fetchTable<PaymentRow>(
+        supabaseUrl,
+        serviceKey,
+        "saju_payments?select=id,report_id,merchant_uid,plan,amount,pay_method,status,created_at&order=created_at.desc&limit=2000"
+      ),
+      fetchTableWithFallback<ChargeIntentRow>(
+        supabaseUrl,
+        serviceKey,
+        "carrot_charge_intents?select=ref_code,wallet_id,pack_id,expected_amount,paid_amount,status,utm_source,utm_medium,utm_campaign,utm_content,utm_raw:raw_payload->utm,created_at,completed_at&order=created_at.desc&limit=2000",
+        "carrot_charge_intents?select=ref_code,wallet_id,pack_id,expected_amount,paid_amount,status,utm_raw:raw_payload->utm,created_at,completed_at&order=created_at.desc&limit=2000"
+      ),
+      fetchTable<ChatRow>(
+        supabaseUrl,
+        serviceKey,
+        "saju_chat_messages?select=id,wallet_id,role,created_at&order=created_at.desc&limit=2000"
+      ),
+      fetchTable<InquiryRow>(
+        supabaseUrl,
+        serviceKey,
+        "saju_inquiries?select=id,type,status,rating,marketing_agreed,created_at&order=created_at.desc&limit=1000"
+      ),
+      fetchAiUsageLogs(2000),
+    ]);
+    allReports = reportsRes.rows;
+    allWallets = walletsRes.rows;
+    allPayments = fetchedPayments;
+    allChargeIntents = intentsRes.rows;
+    utmSchemaReady = !intentsRes.usedFallback && !walletsRes.usedFallback && !reportsRes.usedFallback;
+    allChats = fetchedChats;
+    allInquiries = fetchedInquiries;
+    allAiLogs = fetchedAiLogs;
     ANALYTICS_RAW_CACHE = {
       fetchedAt: now,
       allReports,
       allWallets,
       allPayments,
+      allChargeIntents,
+      utmSchemaReady,
       allChats,
       allInquiries,
       allAiLogs,
@@ -846,6 +938,197 @@ export async function GET(req: NextRequest) {
     aiModelMap.set(row.model, prev);
   }
 
+  // --- SNS / UTM Attribution Aggregation (7-day window tracked across wallets, reports, charge intents) ---
+  const periodIntents = allChargeIntents.filter((i) => inPeriod(i.created_at));
+
+  interface UtmBucket {
+    wallets: number;
+    reports: number;
+    intents: number;
+    paidOrders: number;
+    revenue: number;
+  }
+
+  const newUtmBucket = (): UtmBucket => ({
+    wallets: 0,
+    reports: 0,
+    intents: 0,
+    paidOrders: 0,
+    revenue: 0,
+  });
+
+  const utmBySourceMap = new Map<string, UtmBucket>();
+  const utmByCampaignMap = new Map<string, UtmBucket>();
+  const utmByContentMap = new Map<
+    string,
+    UtmBucket & { source: string; campaign: string; lastSeenAt: string }
+  >();
+
+  let utmTrackedWallets = 0;
+  let utmTrackedReports = 0;
+  let utmChargeIntents = 0;
+  let utmPaidOrders = 0;
+  let utmPaidRevenue = 0;
+
+  const resolveRowUtm = (row: {
+    utm_source?: string | null;
+    utm_medium?: string | null;
+    utm_campaign?: string | null;
+    utm_content?: string | null;
+    utm_raw?: Record<string, unknown> | null;
+  }) => {
+    const fallbackRaw = row.utm_raw ? sanitizeUtmPayload(row.utm_raw) : null;
+    const source = (row.utm_source || fallbackRaw?.utm_source || "").trim().toLowerCase();
+    const medium = (row.utm_medium || fallbackRaw?.utm_medium || "").trim().toLowerCase();
+    const campaign = (row.utm_campaign || fallbackRaw?.utm_campaign || "").trim();
+    const content = (row.utm_content || fallbackRaw?.utm_content || "").trim();
+    if (!source && !campaign && !content) return null;
+    return {
+      source: source || "direct",
+      medium: medium || "organic",
+      campaign: campaign || "(미분류)",
+      content: content || "",
+    };
+  };
+
+  const bumpUtm = (
+    utm: { source: string; campaign: string; content: string },
+    kind: "wallet" | "report" | "intent" | "paid",
+    revenueDelta: number,
+    createdAt: string
+  ) => {
+    const sBucket = utmBySourceMap.get(utm.source) || newUtmBucket();
+    const cBucket = utmByCampaignMap.get(utm.campaign) || newUtmBucket();
+    const targets: UtmBucket[] = [sBucket, cBucket];
+
+    if (utm.content) {
+      const pBucket = utmByContentMap.get(utm.content) || {
+        ...newUtmBucket(),
+        source: utm.source,
+        campaign: utm.campaign,
+        lastSeenAt: createdAt,
+      };
+      if (createdAt > pBucket.lastSeenAt) pBucket.lastSeenAt = createdAt;
+      targets.push(pBucket);
+      utmByContentMap.set(utm.content, pBucket);
+    }
+
+    for (const b of targets) {
+      if (kind === "wallet") b.wallets += 1;
+      else if (kind === "report") b.reports += 1;
+      else if (kind === "intent") b.intents += 1;
+      else if (kind === "paid") {
+        b.paidOrders += 1;
+        b.revenue += revenueDelta;
+      }
+    }
+
+    utmBySourceMap.set(utm.source, sBucket);
+    utmByCampaignMap.set(utm.campaign, cBucket);
+  };
+
+  for (const w of wallets) {
+    const utm = resolveRowUtm(w);
+    if (!utm) continue;
+    utmTrackedWallets += 1;
+    bumpUtm(utm, "wallet", 0, w.created_at);
+  }
+
+  for (const r of reports) {
+    if ((r.pay_method || "").toLowerCase() === "ad_free") continue;
+    const utm = resolveRowUtm(r);
+    if (!utm) continue;
+    utmTrackedReports += 1;
+    bumpUtm(utm, "report", 0, r.created_at);
+  }
+
+  for (const intent of periodIntents) {
+    const utm = resolveRowUtm(intent);
+    if (!utm) continue;
+    utmChargeIntents += 1;
+    bumpUtm(utm, "intent", 0, intent.created_at);
+
+    const status = (intent.status || "").toLowerCase();
+    const amount = Number(intent.paid_amount ?? intent.expected_amount ?? 0);
+    if (status === "completed" && amount > 0) {
+      utmPaidOrders += 1;
+      utmPaidRevenue += amount;
+      bumpUtm(utm, "paid", amount, intent.completed_at || intent.created_at);
+    }
+  }
+
+  const utmBySource = Array.from(utmBySourceMap.entries())
+    .map(([source, b]) => ({
+      source,
+      ...b,
+      conversionPct:
+        b.intents > 0 ? Number(((b.paidOrders / b.intents) * 100).toFixed(1)) : 0,
+    }))
+    .sort((a, b) => b.revenue - a.revenue || b.paidOrders - a.paidOrders || b.intents - a.intents);
+
+  const utmByCampaign = Array.from(utmByCampaignMap.entries())
+    .map(([campaign, b]) => ({
+      campaign,
+      label: getDaltoPillarLabel(campaign),
+      ...b,
+      conversionPct:
+        b.intents > 0 ? Number(((b.paidOrders / b.intents) * 100).toFixed(1)) : 0,
+    }))
+    .sort((a, b) => b.revenue - a.revenue || b.paidOrders - a.paidOrders || b.intents - a.intents);
+
+  const utmByContentRaw = Array.from(utmByContentMap.entries())
+    .map(([content, b]) => ({
+      content,
+      source: b.source,
+      campaign: b.campaign,
+      campaignLabel: getDaltoPillarLabel(b.campaign),
+      wallets: b.wallets,
+      reports: b.reports,
+      intents: b.intents,
+      paidOrders: b.paidOrders,
+      revenue: b.revenue,
+      lastSeenAt: b.lastSeenAt,
+    }))
+    .sort(
+      (a, b) =>
+        b.revenue - a.revenue ||
+        b.paidOrders - a.paidOrders ||
+        b.intents - a.intents ||
+        b.wallets - a.wallets
+    )
+    .slice(0, 50);
+
+  const utmByContent = utmByContentRaw.map((item, idx) => ({
+    ...item,
+    isWinningHook:
+      item.paidOrders >= 2 ||
+      (idx < 3 && (item.revenue > 0 || item.intents >= 2 || item.wallets >= 3)),
+  }));
+
+  const utmAnalytics = {
+    schemaReady: utmSchemaReady,
+    summary: {
+      trackedWallets: utmTrackedWallets,
+      trackedReports: utmTrackedReports,
+      chargeIntents: utmChargeIntents,
+      paidOrders: utmPaidOrders,
+      paidRevenue: utmPaidRevenue,
+      avgOrderValue:
+        utmPaidOrders > 0 ? Math.round(utmPaidRevenue / utmPaidOrders) : 0,
+      intentToPaidRatePct:
+        utmChargeIntents > 0
+          ? Number(((utmPaidOrders / utmChargeIntents) * 100).toFixed(1))
+          : 0,
+      utmShareOfRevenuePct:
+        totalRevenue > 0
+          ? Number(((utmPaidRevenue / totalRevenue) * 100).toFixed(1))
+          : 0,
+    },
+    bySource: utmBySource,
+    byCampaign: utmByCampaign,
+    byContent: utmByContent,
+  };
+
   return NextResponse.json({
     ok: true,
     days: days ?? "all",
@@ -944,5 +1227,6 @@ export async function GET(req: NextRequest) {
       byModel: Array.from(aiModelMap.values()).sort((a, b) => b.calls - a.calls),
       recentLogs: aiUsageRows.slice(0, 30),
     },
+    utmAnalytics,
   });
 }

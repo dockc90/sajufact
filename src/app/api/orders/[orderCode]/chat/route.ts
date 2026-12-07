@@ -161,34 +161,35 @@ export async function POST(
         ? dbHistory.slice(-8).map((m) => ({ role: m.role, content: m.content }))
         : body.history || [];
 
-    const userMsg = await insertOrderChatMessage({
-      orderCode: resolvedCode,
-      personaId,
-      role: "user",
-      content: message,
-    });
-
-    const chatResult = await generateSajuChatReply({
-      message,
-      history: mergedHistory,
-      profile: {
-        name: row.user_name,
-        gender: row.gender,
-        birthDate: row.birth_date,
-        calendarType: row.calendar_type,
-        birthHour: row.birth_hour,
-        birthRegion: row.report_json?.input?.birthRegion || "서울",
-      },
-      orderCode: resolvedCode,
-      reportContext:
-        body.reportContext ||
-        `[주문 ${resolvedCode} · ${row.menu}] ${row.report_json?.oneLineFact || ""}`,
-      reportMenu: row.menu,
-      personaId,
-      topicCategory: body.topicCategory,
-      topicDetail: body.topicDetail,
-      chatTier: "paid",
-    });
+    const [userMsg, chatResult] = await Promise.all([
+      insertOrderChatMessage({
+        orderCode: resolvedCode,
+        personaId,
+        role: "user",
+        content: message,
+      }),
+      generateSajuChatReply({
+        message,
+        history: mergedHistory,
+        profile: {
+          name: row.user_name,
+          gender: row.gender,
+          birthDate: row.birth_date,
+          calendarType: row.calendar_type,
+          birthHour: row.birth_hour,
+          birthRegion: row.report_json?.input?.birthRegion || "서울",
+        },
+        orderCode: resolvedCode,
+        reportContext:
+          body.reportContext ||
+          `[주문 ${resolvedCode} · ${row.menu}] ${row.report_json?.oneLineFact || ""}`,
+        reportMenu: row.menu,
+        personaId,
+        topicCategory: body.topicCategory,
+        topicDetail: body.topicDetail,
+        chatTier: "paid",
+      }),
+    ]);
 
     const assistantMsg = await insertOrderChatMessage({
       orderCode: resolvedCode,

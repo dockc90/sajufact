@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import {
   ArrowLeft,
   Check,
@@ -20,13 +20,22 @@ import {
 import { BUSINESS_INFO } from "@/lib/legal";
 import { AuraBackground } from "@/components/AuraBackground";
 import { ResultView } from "@/components/ResultView";
-import {
-  SajuChatDrawer,
-  type ChatConsumptionReceipt,
-} from "@/components/SajuChatDrawer";
-import { PhoneOtpAuthBox } from "@/components/PhoneOtpAuthBox";
-import { WalletChargeModal } from "@/components/WalletChargeModal";
-import { MENU_ITEMS } from "@/lib/saju-engine";
+import type { ChatConsumptionReceipt } from "@/components/SajuChatDrawer";
+import { MENU_ITEMS } from "@/lib/saju-constants";
+
+const SajuChatDrawer = dynamic(
+  () => import("@/components/SajuChatDrawer").then((m) => m.SajuChatDrawer),
+  { ssr: false }
+);
+const PhoneOtpAuthBox = dynamic(
+  () => import("@/components/PhoneOtpAuthBox").then((m) => m.PhoneOtpAuthBox),
+  { ssr: false }
+);
+const WalletChargeModal = dynamic(
+  () =>
+    import("@/components/WalletChargeModal").then((m) => m.WalletChargeModal),
+  { ssr: false }
+);
 import type { ChatMessage, MenuCategory } from "@/lib/saju-types";
 import type { SanitizedOrder } from "@/lib/order-db";
 import { buildWalletAuthHeaders } from "@/lib/wallet-client";
@@ -390,11 +399,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
   if (status === "locked") {
     return (
       <div className="min-h-screen bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] flex items-center justify-center p-4">
-        <motion.div
-          initial={{ opacity: 0, y: 18, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          className="w-full max-w-[440px] rounded-[32px] bg-white/94 backdrop-blur-xl border border-white/90 shadow-[0_24px_60px_rgba(42,29,79,0.18)] overflow-hidden"
-        >
+        <div className="animate-modal-pop w-full max-w-[440px] rounded-[32px] bg-white/94 backdrop-blur-xl border border-white/90 shadow-[0_24px_60px_rgba(42,29,79,0.18)] overflow-hidden">
           <div className="moonlight-atelier-bg px-6 py-6 text-white text-center space-y-2">
             <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 mx-auto flex items-center justify-center">
               <Lock className="w-6 h-6 text-amber-200" />
@@ -519,7 +524,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
               </a>
             </div>
           </div>
-        </motion.div>
+        </div>
       </div>
     );
   }

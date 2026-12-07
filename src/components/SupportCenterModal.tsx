@@ -18,17 +18,18 @@ import {
   X,
 } from "lucide-react";
 import { BUSINESS_INFO } from "@/lib/legal";
-import { MENU_ITEMS } from "@/lib/saju-engine";
+import { MENU_ITEMS } from "@/lib/saju-constants";
 import {
   buildOrderAuthHeaders,
   loadOrderDraft,
   loadRecentOrderBookmarks,
 } from "@/lib/order-client";
-import { loadLocalArchive, type SavedReportRecord } from "./ArchiveModal";
 import {
+  loadLocalArchive,
   loadPaymentHistory,
   type PaymentHistoryRecord,
-} from "./MyPageDrawer";
+  type SavedReportRecord,
+} from "@/lib/client-storage";
 
 export type SupportInquiryType = "error" | "feedback" | "review" | "refund";
 type SupportView = "hub" | "error" | "feedback" | "review" | "refund" | "detail" | "payments";
@@ -180,6 +181,8 @@ function ScreenshotUploader({
             <img
               src={src}
               alt={`첨부 스크린샷 ${idx + 1}`}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover"
             />
             <button
@@ -1395,6 +1398,8 @@ export function SupportCenterModal({
                         key={i}
                         src={img}
                         alt={`첨부 이미지 ${i + 1}`}
+                        loading="lazy"
+                        decoding="async"
                         className="w-20 h-20 rounded-xl object-cover border border-violet-200"
                       />
                     ))}

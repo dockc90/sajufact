@@ -24,9 +24,17 @@ create table if not exists public.saju_reports (
   order_status text not null default 'paid',
   amount integer,
   pay_method text,
+  utm_source text,
+  utm_medium text,
+  utm_campaign text,
+  utm_content text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+create index if not exists idx_saju_reports_utm_created_at
+  on public.saju_reports (utm_source, utm_campaign, created_at desc)
+  where utm_source is not null;
 
 create index if not exists idx_saju_reports_created_at
   on public.saju_reports (created_at desc);
@@ -71,9 +79,17 @@ create table if not exists public.saju_wallets (
   chat_follow_up_credits integer not null default 0 check (chat_follow_up_credits >= 0),
   last_free_reset_key text not null default '',
   unlocked_themes text[] not null default '{}',
+  utm_source text,
+  utm_medium text,
+  utm_campaign text,
+  utm_content text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+create index if not exists idx_saju_wallets_utm_created_at
+  on public.saju_wallets (utm_source, utm_campaign, created_at desc)
+  where utm_source is not null;
 
 create unique index if not exists idx_saju_wallets_phone_digits
   on public.saju_wallets (phone_digits)
@@ -97,11 +113,24 @@ create table if not exists public.carrot_charge_intents (
   consented_at timestamptz,
   policy_version text,
   consent_snapshot jsonb,
+  utm_source text,
+  utm_medium text,
+  utm_campaign text,
+  utm_content text,
+  utm_term text,
   raw_payload jsonb,
   created_at timestamptz not null default now(),
   completed_at timestamptz,
   refunded_at timestamptz
 );
+
+create index if not exists idx_carrot_charge_intents_utm_created_at
+  on public.carrot_charge_intents (utm_source, utm_campaign, created_at desc)
+  where utm_source is not null;
+
+create index if not exists idx_carrot_charge_intents_utm_content
+  on public.carrot_charge_intents (utm_content)
+  where utm_content is not null;
 
 create unique index if not exists idx_carrot_charge_intents_groble_order_id
   on public.carrot_charge_intents (groble_order_id)

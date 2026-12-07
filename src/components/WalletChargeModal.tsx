@@ -23,6 +23,7 @@ import {
   type CheckoutConsentState,
 } from "@/components/CheckoutConsentBox";
 import { BUSINESS_INFO, LEGAL_NOTICES, POLICY_VERSION } from "@/lib/legal";
+import { getStoredUtm } from "@/lib/utm";
 import type { SanitizedWallet } from "@/lib/wallet-db";
 import {
   buildWalletAuthHeaders,
@@ -178,6 +179,7 @@ export function WalletChargeModal({
           consentDetails: consent,
           policyVersion: POLICY_VERSION,
           profile,
+          utm: getStoredUtm(),
         }),
       });
 

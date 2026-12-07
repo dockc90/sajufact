@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -13,7 +14,7 @@ import {
   Ticket,
   X,
 } from "lucide-react";
-import { getNext23KstCountdown } from "@/lib/saju-engine";
+import { getNext23KstCountdown } from "@/lib/saju-constants";
 import {
   CHAT_PERSONAS,
   CHAT_TOPIC_CATEGORIES,
@@ -879,9 +880,11 @@ export function SajuChatDrawer({
                     <div className="space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2.5">
-                          <img
+                          <Image
                             src={persona.avatar}
                             alt={persona.name}
+                            width={48}
+                            height={48}
                             className="w-12 h-12 rounded-2xl object-cover border-2 border-white shadow-sm shrink-0"
                           />
                           <div className="space-y-0.5">
@@ -937,9 +940,11 @@ export function SajuChatDrawer({
               {/* 선택 상담사 요약 바 */}
               <div className="rounded-2xl bg-white/95 border border-violet-100 p-3 flex items-center justify-between gap-2 shadow-2xs">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <img
+                  <Image
                     src={activePersona.avatar}
                     alt={activePersona.name}
+                    width={36}
+                    height={36}
                     className="w-9 h-9 rounded-2xl object-cover border border-violet-200 shrink-0"
                   />
                   <div className="min-w-0">
@@ -1294,9 +1299,11 @@ export function SajuChatDrawer({
                       }`}
                     >
                       {!isUser && (
-                        <img
+                        <Image
                           src={activePersona.avatar}
                           alt={activePersona.shortName}
+                          width={28}
+                          height={28}
                           className="w-7 h-7 rounded-2xl object-cover border border-orange-200 shrink-0"
                         />
                       )}
@@ -1334,9 +1341,11 @@ export function SajuChatDrawer({
 
               {isSending && (
                 <div className="flex items-center gap-2 text-xs text-violet-700 font-semibold pl-1">
-                  <img
+                  <Image
                     src={activePersona.avatar}
                     alt={activePersona.shortName}
+                    width={28}
+                    height={28}
                     className="w-7 h-7 rounded-xl object-cover animate-bounce border border-violet-200"
                   />
                   <span>
@@ -1391,9 +1400,11 @@ export function SajuChatDrawer({
               className="relative w-full max-w-[320px] rounded-[28px] bg-white p-6 pt-12 text-center shadow-2xl border border-rose-100"
             >
               <div className="absolute -top-10 left-5 flex items-end gap-2">
-                <img
+                <Image
                   src="/mascot/dalto-rabbit-v3.webp"
                   alt="달토 마스코트"
+                  width={64}
+                  height={64}
                   className="w-16 h-16 rounded-2xl object-cover border-2 border-white shadow-lg"
                 />
                 <span className="mb-3 rounded-full bg-white border border-slate-200 px-2.5 py-1 text-[10.5px] font-extrabold text-slate-700 shadow-sm whitespace-nowrap">

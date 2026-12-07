@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { Check, Download, Heart } from "lucide-react";
 import type { SajuReport } from "@/lib/saju-types";
 import { resolveDestinyMatch } from "@/lib/destiny-matches";
-import { renderDestinyMatchCardPng } from "@/lib/card-canvas-renderer";
 
 interface DestinyMatchCardProps {
   report: SajuReport;
@@ -19,6 +18,9 @@ export function DestinyMatchCard({ report }: DestinyMatchCardProps) {
     if (saving) return;
     setSaving(true);
     try {
+      const { renderDestinyMatchCardPng } = await import(
+        "@/lib/card-canvas-renderer"
+      );
       const rendered = await renderDestinyMatchCardPng({ report, match });
       const canShareFile =
         typeof navigator !== "undefined" &&

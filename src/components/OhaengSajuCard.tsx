@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Image from "next/image";
 
 export interface OhaengSajuCardProps {
   imageSrc: string;
@@ -30,11 +31,13 @@ export function OhaengSajuCard({
       className={`relative w-full overflow-hidden shrink-0 bg-gradient-to-br ${fallbackGradient} ${heightClassName}`}
     >
       {/* 나의 오행 풀블리드 배경 일러스트 */}
-      <img
+      <Image
         src={imageSrc}
         alt={imageAlt}
-        crossOrigin="anonymous"
-        className={`w-full h-full object-cover ${objectPositionClass}`}
+        fill
+        sizes="(max-width: 640px) 300px, 340px"
+        quality={80}
+        className={`object-cover ${objectPositionClass}`}
       />
 
       {/* 상단 가장자리 배지 */}

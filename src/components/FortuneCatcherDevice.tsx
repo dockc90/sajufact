@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 interface FortuneCatcherDeviceProps {
   mode: "off" | "idle" | "loading" | "result";
   score?: number;
@@ -43,10 +45,13 @@ export function FortuneCatcherDevice({
             mode === "loading" ? "ring-4 ring-amber-200/45" : ""
           }`}
         >
-          <img
+          <Image
             src="/mascot/mystic-moon-v3.webp"
             alt="영험한 달"
-            className={`w-full h-full object-cover object-center scale-[1.06] transition duration-500 ${
+            fill
+            sizes={isSmall ? "126px" : "248px"}
+            quality={75}
+            className={`object-cover object-center scale-[1.06] transition duration-500 ${
               mode === "off"
                 ? "brightness-75 saturate-75"
                 : mode === "loading"

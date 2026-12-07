@@ -1,4 +1,4 @@
-import { getKst23ResetCycleKey } from "@/lib/saju-engine";
+import { getKst23ResetCycleKey } from "@/lib/saju-constants";
 import { getSupabaseConfig } from "@/lib/order-db";
 import {
   formatPhoneNumber,
@@ -7,6 +7,7 @@ import {
 } from "@/lib/order-security";
 import { buildPhoneWalletId } from "@/lib/wallet-security";
 import type { CarrotPackId } from "@/lib/carrot-packages";
+import { toUtmDbFields, type UtmAttribution } from "@/lib/utm";
 
 export interface WalletDbRow {
   wallet_id: string;
@@ -60,6 +61,11 @@ export interface ChargeIntentDbRow {
   groble_buyer_phone?: string | null;
   paid_amount?: number | null;
   credited_coins: number;
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
+  utm_content?: string | null;
+  utm_term?: string | null;
   raw_payload?: Record<string, unknown> | null;
   created_at: string;
   completed_at?: string | null;
@@ -150,6 +156,7 @@ export async function createPhoneWallet(params: {
     birthHour?: string;
   };
   initialCoins?: number;
+  utm?: UtmAttribution | null;
 }): Promise<{ row: WalletDbRow | null; error?: string }> {
   const { supabaseUrl, supabaseKey } = getSupabaseConfig();
   if (!supabaseUrl || !supabaseKey) {
@@ -159,8 +166,9 @@ export async function createPhoneWallet(params: {
   const cleanPhone = normalizePhoneDigits(params.phoneDigits);
   const walletId = buildPhoneWalletId(cleanPhone);
   const nowIso = new Date().toISOString();
+  const utmFields = toUtmDbFields(params.utm ?? null);
 
-  const payload = {
+  const basePayload = {
     wallet_id: walletId,
     phone_digits: cleanPhone,
     keeper_phone: formatPhoneNumber(cleanPhone),
@@ -179,7 +187,17 @@ export async function createPhoneWallet(params: {
     updated_at: nowIso,
   };
 
-  const res = await fetch(`${supabaseUrl}/rest/v1/saju_wallets`, {
+  const payload = utmFields.utm_source
+    ? {
+        ...basePayload,
+        utm_source: utmFields.utm_source,
+        utm_medium: utmFields.utm_medium,
+        utm_campaign: utmFields.utm_campaign,
+        utm_content: utmFields.utm_content,
+      }
+    : basePayload;
+
+  let res = await fetch(`${supabaseUrl}/rest/v1/saju_wallets`, {
     method: "POST",
     headers: authHeaders(supabaseKey, {
       "Content-Type": "application/json",
@@ -188,6 +206,19 @@ export async function createPhoneWallet(params: {
     body: JSON.stringify(payload),
     cache: "no-store",
   });
+
+  // UTM 마이그레이션 미적용 DB 호환 폴백
+  if (!res.ok && utmFields.utm_source && res.status === 400) {
+    res = await fetch(`${supabaseUrl}/rest/v1/saju_wallets`, {
+      method: "POST",
+      headers: authHeaders(supabaseKey, {
+        "Content-Type": "application/json",
+        Prefer: "return=representation",
+      }),
+      body: JSON.stringify(basePayload),
+      cache: "no-store",
+    });
+  }
 
   if (!res.ok) {
     const text = await res.text().catch(() => "");
@@ -200,7 +231,7 @@ export async function createPhoneWallet(params: {
   }
 
   const rows = (await res.json()) as WalletDbRow[];
-  return { row: rows[0] ?? (payload as unknown as WalletDbRow) };
+  return { row: rows[0] ?? (basePayload as unknown as WalletDbRow) };
 }
 
 export async function updateWalletFields(
@@ -271,6 +302,7 @@ export async function createChargeIntent(params: {
   packId: CarrotPackId;
   expectedAmount: number;
   expectedCoins: number;
+  utm?: UtmAttribution | null;
   rawPayload?: Record<string, unknown> | null;
 }): Promise<{ row: ChargeIntentDbRow | null; error?: string }> {
   const { supabaseUrl, supabaseKey } = getSupabaseConfig();
@@ -278,7 +310,16 @@ export async function createChargeIntent(params: {
     return { row: null, error: "Supabase 환경변수가 설정되지 않았습니다." };
   }
 
-  const payload = {
+  const utmFields = toUtmDbFields(params.utm ?? null);
+  const mergedRawPayload: Record<string, unknown> | null =
+    params.rawPayload || params.utm
+      ? {
+          ...(params.rawPayload ?? {}),
+          ...(params.utm ? { utm: params.utm } : {}),
+        }
+      : null;
+
+  const basePayload = {
     ref_code: params.refCode,
     wallet_id: params.walletId,
     phone_digits: params.phoneDigits,
@@ -287,11 +328,22 @@ export async function createChargeIntent(params: {
     expected_coins: params.expectedCoins,
     status: "pending" as const,
     credited_coins: 0,
-    raw_payload: params.rawPayload ?? null,
+    raw_payload: mergedRawPayload,
     created_at: new Date().toISOString(),
   };
 
-  const res = await fetch(`${supabaseUrl}/rest/v1/carrot_charge_intents`, {
+  const payload = utmFields.utm_source
+    ? {
+        ...basePayload,
+        utm_source: utmFields.utm_source,
+        utm_medium: utmFields.utm_medium,
+        utm_campaign: utmFields.utm_campaign,
+        utm_content: utmFields.utm_content,
+        utm_term: utmFields.utm_term,
+      }
+    : basePayload;
+
+  let res = await fetch(`${supabaseUrl}/rest/v1/carrot_charge_intents`, {
     method: "POST",
     headers: authHeaders(supabaseKey, {
       "Content-Type": "application/json",
@@ -300,6 +352,19 @@ export async function createChargeIntent(params: {
     body: JSON.stringify(payload),
     cache: "no-store",
   });
+
+  // UTM 전용 컬럼 마이그레이션 미적용 DB에서도 raw_payload.utm은 유지하며 안전 저장
+  if (!res.ok && utmFields.utm_source && res.status === 400) {
+    res = await fetch(`${supabaseUrl}/rest/v1/carrot_charge_intents`, {
+      method: "POST",
+      headers: authHeaders(supabaseKey, {
+        "Content-Type": "application/json",
+        Prefer: "return=representation",
+      }),
+      body: JSON.stringify(basePayload),
+      cache: "no-store",
+    });
+  }
 
   if (!res.ok) {
     const text = await res.text().catch(() => "");
@@ -312,7 +377,7 @@ export async function createChargeIntent(params: {
   }
 
   const rows = (await res.json()) as ChargeIntentDbRow[];
-  return { row: rows[0] ?? (payload as unknown as ChargeIntentDbRow) };
+  return { row: rows[0] ?? (basePayload as unknown as ChargeIntentDbRow) };
 }
 
 export async function findChargeIntentByRef(

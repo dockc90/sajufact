@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
-import { MENU_ITEMS } from "@/lib/saju-engine";
+import { MENU_ITEMS } from "@/lib/saju-constants";
 import { BUSINESS_INFO } from "@/lib/legal";
 import type { SanitizedOrder } from "@/lib/order-db";
 import type { SanitizedWallet } from "@/lib/wallet-db";
