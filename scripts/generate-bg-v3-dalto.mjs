@@ -50,10 +50,13 @@ function getRefBase64(filename) {
   return b64;
 }
 
+const HEAD_REF_FILE = "master-rabbit-head.jpg";
+
 function parseArgs(argv) {
   const opts = {
     mode: "generate",
-    concurrency: 6,
+    concurrency: 4,
+    delayMs: 300,
     only: "",
     filter: "",
     force: false,
@@ -62,7 +65,8 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--mode") opts.mode = argv[++i];
-    else if (a === "--concurrency") opts.concurrency = Math.max(1, Number(argv[++i]) || 6);
+    else if (a === "--concurrency") opts.concurrency = Math.max(1, Number(argv[++i]) || 4);
+    else if (a === "--delayMs") opts.delayMs = Math.max(0, Number(argv[++i]) || 0);
     else if (a === "--only") opts.only = argv[++i] || "";
     else if (a === "--filter") opts.filter = argv[++i] || "";
     else if (a === "--force") opts.force = true;
@@ -88,7 +92,7 @@ function buildJobs(catalog) {
         jobId,
         themeKey,
         variant: v,
-        refFile: t.ref,
+        refFile: HEAD_REF_FILE,
         prompt,
         destPath: path.join(BG_DIR, `${jobId}.webp`),
       });
@@ -157,7 +161,10 @@ async function generateOne(apiKey, models, job, maxAttempts = 5) {
       return { ok: true, jobId: job.jobId, model, kb, sec };
     } catch (e) {
       lastErr = e;
-      const waitMs = Math.min(20000, 1500 * attempt + Math.floor(Math.random() * 1200));
+      const is429 = e.status === 429 || String(e.message).includes("HTTP 429");
+      const waitMs = is429
+        ? Math.min(60000, 12000 * attempt + Math.floor(Math.random() * 3000))
+        : Math.min(20000, 1500 * attempt + Math.floor(Math.random() * 1200));
       console.warn(
         `[RETRY ${attempt}/${maxAttempts}] ${job.jobId} (${model}) -> ${e.message.slice(0, 120)} (wait ${(waitMs / 1000).toFixed(1)}s)`
       );
@@ -268,6 +275,9 @@ async function main() {
       } else {
         failures.push(res);
         console.error(`[${doneCount}/${jobs.length}] FAIL ${res.jobId}: ${res.error}`);
+      }
+      if (opts.delayMs > 0 && cursor < jobs.length) {
+        await sleep(opts.delayMs);
       }
     }
   }
