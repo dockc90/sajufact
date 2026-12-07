@@ -115,9 +115,9 @@ export async function sendOtpViaSolapi(
     messagePayload.text = smsText;
   }
 
+  const controller = new AbortController();
+  const tid = setTimeout(() => controller.abort(), 10000);
   try {
-    const controller = new AbortController();
-    const tid = setTimeout(() => controller.abort(), 10000);
     const res = await fetch(
       "https://api.solapi.com/messages/v4/send-many/detail",
       {
@@ -131,7 +131,6 @@ export async function sendOtpViaSolapi(
         cache: "no-store",
       }
     );
-    clearTimeout(tid);
 
     if (!res.ok) {
       const errBody = await res.text().catch(() => "");
@@ -156,5 +155,7 @@ export async function sendOtpViaSolapi(
       channel: useAlimtalk ? "alimtalk" : "sms",
       error: "인증번호 발송 서버 연결에 실패했습니다. 잠시 후 다시 시도해 주세요.",
     };
+  } finally {
+    clearTimeout(tid);
   }
 }

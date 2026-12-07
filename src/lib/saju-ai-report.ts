@@ -8,7 +8,7 @@ import {
   hasForeignLeakage,
   usdToKrw,
 } from "@/lib/ai-utils";
-import { logAiUsage, type AiUsageOperation } from "@/lib/ai-usage-db";
+import { scheduleAiUsageLog, type AiUsageOperation } from "@/lib/ai-usage-db";
 import type { SajuInput, SajuReport } from "@/lib/saju-types";
 
 interface AiReportFields {
@@ -71,6 +71,8 @@ export async function enhanceSajuReportWithAi(
   options?: {
     operation?: AiUsageOperation;
     orderCode?: string | null;
+    /** 전체 멀티모델·재시도 합산 시간 예산 (기본: 프리미엄 75s / 경량 25s, maxDuration=90s 대비 여유 확보) */
+    totalBudgetMs?: number;
   }
 ): Promise<EnhanceReportResult> {
   const operation: AiUsageOperation = options?.operation ?? "analyze";
@@ -201,8 +203,13 @@ export async function enhanceSajuReportWithAi(
   let attempts = 0;
   let cumulativeCostUsd = 0;
   let primaryRetried = false;
+  const totalBudgetMs =
+    options?.totalBudgetMs ?? (isPremiumMenu ? 75_000 : 25_000);
+  const deadlineAt = Date.now() + totalBudgetMs;
+  const MIN_REMAINING_MS = 4_000;
+  let budgetExhausted = false;
 
-  for (let idx = 0; idx < candidateModels.length; idx++) {
+  for (let idx = 0; idx < candidateModels.length && !budgetExhausted; idx++) {
     const candidate = candidateModels[idx];
     const { provider, model: modelName } = candidate;
 
@@ -211,6 +218,15 @@ export async function enhanceSajuReportWithAi(
     let lastValidationReason: string | null = null;
 
     for (let subTry = 0; subTry < maxSubTries; subTry++) {
+      const remainingMs = deadlineAt - Date.now();
+      if (remainingMs < MIN_REMAINING_MS) {
+        console.warn(
+          `[Analyze Budget] Remaining budget (${remainingMs}ms) too low before ${provider}:${modelName}; returning manseryeok fallback`
+        );
+        budgetExhausted = true;
+        break;
+      }
+
       if (subTry === 1) primaryRetried = true;
       attempts += 1;
 
@@ -219,6 +235,10 @@ export async function enhanceSajuReportWithAi(
           ? `${basePrompt}\n\n[이전 시도 오류 수정 요청: ${lastValidationReason}. 반드시 유효한 순수 한국어 JSON으로 모든 필수 필드를 충분히 채워 출력하라.]`
           : basePrompt;
       const effectiveTemp = subTry === 1 ? 0.58 : 0.85;
+      const perCallTimeoutMs = Math.min(
+        isPremiumMenu ? 25_000 : 10_000,
+        remainingMs
+      );
 
       const callRes =
         provider === "deepseek"
@@ -229,7 +249,7 @@ export async function enhanceSajuReportWithAi(
               userPrompt: effectivePrompt,
               temperature: effectiveTemp,
               maxTokens: isPremiumMenu ? 8192 : 1500,
-              timeoutMs: isPremiumMenu ? 25000 : 10000,
+              timeoutMs: perCallTimeoutMs,
             })
           : await callGeminiApi({
               apiKey: geminiApiKey,
@@ -240,7 +260,7 @@ export async function enhanceSajuReportWithAi(
               maxOutputTokens: isPremiumMenu ? 16384 : 1500,
               responseSchema: REPORT_RESPONSE_SCHEMA,
               thinkingLevel: "LOW",
-              timeoutMs: isPremiumMenu ? 25000 : 10000,
+              timeoutMs: perCallTimeoutMs,
             });
 
       cumulativeCostUsd += callRes.costUsd;
@@ -249,7 +269,7 @@ export async function enhanceSajuReportWithAi(
         console.warn(
           `[Analyze] ${provider}:${modelName} failed (${callRes.errorMessage || "unknown"})`
         );
-        void logAiUsage({
+        scheduleAiUsageLog({
           operation,
           provider,
           model: modelName,
@@ -273,7 +293,7 @@ export async function enhanceSajuReportWithAi(
         console.warn(
           `[Analyze Quality] ${provider}:${modelName} rejected (try ${subTry + 1}): ${lastValidationReason}`
         );
-        void logAiUsage({
+        scheduleAiUsageLog({
           operation,
           provider,
           model: modelName,
@@ -331,7 +351,7 @@ export async function enhanceSajuReportWithAi(
           loggedAt: new Date().toISOString(),
         };
 
-      void logAiUsage({
+      scheduleAiUsageLog({
         operation,
         provider,
         model: modelName,

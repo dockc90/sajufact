@@ -12,7 +12,7 @@ import {
   hasForeignLeakage,
   parseChatReplyPayload,
 } from "@/lib/ai-utils";
-import { logAiUsage } from "@/lib/ai-usage-db";
+import { scheduleAiUsageLog } from "@/lib/ai-usage-db";
 import { buildNatureStory } from "@/lib/nature-story";
 import { generateSajuReport } from "@/lib/saju-engine";
 import type { ChatPersonaId, SajuReport } from "@/lib/saju-types";
@@ -40,6 +40,8 @@ export interface SajuChatInput {
   topicDetail?: string;
   /** 상담 모델 티어: "free"(무료 수다권 → lite 주력) / "paid"(당근·주문 연동 → standard 주력) */
   chatTier?: "free" | "paid";
+  /** 멀티모델 합산 시간 예산 (기본 48s, maxDuration=60s 대비 DB·로깅 여유 12s 확보) */
+  totalBudgetMs?: number;
 }
 
 export interface SajuChatReplyResult {
@@ -570,6 +572,9 @@ ${persona.systemPromptStyle}
   let engine = "manseryeok-fallback";
   let result: GeminiChatOutput | null = null;
   let attempts = 0;
+  const totalBudgetMs = body.totalBudgetMs ?? 48_000;
+  const deadlineAt = Date.now() + totalBudgetMs;
+  const MIN_REMAINING_MS = 4_000;
 
   if (apiKey) {
     const geminiModels = getGeminiModelConfig();
@@ -585,7 +590,19 @@ ${persona.systemPromptStyle}
     );
 
     for (const modelName of candidateModels) {
+      const remainingMs = deadlineAt - Date.now();
+      if (remainingMs < MIN_REMAINING_MS) {
+        console.warn(
+          `[SajuChat Budget] Remaining budget (${remainingMs}ms) too low before gemini:${modelName}`
+        );
+        break;
+      }
+
       attempts += 1;
+      const perCallTimeoutMs = Math.min(
+        modelName.toLowerCase().includes("lite") ? 12_000 : 20_000,
+        remainingMs
+      );
       const callRes = await callGeminiApi({
         apiKey,
         model: modelName,
@@ -595,14 +612,14 @@ ${persona.systemPromptStyle}
         maxOutputTokens: 2400,
         responseSchema: CHAT_RESPONSE_SCHEMA,
         thinkingLevel: "LOW",
-        timeoutMs: modelName.toLowerCase().includes("lite") ? 12000 : 20000,
+        timeoutMs: perCallTimeoutMs,
       });
 
       if (!callRes.ok || !callRes.rawText) {
         console.warn(
           `[SajuChat] gemini:${modelName} failed (${callRes.errorMessage || "unknown"})`
         );
-        void logAiUsage({
+        scheduleAiUsageLog({
           operation: "chat",
           provider: "gemini",
           model: modelName,
@@ -625,7 +642,7 @@ ${persona.systemPromptStyle}
           ? "JSON 파싱/reply 복구 실패"
           : "외국어 누수 감지";
         console.warn(`[SajuChat] gemini:${modelName} rejected: ${reason}`);
-        void logAiUsage({
+        scheduleAiUsageLog({
           operation: "chat",
           provider: "gemini",
           model: modelName,
@@ -644,7 +661,7 @@ ${persona.systemPromptStyle}
 
       result = parsed;
       engine = modelName;
-      void logAiUsage({
+      scheduleAiUsageLog({
         operation: "chat",
         provider: "gemini",
         model: modelName,
@@ -662,41 +679,28 @@ ${persona.systemPromptStyle}
   }
 
   if (!result && deepseekApiKey) {
-    attempts += 1;
-    const callRes = await callDeepSeekApi({
-      apiKey: deepseekApiKey,
-      model: deepseekModel,
-      systemInstruction: `${systemInstruction}\n\n반드시 유효한 JSON 객체만 출력하라. 필수 키: {"reply": "문자열", "suggestions": ["심화질문1", "심화질문2", "심화질문3"]}. 중국어·일본어·영어 문장을 섞지 말고 한국어만 사용하라.`,
-      userPrompt: prompt,
-      temperature: 0.8,
-      maxTokens: 1800,
-      timeoutMs: 15000,
-    });
-
-    if (!callRes.ok || !callRes.rawText) {
+    const remainingMs = deadlineAt - Date.now();
+    if (remainingMs < MIN_REMAINING_MS) {
       console.warn(
-        `[SajuChat] deepseek:${deepseekModel} failed (${callRes.errorMessage || "unknown"})`
+        `[SajuChat Budget] Remaining budget (${remainingMs}ms) too low before deepseek:${deepseekModel}; using manseryeok fallback`
       );
-      void logAiUsage({
-        operation: "chat",
-        provider: "deepseek",
-        model: deepseekModel,
-        menu: body.reportMenu || persona.id,
-        orderCode: body.orderCode ?? null,
-        userName: profile.name,
-        attempt: attempts,
-        status: "error",
-        ...callRes.usage,
-        estimatedCostUsd: callRes.costUsd,
-        latencyMs: callRes.latencyMs,
-        errorMessage: callRes.errorMessage || "DeepSeek chat call failed",
-      });
     } else {
-      const parsed = parseChatReplyPayload(callRes.rawText);
-      if (parsed && parsed.reply.trim() && !hasForeignLeakage(parsed.reply)) {
-        result = parsed;
-        engine = deepseekModel;
-        void logAiUsage({
+      attempts += 1;
+      const callRes = await callDeepSeekApi({
+        apiKey: deepseekApiKey,
+        model: deepseekModel,
+        systemInstruction: `${systemInstruction}\n\n반드시 유효한 JSON 객체만 출력하라. 필수 키: {"reply": "문자열", "suggestions": ["심화질문1", "심화질문2", "심화질문3"]}. 중국어·일본어·영어 문장을 섞지 말고 한국어만 사용하라.`,
+        userPrompt: prompt,
+        temperature: 0.8,
+        maxTokens: 1800,
+        timeoutMs: Math.min(15_000, remainingMs),
+      });
+
+      if (!callRes.ok || !callRes.rawText) {
+        console.warn(
+          `[SajuChat] deepseek:${deepseekModel} failed (${callRes.errorMessage || "unknown"})`
+        );
+        scheduleAiUsageLog({
           operation: "chat",
           provider: "deepseek",
           model: deepseekModel,
@@ -704,26 +708,46 @@ ${persona.systemPromptStyle}
           orderCode: body.orderCode ?? null,
           userName: profile.name,
           attempt: attempts,
-          status: "success",
+          status: "error",
           ...callRes.usage,
           estimatedCostUsd: callRes.costUsd,
           latencyMs: callRes.latencyMs,
+          errorMessage: callRes.errorMessage || "DeepSeek chat call failed",
         });
       } else {
-        void logAiUsage({
-          operation: "chat",
-          provider: "deepseek",
-          model: deepseekModel,
-          menu: body.reportMenu || persona.id,
-          orderCode: body.orderCode ?? null,
-          userName: profile.name,
-          attempt: attempts,
-          status: "validation_failed",
-          ...callRes.usage,
-          estimatedCostUsd: callRes.costUsd,
-          latencyMs: callRes.latencyMs,
-          errorMessage: "JSON 파싱 실패 또는 외국어 누수",
-        });
+        const parsed = parseChatReplyPayload(callRes.rawText);
+        if (parsed && parsed.reply.trim() && !hasForeignLeakage(parsed.reply)) {
+          result = parsed;
+          engine = deepseekModel;
+          scheduleAiUsageLog({
+            operation: "chat",
+            provider: "deepseek",
+            model: deepseekModel,
+            menu: body.reportMenu || persona.id,
+            orderCode: body.orderCode ?? null,
+            userName: profile.name,
+            attempt: attempts,
+            status: "success",
+            ...callRes.usage,
+            estimatedCostUsd: callRes.costUsd,
+            latencyMs: callRes.latencyMs,
+          });
+        } else {
+          scheduleAiUsageLog({
+            operation: "chat",
+            provider: "deepseek",
+            model: deepseekModel,
+            menu: body.reportMenu || persona.id,
+            orderCode: body.orderCode ?? null,
+            userName: profile.name,
+            attempt: attempts,
+            status: "validation_failed",
+            ...callRes.usage,
+            estimatedCostUsd: callRes.costUsd,
+            latencyMs: callRes.latencyMs,
+            errorMessage: "JSON 파싱 실패 또는 외국어 누수",
+          });
+        }
       }
     }
   }

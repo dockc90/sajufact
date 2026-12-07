@@ -5,6 +5,8 @@ import { generateSajuReport } from "@/lib/saju-engine";
 import { enhanceSajuReportWithAi } from "@/lib/saju-ai-report";
 import type { MenuCategory, SajuInput, SajuReport } from "@/lib/saju-types";
 
+export const maxDuration = 90;
+
 /**
  * 관리자 전용 사주 결과지 AI 재생성 엔드포인트:
  * - LLM 장애/품질 저하 등으로 고객 CS 접수 시 원클릭으로 리포트를 재계산·AI 재작성하여 DB에 덮어씁니다.

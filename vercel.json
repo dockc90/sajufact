@@ -1,16 +1,32 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
+  "fluid": true,
   "regions": ["icn1"],
   "functions": {
     "src/app/api/analyze/route.ts": {
-      "maxDuration": 30
+      "maxDuration": 90
+    },
+    "src/app/api/marketing/paid-report/route.ts": {
+      "maxDuration": 90
+    },
+    "src/app/api/admin/orders/[orderCode]/regenerate/route.ts": {
+      "maxDuration": 90
     },
     "src/app/api/saju/chat/route.ts": {
-      "maxDuration": 30
+      "maxDuration": 60
     },
     "src/app/api/orders/[orderCode]/chat/route.ts": {
+      "maxDuration": 60
+    },
+    "src/app/api/admin/analytics/route.ts": {
       "maxDuration": 30
+    },
+    "src/app/api/auth/otp/send/route.ts": {
+      "maxDuration": 20
+    },
+    "src/app/api/**/route.ts": {
+      "maxDuration": 15
     }
   },
   "headers": [

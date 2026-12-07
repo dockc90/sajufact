@@ -7,6 +7,8 @@ import {
 import { prepareOtpIssue, rollbackOtpIssue } from "@/lib/otp-store";
 import { getSolapiConfigStatus, sendOtpViaSolapi } from "@/lib/solapi";
 
+export const maxDuration = 20;
+
 export async function GET() {
   return NextResponse.json(
     { ok: false, error: "POST 요청으로만 인증번호를 발송할 수 있습니다." },

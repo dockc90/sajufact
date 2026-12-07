@@ -4,6 +4,8 @@ import { fetchAiUsageLogs, type AiUsageLogRow } from "@/lib/ai-usage-db";
 import { getGrobleConfiguredPackageCount } from "@/lib/carrot-packages";
 import { getSolapiConfigStatus } from "@/lib/solapi";
 
+export const maxDuration = 30;
+
 function getSupabaseConfig() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey =
@@ -17,15 +19,24 @@ async function fetchTable<T>(
   serviceKey: string,
   path: string
 ): Promise<T[]> {
-  const res = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
-    headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-    },
-    cache: "no-store",
-  });
-  if (!res.ok) return [];
-  return (await res.json()) as T[];
+  const controller = new AbortController();
+  const tid = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const res = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    return (await res.json()) as T[];
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(tid);
+  }
 }
 
 function toKstDateKey(iso: string): string {

@@ -3,6 +3,8 @@ import { generateSajuReport } from "@/lib/saju-engine";
 import { enhanceSajuReportWithAi } from "@/lib/saju-ai-report";
 import type { SajuInput, SajuReport } from "@/lib/saju-types";
 
+export const maxDuration = 90;
+
 const REPORT_CACHE = new Map<string, SajuReport>();
 
 export async function POST(req: NextRequest) {

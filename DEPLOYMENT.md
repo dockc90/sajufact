@@ -1,7 +1,7 @@
 # 🚀 사주팩트 (SajuFact) 프로덕션 배포 가이드
 
 ## 1. 사전 준비된 배포 구성 파일
-- `vercel.json`: 서울 리전(`icn1`) 고정, `/api/analyze` 실행 시간 30초 설정, 보안 HTTP 헤더 적용
+- `vercel.json`: Fluid Compute 활성화, 서울 리전(`icn1`) 고정, API 티어별 `maxDuration`(AI 리포트 90초 / AI 상담 60초 / 관리자 집계 30초 / OTP 발송 20초 / 일반 API 15초), 보안 HTTP 헤더 적용
 - `.env.example`: Vercel 환경변수 등록용 템플릿
 - `supabase/schema.sql`: 리포트 캐싱 및 결제 내역 테이블 + RLS 정책
 - `src/app/api/health/route.ts`: 배포 상태 및 환경변수 연결 점검용 (`GET /api/health`)

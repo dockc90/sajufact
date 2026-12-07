@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { getSupabaseConfig } from "@/lib/order-db";
 import { usdToKrw } from "@/lib/ai-utils";
 
@@ -70,6 +71,8 @@ export async function logAiUsage(entry: AiUsageLogInput): Promise<boolean> {
     )
   );
 
+  const controller = new AbortController();
+  const tid = setTimeout(() => controller.abort(), 4000);
   try {
     const res = await fetch(`${supabaseUrl}/rest/v1/saju_ai_usage_logs`, {
       method: "POST",
@@ -103,6 +106,7 @@ export async function logAiUsage(entry: AiUsageLogInput): Promise<boolean> {
           ? entry.errorMessage.slice(0, 300)
           : null,
       }),
+      signal: controller.signal,
       cache: "no-store",
     });
 
@@ -113,6 +117,22 @@ export async function logAiUsage(entry: AiUsageLogInput): Promise<boolean> {
     return res.ok;
   } catch {
     return false;
+  } finally {
+    clearTimeout(tid);
+  }
+}
+
+/**
+ * Next.js after() (Vercel waitUntil)로 응답 반환 직후 백그라운드 기록을 보장
+ * - 사용자 응답 지연 0ms 유지 + 서버리스 컨텍스트 동결로 인한 로그 유실 방지
+ */
+export function scheduleAiUsageLog(entry: AiUsageLogInput): void {
+  try {
+    after(async () => {
+      await logAiUsage(entry);
+    });
+  } catch {
+    void logAiUsage(entry);
   }
 }
 
@@ -126,6 +146,8 @@ export async function fetchAiUsageLogs(
   const { supabaseUrl, supabaseKey } = getSupabaseConfig();
   if (!supabaseUrl || !supabaseKey) return null;
 
+  const controller = new AbortController();
+  const tid = setTimeout(() => controller.abort(), 8000);
   try {
     const res = await fetch(
       `${supabaseUrl}/rest/v1/saju_ai_usage_logs?select=id,operation,provider,model,menu,order_code,user_name,attempt,status,prompt_tokens,output_tokens,thinking_tokens,cached_tokens,total_tokens,estimated_cost_usd,estimated_cost_krw,latency_ms,error_message,created_at&order=created_at.desc&limit=${limit}`,
@@ -134,6 +156,7 @@ export async function fetchAiUsageLogs(
           apikey: supabaseKey,
           Authorization: `Bearer ${supabaseKey}`,
         },
+        signal: controller.signal,
         cache: "no-store",
       }
     );
@@ -141,5 +164,7 @@ export async function fetchAiUsageLogs(
     return (await res.json()) as AiUsageLogRow[];
   } catch {
     return null;
+  } finally {
+    clearTimeout(tid);
   }
 }

@@ -4,6 +4,8 @@ import { authorizeOrderAccess, maskCustomerName } from "@/lib/order-security";
 import { findOrderByCode, insertOrderChatMessage } from "@/lib/order-db";
 import { generateSajuChatReply } from "@/lib/saju-chat-service";
 
+export const maxDuration = 60;
+
 interface ChatRequestBody {
   orderCode?: string;
   reportId?: string;

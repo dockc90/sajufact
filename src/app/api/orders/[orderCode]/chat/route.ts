@@ -8,6 +8,8 @@ import {
 } from "@/lib/order-db";
 import { generateSajuChatReply } from "@/lib/saju-chat-service";
 
+export const maxDuration = 60;
+
 const MAX_ORDER_CHAT_TURNS = 20;
 
 export async function GET(
@@ -150,8 +152,10 @@ export async function POST(
       );
     }
 
-    // DB에 저장된 기존 대화 내역을 우선 참조 (기기 변경 시에도 문맥 유지)
-    const dbHistory = await fetchOrderChatMessages(resolvedCode, personaId);
+    // DB에 저장된 기존 대화 내역을 단일 조회 결과에서 필터링해 중복 왕복 제거 (기기 변경 시에도 문맥 유지)
+    const dbHistory = allOrderMessages.filter(
+      (m) => !m.personaId || m.personaId === personaId
+    );
     const mergedHistory =
       dbHistory.length > 0
         ? dbHistory.slice(-8).map((m) => ({ role: m.role, content: m.content }))

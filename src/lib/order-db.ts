@@ -236,6 +236,7 @@ export async function fetchOrderChatMessages(
     content: r.content,
     createdAt: r.created_at,
     ...(Array.isArray(r.suggestions) ? { suggestions: r.suggestions } : {}),
+    ...(r.persona_id ? { personaId: r.persona_id as ChatPersonaId } : {}),
   }));
 }
 

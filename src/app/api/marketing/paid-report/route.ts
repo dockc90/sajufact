@@ -7,7 +7,7 @@ import { calculateDetailedSaju } from "@/lib/sajuCalculator";
 import type { SajuInput, SajuReport } from "@/lib/saju-types";
 import { POST as analyzePost } from "@/app/api/analyze/route";
 
-export const maxDuration = 60;
+export const maxDuration = 90;
 
 /**
  * POST /api/marketing/paid-report

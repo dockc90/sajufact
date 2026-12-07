@@ -255,6 +255,7 @@ export interface ChatMessage {
   content: string;
   createdAt: string;
   suggestions?: string[];
+  personaId?: ChatPersonaId;
 }
 
 export interface SajuReport {
