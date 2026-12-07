@@ -145,6 +145,25 @@ let updatedCount = 0;
 let unchangedCount = 0;
 let skippedProtectedCount = 0;
 
+function buildEnvAddArgs(key, { force = false } = {}) {
+  const args = ["vercel", "env", "add", key, "--environment", "development"];
+  if (key.startsWith("NEXT_PUBLIC_")) {
+    args.push("--type", "config");
+  }
+  if (force) {
+    args.push("--force");
+  }
+  args.push("--yes");
+  return args;
+}
+
+function logRedactedFailure(res, secretValue) {
+  const raw = (res.stderr || res.stdout || "").trim();
+  if (!raw) return;
+  const safe = secretValue ? raw.split(secretValue).join("[REDACTED]") : raw;
+  console.error(safe);
+}
+
 for (const [key, localValue] of localEnv.entries()) {
   if (isIgnoredKey(key) || localValue.length === 0) continue;
 
@@ -155,13 +174,13 @@ for (const [key, localValue] of localEnv.entries()) {
   }
 
   if (!hasRemote) {
-    const addRes = run("npx", ["vercel", "env", "add", key, "--environment", "development", "--yes"], {
+    const addRes = run("npx", buildEnvAddArgs(key), {
       stdio: "pipe",
       input: localValue,
     });
     if (addRes.status !== 0) {
       console.error(`❌ ${key}: 추가 실패`);
-      if (addRes.stderr) console.error(addRes.stderr.trim());
+      logRedactedFailure(addRes, localValue);
       process.exit(1);
     }
     console.log(`➕ ${key}: Vercel Development에 새로 추가됨`);
@@ -186,17 +205,13 @@ for (const [key, localValue] of localEnv.entries()) {
     continue;
   }
 
-  const updateRes = run(
-    "npx",
-    ["vercel", "env", "add", key, "--environment", "development", "--force", "--yes"],
-    {
-      stdio: "pipe",
-      input: localValue,
-    }
-  );
+  const updateRes = run("npx", buildEnvAddArgs(key, { force: true }), {
+    stdio: "pipe",
+    input: localValue,
+  });
   if (updateRes.status !== 0) {
     console.error(`❌ ${key}: 업데이트 실패`);
-    if (updateRes.stderr) console.error(updateRes.stderr.trim());
+    logRedactedFailure(updateRes, localValue);
     process.exit(1);
   }
   console.log(`🔄 ${key}: Vercel Development 값 업데이트 완료`);
