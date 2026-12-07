@@ -109,6 +109,12 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
   const [chatContext, setChatContext] = useState<string | undefined>(undefined);
   const [crossSellLoadingMenu, setCrossSellLoadingMenu] =
     useState<MenuCategory | null>(null);
+  const [pendingCrossSell, setPendingCrossSell] = useState<{
+    id: MenuCategory;
+    title: string;
+    subtitle: string;
+    coinCost: number;
+  } | null>(null);
   const [crossSellError, setCrossSellError] = useState<string | null>(null);
 
   const loadOrder = useCallback(async () => {
@@ -584,7 +590,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10px] font-extrabold">
                 <ShieldCheck className="w-3 h-3" />
-                {order.hasPin ? "PIN 보호 영구 보관" : "기존 주문 (레거시)"}
+                {order.hasPin ? "본인인증 보호 보관 (열람 1년)" : "기존 주문 (레거시)"}
               </span>
               <span className="text-xs font-black text-[#261e3c]">
                 주문번호 {order.orderCode}
@@ -682,7 +688,10 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
                   key={item.id}
                   type="button"
                   disabled={crossSellLoadingMenu !== null}
-                  onClick={() => void handleCrossSellOrder(item.id)}
+                  onClick={() => {
+                    setCrossSellError(null);
+                    setPendingCrossSell(item);
+                  }}
                   className="rounded-2xl bg-white/95 hover:bg-violet-50/70 border border-violet-100 hover:border-violet-300 p-3.5 text-left flex items-center justify-between gap-2.5 transition disabled:opacity-60 shadow-2xs"
                 >
                   <div className="min-w-0 space-y-0.5">
@@ -732,6 +741,63 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
             setStatus("locked");
           }}
         />
+      )}
+
+      {/* 추가 주문 당근 차감 재확인 모달 (전자상거래법 제14조·제17조 제6항 청약철회 제한 고지) */}
+      {pendingCrossSell && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPendingCrossSell(null)}
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#1b1334]/50 backdrop-blur-xs p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-[28px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] border border-white/90 p-5 shadow-2xl text-left space-y-3.5"
+          >
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-[#4c3787] px-2.5 py-0.5 text-[10px] font-extrabold">
+                당근 사용 확인
+              </span>
+              <h3 className="font-serif text-base font-black text-[#261e3c]">
+                {pendingCrossSell.title}을(를) 열까요?
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed break-keep">
+                보유 중인{" "}
+                <strong className="text-[#c2410c]">
+                  당근 {pendingCrossSell.coinCost}개
+                </strong>
+                가 즉시 차감되며, {order.userName}님 사주로 새 결과지가 바로
+                생성됩니다.
+              </p>
+            </div>
+            <p className="rounded-xl bg-white/85 border border-violet-100 px-3 py-2 text-[11px] text-slate-500 leading-relaxed break-keep">
+              ※ 당근을 사용하여 디지털 콘텐츠가 즉시 생성·열람된 이후에는
+              전자상거래법 제17조에 따라 해당 사용분의 청약철회가 제한됩니다.
+              (열람 기간: 생성일로부터 1년)
+            </p>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setPendingCrossSell(null)}
+                className="py-2.5 rounded-xl bg-white border border-violet-200 text-xs font-extrabold text-slate-600 hover:bg-slate-50 transition"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = pendingCrossSell.id;
+                  setPendingCrossSell(null);
+                  void handleCrossSellOrder(target);
+                }}
+                className="py-2.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white text-xs font-black shadow-sm hover:brightness-105 transition"
+              >
+                🥕 당근 {pendingCrossSell.coinCost}개로 열기
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {chargeModalOpen && (

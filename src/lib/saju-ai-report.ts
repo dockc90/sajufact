@@ -1,11 +1,14 @@
 import { buildNatureStory } from "@/lib/nature-story";
 import { calculateDetailedSaju } from "@/lib/sajuCalculator";
 import {
+  AI_PSEUDONYM_LABEL,
   callDeepSeekApi,
   callGeminiApi,
   extractJsonObject,
   getGeminiModelConfig,
   hasForeignLeakage,
+  restorePseudonymName,
+  sanitizeTextForOverseasAi,
   usdToKrw,
 } from "@/lib/ai-utils";
 import { scheduleAiUsageLog, type AiUsageOperation } from "@/lib/ai-usage-db";
@@ -117,7 +120,8 @@ export async function enhanceSajuReportWithAi(
     .map((m) => `${m.label}(${m.score}점)`)
     .join(", ");
 
-  const basePrompt = `달토사주(DaltoSaju) AI 명리학 마스터로서 뻔한 덕담 없이 원국·오행·십성·월별 점수 근거와 '${nature.stemObjectName}' 물상 비유를 녹여 밀도 높게 작성하라.
+  const basePrompt = sanitizeTextForOverseasAi(
+    `달토사주(DaltoSaju) AI 명리학 마스터로서 뻔한 덕담 없이 원국·오행·십성·월별 점수 근거와 '${nature.stemObjectName}' 물상 비유를 녹여 밀도 높게 작성하라.
 유저: ${baseReport.input.name}(${input.gender === "male" ? "남" : "여"}) | 출생지역: ${input.birthRegion || "서울"} | 테마: ${input.menu}, 포커스: ${input.worry}
 물상: ${nature.stemObjectName}(${nature.balanceStory}) | 보완: ${nature.carryAdviceLong}
 원국: ${detailedCalc.saju_summary.pillars} | 일간: ${detailedCalc.saju_summary.day_master}(${detailedCalc.strengthLabel})
@@ -125,7 +129,25 @@ export async function enhanceSajuReportWithAi(
 십성: ${detailedCalc.tenGodsSummary}
 용신·희신·기신: ${detailedCalc.yongsinSummary}
 2027 세운: ${detailedCalc.seun2027Summary}
-주의 달: ${baseReport.criticalMistake2027.dangerMonth}(최저: ${lowMonths}) | 횡재 달: ${baseReport.windfallTiming.bestMonth}(최고: ${topMonths})`;
+주의 달: ${baseReport.criticalMistake2027.dangerMonth}(최저: ${lowMonths}) | 횡재 달: ${baseReport.windfallTiming.bestMonth}(최고: ${topMonths})`
+  );
+
+  // 개인정보 국외 이전 최소화 (DeepSeek 비상 폴백 전용): 실명·출생지역·연락처 일체 제외, 사주 원국·오행만 가명 전송
+  const deepseekBasePrompt = sanitizeTextForOverseasAi(
+    `달토사주(DaltoSaju) AI 명리학 마스터로서 뻔한 덕담 없이 원국·오행·십성·월별 점수 근거와 '${nature.stemObjectName}' 물상 비유를 녹여 밀도 높게 작성하라. (호칭은 '${AI_PSEUDONYM_LABEL}님' 사용)
+대상: ${AI_PSEUDONYM_LABEL}(${input.gender === "male" ? "남" : "여"}) | 테마: ${input.menu}, 포커스: ${input.worry}
+물상: ${nature.stemObjectName}(${nature.balanceStory}) | 보완: ${nature.carryAdviceLong}
+원국: ${detailedCalc.saju_summary.pillars} | 일간: ${detailedCalc.saju_summary.day_master}(${detailedCalc.strengthLabel})
+오행(%): 목${detailedCalc.saju_summary.five_elements_ratio.wood} 화${detailedCalc.saju_summary.five_elements_ratio.fire} 토${detailedCalc.saju_summary.five_elements_ratio.earth} 금${detailedCalc.saju_summary.five_elements_ratio.metal} 수${detailedCalc.saju_summary.five_elements_ratio.water} (최강:${detailedCalc.saju_summary.dominant_element}, 결핍:${detailedCalc.saju_summary.missing_element})
+십성: ${detailedCalc.tenGodsSummary}
+용신·희신·기신: ${detailedCalc.yongsinSummary}
+2027 세운: ${detailedCalc.seun2027Summary}
+주의 달: ${baseReport.criticalMistake2027.dangerMonth}(최저: ${lowMonths}) | 횡재 달: ${baseReport.windfallTiming.bestMonth}(최고: ${topMonths})`,
+    {
+      namesToMask: [baseReport.input.name, input.partnerName],
+      replaceNames: true,
+    }
+  );
 
   const geminiModels = getGeminiModelConfig();
   const isLowCostMenu =
@@ -166,9 +188,12 @@ export async function enhanceSajuReportWithAi(
     return true;
   });
 
+  const legalGuardrail =
+    " [안전·법적 가드레일] 건강(healthDetail)은 일상 컨디션·휴식 관리 관점으로만 작성하며 특정 질병 진단·의학적 처방·치료 지시를 절대 금지한다. 재물(moneyDetail/moneyLeakDetail)은 소비·리스크 습관 조언으로만 작성하며 특정 주식·코인·금융상품 매수·투자 추천이나 법률 판정을 절대 금지한다. 불행을 단정하거나 공포를 조장하지 말라.";
+
   const baseSystemPrompt = isPremiumMenu
-    ? "모든 답변은 반드시 한국어로, 사주 원국의 오행분포, 십성, 용신(희신·기신)을 근거로 작성하라. oneLineFact는 공백 포함 18자 이내로 간결하게 쓰고, 나머지 상세 필드(dangerDetail, dangerActionRule, moneyDetail, temperamentDetail, moneyLeakDetail, healthDetail, lovePrescription, todayHeadline)는 결제 즉시 제공되는 정밀사주·사주카드 구성에 걸맞게 각 필드를 매우 상세하고 깊이 있는 다문단으로 구체적인 월(Month)·오행·십성·용신 개운법·실전 행동 지침을 담아 정성껏 작성하라."
-    : "모든 답변은 반드시 한국어로, 사주 원국의 오행분포, 십성, 용신(희신·기신)을 근거로 작성하라. oneLineFact는 공백 포함 18자 이내로 간결하게 쓰고, 나머지 상세 필드(dangerDetail, moneyDetail, temperamentDetail, moneyLeakDetail, healthDetail)는 각 2~4문장(160~280자)으로 구체적인 월(Month)·원국·실전 행동 지침을 담아 정성껏 작성하라.";
+    ? `모든 답변은 반드시 한국어로, 사주 원국의 오행분포, 십성, 용신(희신·기신)을 근거로 작성하라. oneLineFact는 공백 포함 18자 이내로 간결하게 쓰고, 나머지 상세 필드(dangerDetail, dangerActionRule, moneyDetail, temperamentDetail, moneyLeakDetail, healthDetail, lovePrescription, todayHeadline)는 결제 즉시 제공되는 정밀사주·사주카드 구성에 걸맞게 각 필드를 매우 상세하고 깊이 있는 다문단으로 구체적인 월(Month)·오행·십성·용신 개운법·실전 행동 지침을 담아 정성껏 작성하라.${legalGuardrail}`
+    : `모든 답변은 반드시 한국어로, 사주 원국의 오행분포, 십성, 용신(희신·기신)을 근거로 작성하라. oneLineFact는 공백 포함 18자 이내로 간결하게 쓰고, 나머지 상세 필드(dangerDetail, moneyDetail, temperamentDetail, moneyLeakDetail, healthDetail)는 각 2~4문장(160~280자)으로 구체적인 월(Month)·원국·실전 행동 지침을 담아 정성껏 작성하라.${legalGuardrail}`;
 
   const deepseekJsonInstruction = `${baseSystemPrompt}
 반드시 유효한 JSON 객체만 출력하라(마크다운 코드블록 금지). 중국어·일본어·영어 문장을 절대 섞지 말고 자연스러운 한국어만 사용하라.
@@ -230,10 +255,12 @@ export async function enhanceSajuReportWithAi(
       if (subTry === 1) primaryRetried = true;
       attempts += 1;
 
+      const providerPromptBase =
+        provider === "deepseek" ? deepseekBasePrompt : basePrompt;
       const effectivePrompt =
         subTry === 1 && lastValidationReason
-          ? `${basePrompt}\n\n[이전 시도 오류 수정 요청: ${lastValidationReason}. 반드시 유효한 순수 한국어 JSON으로 모든 필수 필드를 충분히 채워 출력하라.]`
-          : basePrompt;
+          ? `${providerPromptBase}\n\n[이전 시도 오류 수정 요청: ${lastValidationReason}. 반드시 유효한 순수 한국어 JSON으로 모든 필수 필드를 충분히 채워 출력하라.]`
+          : providerPromptBase;
       const effectiveTemp = subTry === 1 ? 0.58 : 0.85;
       const perCallTimeoutMs = Math.min(
         isPremiumMenu ? 25_000 : 10_000,
@@ -310,26 +337,37 @@ export async function enhanceSajuReportWithAi(
         continue;
       }
 
-      if (parsed.oneLineFact) baseReport.oneLineFact = parsed.oneLineFact;
+      const restore = (val?: string) =>
+        provider === "deepseek"
+          ? restorePseudonymName(val, baseReport.input.name)
+          : val;
+
+      if (parsed.oneLineFact) baseReport.oneLineFact = restore(parsed.oneLineFact) || parsed.oneLineFact;
       if (parsed.mistakeTitle)
-        baseReport.criticalMistake2027.title = parsed.mistakeTitle;
+        baseReport.criticalMistake2027.title = restore(parsed.mistakeTitle) || parsed.mistakeTitle;
       if (parsed.dangerDetail)
-        baseReport.criticalMistake2027.detail = parsed.dangerDetail;
+        baseReport.criticalMistake2027.detail = restore(parsed.dangerDetail) || parsed.dangerDetail;
       if (parsed.dangerActionRule)
-        baseReport.criticalMistake2027.actionRule = parsed.dangerActionRule;
+        baseReport.criticalMistake2027.actionRule =
+          restore(parsed.dangerActionRule) || parsed.dangerActionRule;
       if (parsed.moneyDetail)
-        baseReport.windfallTiming.detail = parsed.moneyDetail;
+        baseReport.windfallTiming.detail = restore(parsed.moneyDetail) || parsed.moneyDetail;
       if (parsed.temperamentDetail)
-        baseReport.coreFactReport.temperament = parsed.temperamentDetail;
+        baseReport.coreFactReport.temperament =
+          restore(parsed.temperamentDetail) || parsed.temperamentDetail;
       if (parsed.moneyLeakDetail)
-        baseReport.coreFactReport.moneyLeakHabit = parsed.moneyLeakDetail;
+        baseReport.coreFactReport.moneyLeakHabit =
+          restore(parsed.moneyLeakDetail) || parsed.moneyLeakDetail;
       if (parsed.healthDetail)
-        baseReport.healthReport.burnoutPattern = parsed.healthDetail;
+        baseReport.healthReport.burnoutPattern =
+          restore(parsed.healthDetail) || parsed.healthDetail;
       if (parsed.lovePrescription && baseReport.loveReport) {
-        baseReport.loveReport.lovePrescription = parsed.lovePrescription;
+        baseReport.loveReport.lovePrescription =
+          restore(parsed.lovePrescription) || parsed.lovePrescription;
       }
       if (parsed.todayHeadline && baseReport.todayReport) {
-        baseReport.todayReport.headline = parsed.todayHeadline;
+        baseReport.todayReport.headline =
+          restore(parsed.todayHeadline) || parsed.todayHeadline;
       }
 
       const estimatedCostUsd = Number(cumulativeCostUsd.toFixed(6));

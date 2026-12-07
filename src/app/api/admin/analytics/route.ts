@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { scheduleAdminAuditLog } from "@/lib/admin-audit";
 import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
 import { fetchAiUsageLogs, type AiUsageLogRow } from "@/lib/ai-usage-db";
 import { getGrobleConfiguredPackageCount } from "@/lib/carrot-packages";
@@ -266,6 +267,12 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const daysParam = searchParams.get("days") || "15";
   const forceRefresh = searchParams.get("refresh") === "1";
+
+  scheduleAdminAuditLog(req, {
+    action: "analytics.view",
+    targetType: "dashboard",
+    detail: { days: daysParam, forceRefresh },
+  });
   const days =
     daysParam === "all"
       ? null

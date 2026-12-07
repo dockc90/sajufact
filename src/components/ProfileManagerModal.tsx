@@ -92,6 +92,23 @@ function isValidBirthDate(dateStr: string): boolean {
   );
 }
 
+/**
+ * 만 14세 미만 여부 판별 (개인정보보호법 제22조의2 준수, KST 기준 만 나이)
+ */
+function isUnder14YearsOld(dateStr: string): boolean {
+  if (!isValidBirthDate(dateStr)) return false;
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const nowKst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  const curY = nowKst.getUTCFullYear();
+  const curM = nowKst.getUTCMonth() + 1;
+  const curD = nowKst.getUTCDate();
+  let age = curY - y;
+  if (curM < m || (curM === m && curD < d)) {
+    age -= 1;
+  }
+  return age < 14;
+}
+
 interface ProfileManagerModalProps {
   open: boolean;
   profiles: SavedSajuProfile[];
@@ -135,6 +152,7 @@ export function ProfileManagerModal({
   const [exactTime, setExactTime] = useState("13:00");
   const [birthHour, setBirthHour] = useState("12");
   const [birthCity, setBirthCity] = useState("서울");
+  const [guardianConsent, setGuardianConsent] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -193,6 +211,7 @@ export function ProfileManagerModal({
     setExactTime("13:00");
     setBirthHour("12");
     setBirthCity("서울");
+    setGuardianConsent(false);
     setFormError(null);
     setConfirmOpen(false);
     setFormOpen(true);
@@ -212,10 +231,13 @@ export function ProfileManagerModal({
     setExactTime(prof.exactTime || "13:00");
     setBirthHour(hasTime ? prof.birthHour : "12");
     setBirthCity(prof.birthCity || "서울");
+    setGuardianConsent(false);
     setFormError(null);
     setConfirmOpen(false);
     setFormOpen(true);
   };
+
+  const isChildBirth = isUnder14YearsOld(birthDate);
 
   const handleOpenConfirm = (e: React.FormEvent) => {
     e.preventDefault();
@@ -225,6 +247,18 @@ export function ProfileManagerModal({
     }
     if (!isValidBirthDate(birthDate)) {
       setFormError("생년월일 8자리를 정확히 입력해 주세요. (예: 1996-05-14)");
+      return;
+    }
+    if (isChildBirth && relation === "본인") {
+      setFormError(
+        "개인정보보호법 제22조의2에 따라 만 14세 이상 이용자만 본인 사주 프로필을 등록할 수 있습니다."
+      );
+      return;
+    }
+    if (isChildBirth && relation !== "본인" && !guardianConsent) {
+      setFormError(
+        "만 14세 미만 아동의 사주 정보를 입력하려면 아래 법정대리인 동의에 체크해 주세요."
+      );
       return;
     }
     setFormError(null);
@@ -760,11 +794,38 @@ export function ProfileManagerModal({
                 </div>
               </div>
 
-              {formError && (
-                <p className="text-xs font-bold text-rose-600 text-center">
-                  {formError}
-                </p>
-              )}
+                {isChildBirth && relation === "본인" && (
+                  <p className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-[11px] font-bold text-rose-700 leading-snug break-keep">
+                    개인정보보호법 제22조의2에 따라 달토사주는 만 14세 이상
+                    이용자를 대상으로 하며, 만 14세 미만 본인의 생년월일은 등록할
+                    수 없습니다.
+                  </p>
+                )}
+
+                {isChildBirth && relation !== "본인" && (
+                  <label className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 cursor-pointer text-[11px] text-amber-900 leading-snug break-keep">
+                    <input
+                      type="checkbox"
+                      checked={guardianConsent}
+                      onChange={(e) => {
+                        setGuardianConsent(e.target.checked);
+                        if (e.target.checked) setFormError(null);
+                      }}
+                      className="mt-0.5 accent-[#6d4db8] w-3.5 h-3.5 shrink-0 rounded"
+                    />
+                    <span>
+                      <strong>[필수]</strong> 본인이 해당 만 14세 미만 아동의
+                      법정대리인(친권자)이며, 사주 조회를 위한 생년월일시 입력 및
+                      처리에 동의합니다.
+                    </span>
+                  </label>
+                )}
+
+                {formError && (
+                  <p className="text-xs font-bold text-rose-600 text-center">
+                    {formError}
+                  </p>
+                )}
 
               {/* 하단 취소 / 저장하기 버튼 */}
               <div className="grid grid-cols-12 gap-2.5 pt-2">

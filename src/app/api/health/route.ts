@@ -1,7 +1,8 @@
-import { connection, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
 import { getGeminiModelConfig } from "@/lib/ai-utils";
 import { getGrobleConfiguredPackageCount } from "@/lib/carrot-packages";
 import { getSupabaseConfig } from "@/lib/order-db";
+import { isAdminSession } from "@/lib/order-security";
 import { getSolapiConfigStatus } from "@/lib/solapi";
 
 const fallbackDomain =
@@ -59,11 +60,25 @@ async function pingSupabase(): Promise<{
   }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   await connection();
+  const dbPing = await pingSupabase();
+  const isAdmin = isAdminSession(req);
+
+  // 비인증 요청에는 최소 헬스 상태만 반환하고 내부 환경변수/연동 상세 정보는 관리자 세션에만 노출
+  if (!isAdmin) {
+    return NextResponse.json(
+      {
+        ok: dbPing.dbReady,
+        service: "sajufact",
+        dbReady: dbPing.dbReady,
+      },
+      { status: dbPing.dbReady ? 200 : 503 }
+    );
+  }
+
   const groblePackagesConfiguredCount = getGrobleConfiguredPackageCount();
   const solapi = getSolapiConfigStatus();
-  const dbPing = await pingSupabase();
 
   return NextResponse.json(
     {

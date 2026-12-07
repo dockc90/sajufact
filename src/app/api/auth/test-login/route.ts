@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getRequestClientIp } from "@/lib/admin-audit";
 import {
   AD_ACCOUNT_COOKIE_NAME,
   createAdAccountCookieToken,
@@ -11,6 +12,11 @@ import {
   clearPhoneSessionCookie,
   setPhoneSessionCookie,
 } from "@/lib/phone-session";
+import {
+  checkPinLock,
+  recordPinFailure,
+  resetPinAttempts,
+} from "@/lib/pin-attempts";
 import {
   createPhoneWallet,
   findWalletByPhoneDigits,
@@ -30,6 +36,23 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const lockScope = `test_login:${getRequestClientIp(req)}`;
+    const lock = await checkPinLock(lockScope);
+    if (lock.locked) {
+      return NextResponse.json(
+        {
+          ok: false,
+          locked: true,
+          retryAfterSeconds: lock.retryAfterSeconds,
+          error: "로그인 시도가 너무 많습니다. 10분 후 다시 시도해 주세요.",
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(lock.retryAfterSeconds) },
+        }
+      );
+    }
+
     const body = (await req.json()) as {
       id?: string;
       password?: string;
@@ -46,11 +69,28 @@ export async function POST(req: NextRequest) {
 
     const check = verifyAdAccountCredentials(id, password);
     if (!check.valid || !check.id || !check.phoneDigits) {
+      const fail = await recordPinFailure(lockScope);
+      if (fail.locked) {
+        return NextResponse.json(
+          {
+            ok: false,
+            locked: true,
+            retryAfterSeconds: fail.retryAfterSeconds,
+            error: "5회 연속 실패하여 10분간 로그인이 제한되었습니다.",
+          },
+          {
+            status: 429,
+            headers: { "Retry-After": String(fail.retryAfterSeconds) },
+          }
+        );
+      }
       return NextResponse.json(
         { ok: false, error: "아이디 또는 비밀번호가 올바르지 않습니다." },
         { status: 401 }
       );
     }
+
+    await resetPinAttempts(lockScope);
 
     let walletRow = await findWalletByPhoneDigits(check.phoneDigits).catch(() => null);
     if (!walletRow) {

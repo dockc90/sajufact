@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { scheduleAdminAuditLog } from "@/lib/admin-audit";
 import {
   hashPin,
   isAdminSession,
@@ -90,6 +91,12 @@ export async function POST(req: NextRequest) {
         ).catch(() => {});
       }
     }
+
+    scheduleAdminAuditLog(req, {
+      action: "wallets.reset_pin",
+      targetType: "saju_wallets",
+      targetId: wallet.wallet_id,
+    });
 
     return NextResponse.json({
       ok: true,

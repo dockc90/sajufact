@@ -9,12 +9,10 @@ import {
   Check,
   ChevronRight,
   Copy,
-  Gift,
   HelpCircle,
   Receipt,
   Send,
   Star,
-  Ticket,
   Trash2,
   X,
 } from "lucide-react";
@@ -421,37 +419,6 @@ export function MyPageDrawer({
                   <span className="flex items-center gap-2.5">
                     <Archive className="w-4 h-4 text-slate-500 shrink-0" />
                     <span>보관함</span>
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGeneratedGiftCode(null);
-                    setCopiedGiftCode(false);
-                    setView("gift");
-                  }}
-                  className="w-full px-4 py-3.5 hover:bg-violet-50/40 flex items-center justify-between text-xs sm:text-[13px] font-bold text-slate-800 transition"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Gift className="w-4 h-4 text-slate-500 shrink-0" />
-                    <span>선물하기</span>
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCouponResult(null);
-                    setView("coupon");
-                  }}
-                  className="w-full px-4 py-3.5 hover:bg-violet-50/40 flex items-center justify-between text-xs sm:text-[13px] font-bold text-slate-800 transition"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Ticket className="w-4 h-4 text-slate-500 shrink-0" />
-                    <span>쿠폰 등록하기</span>
                   </span>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </button>

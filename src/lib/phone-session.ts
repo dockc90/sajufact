@@ -19,12 +19,15 @@ export interface PhoneSessionPayload {
 }
 
 function getPhoneSessionSecret(): string {
-  return (
+  const configured =
     process.env.ORDER_TOKEN_SECRET?.trim() ||
     process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
     process.env.ADMIN_PASSWORD?.trim() ||
-    "sajufact-phone-session-fallback-secret"
-  );
+    "";
+  if (configured) return configured;
+  return process.env.NODE_ENV === "production"
+    ? ""
+    : "sajufact-phone-session-dev-secret";
 }
 
 export function createPhoneSessionCookieToken(
@@ -32,6 +35,10 @@ export function createPhoneSessionCookieToken(
   ttlSeconds: number = PHONE_SESSION_MAX_AGE_SECONDS,
   opts?: { isAdAccount?: boolean }
 ): string {
+  const secret = getPhoneSessionSecret();
+  if (!secret) {
+    throw new Error("Phone session signing secret is not configured.");
+  }
   const clean = normalizePhoneDigits(phoneDigits);
   const now = Date.now();
   const payloadObj: PhoneSessionPayload = {
@@ -45,7 +52,7 @@ export function createPhoneSessionCookieToken(
   };
   const payload = Buffer.from(JSON.stringify(payloadObj)).toString("base64url");
   const sig = crypto
-    .createHmac("sha256", `${getPhoneSessionSecret()}::PHONE_SESSION_V2`)
+    .createHmac("sha256", `${secret}::PHONE_SESSION_V2`)
     .update(payload)
     .digest("base64url");
   return `${payload}.${sig}`;
@@ -54,14 +61,15 @@ export function createPhoneSessionCookieToken(
 export function verifyPhoneSessionCookieToken(
   token?: string | null
 ): PhoneSessionPayload | null {
-  if (!token || !token.includes(".")) return null;
+  const secret = getPhoneSessionSecret();
+  if (!secret || !token || !token.includes(".")) return null;
   const dotIdx = token.indexOf(".");
   const payload = token.slice(0, dotIdx);
   const sig = token.slice(dotIdx + 1);
   if (!payload || !sig || sig.includes(".")) return null;
 
   const expectedSig = crypto
-    .createHmac("sha256", `${getPhoneSessionSecret()}::PHONE_SESSION_V2`)
+    .createHmac("sha256", `${secret}::PHONE_SESSION_V2`)
     .update(payload)
     .digest("base64url");
 

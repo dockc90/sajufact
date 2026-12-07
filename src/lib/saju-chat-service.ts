@@ -6,11 +6,14 @@ import {
   mergeFollowUpQuestions,
 } from "@/lib/chat-followups";
 import {
+  AI_PSEUDONYM_LABEL,
   callDeepSeekApi,
   callGeminiApi,
   getGeminiModelConfig,
   hasForeignLeakage,
   parseChatReplyPayload,
+  restorePseudonymName,
+  sanitizeTextForOverseasAi,
 } from "@/lib/ai-utils";
 import { scheduleAiUsageLog } from "@/lib/ai-usage-db";
 import { buildNatureStory } from "@/lib/nature-story";
@@ -562,9 +565,13 @@ ${persona.systemPromptStyle}
     })
     .join("\n");
 
-  const prompt = historyText
-    ? `[이전 대화]\n${historyText}\n\n[내담자의 새 질문 — 반드시 이 질문에 직접·구체적으로 답하라]\n${message}`
-    : `[내담자의 질문 — 반드시 이 질문에 직접·구체적으로 답하라]\n${message}`;
+  const prompt = sanitizeTextForOverseasAi(
+    historyText
+      ? `[이전 대화]\n${historyText}\n\n[내담자의 새 질문 — 반드시 이 질문에 직접·구체적으로 답하라]\n${message}`
+      : `[내담자의 질문 — 반드시 이 질문에 직접·구체적으로 답하라]\n${message}`
+  );
+
+  const sanitizedSystemInstruction = sanitizeTextForOverseasAi(systemInstruction);
 
   const apiKey = process.env.GEMINI_API_KEY?.trim() || "";
   const deepseekApiKey = process.env.DEEPSEEK_API_KEY?.trim() || "";
@@ -606,7 +613,7 @@ ${persona.systemPromptStyle}
       const callRes = await callGeminiApi({
         apiKey,
         model: modelName,
-        systemInstruction,
+        systemInstruction: sanitizedSystemInstruction,
         userPrompt: prompt,
         temperature: 0.8,
         maxOutputTokens: 2400,
@@ -686,11 +693,21 @@ ${persona.systemPromptStyle}
       );
     } else {
       attempts += 1;
+      // 개인정보 국외 이전 최소화 (DeepSeek 비상 폴백): 실명·연락처·이메일·주민번호 비식별화 및 질문 요약만 전송
+      const deepseekSystemInstruction = sanitizeTextForOverseasAi(
+        `${systemInstruction}\n\n호칭은 반드시 '${AI_PSEUDONYM_LABEL}님'을 사용하라.\n반드시 유효한 JSON 객체만 출력하라. 필수 키: {"reply": "문자열", "suggestions": ["심화질문1", "심화질문2", "심화질문3"]}. 중국어·일본어·영어 문장을 섞지 말고 한국어만 사용하라.`,
+        { namesToMask: [profile.name], replaceNames: true }
+      );
+      const deepseekSummaryPrompt = sanitizeTextForOverseasAi(
+        `[내담자의 질문 요약 — 반드시 이 질문에 직접·구체적으로 답하라]\n${message.slice(0, 350)}`,
+        { namesToMask: [profile.name], replaceNames: true }
+      );
+
       const callRes = await callDeepSeekApi({
         apiKey: deepseekApiKey,
         model: deepseekModel,
-        systemInstruction: `${systemInstruction}\n\n반드시 유효한 JSON 객체만 출력하라. 필수 키: {"reply": "문자열", "suggestions": ["심화질문1", "심화질문2", "심화질문3"]}. 중국어·일본어·영어 문장을 섞지 말고 한국어만 사용하라.`,
-        userPrompt: prompt,
+        systemInstruction: deepseekSystemInstruction,
+        userPrompt: deepseekSummaryPrompt,
         temperature: 0.8,
         maxTokens: 1800,
         timeoutMs: Math.min(15_000, remainingMs),
@@ -717,7 +734,10 @@ ${persona.systemPromptStyle}
       } else {
         const parsed = parseChatReplyPayload(callRes.rawText);
         if (parsed && parsed.reply.trim() && !hasForeignLeakage(parsed.reply)) {
-          result = parsed;
+          result = {
+            reply: restorePseudonymName(parsed.reply, profile.name) || parsed.reply,
+            suggestions: parsed.suggestions,
+          };
           engine = deepseekModel;
           scheduleAiUsageLog({
             operation: "chat",

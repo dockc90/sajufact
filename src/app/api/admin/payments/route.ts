@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { scheduleAdminAuditLog } from "@/lib/admin-audit";
 import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
 
 export async function PATCH(req: NextRequest) {
@@ -59,6 +60,13 @@ export async function PATCH(req: NextRequest) {
         { status: 502 }
       );
     }
+
+    scheduleAdminAuditLog(req, {
+      action: "payments.update_status",
+      targetType: "saju_payments",
+      targetId: id,
+      detail: { status: body.status },
+    });
 
     return NextResponse.json({ ok: true, id, status: body.status });
   } catch {

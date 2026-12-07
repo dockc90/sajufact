@@ -94,12 +94,15 @@ export function verifyPin(
 }
 
 function getServerTokenSecret(): string {
-  return (
+  const configured =
     process.env.ORDER_TOKEN_SECRET?.trim() ||
     process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
     process.env.ADMIN_PASSWORD?.trim() ||
-    "sajufact-order-token-fallback-secret"
-  );
+    "";
+  if (configured) return configured;
+  return process.env.NODE_ENV === "production"
+    ? ""
+    : "sajufact-order-token-dev-secret";
 }
 
 /**
@@ -107,7 +110,9 @@ function getServerTokenSecret(): string {
  * PIN이 재설정되면 pin_hash가 바뀌어 기존 기기의 토큰이 즉시 무효화됩니다.
  */
 function deriveOrderSigningKey(pinHash: string | null | undefined): string {
-  return `${getServerTokenSecret()}::${pinHash || "LEGACY_NO_PIN"}`;
+  const secret = getServerTokenSecret();
+  if (!secret) return "";
+  return `${secret}::${pinHash || "LEGACY_NO_PIN"}`;
 }
 
 export function createOrderAccessToken(
@@ -115,6 +120,10 @@ export function createOrderAccessToken(
   pinHash: string | null | undefined,
   ttlMs: number = ORDER_TOKEN_TTL_MS
 ): string {
+  const signingKey = deriveOrderSigningKey(pinHash);
+  if (!signingKey) {
+    throw new Error("Order token signing secret is not configured.");
+  }
   const now = Date.now();
   const payload = Buffer.from(
     JSON.stringify({
@@ -126,7 +135,7 @@ export function createOrderAccessToken(
   ).toString("base64url");
 
   const sig = crypto
-    .createHmac("sha256", deriveOrderSigningKey(pinHash))
+    .createHmac("sha256", signingKey)
     .update(payload)
     .digest("base64url");
 
@@ -138,14 +147,15 @@ export function verifyOrderAccessToken(
   orderCode: string,
   pinHash: string | null | undefined
 ): boolean {
-  if (!token || !token.includes(".")) return false;
+  const signingKey = deriveOrderSigningKey(pinHash);
+  if (!signingKey || !token || !token.includes(".")) return false;
   const dotIdx = token.indexOf(".");
   const payload = token.slice(0, dotIdx);
   const sig = token.slice(dotIdx + 1);
   if (!payload || !sig || sig.includes(".")) return false;
 
   const expectedSig = crypto
-    .createHmac("sha256", deriveOrderSigningKey(pinHash))
+    .createHmac("sha256", signingKey)
     .update(payload)
     .digest("base64url");
 

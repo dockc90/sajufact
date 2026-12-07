@@ -29,6 +29,12 @@ import {
 interface ChargeIntentRequestBody {
   packId?: string;
   consented?: boolean;
+  consentDetails?: {
+    termsAndAge14?: boolean;
+    privacyCollection?: boolean;
+    overseasTransfer?: boolean;
+    digitalWithdrawal?: boolean;
+  };
   policyVersion?: string;
   profile?: {
     name?: string;
@@ -62,12 +68,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (body.consented !== true) {
+    const consentDetails = body.consentDetails;
+    const hasGranularConsent = Boolean(
+      consentDetails &&
+        consentDetails.termsAndAge14 === true &&
+        consentDetails.privacyCollection === true &&
+        consentDetails.overseasTransfer === true &&
+        consentDetails.digitalWithdrawal === true
+    );
+    const consentSatisfied = consentDetails
+      ? hasGranularConsent
+      : body.consented === true;
+
+    if (!consentSatisfied) {
       return NextResponse.json(
         {
           ok: false,
           error:
-            "결제 필수 약관(이용약관·개인정보·청약철회 제한)에 동의해 주세요.",
+            "결제 필수 동의 항목(이용약관·만 14세 확인, 개인정보 수집·위탁, 국외 이전, 청약철회 제한)에 모두 동의해 주세요.",
         },
         { status: 400 }
       );
@@ -134,6 +152,17 @@ export async function POST(req: NextRequest) {
     // 30분 이상 방치된 미결제 pending 인텐트 백그라운드 정리
     void cleanupExpiredPendingChargeIntents(30);
 
+    const consentedAt = new Date().toISOString();
+    const consentSnapshot = {
+      consented: true,
+      termsAndAge14: consentDetails?.termsAndAge14 ?? true,
+      privacyCollection: consentDetails?.privacyCollection ?? true,
+      overseasTransfer: consentDetails?.overseasTransfer ?? true,
+      digitalWithdrawal: consentDetails?.digitalWithdrawal ?? true,
+      policyVersion,
+      consentedAt,
+    };
+
     const createdIntent = await createChargeIntent({
       refCode,
       walletId: walletRow.wallet_id,
@@ -142,11 +171,7 @@ export async function POST(req: NextRequest) {
       expectedAmount: pkg.price,
       expectedCoins: pkg.totalCoins,
       rawPayload: {
-        consent: {
-          consented: true,
-          policyVersion,
-          consentedAt: new Date().toISOString(),
-        },
+        consent: consentSnapshot,
       },
     });
 

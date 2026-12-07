@@ -486,13 +486,17 @@ export async function renderDaltoCardPng(
     );
     ctx.restore();
 
-    // 3) Minimal brand footer directly below description
+    // 3) Minimal brand footer + AI 기본법 제31조 생성형 AI 결과물 표시
     ctx.save();
     ctx.textBaseline = "top";
-    ctx.font = `900 ${is916 ? 36 : 34}px ${fonts.serif}`;
+    ctx.font = `900 ${is916 ? 32 : 30}px ${fonts.serif}`;
     ctx.fillStyle = "#55447a";
     ctx.textAlign = "center";
-    ctx.fillText("🐇 daltosaju.com", centerX, descY + usedDescH + gapBeforeFooter);
+    ctx.fillText(
+      "🐇 daltosaju.com · AI 생성 콘텐츠",
+      centerX,
+      descY + usedDescH + gapBeforeFooter
+    );
     ctx.restore();
   } else {
     // SAJU MODE (Minimalist 10-stem artwork + concise essence, vertically centered)
@@ -580,10 +584,14 @@ export async function renderDaltoCardPng(
 
     ctx.save();
     ctx.textBaseline = "top";
-    ctx.font = `900 ${is916 ? 36 : 34}px ${fonts.serif}`;
+    ctx.font = `900 ${is916 ? 32 : 30}px ${fonts.serif}`;
     ctx.fillStyle = "#55447a";
     ctx.textAlign = "center";
-    ctx.fillText("🐇 daltosaju.com", centerX, descY + usedDescH + gapBeforeFooter);
+    ctx.fillText(
+      "🐇 daltosaju.com · AI 생성 콘텐츠",
+      centerX,
+      descY + usedDescH + gapBeforeFooter
+    );
     ctx.restore();
   }
 
@@ -825,13 +833,13 @@ export async function renderLuckyWallpaperPng(params: {
   });
   ctx.restore();
 
-  // 하단 워터마크
+  // 하단 워터마크 (AI 기본법 제31조 생성형 AI 결과물 표시)
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
-  ctx.font = `900 34px ${fonts.serif}`;
+  ctx.font = `900 30px ${fonts.serif}`;
   ctx.fillStyle = "rgba(85, 68, 122, 0.72)";
-  ctx.fillText("🐇 daltosaju.com", centerX, 1730);
+  ctx.fillText("🐇 daltosaju.com · AI 생성 콘텐츠", centerX, 1730);
   ctx.restore();
 
   const blob: Blob = await new Promise((resolve, reject) => {
@@ -1000,9 +1008,9 @@ export async function renderDestinyMatchCardPng(params: {
   }
 
   ctx.textAlign = "center";
-  ctx.font = `900 36px ${fonts.serif}`;
+  ctx.font = `900 32px ${fonts.serif}`;
   ctx.fillStyle = "#55447a";
-  ctx.fillText("🐇 daltosaju.com", centerX, cardY + cardH - 94);
+  ctx.fillText("🐇 daltosaju.com · AI 생성 콘텐츠", centerX, cardY + cardH - 94);
   ctx.restore();
 
   const blob: Blob = await new Promise((resolve, reject) => {

@@ -16,12 +16,15 @@ export function isPhoneWalletId(walletId?: string | null): boolean {
 }
 
 function getWalletTokenSecret(): string {
-  return (
+  const configured =
     process.env.ORDER_TOKEN_SECRET?.trim() ||
     process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
     process.env.ADMIN_PASSWORD?.trim() ||
-    "sajufact-order-token-fallback-secret"
-  );
+    "";
+  if (configured) return configured;
+  return process.env.NODE_ENV === "production"
+    ? ""
+    : "sajufact-order-token-dev-secret";
 }
 
 /**
@@ -29,7 +32,9 @@ function getWalletTokenSecret(): string {
  * → PIN 재설정 시 기존 기기의 X-Wallet-Token 자동 무효화
  */
 function deriveWalletSigningKey(pinHash: string): string {
-  return `${getWalletTokenSecret()}::WALLET::${pinHash}`;
+  const secret = getWalletTokenSecret();
+  if (!secret) return "";
+  return `${secret}::WALLET::${pinHash}`;
 }
 
 export function createWalletAccessToken(
@@ -37,6 +42,10 @@ export function createWalletAccessToken(
   pinHash: string,
   ttlMs: number = WALLET_TOKEN_TTL_MS
 ): string {
+  const signingKey = deriveWalletSigningKey(pinHash);
+  if (!signingKey) {
+    throw new Error("Wallet token signing secret is not configured.");
+  }
   const now = Date.now();
   const payload = Buffer.from(
     JSON.stringify({
@@ -49,7 +58,7 @@ export function createWalletAccessToken(
   ).toString("base64url");
 
   const sig = crypto
-    .createHmac("sha256", deriveWalletSigningKey(pinHash))
+    .createHmac("sha256", signingKey)
     .update(payload)
     .digest("base64url");
 
@@ -85,13 +94,15 @@ export function verifyWalletAccessToken(
   pinHash: string | null | undefined
 ): boolean {
   if (!token || !pinHash || !token.includes(".")) return false;
+  const signingKey = deriveWalletSigningKey(pinHash);
+  if (!signingKey) return false;
   const dotIdx = token.indexOf(".");
   const payload = token.slice(0, dotIdx);
   const sig = token.slice(dotIdx + 1);
   if (!payload || !sig || sig.includes(".")) return false;
 
   const expectedSig = crypto
-    .createHmac("sha256", deriveWalletSigningKey(pinHash))
+    .createHmac("sha256", signingKey)
     .update(payload)
     .digest("base64url");
 

@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { OrderResultClient } from "@/components/OrderResultClient";
+
+export const metadata: Metadata = {
+  title: "사주 결과지 | 달토사주 (DaltoSaju)",
+  robots: { index: false, follow: false },
+};
 
 async function ResultOrderContent({
   params,

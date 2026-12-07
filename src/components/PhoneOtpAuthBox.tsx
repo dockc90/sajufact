@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   CheckCircle2,
@@ -63,6 +64,10 @@ export function PhoneOtpAuthBox({
 
   const [sending, setSending] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  const [otpConsentAgreed, setOtpConsentAgreed] = useState(false);
+  const [canShowAdLogin, setCanShowAdLogin] = useState(
+    process.env.NODE_ENV !== "production"
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [showAdLogin, setShowAdLogin] = useState(false);
@@ -129,6 +134,12 @@ export function PhoneOtpAuthBox({
       if (draft.phone) {
         setPhone(formatKoreanPhoneInput(draft.phone));
       }
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("ad_login") === "1") {
+          setCanShowAdLogin(true);
+        }
+      }
     });
   }, []);
 
@@ -151,6 +162,13 @@ export function PhoneOtpAuthBox({
   const handleSendOtp = async () => {
     setErrorMsg(null);
     setInfoMsg(null);
+
+    if (!otpConsentAgreed) {
+      setErrorMsg(
+        "본인확인 및 지갑 복구를 위한 개인정보 수집·위탁 및 만 14세 이상 확인에 동의해 주세요."
+      );
+      return;
+    }
 
     if (!isValidKoreanPhone(phone)) {
       setErrorMsg("휴대폰 번호(숫자 10~11자리)를 정확히 입력해 주세요.");
@@ -346,7 +364,12 @@ export function PhoneOtpAuthBox({
           </div>
           <button
             type="button"
-            disabled={sending || cooldownLeft > 0 || !isValidKoreanPhone(phone)}
+            disabled={
+              sending ||
+              cooldownLeft > 0 ||
+              !isValidKoreanPhone(phone) ||
+              !otpConsentAgreed
+            }
             onClick={() => void handleSendOtp()}
             className="shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl border border-violet-300 bg-violet-50 hover:bg-violet-100 disabled:opacity-50 text-xs font-black text-[#4c3787] transition flex items-center gap-1"
           >
@@ -364,6 +387,39 @@ export function PhoneOtpAuthBox({
             )}
           </button>
         </div>
+
+        {/* 개인정보보호법 제15조·제22조·제26조: 휴대폰 OTP 수집·위탁 및 만 14세 확인 동의 */}
+        <label className="flex items-start gap-2 rounded-xl bg-violet-50/60 border border-violet-100 px-3 py-2 cursor-pointer text-[10.5px] text-slate-600 leading-snug break-keep">
+          <input
+            type="checkbox"
+            checked={otpConsentAgreed}
+            onChange={(e) => {
+              setOtpConsentAgreed(e.target.checked);
+              if (e.target.checked) setErrorMsg(null);
+            }}
+            className="mt-0.5 accent-[#6d4db8] w-3.5 h-3.5 shrink-0 rounded"
+          />
+          <span>
+            <strong className="text-[#4c3787]">[필수]</strong> 만 14세 이상이며
+            본인확인·당근 지갑 복구(180일 쿠키)를 위한 휴대폰 번호 수집·이용,
+            문자 발송 위탁(솔라피) 및 국외 클라우드 보관(Supabase)에 동의합니다.{" "}
+            <Link
+              href="/privacy"
+              target="_blank"
+              className="underline font-bold text-[#5c489b]"
+            >
+              개인정보처리방침
+            </Link>
+            {" · "}
+            <Link
+              href="/terms"
+              target="_blank"
+              className="underline font-bold text-[#5c489b]"
+            >
+              이용약관
+            </Link>
+          </span>
+        </label>
 
         {/* 2행: 6자리 인증번호 입력 (iOS/Android 원탭 자동완성 one-time-code) + 인증 완료 */}
         {codeSent && (
@@ -420,61 +476,63 @@ export function PhoneOtpAuthBox({
         </div>
       )}
 
-      {/* 마케팅·광고 무료계정 로그인 (접힘) */}
-      <div className="pt-1 border-t border-violet-100/80">
-        <button
-          type="button"
-          onClick={() => {
-            setShowAdLogin((v) => !v);
-            setErrorMsg(null);
-          }}
-          className="w-full py-1.5 text-[11px] font-semibold text-slate-400 hover:text-[#5c489b] inline-flex items-center justify-center gap-1 transition"
-        >
-          <KeyRound className="w-3 h-3" />
-          <span>{showAdLogin ? "테스트 계정 로그인 닫기" : "테스트 계정 로그인"}</span>
-        </button>
+      {/* 마케팅·광고 무료계정 로그인 (로컬 개발 또는 ?ad_login=1 전용 — 일반 소비자 노출 차단) */}
+      {canShowAdLogin && (
+        <div className="pt-1 border-t border-violet-100/80">
+          <button
+            type="button"
+            onClick={() => {
+              setShowAdLogin((v) => !v);
+              setErrorMsg(null);
+            }}
+            className="w-full py-1.5 text-[11px] font-semibold text-slate-400 hover:text-[#5c489b] inline-flex items-center justify-center gap-1 transition"
+          >
+            <KeyRound className="w-3 h-3" />
+            <span>{showAdLogin ? "테스트 계정 로그인 닫기" : "테스트 계정 로그인"}</span>
+          </button>
 
-        {showAdLogin && (
-          <div className="mt-2 rounded-xl bg-violet-50/60 border border-violet-200/80 p-3 space-y-2">
-            <input
-              type="text"
-              value={adId}
-              onChange={(e) => {
-                setAdId(e.target.value);
-                setErrorMsg(null);
-              }}
-              placeholder="테스트 계정 아이디"
-              autoComplete="username"
-              className="w-full px-3 py-2 rounded-lg bg-white border border-violet-200 text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#5c489b]"
-            />
-            <input
-              type="password"
-              value={adPw}
-              onChange={(e) => {
-                setAdPw(e.target.value);
-                setErrorMsg(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void handleAdAccountLogin();
-                }
-              }}
-              placeholder="테스트 계정 비밀번호"
-              autoComplete="current-password"
-              className="w-full px-3 py-2 rounded-lg bg-white border border-violet-200 text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#5c489b]"
-            />
-            <button
-              type="button"
-              disabled={adLoading}
-              onClick={() => void handleAdAccountLogin()}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 disabled:opacity-50 text-white text-xs font-black shadow-sm transition"
-            >
-              {adLoading ? "인증 중..." : "테스트 계정 로그인"}
-            </button>
-          </div>
-        )}
-      </div>
+          {showAdLogin && (
+            <div className="mt-2 rounded-xl bg-violet-50/60 border border-violet-200/80 p-3 space-y-2">
+              <input
+                type="text"
+                value={adId}
+                onChange={(e) => {
+                  setAdId(e.target.value);
+                  setErrorMsg(null);
+                }}
+                placeholder="테스트 계정 아이디"
+                autoComplete="username"
+                className="w-full px-3 py-2 rounded-lg bg-white border border-violet-200 text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#5c489b]"
+              />
+              <input
+                type="password"
+                value={adPw}
+                onChange={(e) => {
+                  setAdPw(e.target.value);
+                  setErrorMsg(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleAdAccountLogin();
+                  }
+                }}
+                placeholder="테스트 계정 비밀번호"
+                autoComplete="current-password"
+                className="w-full px-3 py-2 rounded-lg bg-white border border-violet-200 text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#5c489b]"
+              />
+              <button
+                type="button"
+                disabled={adLoading}
+                onClick={() => void handleAdAccountLogin()}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 disabled:opacity-50 text-white text-xs font-black shadow-sm transition"
+              >
+                {adLoading ? "인증 중..." : "테스트 계정 로그인"}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

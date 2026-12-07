@@ -94,6 +94,9 @@ create table if not exists public.carrot_charge_intents (
   groble_buyer_phone text,
   paid_amount integer,
   credited_coins integer not null default 0,
+  consented_at timestamptz,
+  policy_version text,
+  consent_snapshot jsonb,
   raw_payload jsonb,
   created_at timestamptz not null default now(),
   completed_at timestamptz,
@@ -161,21 +164,68 @@ create table if not exists public.phone_otp_codes (
 create index if not exists idx_phone_otp_codes_expires_at
   on public.phone_otp_codes (expires_at);
 
+-- 5-2. 고객 1:1 문의·리뷰·환불 요청 테이블
+create table if not exists public.saju_inquiries (
+  id uuid primary key default gen_random_uuid(),
+  user_id text,
+  user_email text,
+  type text not null,
+  title text not null,
+  content text not null,
+  status text not null default '접수 완료',
+  admin_reply text,
+  rating integer,
+  marketing_agreed boolean not null default false,
+  contact text,
+  selected_report_labels jsonb,
+  images jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_saju_inquiries_created_at
+  on public.saju_inquiries (created_at desc);
+
+create index if not exists idx_saju_inquiries_contact
+  on public.saju_inquiries (contact)
+  where contact is not null;
+
+-- 5-3. 관리자(개인정보취급자) 접속기록 감사 테이블 (개인정보 안전성 확보조치 기준 제8조)
+create table if not exists public.admin_audit_logs (
+  id uuid primary key default gen_random_uuid(),
+  action text not null,
+  actor text not null default 'admin',
+  client_ip text,
+  user_agent text,
+  target_type text,
+  target_id text,
+  detail jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_admin_audit_logs_created_at
+  on public.admin_audit_logs (created_at desc);
+
 -- 6. Row Level Security (RLS)
 -- 모든 테이블은 RLS 활성화 상태로 유지하고, Next.js 서버 API가 SUPABASE_SERVICE_ROLE_KEY로만 접근합니다.
 alter table public.saju_reports enable row level security;
 alter table public.saju_payments enable row level security;
 alter table public.saju_wallets enable row level security;
 alter table public.saju_chat_messages enable row level security;
+alter table public.saju_inquiries enable row level security;
 alter table public.pin_attempts enable row level security;
 alter table public.carrot_charge_intents enable row level security;
 alter table public.groble_webhook_events enable row level security;
 alter table public.phone_otp_codes enable row level security;
+alter table public.admin_audit_logs enable row level security;
 
 drop policy if exists "Allow anon read reports" on public.saju_reports;
 drop policy if exists "Allow anon upsert reports" on public.saju_reports;
 drop policy if exists "Allow anon update reports" on public.saju_reports;
 drop policy if exists "Allow anon insert payments" on public.saju_payments;
 drop policy if exists "Allow anon read payments" on public.saju_payments;
+drop policy if exists "Allow anon read wallets" on public.saju_wallets;
+drop policy if exists "Allow anon insert wallets" on public.saju_wallets;
+drop policy if exists "Allow anon update wallets" on public.saju_wallets;
 drop policy if exists "Allow anon read chat messages" on public.saju_chat_messages;
 drop policy if exists "Allow anon insert chat messages" on public.saju_chat_messages;

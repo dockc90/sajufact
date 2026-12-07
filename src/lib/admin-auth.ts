@@ -1,7 +1,8 @@
 import crypto from "crypto";
 
 export const ADMIN_COOKIE_NAME = "sajufact_admin_token";
-export const ADMIN_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30일
+// 개인정보 안전성 확보조치 기준 제5조: 관리자 세션 장기 유지 방지 (12시간)
+export const ADMIN_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 12;
 
 export function getAdminPassword(): string {
   const configured = (process.env.ADMIN_PASSWORD || "").trim();
@@ -26,38 +27,47 @@ export function verifyAdminPassword(password: string): boolean {
 }
 
 function getSigningSecret(): string {
-  return (
+  const configured = (
     process.env.ADMIN_SESSION_SECRET ||
     process.env.ADMIN_TOKEN_SECRET ||
     process.env.ORDER_TOKEN_SECRET ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.ADMIN_PASSWORD ||
-    "sajufact-admin-fallback-secret"
+    ""
   ).trim();
+  if (configured) return configured;
+  return process.env.NODE_ENV === "production"
+    ? ""
+    : "sajufact-admin-dev-secret";
 }
 
 export function createAdminCookieToken(): string {
+  const secret = getSigningSecret();
+  if (!secret) {
+    throw new Error("Admin signing secret is not configured in production.");
+  }
   const exp = Date.now() + ADMIN_COOKIE_MAX_AGE_SECONDS * 1000;
   const nonce = crypto.randomBytes(12).toString("hex");
   const payload = Buffer.from(
     JSON.stringify({ role: "admin", exp, nonce })
   ).toString("base64url");
   const sig = crypto
-    .createHmac("sha256", getSigningSecret())
+    .createHmac("sha256", secret)
     .update(payload)
     .digest("base64url");
   return `${payload}.${sig}`;
 }
 
 export function verifyAdminCookieToken(token?: string | null): boolean {
-  if (!token || !token.includes(".")) return false;
+  const secret = getSigningSecret();
+  if (!secret || !token || !token.includes(".")) return false;
   const parts = token.split(".");
   if (parts.length !== 2) return false;
   const [payload, sig] = parts;
   if (!payload || !sig) return false;
 
   const expectedSig = crypto
-    .createHmac("sha256", getSigningSecret())
+    .createHmac("sha256", secret)
     .update(payload)
     .digest("base64url");
 

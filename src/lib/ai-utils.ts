@@ -541,3 +541,55 @@ export function hasForeignLeakage(text: string): boolean {
   if (/(?:[A-Za-z]{2,}\s+){6,}[A-Za-z]{2,}/.test(clean)) return true; // 7단어 이상 연속 영어 문장
   return false;
 }
+
+export const AI_PSEUDONYM_LABEL = "내담자";
+
+/**
+ * 국외 AI API 전송 전 민감 개인식별정보(휴대폰번호·이메일·주민번호·선택적 실명) 마스킹/가명화.
+ * - 모든 해외 AI 호출 시 연락처·이메일·주민번호 패턴을 자동 제거한다.
+ * - replaceName=true(예: DeepSeek 비상 폴백) 시 실명·상대방 이름도 '내담자'로 치환한다.
+ */
+export function sanitizeTextForOverseasAi(
+  text: string,
+  options?: { namesToMask?: Array<string | undefined | null>; replaceNames?: boolean }
+): string {
+  if (!text) return "";
+  let out = text
+    // 한국 주민등록번호 패턴
+    .replace(/\b\d{6}\s*[-–]\s*[1-4]\d{6}\b/g, "[비식별번호]")
+    // 한국 휴대폰/유선전화 번호 패턴
+    .replace(/\b01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}\b/g, "[연락처비식별]")
+    .replace(/\b0(?:2|[3-6]\d|70)[-\s.]?\d{3,4}[-\s.]?\d{4}\b/g, "[연락처비식별]")
+    // 이메일 주소 패턴
+    .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[이메일비식별]");
+
+  if (options?.replaceNames && Array.isArray(options.namesToMask)) {
+    const names = Array.from(
+      new Set(
+        options.namesToMask
+          .map((n) => (n || "").trim())
+          .filter((n) => n.length >= 2 && n !== AI_PSEUDONYM_LABEL && n !== "고객" && n !== "회원" && n !== "익명")
+      )
+    ).sort((a, b) => b.length - a.length);
+
+    for (const name of names) {
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      out = out.replace(new RegExp(escaped, "g"), AI_PSEUDONYM_LABEL);
+    }
+  }
+
+  return out;
+}
+
+/**
+ * 가명화('내담자')된 AI 응답을 화면 표시용 사용자 호칭으로 복원
+ */
+export function restorePseudonymName(
+  text: string | undefined,
+  displayName: string
+): string | undefined {
+  if (!text) return text;
+  const cleanName = displayName.trim();
+  if (!cleanName || cleanName === AI_PSEUDONYM_LABEL) return text;
+  return text.replace(/내담자(?=님)/g, cleanName);
+}

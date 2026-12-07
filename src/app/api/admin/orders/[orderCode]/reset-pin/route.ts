@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { scheduleAdminAuditLog } from "@/lib/admin-audit";
 import {
   hashPin,
   isAdminSession,
@@ -117,6 +118,12 @@ export async function POST(
       }
     }
     await Promise.all(resetTasks);
+
+    scheduleAdminAuditLog(req, {
+      action: "orders.reset_pin",
+      targetType: "saju_reports",
+      targetId: resolvedCode,
+    });
 
     return NextResponse.json({
       ok: true,

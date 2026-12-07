@@ -18,10 +18,11 @@ import {
 } from "@/components/PhoneOtpAuthBox";
 import {
   CheckoutConsentBox,
+  INITIAL_CHECKOUT_CONSENT,
   isCheckoutConsentComplete,
   type CheckoutConsentState,
 } from "@/components/CheckoutConsentBox";
-import { BUSINESS_INFO, POLICY_VERSION } from "@/lib/legal";
+import { BUSINESS_INFO, LEGAL_NOTICES, POLICY_VERSION } from "@/lib/legal";
 import type { SanitizedWallet } from "@/lib/wallet-db";
 import {
   buildWalletAuthHeaders,
@@ -62,10 +63,9 @@ export function WalletChargeModal({
   const [showChangePhone, setShowChangePhone] = useState(false);
 
   const [isProcessing, setIsProcessing] = useState(false);
-  const [consent, setConsent] = useState<CheckoutConsentState>({
-    termsPrivacyAge: false,
-    digitalWithdrawal: false,
-  });
+  const [consent, setConsent] = useState<CheckoutConsentState>(
+    INITIAL_CHECKOUT_CONSENT
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pendingConfigInfo, setPendingConfigInfo] = useState<{
     refCode: string;
@@ -175,6 +175,7 @@ export function WalletChargeModal({
         body: JSON.stringify({
           packId: selectedPack.id,
           consented: true,
+          consentDetails: consent,
           policyVersion: POLICY_VERSION,
           profile,
         }),
@@ -509,8 +510,12 @@ export function WalletChargeModal({
           </p>
           <p>
             •{" "}
-            <span className="font-semibold text-slate-600">서비스 제공기간:</span>{" "}
-            결제 완료 즉시 당근이 충전되며, 충전된 당근으로 정밀 사주 및 수다 상담을 바로 이용할 수 있습니다.
+            <span className="font-semibold text-slate-600">
+              서비스 제공·유효기간:
+            </span>{" "}
+            결제 완료 즉시 당근이 충전되며, 당근 기본 이용기간 및 생성 리포트
+            열람 기간은 결제일로부터 1년(365일)입니다. (1년 경과 후에도 상사시효
+            5년 내 잔여 유료 당근 90% 환불 가능)
           </p>
           <p>
             •{" "}
@@ -524,7 +529,17 @@ export function WalletChargeModal({
             >
               {BUSINESS_INFO.email}
             </a>
-            ) 또는 1:1 문의하기를 통해 전액 환불(결제 취소)이 가능합니다. 단, 당근을 사용하여 디지털 콘텐츠를 열람·이용한 이후에는 전자상거래법 제17조에 따라 청약철회가 제한됩니다.
+            ) 또는 1:1 문의하기로 전액 환불 가능합니다. 일부 사용·7일 경과 시에는
+            유료 당근 우선 차감(무상 보너스 제외) 후 약관 기준에 따라 잔여 유료
+            당근 환불이 가능하며, 당근을 사용해 열람·생성한 디지털 콘텐츠는
+            전자상거래법 제17조에 따라 청약철회가 제한됩니다.
+          </p>
+          <p>
+            •{" "}
+            <span className="font-semibold text-slate-600">
+              미성년자 계약 안내:
+            </span>{" "}
+            {LEGAL_NOTICES.minorContractNotice}
           </p>
         </div>
       </motion.div>

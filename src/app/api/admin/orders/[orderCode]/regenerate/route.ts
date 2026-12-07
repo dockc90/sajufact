@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { scheduleAdminAuditLog } from "@/lib/admin-audit";
 import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
 import { findOrderByCode, getSupabaseConfig } from "@/lib/order-db";
 import { generateSajuReport } from "@/lib/saju-engine";
@@ -115,6 +116,13 @@ export async function POST(
       { status: 500 }
     );
   }
+
+  scheduleAdminAuditLog(req, {
+    action: "orders.regenerate",
+    targetType: "saju_reports",
+    targetId: resolvedCode,
+    detail: { provider: enhanced.provider, model: enhanced.model },
+  });
 
   return NextResponse.json({
     ok: true,

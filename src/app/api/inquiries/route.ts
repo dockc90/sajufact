@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { scheduleAdminAuditLog } from "@/lib/admin-audit";
 import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
 import { BUSINESS_INFO } from "@/lib/legal";
+import { findOrderByCode } from "@/lib/order-db";
+import {
+  authorizeOrderAccess,
+  formatPhoneNumber,
+  normalizePhoneDigits,
+} from "@/lib/order-security";
+import { getPhoneSessionFromRequest } from "@/lib/phone-session";
 
 function getSupabaseConfig() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -35,6 +43,11 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    scheduleAdminAuditLog(req, {
+      action: "inquiries.list",
+      targetType: "saju_inquiries",
+    });
+
     const res = await fetch(
       `${supabaseUrl}/rest/v1/saju_inquiries?select=*&order=created_at.desc&limit=200`,
       {
@@ -57,16 +70,52 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: true, inquiries: rows });
   }
 
-  const contactKey = searchParams.get("contact")?.trim() || searchParams.get("orderCode")?.trim();
+  // 보안 강화 (개인정보보호법 제29조): 비관리자 조회는 반드시 인증된 휴대폰 OTP 세션
+  // 또는 유효한 주문 접근 토큰(레거시 무인증 제외)이 확인된 본인 데이터만 반환한다.
+  const phoneSession = getPhoneSessionFromRequest(req);
+  const requestedOrderCode = searchParams.get("orderCode")?.trim() || "";
 
-  if (!contactKey) {
-    return NextResponse.json({ ok: true, inquiries: [] });
+  let verifiedPhoneDigits = "";
+  let verifiedFormattedPhone = "";
+  let verifiedOrderCode = "";
+
+  if (phoneSession && /^\d{10,11}$/.test(phoneSession.phoneDigits)) {
+    verifiedPhoneDigits = phoneSession.phoneDigits;
+    verifiedFormattedPhone = formatPhoneNumber(verifiedPhoneDigits);
+  } else if (requestedOrderCode && /^[A-Za-z0-9_-]{4,64}$/.test(requestedOrderCode)) {
+    const { row: orderRow } = await findOrderByCode(requestedOrderCode);
+    if (orderRow) {
+      const auth = authorizeOrderAccess(req, orderRow);
+      if (auth.authorized && auth.via !== "legacy") {
+        verifiedOrderCode = orderRow.order_code || orderRow.id;
+      }
+    }
   }
 
-  const filterQuery = `or=(contact.eq.${encodeURIComponent(contactKey)},contact.ilike.*${encodeURIComponent(contactKey)}*)`;
+  if (!verifiedPhoneDigits && !verifiedOrderCode) {
+    return NextResponse.json({ ok: true, inquiries: [], requiresAuth: true });
+  }
+
+  const orClauses: string[] = [];
+  if (verifiedPhoneDigits) {
+    orClauses.push(
+      `contact.eq.${encodeURIComponent(verifiedPhoneDigits)}`,
+      `contact.eq.${encodeURIComponent(verifiedFormattedPhone)}`,
+      `contact.like.${encodeURIComponent(`${verifiedPhoneDigits} *`)}`,
+      `contact.like.${encodeURIComponent(`${verifiedFormattedPhone} *`)}`
+    );
+  }
+  if (verifiedOrderCode) {
+    orClauses.push(
+      `contact.eq.${encodeURIComponent(verifiedOrderCode)}`,
+      `contact.like.${encodeURIComponent(`*(${verifiedOrderCode})`)}`
+    );
+  }
+
+  const filterQuery = `or=(${orClauses.join(",")})`;
 
   const res = await fetch(
-    `${supabaseUrl}/rest/v1/saju_inquiries?${filterQuery}&select=*&order=created_at.desc&limit=40`,
+    `${supabaseUrl}/rest/v1/saju_inquiries?${filterQuery}&select=id,type,title,content,status,admin_reply,rating,selected_report_labels,images,created_at,updated_at,contact&order=created_at.desc&limit=40`,
     {
       headers: {
         apikey: serviceKey,
@@ -84,7 +133,26 @@ export async function GET(req: NextRequest) {
   }
 
   const rows = (await res.json()) as Array<Record<string, unknown>>;
-  const sanitizedRows = rows.map((row) => ({
+  // 이중 방어: DB 필터 결과를 서버에서 본인 번호/주문번호 정확 일치로 재검증
+  const ownedRows = rows.filter((row) => {
+    const rawContact = typeof row.contact === "string" ? row.contact.trim() : "";
+    if (!rawContact) return false;
+    if (verifiedPhoneDigits) {
+      const contactHead = rawContact.split(" (")[0];
+      if (normalizePhoneDigits(contactHead) === verifiedPhoneDigits) return true;
+    }
+    if (verifiedOrderCode) {
+      if (
+        rawContact === verifiedOrderCode ||
+        rawContact.endsWith(`(${verifiedOrderCode})`)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  });
+
+  const sanitizedRows = ownedRows.map((row) => ({
     ...row,
     content:
       typeof row.content === "string"
@@ -316,6 +384,11 @@ export async function POST(req: NextRequest) {
       autoReviewNote = `\n\n[약관 자동 검토: ${statusLabel}]\n${refundReview.reason}\n\n[답변 초안]\n${draftReply}`;
     }
 
+    const phoneSession = getPhoneSessionFromRequest(req);
+    const resolvedContact =
+      body.contact?.trim() ||
+      (phoneSession ? formatPhoneNumber(phoneSession.phoneDigits) : "");
+
     const payload = {
       user_id: null,
       user_email: body.userLabel ? body.userLabel.slice(0, 120) : null,
@@ -328,10 +401,10 @@ export async function POST(req: NextRequest) {
           : "접수 완료",
       rating: typeof body.rating === "number" ? body.rating : null,
       marketing_agreed: Boolean(body.marketingAgreed),
-      contact: body.contact
+      contact: resolvedContact
         ? body.orderCode
-          ? `${body.contact.slice(0, 120)} (${body.orderCode.slice(0, 60)})`
-          : body.contact.slice(0, 200)
+          ? `${resolvedContact.slice(0, 120)} (${body.orderCode.slice(0, 60)})`
+          : resolvedContact.slice(0, 200)
         : body.orderCode
           ? body.orderCode.slice(0, 200)
           : null,
@@ -431,6 +504,15 @@ export async function PATCH(req: NextRequest) {
     }
 
     const updated = (await res.json()) as Array<Record<string, unknown>>;
+    scheduleAdminAuditLog(req, {
+      action: "inquiries.update",
+      targetType: "saju_inquiries",
+      targetId: body.id,
+      detail: {
+        status: body.status ?? null,
+        hasReply: typeof body.admin_reply === "string" && body.admin_reply.trim().length > 0,
+      },
+    });
     return NextResponse.json({ ok: true, inquiry: updated[0] ?? null });
   } catch {
     return NextResponse.json(

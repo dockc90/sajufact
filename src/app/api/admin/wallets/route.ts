@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { scheduleAdminAuditLog } from "@/lib/admin-audit";
 import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
 
 function getSupabaseConfig() {
@@ -58,6 +59,12 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const query = (searchParams.get("q") || "").trim().toLowerCase();
+
+  scheduleAdminAuditLog(req, {
+    action: "wallets.list",
+    targetType: "saju_wallets",
+    detail: { hasQuery: Boolean(query) },
+  });
 
   try {
     const res = await fetch(
@@ -149,6 +156,13 @@ export async function PATCH(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    scheduleAdminAuditLog(req, {
+      action: "wallets.adjust",
+      targetType: "saju_wallets",
+      targetId: walletId,
+      detail: { coinDelta, ticketDelta },
+    });
 
     if (Math.abs(coinDelta) > 500 || Math.abs(ticketDelta) > 50) {
       return NextResponse.json(

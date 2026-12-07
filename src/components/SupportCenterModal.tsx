@@ -19,7 +19,11 @@ import {
 } from "lucide-react";
 import { BUSINESS_INFO } from "@/lib/legal";
 import { MENU_ITEMS } from "@/lib/saju-engine";
-import { loadOrderDraft, loadRecentOrderBookmarks } from "@/lib/order-client";
+import {
+  buildOrderAuthHeaders,
+  loadOrderDraft,
+  loadRecentOrderBookmarks,
+} from "@/lib/order-client";
 import { loadLocalArchive, type SavedReportRecord } from "./ArchiveModal";
 import {
   loadPaymentHistory,
@@ -301,15 +305,16 @@ export function SupportCenterModal({
 
       void (async () => {
         try {
-          const draftPhone = loadOrderDraft().phone?.trim() || "";
+          // 보안 강화: URL에 휴대폰 번호(PII)를 노출하지 않고 HttpOnly OTP 세션 쿠키(또는 주문 토큰)로 본인 문의만 조회
           const latestOrderCode = loadRecentOrderBookmarks()[0]?.orderCode || "";
-          const queryParam = draftPhone
-            ? `?contact=${encodeURIComponent(draftPhone)}`
-            : latestOrderCode
-              ? `?orderCode=${encodeURIComponent(latestOrderCode)}`
-              : "";
-          if (!queryParam) return;
-          const res = await fetch(`/api/inquiries${queryParam}`, {
+          const url = latestOrderCode
+            ? `/api/inquiries?orderCode=${encodeURIComponent(latestOrderCode)}`
+            : "/api/inquiries";
+          const res = await fetch(url, {
+            headers: latestOrderCode
+              ? buildOrderAuthHeaders(latestOrderCode)
+              : undefined,
+            credentials: "include",
             cache: "no-store",
           });
           if (!res.ok) return;
@@ -463,6 +468,7 @@ export function SupportCenterModal({
           headers: {
             "Content-Type": "application/json",
           },
+          credentials: "include",
           body: JSON.stringify({
             type: rec.type,
             title: rec.title,
@@ -534,7 +540,6 @@ export function SupportCenterModal({
   };
 
   const handleSubmitReview = () => {
-    if (!marketingAgreed) return;
     const clean = reviewText.trim();
     const cleanAuthor = reviewAuthor.trim();
     const cleanBadge = reviewBadge.trim() || "달토사주 이용자 후기";
@@ -556,18 +561,7 @@ export function SupportCenterModal({
     setReviewAuthor("");
     setReviewText("");
     setMarketingAgreed(false);
-
-    try {
-      const rewardKey = "sajufact_review_reward_last_v1";
-      const lastRaw = window.localStorage.getItem(rewardKey);
-      const lastAt = lastRaw ? Number(lastRaw) : 0;
-      const oneWeekMs = 7 * 24 * 60 * 60 * 1000;
-      if (!lastAt || Number.isNaN(lastAt) || Date.now() - lastAt >= oneWeekMs) {
-        window.localStorage.setItem(rewardKey, String(Date.now()));
-        onReviewReward?.();
-        setReviewRewardPopupOpen(true);
-      }
-    } catch {}
+    void onReviewReward;
   };
 
   const handleSubmitRefund = () => {
@@ -762,9 +756,6 @@ export function SupportCenterModal({
                     )}
                   </button>
                 </div>
-                <p className="text-[10px] text-slate-400 leading-relaxed break-keep">
-                  대표번호: {BUSINESS_INFO.phone} (빠르고 정확한 확인을 위해 이메일 또는 위 1:1 문의로 접수해 주세요)
-                </p>
               </div>
 
               <div className="bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-4 py-3 text-center text-white flex items-center justify-center gap-1.5">
@@ -1071,10 +1062,7 @@ export function SupportCenterModal({
                   달토사주를 이용해보신 느낌은 어떠셨나요?
                 </p>
                 <p className="text-xs font-semibold text-slate-600 break-keep text-balance">
-                  여러분의 리뷰는 서비스 성장에 큰 힘이 됩니다.
-                </p>
-                <p className="text-[11.5px] font-black text-orange-600 pt-1 break-keep text-balance">
-                  🥕 리뷰 작성 시 1주일마다 1회 당근 1개를 지급해&nbsp;드려요!
+                  여러분의 솔직한 리뷰는 더 좋은 달토사주를 만드는 데 큰 힘이 됩니다.
                 </p>
               </div>
 
@@ -1180,27 +1168,23 @@ export function SupportCenterModal({
                     className="mt-0.5 w-4 h-4 rounded accent-[#5c489b] shrink-0"
                   />
                   <span className="text-xs text-slate-600 leading-relaxed break-keep">
-                    리뷰 내용은{" "}
+                    <strong className="text-[#5c489b]">[선택]</strong> 작성한
+                    리뷰 내용이{" "}
                     <strong className="underline text-slate-800">
-                      마케팅에 사용될 수 있음
+                      서비스 소개 및 마케팅에 활용
                     </strong>
-                    에 동의하시나요?
+                    되는 것에 동의합니다.
                     <br />
                     <span className="text-[11px] text-slate-400">
-                      (직접 작성해주신 내용 외의 정보는 절대 활용되지 않습니다.)
+                      (동의하지 않으셔도 리뷰를 등록할 수 있으며, 작성하신 내용 외 개인정보는 공개되지 않습니다.)
                     </span>
                   </span>
                 </label>
 
                 <button
                   type="button"
-                  disabled={!marketingAgreed}
                   onClick={handleSubmitReview}
-                  className={`w-full py-3.5 rounded-full font-black text-sm transition ${
-                    marketingAgreed
-                      ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white shadow-md"
-                      : "bg-slate-200 text-slate-400 cursor-not-allowed"
-                  }`}
+                  className="w-full py-3.5 rounded-full font-black text-sm transition bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white shadow-md"
                 >
                   리뷰 등록하기
                 </button>
@@ -1215,7 +1199,7 @@ export function SupportCenterModal({
                   당근 환불을 원하시나요?
                 </p>
                 <p className="text-xs font-semibold text-slate-600 leading-relaxed break-keep text-balance">
-                  유료 재화(당근)는 구매일로부터 7일 이내 미사용 잔여 수량에 한해 전액 환불 가능하며, 이미 당근을 사용하여 열람한 디지털 콘텐츠는 청약철회가 제한됩니다.
+                  미사용 당근은 결제일로부터 7일 이내 전액 환불되며, 일부 사용·7일 경과 시에도 약관 기준(유료 당근 우선 차감·무상 보너스 제외)에 따라 잔여 유료 당근 환불이 가능합니다. 당근을 사용해 열람·생성한 디지털 콘텐츠는 청약철회가 제한됩니다.
                 </p>
               </div>
 

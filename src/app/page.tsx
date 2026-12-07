@@ -27,13 +27,10 @@ import {
   getKst23ResetCycleKey,
   getNext23KstCountdown,
 } from "@/lib/saju-engine";
-import {
-  BUSINESS_INFO,
-  LEGAL_NOTICES,
-  OVERSEAS_TRANSFER_PROVIDERS,
-} from "@/lib/legal";
+import { BUSINESS_INFO } from "@/lib/legal";
 import { HomeMicroDemoSection } from "@/components/HomeMicroDemoSection";
 import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
+import { SiteFooter } from "@/components/SiteFooter";
 import type {
   DailyCatcherDraw,
   MenuCategory,
@@ -230,7 +227,7 @@ const HOME_FAQ_ITEMS = [
   },
   {
     q: "990원 사주, 정말 990원인가요?",
-    a: "네, 정말 990원이에요! 당근 1개(990원)만 사용하면 990원 사주(내 사주 원국 풀이) 전체 리포트와 전용 사주 카드(9:16·4:5)까지 추가 결제 없이 한 번에 열리고, 한 번 열어본 리포트는 내 보관함에 무료로 평생 보관됩니다.",
+    a: "네, 정말 990원이에요! 당근 1개(990원)만 사용하면 990원 사주(내 사주 원국 풀이) 전체 리포트와 전용 사주 카드(9:16·4:5)까지 추가 결제 없이 한 번에 열리고, 한 번 열어본 리포트는 내 보관함에서 결제일로부터 최대 1년간 다시 열람할 수 있습니다.",
   },
   {
     q: "사주 해설은 무엇을 근거로 만들어지나요?",
@@ -250,7 +247,7 @@ const HOME_FAQ_ITEMS = [
   },
   {
     q: "환불 규정은 어떻게 되나요?",
-    a: `사용하지 않은 미사용 당근 패키지는 결제일로부터 7일 이내 우측 상단 문의하기(?)의 '환불 요청' 메뉴 또는 고객센터 이메일(${BUSINESS_INFO.email})로 접수해 주시면 전액 환불 가능합니다. 이미 당근을 사용해 열람한 디지털 사주 리포트는 콘텐츠 특성상 환불이 제한됩니다.`,
+    a: `사용하지 않은 미사용 당근 패키지는 결제일로부터 7일 이내 우측 상단 문의하기(?)의 '환불 요청' 메뉴 또는 고객센터 이메일(${BUSINESS_INFO.email})로 접수해 주시면 전액 환불됩니다. 일부 사용하거나 7일이 경과한 경우에도 이용약관 제6조 기준(유료 당근 우선 차감·무상 보너스 제외)에 따라 잔여 유료 당근 환불이 가능하며, 이미 당근을 사용해 열람·생성한 디지털 사주 리포트는 전자상거래법 제17조에 따라 청약철회가 제한됩니다.`,
   },
   {
     q: "사주를 보면 미래를 알 수 있나요?",
@@ -385,13 +382,11 @@ export default function HomePage() {
   const [catcherModalOpen, setCatcherModalOpen] = useState(false);
   const [dailyDraw, setDailyDraw] = useState<DailyCatcherDraw | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(null);
-  const [policyModal, setPolicyModal] = useState<"terms" | "privacy" | null>(null);
   const [supportOpen, setSupportOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
   const uiDepth =
     (phase !== "home" ? 1 : 0) +
-    (policyModal !== null ? 1 : 0) +
     (supportOpen ? 1 : 0) +
     (menuOpen ? 1 : 0) +
     (chargeOpen ? 1 : 0) +
@@ -406,7 +401,6 @@ export default function HomePage() {
   const isHandlingPopRef = useRef(false);
   const navStateRef = useRef({
     phase,
-    policyModal,
     supportOpen,
     menuOpen,
     chargeOpen,
@@ -420,7 +414,6 @@ export default function HomePage() {
   useEffect(() => {
     navStateRef.current = {
       phase,
-      policyModal,
       supportOpen,
       menuOpen,
       chargeOpen,
@@ -443,9 +436,7 @@ export default function HomePage() {
       isHandlingPopRef.current = true;
 
       const cur = navStateRef.current;
-      if (cur.policyModal !== null) {
-        setPolicyModal(null);
-      } else if (cur.supportOpen) {
+      if (cur.supportOpen) {
         setSupportOpen(false);
       } else if (cur.menuOpen) {
         setMenuOpen(false);
@@ -857,11 +848,12 @@ export default function HomePage() {
         // ignore invalid saved profiles
       }
 
-      // 3) URL 파라미터(?inviter= / ?saved=) 처리
+      // 3) URL 파라미터(?inviter= / ?saved= / ?support=1) 처리
       const params = new URLSearchParams(window.location.search);
       const inviter = params.get("inviter");
       const inviterBirth = params.get("inviterBirth");
       const savedId = params.get("saved");
+      const supportParam = params.get("support");
 
       if (inviter && inviterBirth) {
         setInviterBanner({ name: inviter, birth: inviterBirth });
@@ -873,6 +865,8 @@ export default function HomePage() {
         // 기존 ?saved=<id> 공유 링크도 PIN 보호가 적용된 /result/<orderCode>로 안전하게 이동
         setIsRestoringUrl(true);
         router.replace(`/result/${encodeURIComponent(savedId)}`);
+      } else if (supportParam === "1") {
+        setSupportOpen(true);
       }
     });
     return () => {
@@ -1172,100 +1166,13 @@ export default function HomePage() {
     return true;
   };
 
-  const handleGiftCarrots = (
-    carrotQty: number,
-    recipientName: string,
-    message: string
-  ): string | null => {
-    const qty = Math.max(1, Math.floor(carrotQty));
-    if (walletRef.current.coins < qty) return null;
-    updateWallet((prev) => ({
-      ...prev,
-      coins: Math.max(0, prev.coins - qty),
-    }));
-    const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
-    const code = `GIFT-${qty}-${rand}`;
-    appendPaymentHistory({
-      id: `pay-${Date.now()}`,
-      kind: "gift",
-      title: `${recipientName}님께 당근 ${qty}개 선물`,
-      amountText: `-🥕 ${qty}개`,
-      detail: message ? `코드 ${code} · "${message}"` : `코드 ${code}`,
-      createdAt: new Date().toLocaleString("ko-KR"),
-    });
-    return code;
-  };
+  // 서버 원장 미연동 클라이언트 전용 선물·쿠폰 코드 발급/충전은 소비자 분쟁·위변조 방지를 위해 비활성화
+  const handleGiftCarrots = (): string | null => null;
 
-  const handleRedeemCoupon = (
-    rawCode: string
-  ): { ok: boolean; message: string } => {
-    const code = rawCode.trim().toUpperCase();
-    if (!code) {
-      return { ok: false, message: "쿠폰 코드를 입력해 주세요." };
-    }
-
-    let redeemedList: string[] = [];
-    try {
-      const raw = localStorage.getItem(REDEEMED_COUPONS_STORAGE_KEY);
-      if (raw) redeemedList = JSON.parse(raw) as string[];
-    } catch {}
-
-    if (redeemedList.includes(code)) {
-      return { ok: false, message: "이미 등록된 쿠폰 코드입니다." };
-    }
-
-    let addCoins = 0;
-    let addChats = 0;
-    let title = "";
-
-    const giftMatch = /^GIFT-(\d+)-[A-Z0-9]{4,}$/.exec(code);
-    if (code === "DALTO2027" || code === "MOONRABBIT") {
-      addCoins = 1;
-      title = `${code} 오픈 기념 당근 쿠폰`;
-    } else if (code === "WELCOME9") {
-      addChats = 3;
-      title = "WELCOME9 수다 3회 쿠폰";
-    } else if (giftMatch) {
-      const parsedQty = Math.min(50, Math.max(1, Number(giftMatch[1])));
-      addCoins = parsedQty;
-      title = `선물받은 당근 ${parsedQty}개 코드`;
-    } else {
-      return {
-        ok: false,
-        message: "유효하지 않은 쿠폰입니다. (DALTO2027 · WELCOME9 확인)",
-      };
-    }
-
-    updateWallet((prev) => ({
-      ...prev,
-      coins: prev.coins + addCoins,
-      chatFollowUpCredits: (prev.chatFollowUpCredits ?? 0) + addChats,
-    }));
-
-    try {
-      localStorage.setItem(
-        REDEEMED_COUPONS_STORAGE_KEY,
-        JSON.stringify([...redeemedList, code])
-      );
-    } catch {}
-
-    appendPaymentHistory({
-      id: `pay-${Date.now()}`,
-      kind: "coupon",
-      title,
-      amountText: addCoins > 0 ? `+🥕 ${addCoins}개` : `+수다 ${addChats}회`,
-      detail: `코드 ${code}`,
-      createdAt: new Date().toLocaleString("ko-KR"),
-    });
-
-    return {
-      ok: true,
-      message:
-        addCoins > 0
-          ? `쿠폰 등록 완료! 🥕 당근 ${addCoins}개가 지급되었어요.`
-          : `쿠폰 등록 완료! 💬 수다 ${addChats}회가 지급되었어요.`,
-    };
-  };
+  const handleRedeemCoupon = (): { ok: boolean; message: string } => ({
+    ok: false,
+    message: "현재 진행 중인 쿠폰 등록 이벤트가 없습니다.",
+  });
 
   const handleClearDeviceCache = () => {
     const cycleKey = getKst23ResetCycleKey();
@@ -1396,7 +1303,6 @@ export default function HomePage() {
     setCompatSheetOpen(false);
     setSupportOpen(false);
     setMenuOpen(false);
-    setPolicyModal(null);
     setPendingAction(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -2197,86 +2103,8 @@ export default function HomePage() {
             </button>
           </section>
 
-          {/* 결제 심사용 사업자 정보 & 약관 푸터 */}
-          <footer className="pt-5 pb-4 border-t border-violet-200/60 text-center text-[11px] text-slate-500 space-y-3">
-            <div className="flex items-center justify-center gap-3 text-xs font-bold text-slate-600 flex-wrap">
-              <button
-                type="button"
-                onClick={() => setPolicyModal("terms")}
-                className="hover:text-violet-700 underline underline-offset-2"
-              >
-                이용약관
-              </button>
-              <span className="text-slate-300">|</span>
-              <button
-                type="button"
-                onClick={() => setPolicyModal("privacy")}
-                className="hover:text-violet-700 underline underline-offset-2 font-extrabold"
-              >
-                개인정보처리방침
-              </button>
-              <span className="text-slate-300">|</span>
-              <button
-                type="button"
-                onClick={() => setSupportOpen(true)}
-                className="hover:text-violet-700 underline underline-offset-2 text-[#5c489b]"
-              >
-                고객센터
-              </button>
-            </div>
-            <div className="max-w-xl mx-auto rounded-2xl bg-white/75 border border-violet-200/70 px-4 py-3 text-left space-y-1 shadow-2xs">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-                <a
-                  href={BUSINESS_INFO.emailInquiryHref}
-                  className="inline-flex items-center gap-1.5 font-extrabold text-[#261e3c] hover:text-[#5c489b] transition"
-                >
-                  <Mail className="w-3.5 h-3.5 text-[#5c489b] shrink-0" />
-                  <span>이메일 문의: {BUSINESS_INFO.email}</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setSupportOpen(true)}
-                  className="text-[11px] font-bold text-[#5c489b] hover:underline"
-                >
-                  1:1 문의 안내 →
-                </button>
-              </div>
-              <p className="text-[10.5px] text-slate-500 leading-relaxed break-keep">
-                {BUSINESS_INFO.supportHours} (빠르고 정확한 확인을 위해 이메일로 접수해 주세요)
-              </p>
-            </div>
-            <div className="text-[10.5px] text-slate-400 leading-relaxed space-y-0.5 max-w-xl mx-auto">
-              <p>
-                상호명: {BUSINESS_INFO.companyName} | 대표자: {BUSINESS_INFO.ceoName} | 사업자등록번호: {BUSINESS_INFO.businessRegNo}{" "}
-                <a
-                  href={BUSINESS_INFO.businessInfoVerifyUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline hover:text-violet-600"
-                >
-                  [사업자정보확인]
-                </a>
-              </p>
-              <p>
-                통신판매업신고번호: {BUSINESS_INFO.ecommerceRegNo}
-              </p>
-              <p>
-                사업장 소재지: {BUSINESS_INFO.address}
-              </p>
-              <p>
-                대표번호: {BUSINESS_INFO.phone} | 이메일: {BUSINESS_INFO.email}
-              </p>
-              <p>
-                개인정보 보호책임자: {BUSINESS_INFO.privacyOfficer} ({BUSINESS_INFO.email})
-              </p>
-              <p className="pt-1 text-[10px] text-slate-400/90 break-keep">
-                {LEGAL_NOTICES.aiDisclosureShort}
-              </p>
-            </div>
-            <p className="font-serif tracking-widest text-violet-700 font-bold">
-              🐇 {BUSINESS_INFO.domain} · © {BUSINESS_INFO.companyName} All rights reserved.
-            </p>
-          </footer>
+          {/* 결제 심사용 사업자 정보 & 약관 푸터 (단일 진실 원천 /terms · /privacy 직결) */}
+          <SiteFooter onOpenSupport={() => setSupportOpen(true)} />
 
           {/* 모바일 전용 풀폭 라벨 하단 네비게이션 */}
           <nav
@@ -2783,111 +2611,12 @@ export default function HomePage() {
         />
       )}
 
-      {policyModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-violet-950/35 backdrop-blur-sm p-4"
-        >
-          <div className="w-full max-w-md rounded-3xl bg-white p-5 sm:p-6 shadow-2xl border border-violet-100 space-y-3 text-left">
-            <div className="flex items-center justify-between">
-              <h3 className="font-serif text-base font-black text-slate-900">
-                {policyModal === "terms" ? "달토사주 이용약관" : "개인정보처리방침"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPolicyModal(null)}
-                className="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="text-xs text-slate-600 leading-relaxed space-y-2.5 max-h-72 overflow-y-auto pr-1">
-              {policyModal === "terms" ? (
-                <>
-                  <p>
-                    <strong>제1조 (목적 및 운영자)</strong><br />
-                    본 약관은 주식회사 새벽시간(이하 &ldquo;회사&rdquo;)이 운영하는 달토사주(DaltoSaju) 웹사이트 및 관련 제반 서비스의 이용 조건과 절차, 회사와 이용자의 권리·의무를 규정함을 목적으로 합니다.
-                  </p>
-                  <p>
-                    <strong>제2조 (이용 연령 · 생성형 AI 고지 · 서비스 성격)</strong><br />
-                    본 서비스는 만 14세 이상 이용자를 대상으로 하며, {LEGAL_NOTICES.aiDisclosureShort} {LEGAL_NOTICES.fortuneDisclaimerShort}
-                  </p>
-                  <p>
-                    <strong>제3조 (서비스 제공 방법 및 이용 기간)</strong><br />
-                    1. 본 서비스는 실물 배송이 없는 무형 디지털 콘텐츠로, 결제 완료 후 즉시 서비스 내 유료 재화(당근)가 지급되며 이용자가 콘텐츠를 생성·열람하는 방식으로 제공됩니다.<br />
-                    2. 결제 이후 서비스 제공 주기(최종 제공 완료 및 열람 가능 기간)는 <strong>결제일로부터 1년(365일) 이내</strong>로 제한됩니다.<br />
-                    3. 구매한 유료 재화(당근)의 사용 기한 및 생성된 디지털 콘텐츠의 열람 기간은 결제일(또는 생성일)로부터 <strong>최대 1년</strong>까지이며, 기간 경과 후에는 이용 및 열람이 제한될 수 있습니다.
-                  </p>
-                  <p>
-                    <strong>제4조 (유료 재화 및 청약철회·환불)</strong><br />
-                    1. 유료 재화(당근)는 결제일로부터 7일 이내에 전혀 사용하지 않은 잔여 수량에 한하여 전액 환불(청약철회)이 가능합니다.<br />
-                    2. 전자상거래 등에서의 소비자보호에 관한 법률 제17조 제2항·제6항에 따라, 당근을 사용하여 즉시 열람·생성된 디지털 콘텐츠는 콘텐츠 제공이 개시된 이후 청약철회가 제한됩니다.<br />
-                    3. 시스템 오류 또는 중복 결제 등 회사의 귀책사유로 정상적인 서비스 이용이 불가능한 경우, 확인 후 지체 없이 환불 또는 재화 복구 조치를 진행합니다.<br />
-                    4. 청약철회 및 환불 신청은 정확한 주문·결제 내역 확인을 위해 고객센터 이메일({BUSINESS_INFO.email}) 또는 서비스 내 1:1 문의하기를 통해 접수할 수 있으며, 접수일로부터 영업일 기준 3일 이내에 결제 수단과 동일한 방법으로 환불을 진행합니다.
-                  </p>
-                  <p>
-                    <strong>제5조 (사업자 정보 및 고객센터)</strong><br />
-                    상호명: {BUSINESS_INFO.companyName} | 대표자: {BUSINESS_INFO.ceoName} | 사업자등록번호: {BUSINESS_INFO.businessRegNo} | 통신판매업신고번호: {BUSINESS_INFO.ecommerceRegNo} | 고객센터 이메일: {BUSINESS_INFO.email} ({BUSINESS_INFO.supportHours}) | 대표번호: {BUSINESS_INFO.phone} (고객 문의는 이메일 접수 · 시행일: {BUSINESS_INFO.termsEffectiveDate})
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p>
-                    <strong>1. 수집하는 개인정보 항목</strong><br />
-                    • 필수: 이름(또는 닉네임), 성별, 생년월일(양력/음력), 태어난 시간·출생 지역, 휴대폰 문자 인증(OTP)용 휴대폰 번호 및 결제·동의 기록<br />
-                    • 선택: 궁합 상대방 생년월일·성별, 1:1 상담 및 고객 문의 내용
-                  </p>
-                  <p>
-                    <strong>2. 개인정보의 이용 목적</strong><br />
-                    ① 정밀 만세력 사주 계산 및 1:1 AI 상담 답변 생성, ② 휴대폰 6자리 문자 인증(180일 장기 쿠키 세션) 기반 당근 지갑·결과지·상담 내역 보관 및 기기 변경 시 복구 열람, ③ 결제 확인·환불 처리 및 고객 문의 응대 목적으로만 사용됩니다.
-                  </p>
-                  <p>
-                    <strong>3. 개인정보의 국외 이전 (개인정보 보호법 제28조의8)</strong><br />
-                    {OVERSEAS_TRANSFER_PROVIDERS.map((p) => `${p.company}(${p.country})`).join(", ")}의 API 및 클라우드를 암호화 통신으로 이용합니다.
-                  </p>
-                  <p>
-                    <strong>4. 보유 및 파기 절차</strong><br />
-                    이용자의 삭제·탈퇴 요청 또는 이용 목적 달성 시 지체 없이 파기합니다. 단, 전자상거래 등에서의 소비자보호에 관한 법률 등 관계 법령에 따라 보존할 필요가 있는 결제·계약 기록은 법정 보존 기간 동안 보관 후 파기합니다.
-                  </p>
-                  <p>
-                    <strong>5. 개인정보 보호책임자 및 문의처</strong><br />
-                    개인정보 보호책임자: {BUSINESS_INFO.privacyOfficer} | 운영사: {BUSINESS_INFO.companyName} | 문의 이메일: {BUSINESS_INFO.email} | 대표번호: {BUSINESS_INFO.phone} (고객 문의는 이메일 접수 · 시행일: {BUSINESS_INFO.privacyEffectiveDate})
-                  </p>
-                </>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setPolicyModal(null)}
-              className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#4e3a8f] to-[#b54872] text-white text-xs font-extrabold"
-            >
-              확인
-            </button>
-          </div>
-        </div>
-      )}
-
       {supportOpen && (
         <SupportCenterModal
           open={supportOpen}
           walletCoins={wallet.coins}
           unlockedReportIds={wallet.unlockedReportIds}
           onClose={() => setSupportOpen(false)}
-          onReviewReward={() => {
-            setWallet((prev) => ({
-              ...prev,
-              coins: prev.coins + 1,
-            }));
-            appendPaymentHistory({
-              id: `rev-${Date.now()}`,
-              kind: "charge",
-              title: "리뷰 작성 리워드",
-              amountText: "+🥕 1개",
-              detail: "리뷰 작성으로 당근 1개 지급",
-              createdAt: new Date().toLocaleString("ko-KR"),
-            });
-          }}
         />
       )}
 
@@ -2919,7 +2648,9 @@ export default function HomePage() {
           setAuthenticatedPhoneMasked("");
         }}
         onClearDeviceCache={handleClearDeviceCache}
-        onOpenPolicy={(type) => setPolicyModal(type)}
+        onOpenPolicy={(type) => {
+          router.push(type === "terms" ? "/terms" : "/privacy");
+        }}
       />
     </>
   );

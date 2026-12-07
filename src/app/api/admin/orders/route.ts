@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { scheduleAdminAuditLog } from "@/lib/admin-audit";
 import { isAdminSession, normalizePhoneDigits } from "@/lib/order-security";
 import { getSupabaseConfig } from "@/lib/order-db";
 import {
@@ -47,6 +48,12 @@ export async function GET(req: NextRequest) {
     1,
     Math.min(500, Number(req.nextUrl.searchParams.get("limit")) || 200)
   );
+
+  scheduleAdminAuditLog(req, {
+    action: "orders.list",
+    targetType: "saju_reports",
+    detail: { hasQuery: Boolean(q), limit },
+  });
 
   const headers = {
     apikey: supabaseKey,

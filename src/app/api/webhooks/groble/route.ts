@@ -122,6 +122,25 @@ async function recordPaymentToAnalyticsTable(params: {
   }).catch(() => {});
 }
 
+/**
+ * 기존 carrot_charge_intents.raw_payload에 기록된 법적 동의 증빙(consent)을
+ * 그로블 웹훅 수신 시 절대 덮어쓰지 않고 병합 보존한다. (전자상거래법 제17조 제6항 입증 책임)
+ */
+function mergeIntentRawPayload(
+  existingRaw: Record<string, unknown> | null | undefined,
+  webhookKey: "grobleCompleted" | "grobleFailed" | "grobleRefunded",
+  webhookJson: Record<string, unknown>
+): Record<string, unknown> {
+  const base: Record<string, unknown> =
+    existingRaw && typeof existingRaw === "object" ? { ...existingRaw } : {};
+  return {
+    ...base,
+    ...(base.consent ? { consent: base.consent } : {}),
+    [webhookKey]: webhookJson,
+    lastWebhookAt: new Date().toISOString(),
+  };
+}
+
 export async function GET() {
   return NextResponse.json(
     { ok: false, error: "Method Not Allowed" },
@@ -283,7 +302,11 @@ export async function POST(req: NextRequest) {
           groble_buyer_name: evt.buyerName || null,
           groble_buyer_phone: evt.buyerPhone || null,
           paid_amount: evt.amount,
-          raw_payload: rawJson,
+          raw_payload: mergeIntentRawPayload(
+            matchedIntent.raw_payload,
+            "grobleFailed",
+            rawJson
+          ),
         });
         await recordGrobleWebhookEvent({
           idempotencyKey,
@@ -312,7 +335,11 @@ export async function POST(req: NextRequest) {
         groble_buyer_phone: evt.buyerPhone || null,
         paid_amount: evt.amount ?? matchedIntent.expected_amount,
         credited_coins: matchedIntent.expected_coins,
-        raw_payload: rawJson,
+        raw_payload: mergeIntentRawPayload(
+          matchedIntent.raw_payload,
+          "grobleCompleted",
+          rawJson
+        ),
         completed_at: new Date().toISOString(),
       });
 
@@ -351,7 +378,11 @@ export async function POST(req: NextRequest) {
         await updateChargeIntent(matchedIntent.ref_code, {
           status: "refunded",
           refunded_at: new Date().toISOString(),
-          raw_payload: rawJson,
+          raw_payload: mergeIntentRawPayload(
+            matchedIntent.raw_payload,
+            "grobleRefunded",
+            rawJson
+          ),
         });
         await recordPaymentToAnalyticsTable({
           refCode: matchedIntent.ref_code,
