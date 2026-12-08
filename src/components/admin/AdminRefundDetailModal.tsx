@@ -1503,6 +1503,7 @@ export function AdminRefundDetailModal({
           <img
             src={lightboxImage}
             alt="첨부 스크린샷 원본"
+            data-allow-save="true"
             onClick={(e) => e.stopPropagation()}
             className="max-h-[88vh] max-w-[92vw] rounded-2xl object-contain shadow-2xl border border-white/20"
           />
