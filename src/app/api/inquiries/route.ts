@@ -13,6 +13,8 @@ import { getPhoneSessionFromRequest } from "@/lib/phone-session";
 import { calculateRefundEstimate } from "@/lib/refund-policy";
 import {
   encodeRefundStepsForLabels,
+  extractAdminPreReclaimFromRawPayload,
+  extractStoredReclaimRecordFromLabels,
   extractStoredRefundSteps,
   stripRefundStepLabels,
 } from "@/lib/refund-steps";
@@ -324,20 +326,24 @@ export async function GET(req: NextRequest) {
           ? `wp_${phoneHint}`
           : walletHint || null);
 
-      const refundSteps = extractStoredRefundSteps(
-        Array.isArray(row.selected_report_labels)
-          ? (row.selected_report_labels as string[])
-          : null
-      );
+      const rawLabels = Array.isArray(row.selected_report_labels)
+        ? (row.selected_report_labels as string[])
+        : null;
+      const refundSteps = extractStoredRefundSteps(rawLabels);
+      const labelPreReclaim = extractStoredReclaimRecordFromLabels(rawLabels);
 
       if (!intent) {
         return {
           ...row,
           refund_steps: refundSteps,
+          pre_reclaim: labelPreReclaim,
           matched_wallet_id: resolvedWalletId,
         };
       }
 
+      const preReclaim =
+        extractAdminPreReclaimFromRawPayload(intent.raw_payload) ??
+        labelPreReclaim;
       const state = getEffectiveIntentRefundState(intent);
       const pkg = getCarrotPackageById(intent.pack_id);
       const liveWalletCoins = walletCoinsById.get(intent.wallet_id) ?? null;
@@ -357,6 +363,7 @@ export async function GET(req: NextRequest) {
       return {
         ...row,
         refund_steps: refundSteps,
+        pre_reclaim: preReclaim,
         matched_wallet_id: intent.wallet_id,
         linked_charge: {
           refCode: intent.ref_code,
@@ -851,8 +858,29 @@ export async function PATCH(req: NextRequest) {
       updatePayload.admin_reply = body.admin_reply;
     }
     if (Array.isArray(body.refund_steps)) {
+      // 기존 selected_report_labels(특히 refund_reclaim:* 선회수 기록)을 덮어쓰지 않고 보존
+      let existingLabels: string[] | null = null;
+      const curRes = await fetch(
+        `${supabaseUrl}/rest/v1/saju_inquiries?id=eq.${encodeURIComponent(body.id)}&select=selected_report_labels&limit=1`,
+        {
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+          },
+          cache: "no-store",
+        }
+      ).catch(() => null);
+      if (curRes && curRes.ok) {
+        const curRows = (await curRes.json()) as Array<{
+          selected_report_labels?: string[] | null;
+        }>;
+        if (Array.isArray(curRows[0]?.selected_report_labels)) {
+          existingLabels = curRows[0].selected_report_labels;
+        }
+      }
       updatePayload.selected_report_labels = encodeRefundStepsForLabels(
-        body.refund_steps
+        body.refund_steps,
+        existingLabels
       );
     }
 

@@ -11,7 +11,10 @@ import {
   type RefundLedgerEntry,
 } from "@/lib/refund-policy";
 import {
+  extractAdminPreReclaimFromRawPayload,
+  extractStoredReclaimRecordFromLabels,
   extractStoredRefundSteps,
+  type RefundPreReclaimRecord,
   type RefundStepId,
 } from "@/lib/refund-steps";
 import {
@@ -101,6 +104,7 @@ export interface AdminRefundDetailPayload {
   } | null;
   charges: AdminRefundChargeDetail[];
   targetRefCode: string | null;
+  preReclaim: RefundPreReclaimRecord | null;
   fallbackEstimate: RefundEstimateResult | null;
   usage: {
     reports: AdminRefundUsageReport[];
@@ -208,7 +212,7 @@ function extractConsentMeta(rawPayload?: Record<string, unknown> | null): {
 
 export async function GET(
   req: NextRequest,
-  ctx: RouteContext<"/api/admin/refunds/[id]">
+  ctx: { params: Promise<{ id: string }> }
 ) {
   const token = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
   if (!verifyAdminCookieToken(token)) {
@@ -539,6 +543,14 @@ export async function GET(
       },
     });
 
+    const rawLabels = Array.isArray(row.selected_report_labels)
+      ? (row.selected_report_labels as string[])
+      : null;
+    const preReclaim =
+      (targetIntent
+        ? extractAdminPreReclaimFromRawPayload(targetIntent.raw_payload)
+        : null) ?? extractStoredReclaimRecordFromLabels(rawLabels);
+
     const payload: AdminRefundDetailPayload = {
       ok: true,
       grobleAdminUrl,
@@ -551,11 +563,7 @@ export async function GET(
         adminReply: typeof row.admin_reply === "string" ? row.admin_reply : null,
         contact,
         images,
-        refundSteps: extractStoredRefundSteps(
-          Array.isArray(row.selected_report_labels)
-            ? (row.selected_report_labels as string[])
-            : null
-        ),
+        refundSteps: extractStoredRefundSteps(rawLabels),
         createdAt: String(row.created_at || ""),
         updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
       },
@@ -587,6 +595,7 @@ export async function GET(
         : null,
       charges,
       targetRefCode: targetIntent?.ref_code ?? null,
+      preReclaim,
       fallbackEstimate,
       usage: {
         reports,

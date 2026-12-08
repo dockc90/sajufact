@@ -14,6 +14,10 @@ import {
   type RefundLedgerSnapshot,
 } from "@/lib/refund-policy";
 import {
+  extractAdminPreReclaimFromRawPayload,
+  type RefundPreReclaimRecord,
+} from "@/lib/refund-steps";
+import {
   creditWalletCoins,
   deductWalletCoinsForRefund,
   findChargeIntentByGrobleOrderId,
@@ -169,7 +173,10 @@ function mergeIntentRawPayload(
     | "grobleRefunded"
     | "grobleCancelRequested",
   webhookJson: Record<string, unknown>,
-  extra?: { refundLedger?: RefundLedgerSnapshot }
+  extra?: {
+    refundLedger?: RefundLedgerSnapshot;
+    adminPreReclaim?: RefundPreReclaimRecord;
+  }
 ): Record<string, unknown> {
   const base: Record<string, unknown> =
     existingRaw && typeof existingRaw === "object" ? { ...existingRaw } : {};
@@ -177,6 +184,10 @@ function mergeIntentRawPayload(
     ...base,
     ...(base.consent ? { consent: base.consent } : {}),
     ...(base.utm ? { utm: base.utm } : {}),
+    ...(base.adminPreReclaim ? { adminPreReclaim: base.adminPreReclaim } : {}),
+    ...(extra?.adminPreReclaim
+      ? { adminPreReclaim: extra.adminPreReclaim }
+      : {}),
     ...(extra?.refundLedger ? { refundLedger: extra.refundLedger } : {}),
     [webhookKey]: webhookJson,
     lastWebhookAt: new Date().toISOString(),
@@ -590,14 +601,32 @@ export async function POST(req: NextRequest) {
             targetDeductCoins = est.deductedCoins;
           }
 
-          const { actualDeducted } = await deductWalletCoinsForRefund(
-            matchedIntent.wallet_id,
-            targetDeductCoins
+          // Step 2에서 관리자가 이미 당근을 선회수(adminPreReclaim)한 경우 이중 차감 원천 차단
+          const preReclaim = extractAdminPreReclaimFromRawPayload(
+            matchedIntent.raw_payload
           );
+          const alreadyPreReclaimedCoins =
+            preReclaim &&
+            !preReclaim.grobleWebhookMatched &&
+            preReclaim.actualDeductedCoins > 0
+              ? preReclaim.actualDeductedCoins
+              : 0;
+          const additionalCoinsToDeduct = Math.max(
+            0,
+            targetDeductCoins - alreadyPreReclaimedCoins
+          );
+
+          const { actualDeducted: webhookDeducted } =
+            await deductWalletCoinsForRefund(
+              matchedIntent.wallet_id,
+              additionalCoinsToDeduct
+            );
+          const totalEventReclaimedCoins =
+            alreadyPreReclaimedCoins + webhookDeducted;
 
           const nextTotalRefundedCoins = Math.min(
             creditedCoins,
-            refundState.refundedCoins + actualDeducted
+            refundState.refundedCoins + totalEventReclaimedCoins
           );
           const nextStatus: "partial_refunded" | "refunded" = isNowFullyRefunded
             ? "refunded"
@@ -609,7 +638,7 @@ export async function POST(req: NextRequest) {
             occurredAt: evt.occurredAt || new Date().toISOString(),
             partialRefund: isPartialEvent,
             refundAmount: thisRefundAmount,
-            deductedCoins: actualDeducted,
+            deductedCoins: totalEventReclaimedCoins,
             reason: evt.refundReason || null,
             source: "groble_webhook",
           };
@@ -628,7 +657,17 @@ export async function POST(req: NextRequest) {
               matchedIntent.raw_payload,
               "grobleRefunded",
               rawJson,
-              { refundLedger: nextLedger }
+              {
+                refundLedger: nextLedger,
+                ...(preReclaim
+                  ? {
+                      adminPreReclaim: {
+                        ...preReclaim,
+                        grobleWebhookMatched: true,
+                      },
+                    }
+                  : {}),
+              }
             ),
           });
 
@@ -646,7 +685,7 @@ export async function POST(req: NextRequest) {
             partialRefund: isPartialEvent,
             refundAmount: thisRefundAmount,
             totalRefundedAmount: nextTotalRefundedAmount,
-            deductedCoins: actualDeducted,
+            deductedCoins: totalEventReclaimedCoins,
             totalRefundedCoins: nextTotalRefundedCoins,
             nextStatus,
           };
