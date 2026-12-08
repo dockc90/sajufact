@@ -292,8 +292,12 @@ export function ResultView({
 
       {/* 토스트 알림 */}
       {toastMsg && (
-        <div className="animate-toast-slide sticky top-16 z-40 rounded-2xl bg-slate-900 text-white text-xs font-bold px-4 py-3 shadow-xl flex items-center gap-2">
-          <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+        <div
+          role="status"
+          aria-live="polite"
+          className="animate-toast-slide fixed top-16 inset-x-4 max-w-md mx-auto z-50 rounded-2xl moonlight-atelier-bg text-white text-xs sm:text-sm font-bold px-4 py-3 shadow-xl border border-violet-300/25 flex items-center gap-2"
+        >
+          <Check className="w-4 h-4 text-emerald-300 shrink-0" />
           <span>{toastMsg}</span>
         </div>
       )}
@@ -537,9 +541,8 @@ export function ResultView({
                   }
                 >
                   <div
-                    aria-hidden={!paidPlan ? true : undefined}
                     className={
-                      !paidPlan ? "space-y-3 select-none pointer-events-none" : "space-y-3"
+                      !paidPlan ? "space-y-3 select-none" : "space-y-3"
                     }
                   >
 
@@ -730,7 +733,7 @@ export function ResultView({
                   )}
 
                   {deepSubTab === "love" && report.loveReport && (
-                    <section className="glass-card rounded-3xl p-5 border-l-4 border-l-pink-500 space-y-3 text-left">
+                    <section className="glass-card rounded-3xl p-5 border border-[#b54872]/30 space-y-3 text-left">
                       <h3 className="font-serif text-base font-black text-slate-900">
                         💘 {report.loveReport.patternTitle}
                       </h3>
@@ -793,7 +796,7 @@ export function ResultView({
                   )}
 
                   {deepSubTab === "exam" && report.examReport && (
-                    <section className="glass-card rounded-3xl p-5 border-l-4 border-l-sky-500 space-y-3.5 text-left">
+                    <section className="glass-card rounded-3xl p-5 border border-sky-200/90 space-y-3.5 text-left">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <h3 className="font-serif text-base font-black text-slate-900">
                           🎓 {report.input.name}님 시험·합격운 정밀 스캔
@@ -872,7 +875,7 @@ export function ResultView({
 
                   {deepSubTab === "risk" && (
                     <div className="space-y-3">
-                      <section className="glass-card rounded-3xl p-5 border-l-4 border-l-rose-500 space-y-3 text-left">
+                      <section className="glass-card rounded-3xl p-5 border border-rose-200/90 space-y-3 text-left">
                         <div className="flex items-center gap-1.5 text-rose-700 text-xs font-extrabold">
                           <AlertTriangle className="w-4 h-4 shrink-0" />
                           <span>{report.criticalMistake2027.dangerMonth} 주의보</span>
@@ -898,7 +901,7 @@ export function ResultView({
                         </div>
                       </section>
 
-                      <section className="glass-card rounded-3xl p-5 border-l-4 border-l-emerald-500 space-y-3 text-left">
+                      <section className="glass-card rounded-3xl p-5 border border-emerald-200/90 space-y-3 text-left">
                         <div className="flex items-center gap-1.5 text-emerald-700 text-xs font-extrabold">
                           <Coins className="w-4 h-4 shrink-0" />
                           <span>횡재 피크: {report.windfallTiming.bestMonth}</span>
@@ -1039,7 +1042,7 @@ export function ResultView({
                   )}
 
                   {deepSubTab === "health" && (
-                    <section className="glass-card rounded-3xl p-5 border-l-4 border-l-teal-500 space-y-3 text-left">
+                    <section className="glass-card rounded-3xl p-5 border border-teal-200/90 space-y-3 text-left">
                       <h3 className="font-serif text-base font-black text-slate-900 flex items-center gap-1.5 break-keep">
                         <Activity className="w-4 h-4 text-teal-600 shrink-0" />
                         <span className="text-balance">오행 체질 &amp; 2027 건강·번아웃 진단</span>
@@ -1093,7 +1096,7 @@ export function ResultView({
                   )}
 
                   {deepSubTab === "compat" && report.compatibility && (
-                    <section className="glass-card rounded-3xl p-5 border-l-4 border-l-pink-500 space-y-4 text-left">
+                    <section className="glass-card rounded-3xl p-5 border border-[#b54872]/30 space-y-4 text-left">
                       <div className="flex items-start justify-between gap-2 flex-wrap">
                         <div className="space-y-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
@@ -1150,7 +1153,7 @@ export function ResultView({
                               </div>
                             )}
                             {report.compatibility.tomorrowCompat && (
-                              <div className="rounded-2xl bg-gradient-to-br from-violet-50/90 to-pink-50/70 border border-violet-200/80 p-3.5 space-y-1.5">
+                              <div className="rounded-2xl bg-[#fffcf9] border border-[#e9dff2] p-3.5 space-y-1.5">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-[11px] font-black text-violet-800">
                                     🌙 내일 · {report.compatibility.tomorrowCompat.dateLabel}
@@ -1275,41 +1278,47 @@ export function ResultView({
                           return (
                             <div className="space-y-4">
                               {/* 연간 요약 3카드 */}
-                              <div className="grid grid-cols-3 gap-2 text-left">
-                                <div className="rounded-2xl bg-emerald-50/90 border border-emerald-200/80 p-2.5 sm:p-3 space-y-0.5">
-                                  <span className="text-[10px] font-extrabold text-emerald-700 block whitespace-nowrap">
-                                    🚀 최고 상승 월
-                                  </span>
-                                  <strong className="text-xs sm:text-sm font-black text-slate-900 block whitespace-nowrap">
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left">
+                                <div className="rounded-2xl bg-emerald-50/90 border border-emerald-200/80 p-3 sm:p-3.5 flex sm:flex-col items-center sm:items-start justify-between gap-1.5">
+                                  <div className="space-y-0.5">
+                                    <span className="text-xs font-extrabold text-[#047857] block">
+                                      최고 상승 월
+                                    </span>
+                                    <span className="text-xs text-emerald-900 font-semibold block">
+                                      {bestMonthObj.tag}
+                                    </span>
+                                  </div>
+                                  <strong className="text-sm sm:text-base font-black text-[#261e3c] shrink-0 tabular-nums">
                                     {bestMonthObj.label} ({bestMonthObj.score}점)
                                   </strong>
-                                  <span className="text-[10px] text-emerald-800 font-semibold block truncate">
-                                    {bestMonthObj.tag}
-                                  </span>
                                 </div>
-                                <div className="rounded-2xl bg-rose-50/90 border border-rose-200/80 p-2.5 sm:p-3 space-y-0.5">
-                                  <span className="text-[10px] font-extrabold text-rose-700 block whitespace-nowrap">
-                                    ⚠️ 최대 주의 월
-                                  </span>
-                                  <strong className="text-xs sm:text-sm font-black text-slate-900 block whitespace-nowrap">
+                                <div className="rounded-2xl bg-rose-50/90 border border-rose-200/80 p-3 sm:p-3.5 flex sm:flex-col items-center sm:items-start justify-between gap-1.5">
+                                  <div className="space-y-0.5">
+                                    <span className="text-xs font-extrabold text-[#be123c] block">
+                                      최대 주의 월
+                                    </span>
+                                    <span className="text-xs text-rose-900 font-semibold block">
+                                      {worstMonthObj.tag}
+                                    </span>
+                                  </div>
+                                  <strong className="text-sm sm:text-base font-black text-[#261e3c] shrink-0 tabular-nums">
                                     {worstMonthObj.label} ({worstMonthObj.score}점)
                                   </strong>
-                                  <span className="text-[10px] text-rose-800 font-semibold block truncate">
-                                    {worstMonthObj.tag}
-                                  </span>
                                 </div>
-                                <div className="rounded-2xl bg-violet-50/90 border border-violet-200/80 p-2.5 sm:p-3 space-y-0.5">
-                                  <span className="text-[10px] font-extrabold text-violet-700 block whitespace-nowrap">
-                                    📊 상·하반기 흐름
-                                  </span>
-                                  <strong className="text-xs sm:text-sm font-black text-slate-900 block whitespace-nowrap">
+                                <div className="rounded-2xl bg-[#f3edf8] border border-[#e9dff2] p-3 sm:p-3.5 flex sm:flex-col items-center sm:items-start justify-between gap-1.5">
+                                  <div className="space-y-0.5">
+                                    <span className="text-xs font-extrabold text-[#4e3a8f] block">
+                                      상·하반기 흐름
+                                    </span>
+                                    <span className="text-xs text-[#4c435e] font-semibold block">
+                                      {secondHalfAvg >= firstHalfAvg
+                                        ? "하반기 상승세"
+                                        : "상반기 강세"}
+                                    </span>
+                                  </div>
+                                  <strong className="text-sm sm:text-base font-black text-[#261e3c] shrink-0 tabular-nums">
                                     {firstHalfAvg} → {secondHalfAvg}점
                                   </strong>
-                                  <span className="text-[10px] text-violet-800 font-semibold block whitespace-nowrap">
-                                    {secondHalfAvg >= firstHalfAvg
-                                      ? "하반기 상승세"
-                                      : "상반기 강세"}
-                                  </span>
                                 </div>
                               </div>
 
@@ -1321,16 +1330,16 @@ export function ResultView({
                                 badgeText="월을 눌러 상세 보기"
                               />
 
-                              <div className="rounded-2xl bg-slate-900 text-white p-4 text-left space-y-2">
-                                <div className="flex items-center justify-between text-xs">
-                                  <span className="font-extrabold text-amber-300">
+                              <div className="rounded-2xl moonlight-atelier-bg text-white p-4 sm:p-5 text-left space-y-2 border border-violet-300/20">
+                                <div className="flex items-center justify-between text-xs sm:text-sm">
+                                  <span className="font-extrabold text-[#f7d78c]">
                                     2027년 {activeMonthObj.label} · {activeMonthObj.tag}
                                   </span>
-                                  <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-extrabold text-amber-200">
+                                  <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-extrabold text-amber-200 tabular-nums">
                                     {activeMonthObj.score}점
                                   </span>
                                 </div>
-                                <p className="text-xs text-slate-100 leading-relaxed">
+                                <p className="text-[13.5px] sm:text-sm text-violet-100 leading-[1.7] break-keep">
                                   {activeMonthObj.note}
                                 </p>
                                 <p className="text-[11px] text-amber-200/95 bg-white/10 rounded-xl px-3 py-2 leading-relaxed">
@@ -1426,11 +1435,11 @@ export function ResultView({
                     <>
                         <div className="space-y-4">
                           {/* 맞춤 부적 비주얼 카드 */}
-                          <section className="rounded-3xl p-5 bg-gradient-to-br from-slate-900 via-[#1f1c38] to-slate-900 text-white shadow-xl border border-amber-300/30 space-y-3.5 text-left">
+                          <section className="rounded-3xl p-5 moonlight-atelier-bg text-white shadow-xl border border-amber-300/30 space-y-3.5 text-left">
                             <div className="flex items-center justify-between">
                               <div>
-                                <span className="text-[10px] font-bold tracking-widest text-amber-300 uppercase">
-                                  CUSTOM TALISMAN · {nature.missingNameKo} 보완
+                                <span className="text-xs font-bold text-[#f7d78c]">
+                                  맞춤 개운 부적 · {nature.missingNameKo} 보완
                                 </span>
                                 <h3 className="font-serif text-lg font-extrabold text-amber-100 mt-0.5">
                                   {report.talisman.talismanTitle}
@@ -1441,21 +1450,21 @@ export function ResultView({
                                 className="w-14 h-14 shrink-0"
                               />
                             </div>
-                            <p className="text-xs text-slate-200 leading-relaxed bg-white/10 rounded-2xl p-3">
+                            <p className="text-[13.5px] sm:text-sm text-violet-100 leading-[1.7] bg-white/10 rounded-2xl p-3.5 break-keep">
                               부족한{" "}
-                              <strong className="text-amber-300">
+                              <strong className="text-[#f7d78c]">
                                 {report.talisman.missingElementKo} ({nature.missingPct}%)
                               </strong>{" "}
                               기운을 채워 {report.talisman.talismanMantra}
                             </p>
-                            <div className="grid grid-cols-2 gap-2 text-[11px]">
-                              <div className="rounded-xl bg-white/10 p-2.5">
-                                <span className="text-amber-200/80 block">🎨 행운 컬러</span>
-                                <strong>{report.talisman.luckyColor}</strong>
+                            <div className="grid grid-cols-2 gap-2.5 text-xs">
+                              <div className="rounded-xl bg-white/10 p-3">
+                                <span className="text-amber-200/90 block mb-0.5">행운 컬러</span>
+                                <strong className="text-sm">{report.talisman.luckyColor}</strong>
                               </div>
-                              <div className="rounded-xl bg-white/10 p-2.5">
-                                <span className="text-amber-200/80 block">🧭 길방위 · 행운 숫자</span>
-                                <strong>
+                              <div className="rounded-xl bg-white/10 p-3">
+                                <span className="text-amber-200/90 block mb-0.5">길방위 · 행운 숫자</span>
+                                <strong className="text-sm">
                                   {report.talisman.luckyDirection} · {nature.missingNumbers}
                                 </strong>
                               </div>
@@ -1463,7 +1472,7 @@ export function ResultView({
                           </section>
 
                           {/* 오행 불균형 심층 진단 & 개운 사물 처방 */}
-                          <section className="glass-card rounded-3xl p-5 space-y-3 border-l-4 border-l-amber-500 text-left">
+                          <section className="glass-card rounded-3xl p-5 space-y-3 border border-orange-200/90 text-left">
                             <div className="flex items-center justify-between gap-2 flex-wrap">
                               <h3 className="font-serif text-sm sm:text-base font-black text-slate-900">
                                 🔮 왜 이 부적과 사물이 필요한가요?
@@ -1673,41 +1682,47 @@ export function ResultView({
               return (
                 <div className="space-y-4">
                   {/* 무료 영역: 연간 요약 3카드 + 12개월 운세 흐름 막대 차트 */}
-                  <div className="grid grid-cols-3 gap-2 text-left">
-                    <div className="rounded-2xl bg-emerald-50/90 border border-emerald-200/80 p-2.5 sm:p-3 space-y-0.5">
-                      <span className="text-[10px] font-extrabold text-emerald-700 block whitespace-nowrap">
-                        🚀 최고 상승 월
-                      </span>
-                      <strong className="text-xs sm:text-sm font-black text-slate-900 block whitespace-nowrap">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left">
+                    <div className="rounded-2xl bg-emerald-50/90 border border-emerald-200/80 p-3 sm:p-3.5 flex sm:flex-col items-center sm:items-start justify-between gap-1.5">
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-extrabold text-[#047857] block">
+                          최고 상승 월
+                        </span>
+                        <span className="text-xs text-emerald-900 font-semibold block">
+                          {bestMonthObj.tag}
+                        </span>
+                      </div>
+                      <strong className="text-sm sm:text-base font-black text-[#261e3c] shrink-0 tabular-nums">
                         {bestMonthObj.label} ({bestMonthObj.score}점)
                       </strong>
-                      <span className="text-[10px] text-emerald-800 font-semibold block truncate">
-                        {bestMonthObj.tag}
-                      </span>
                     </div>
-                    <div className="rounded-2xl bg-rose-50/90 border border-rose-200/80 p-2.5 sm:p-3 space-y-0.5">
-                      <span className="text-[10px] font-extrabold text-rose-700 block whitespace-nowrap">
-                        ⚠️ 최대 주의 월
-                      </span>
-                      <strong className="text-xs sm:text-sm font-black text-slate-900 block whitespace-nowrap">
+                    <div className="rounded-2xl bg-rose-50/90 border border-rose-200/80 p-3 sm:p-3.5 flex sm:flex-col items-center sm:items-start justify-between gap-1.5">
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-extrabold text-[#be123c] block">
+                          최대 주의 월
+                        </span>
+                        <span className="text-xs text-rose-900 font-semibold block">
+                          {worstMonthObj.tag}
+                        </span>
+                      </div>
+                      <strong className="text-sm sm:text-base font-black text-[#261e3c] shrink-0 tabular-nums">
                         {worstMonthObj.label} ({worstMonthObj.score}점)
                       </strong>
-                      <span className="text-[10px] text-rose-800 font-semibold block truncate">
-                        {worstMonthObj.tag}
-                      </span>
                     </div>
-                    <div className="rounded-2xl bg-violet-50/90 border border-violet-200/80 p-2.5 sm:p-3 space-y-0.5">
-                      <span className="text-[10px] font-extrabold text-violet-700 block whitespace-nowrap">
-                        📊 상·하반기 흐름
-                      </span>
-                      <strong className="text-xs sm:text-sm font-black text-slate-900 block whitespace-nowrap">
+                    <div className="rounded-2xl bg-[#f3edf8] border border-[#e9dff2] p-3 sm:p-3.5 flex sm:flex-col items-center sm:items-start justify-between gap-1.5">
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-extrabold text-[#4e3a8f] block">
+                          상·하반기 흐름
+                        </span>
+                        <span className="text-xs text-[#4c435e] font-semibold block">
+                          {secondHalfAvg >= firstHalfAvg
+                            ? "하반기 상승세"
+                            : "상반기 강세"}
+                        </span>
+                      </div>
+                      <strong className="text-sm sm:text-base font-black text-[#261e3c] shrink-0 tabular-nums">
                         {firstHalfAvg} → {secondHalfAvg}점
                       </strong>
-                      <span className="text-[10px] text-violet-800 font-semibold block whitespace-nowrap">
-                        {secondHalfAvg >= firstHalfAvg
-                          ? "하반기 상승세"
-                          : "상반기 강세"}
-                      </span>
                     </div>
                   </div>
 
@@ -1727,14 +1742,13 @@ export function ResultView({
                     }
                   >
                     <div
-                      aria-hidden={!paidPlan ? true : undefined}
                       className={
                         !paidPlan
-                          ? "space-y-4 select-none pointer-events-none"
+                          ? "space-y-4 select-none"
                           : "space-y-4"
                       }
                     >
-                      <div className="rounded-2xl bg-slate-900 text-white p-4 text-left space-y-2">
+                      <div className="rounded-2xl moonlight-atelier-bg text-white p-4 sm:p-5 text-left space-y-2 border border-violet-300/20">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-extrabold text-amber-300">
                             2027년 {activeMonthObj.label} · {activeMonthObj.tag}
@@ -1929,79 +1943,79 @@ export function ResultView({
                     </div>
 
                     {/* 4대 운세 신호 카드 (무료) */}
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {allSignals.map(({ title, item }) => (
                         <div
                           key={title}
-                          className="rounded-2xl bg-white/90 border border-slate-200/70 p-3 space-y-1"
+                          className="rounded-2xl bg-white/95 border border-[#e9dff2] p-3.5 space-y-1.5"
                         >
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-[11px] font-bold text-slate-500">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-extrabold text-[#4c435e]">
                               {title}
                             </span>
                             <span
-                              className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold whitespace-nowrap ${
                                 item.tone === "good"
-                                  ? "bg-emerald-100 text-emerald-700"
+                                  ? "bg-[#ecfdf5] text-[#047857]"
                                   : item.tone === "caution"
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-rose-100 text-rose-700"
+                                  ? "bg-[#fff4e8] text-[#925b0c]"
+                                  : "bg-[#fff1f2] text-[#be123c]"
                               }`}
                             >
                               {item.label}
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-700 leading-snug">
+                          <p className="text-[13px] text-[#4c435e] leading-relaxed break-keep">
                             {item.summary}
                           </p>
                         </div>
                       ))}
                     </div>
 
-                    <div className="space-y-1.5 text-xs">
-                      <div className="rounded-xl bg-white/85 px-3 py-2 border border-white flex gap-2">
-                        <span className="shrink-0 font-extrabold text-amber-700">🌅 오전</span>
-                        <span className="text-slate-700">{liveToday.timeFlow.morning}</span>
+                    <div className="space-y-2 text-[13px]">
+                      <div className="rounded-xl bg-white/90 px-3.5 py-2.5 border border-[#e9dff2] flex gap-2.5">
+                        <span className="shrink-0 font-extrabold text-[#925b0c]">오전</span>
+                        <span className="text-[#4c435e] leading-relaxed">{liveToday.timeFlow.morning}</span>
                       </div>
-                      <div className="rounded-xl bg-white/85 px-3 py-2 border border-white flex gap-2">
-                        <span className="shrink-0 font-extrabold text-orange-700">☀️ 오후</span>
-                        <span className="text-slate-700">{liveToday.timeFlow.afternoon}</span>
+                      <div className="rounded-xl bg-white/90 px-3.5 py-2.5 border border-[#e9dff2] flex gap-2.5">
+                        <span className="shrink-0 font-extrabold text-[#c2410c]">오후</span>
+                        <span className="text-[#4c435e] leading-relaxed">{liveToday.timeFlow.afternoon}</span>
                       </div>
-                      <div className="rounded-xl bg-white/85 px-3 py-2 border border-white flex gap-2">
-                        <span className="shrink-0 font-extrabold text-indigo-700">🌙 밤</span>
-                        <span className="text-slate-700">{liveToday.timeFlow.evening}</span>
+                      <div className="rounded-xl bg-white/90 px-3.5 py-2.5 border border-[#e9dff2] flex gap-2.5">
+                        <span className="shrink-0 font-extrabold text-[#4e3a8f]">밤</span>
+                        <span className="text-[#4c435e] leading-relaxed">{liveToday.timeFlow.evening}</span>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
-                      <div className="rounded-xl bg-slate-900 text-white px-3 py-2.5 flex items-center gap-2">
-                        <Clock className="w-4 h-4 text-amber-300 shrink-0" />
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                      <div className="rounded-xl moonlight-atelier-bg text-white px-3.5 py-3 flex items-center gap-2.5 border border-violet-300/20">
+                        <Clock className="w-4 h-4 text-[#f7d78c] shrink-0" />
                         <div className="min-w-0">
-                          <span className="text-[9.5px] font-bold text-amber-300 block">
+                          <span className="text-[11px] font-bold text-[#f7d78c] block">
                             오늘의 행운 시간
                           </span>
-                          <span className="text-xs font-extrabold text-white">
+                          <span className="text-xs sm:text-sm font-extrabold text-white">
                             {liveToday.luckyTime}
                           </span>
                         </div>
                       </div>
-                      <div className="rounded-xl bg-slate-900 text-white px-3 py-2.5 flex items-center gap-2">
+                      <div className="rounded-xl moonlight-atelier-bg text-white px-3.5 py-3 flex items-center gap-2.5 border border-violet-300/20">
                         <Compass className="w-4 h-4 text-emerald-300 shrink-0" />
                         <div className="min-w-0">
-                          <span className="text-[9.5px] font-bold text-emerald-300 block">
+                          <span className="text-[11px] font-bold text-emerald-200 block">
                             오늘의 행운 방위
                           </span>
-                          <span className="text-xs font-extrabold text-white">
+                          <span className="text-xs sm:text-sm font-extrabold text-white">
                             {liveToday.luckyDirection}
                           </span>
                         </div>
                       </div>
-                      <div className="rounded-xl bg-rose-100 text-rose-900 px-3 py-2.5 space-y-0.5">
-                        <span className="text-[9.5px] font-extrabold text-rose-600 block">
+                      <div className="rounded-xl bg-[#fff1f2] border border-rose-200/80 text-rose-950 px-3.5 py-3 space-y-0.5">
+                        <span className="text-[11px] font-extrabold text-[#be123c] block">
                           오늘 피해야 할 행동
                         </span>
-                        <span className="text-xs font-bold block">
-                          🚫 {liveToday.avoidAction}
+                        <span className="text-xs sm:text-sm font-bold block">
+                          {liveToday.avoidAction}
                         </span>
                       </div>
                     </div>
@@ -2028,7 +2042,7 @@ export function ResultView({
                 }
               >
                   {/* A. 나의 사주 자연 물상 풀이 */}
-                  <section className="glass-card rounded-3xl p-5 space-y-3 border-l-4 border-l-violet-500 text-left">
+                  <section className="glass-card rounded-3xl p-5 space-y-3 border border-[#6d42c7]/25 text-left">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-800 px-2.5 py-0.5 text-[10.5px] font-extrabold">
                         {nature.stemEmoji} 나의 사주 물상 풀이
@@ -2196,7 +2210,7 @@ export function ResultView({
                   </section>
 
                   {/* C. 부족한 기운 보완 & 개운 사물 처방전 */}
-                  <section className="glass-card rounded-3xl p-5 space-y-3 border-l-4 border-l-orange-400 text-left">
+                  <section className="glass-card rounded-3xl p-5 space-y-3 border border-orange-200/90 text-left">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 text-orange-800 px-2.5 py-0.5 text-[10.5px] font-extrabold">
                         {nature.missingEmoji} 부족한 {nature.missingShortKo} 보완 처방
@@ -2247,10 +2261,10 @@ export function ResultView({
                     <h3 className="font-serif text-sm sm:text-base font-black text-slate-900">
                       🧭 {report.input.name}님의 타고난 기질 종합 풀이
                     </h3>
-                    <p className="text-xs sm:text-[13px] text-slate-700 leading-relaxed break-keep">
+                    <p className="text-[13.5px] sm:text-sm text-[#4c435e] leading-[1.75] break-keep">
                       {report.coreFactReport.temperament}
                     </p>
-                    <p className="rounded-xl bg-white/85 border border-violet-100 px-3 py-2 text-xs font-semibold text-slate-700 leading-relaxed break-keep">
+                    <p className="rounded-xl bg-white/90 border border-[#e9dff2] px-3.5 py-2.5 text-[13px] font-semibold text-[#4c435e] leading-[1.7] break-keep">
                       {report.elementDiagnosis}
                     </p>
                   </section>

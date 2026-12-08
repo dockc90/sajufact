@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ChargeCompleteClient } from "@/components/ChargeCompleteClient";
 
 export const metadata: Metadata = {
-  title: "당근 충전 확인 | 달토사주 (DaltoSaju)",
+  title: "당근 충전 확인",
   robots: { index: false, follow: false },
 };
 

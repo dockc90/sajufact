@@ -97,6 +97,21 @@
     word-break: keep-all;
     text-wrap: pretty;
   }
+
+  input,
+  textarea,
+  select {
+    caret-color: #6d42c7;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid #6d42c7;
+    outline-offset: 2px;
+  }
+
+  .moonlight-atelier-bg :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline-color: #f7d78c;
+  }
 }
 
 @keyframes aura-float {

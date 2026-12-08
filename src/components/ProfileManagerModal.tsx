@@ -18,7 +18,6 @@ import {
   previewFourPillars,
 } from "@/lib/saju-engine";
 import { ELEMENT_BADGE_STYLES } from "@/lib/elementVisuals";
-import { withVocative } from "@/lib/korean";
 import { WheelTimePicker, formatKoreanTimeLabel } from "./WheelTimePicker";
 import type {
   CalendarType,
@@ -191,6 +190,20 @@ export function ProfileManagerModal({
     [birthDate, calendarType, knowsTime, knowsExactTime, exactTime, resolvedBirthHour, birthCity]
   );
 
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (confirmOpen) setConfirmOpen(false);
+        else onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, confirmOpen, onClose]);
+
   if (!open) return null;
 
   const filteredProfiles =
@@ -300,27 +313,30 @@ export function ProfileManagerModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-xs p-0 sm:p-4"
+      aria-labelledby="profile-manager-title"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#1b1334]/45 backdrop-blur-xs p-0 sm:p-4"
     >
       <motion.div
         initial={{ opacity: 0, y: 28, scale: 0.99 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
+        onClick={(e) => e.stopPropagation()}
         className="w-full max-w-[460px] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] shadow-[0_24px_60px_rgba(42,29,79,0.22)] border border-[#e9dff2] max-h-[92dvh] flex flex-col overflow-hidden relative"
       >
         {/* 상단 바 */}
-        <div className="shrink-0 z-10 bg-[#fffcf9]/90 backdrop-blur-md border-b border-[#e9dff2] px-5 py-3.5 flex items-center justify-between gap-2">
+        <div className="shrink-0 z-10 bg-[#fffcf9]/90 backdrop-blur-md border-b border-[#e9dff2] px-5 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             {formOpen && profiles.length > 0 && (
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
                 aria-label="뒤로"
-                className="p-1 rounded-full hover:bg-slate-100 text-slate-600"
+                className="w-10 h-10 rounded-full hover:bg-violet-50 text-[#4c435e] flex items-center justify-center"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
             )}
-            <h3 className="text-base font-black text-slate-900 break-keep">
+            <h3 id="profile-manager-title" className="font-serif text-base font-black text-[#261e3c] break-keep">
               {formOpen ? "새로운 사주 추가" : "🐇 내 사주 프로필 수첩"}
             </h3>
           </div>
@@ -332,7 +348,7 @@ export function ProfileManagerModal({
                 onClose();
                 onOpenArchive();
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-violet-50 text-[11px] font-bold text-violet-700 hover:bg-violet-100 transition"
+              className="min-h-[38px] inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-violet-50 text-xs font-bold text-[#4e3a8f] hover:bg-violet-100 transition"
             >
               <FolderOpen className="w-3.5 h-3.5" />
               보관함
@@ -341,26 +357,14 @@ export function ProfileManagerModal({
               type="button"
               onClick={onClose}
               aria-label="닫기"
-              className="p-1.5 rounded-full hover:bg-slate-100 text-slate-500 transition"
+              className="w-10 h-10 rounded-full hover:bg-violet-50 text-[#4c435e] flex items-center justify-center transition"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        <div
-          className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-4"
-          onTouchMove={() => {
-            const active = document.activeElement;
-            if (
-              active instanceof HTMLInputElement ||
-              active instanceof HTMLTextAreaElement ||
-              active instanceof HTMLSelectElement
-            ) {
-              active.blur();
-            }
-          }}
-        >
+        <div className="flex-1 overflow-y-auto overscroll-contain p-5 space-y-4">
           {pendingActionLabel && (
             <div className="rounded-2xl bg-gradient-to-r from-[#fff3e8] to-[#fdf0f6] border border-orange-200 px-3.5 py-2.5 text-xs font-extrabold text-[#5b3578] flex items-center gap-2 text-left">
               <Sparkles className="w-4 h-4 text-orange-500 shrink-0" />
@@ -470,18 +474,31 @@ export function ProfileManagerModal({
                               type="button"
                               onClick={() => startEditForm(prof)}
                               aria-label={`${prof.name} 수정`}
-                              className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500"
+                              className="w-9 h-9 rounded-xl hover:bg-violet-50 text-[#4c435e] flex items-center justify-center"
                             >
-                              <Edit3 className="w-3.5 h-3.5" />
+                              <Edit3 className="w-4 h-4" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => onDeleteProfile(prof.id)}
-                              aria-label={`${prof.name} 삭제`}
-                              className="p-1.5 rounded-xl hover:bg-rose-50 text-slate-400 hover:text-rose-600"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {confirmDeleteId === prof.id ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmDeleteId(null);
+                                  onDeleteProfile(prof.id);
+                                }}
+                                className="min-h-[36px] px-2.5 rounded-xl bg-[#be123c] text-white text-xs font-extrabold whitespace-nowrap"
+                              >
+                                삭제 확인
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(prof.id)}
+                                aria-label={`${prof.name} 삭제`}
+                                className="w-9 h-9 rounded-xl hover:bg-rose-50 text-slate-500 hover:text-[#be123c] flex items-center justify-center"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
@@ -509,12 +526,12 @@ export function ProfileManagerModal({
                 const hasName = name.trim().length > 0;
                 const hasBirth = isValidBirthDate(birthDate);
                 const bubbleText = !hasName
-                  ? "안녕! 네 사주를 읽어줄 달토야. 먼저 어떻게 불러줄지 이름부터 알려줄래?"
+                  ? "안녕하세요, 사주를 함께 읽어드릴 달토예요. 먼저 불러드릴 이름(또는 닉네임)을 알려주세요."
                   : !hasBirth
-                    ? `반가워, ${withVocative(name.trim())}! 이제 태어난 날짜(8자리)를 알려줘.`
+                    ? `반가워요, ${name.trim()}님! 이제 태어난 날짜 8자리를 입력해 주세요.`
                     : !knowsTime
-                      ? "좋아! 태어난 시간까지 알면 오행 기운이 훨씬 선명하게 보여. (모르면 '모름'도 괜찮아!)"
-                      : "준비 끝! 이제 달토가 사주 원국을 정밀하게 풀어줄게 ✨";
+                      ? "좋아요! 태어난 시간을 아시면 오행 기운이 더 선명해져요. 모르시면 '아니오'로 넘어가도 괜찮아요."
+                      : "준비가 끝났어요! 아래 만세력을 확인하신 뒤 저장해 주세요 ✨";
                 const isReady = hasName && hasBirth;
                 return (
                   <div
@@ -536,21 +553,25 @@ export function ProfileManagerModal({
 
               {/* 이름 */}
               <div className="space-y-1.5">
-                <div className="rounded-xl bg-slate-100/80 px-3 py-1.5 text-xs font-extrabold text-slate-700">
+                <label
+                  htmlFor="dalto-profile-name"
+                  className="block rounded-xl bg-[#f3edf8] px-3 py-1.5 text-xs font-extrabold text-[#261e3c]"
+                >
                   이름
-                </div>
+                </label>
                 <input
+                  id="dalto-profile-name"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="예: 김민지"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-900 focus:border-amber-400 outline-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#e9dff2] text-base sm:text-sm font-semibold text-[#261e3c] focus:border-[#6d42c7]"
                 />
               </div>
 
               {/* 관계 */}
               <div className="space-y-1.5">
-                <div className="rounded-xl bg-slate-100/80 px-3 py-1.5 text-xs font-extrabold text-slate-700">
+                <div className="rounded-xl bg-[#f3edf8] px-3 py-1.5 text-xs font-extrabold text-[#261e3c]">
                   관계
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -559,10 +580,10 @@ export function ProfileManagerModal({
                       key={rel}
                       type="button"
                       onClick={() => setRelation(rel)}
-                      className={`rounded-full px-3 py-1.5 text-xs font-bold border transition ${
+                      className={`min-h-[36px] rounded-full px-3.5 py-1.5 text-xs font-bold border transition ${
                         relation === rel
-                          ? "bg-[#ffd447] text-slate-900 border-[#f2be22] shadow-2xs"
-                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                          ? "bg-[#291c4d] text-white border-[#291c4d] shadow-2xs"
+                          : "bg-white text-[#4c435e] border-[#e9dff2] hover:bg-violet-50/70"
                       }`}
                     >
                       {rel}
@@ -572,29 +593,33 @@ export function ProfileManagerModal({
                 {relation === "직접 입력" && (
                   <input
                     type="text"
+                    aria-label="관계 직접 입력"
                     value={customRelation}
                     onChange={(e) => setCustomRelation(e.target.value)}
                     placeholder="예: 썸남, 친언니, 팀장님"
-                    className="w-full mt-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold outline-none focus:border-amber-400"
+                    className="w-full mt-1 px-3 py-2.5 rounded-xl bg-white border border-[#e9dff2] text-base sm:text-sm font-semibold text-[#261e3c] focus:border-[#6d42c7]"
                   />
                 )}
               </div>
 
               {/* 생년월일 */}
               <div className="space-y-1.5">
-                <div className="rounded-xl bg-slate-100/80 px-3 py-1.5 text-xs font-extrabold text-slate-700">
+                <label
+                  htmlFor="dalto-profile-birth"
+                  className="block rounded-xl bg-[#f3edf8] px-3 py-1.5 text-xs font-extrabold text-[#261e3c]"
+                >
                   생년월일
-                </div>
+                </label>
                 <div className="flex items-center gap-1.5 mb-1.5">
                   {(["solar", "lunar"] as const).map((cal) => (
                     <button
                       key={cal}
                       type="button"
                       onClick={() => setCalendarType(cal)}
-                      className={`rounded-full px-3.5 py-1 text-xs font-extrabold border transition ${
+                      className={`min-h-[36px] rounded-full px-4 py-1.5 text-xs font-extrabold border transition ${
                         calendarType === cal
-                          ? "bg-[#ffd447] text-slate-900 border-[#f2be22]"
-                          : "bg-white text-slate-600 border-slate-200"
+                          ? "bg-[#291c4d] text-white border-[#291c4d]"
+                          : "bg-white text-[#4c435e] border-[#e9dff2] hover:bg-violet-50/70"
                       }`}
                     >
                       {cal === "solar" ? "양력" : "음력"}
@@ -603,6 +628,7 @@ export function ProfileManagerModal({
                 </div>
                 <div className="space-y-1">
                   <input
+                    id="dalto-profile-birth"
                     type="text"
                     inputMode="numeric"
                     maxLength={10}
@@ -611,7 +637,7 @@ export function ProfileManagerModal({
                       setBirthDate(formatBirthDateInput(e.target.value))
                     }
                     placeholder="예: 1996-05-14 (숫자 8자리 입력)"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-900 tracking-wide focus:border-amber-400 outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#e9dff2] text-base sm:text-sm font-semibold text-[#261e3c] tracking-wide focus:border-[#6d42c7]"
                   />
                   <p className="text-[11px] text-slate-400 flex items-center justify-between px-0.5">
                     <span>
@@ -634,7 +660,7 @@ export function ProfileManagerModal({
 
               {/* 성별 */}
               <div className="space-y-1.5">
-                <div className="rounded-xl bg-slate-100/80 px-3 py-1.5 text-xs font-extrabold text-slate-700">
+                <div className="rounded-xl bg-[#f3edf8] px-3 py-1.5 text-xs font-extrabold text-[#261e3c]">
                   성별
                 </div>
                 <div className="flex gap-2">
@@ -643,10 +669,10 @@ export function ProfileManagerModal({
                       key={g}
                       type="button"
                       onClick={() => setGender(g)}
-                      className={`rounded-full px-4 py-1.5 text-xs font-extrabold border transition ${
+                      className={`min-h-[38px] rounded-full px-5 py-1.5 text-xs font-extrabold border transition ${
                         gender === g
-                          ? "bg-[#ffd447] text-slate-900 border-[#f2be22]"
-                          : "bg-white text-slate-600 border-slate-200"
+                          ? "bg-[#291c4d] text-white border-[#291c4d]"
+                          : "bg-white text-[#4c435e] border-[#e9dff2] hover:bg-violet-50/70"
                       }`}
                     >
                       {g === "female" ? "여자" : "남자"}
@@ -657,17 +683,17 @@ export function ProfileManagerModal({
 
               {/* 태어난 시간을 아시나요? */}
               <div className="space-y-2">
-                <div className="rounded-xl bg-slate-100/80 px-3 py-1.5 text-xs font-extrabold text-slate-700">
+                <div className="rounded-xl bg-[#f3edf8] px-3 py-1.5 text-xs font-extrabold text-[#261e3c]">
                   태어난 시간을 아시나요?
                 </div>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => setKnowsTime(true)}
-                    className={`rounded-full px-4 py-1.5 text-xs font-extrabold border transition ${
+                    className={`min-h-[38px] rounded-full px-5 py-1.5 text-xs font-extrabold border transition ${
                       knowsTime
-                        ? "bg-[#ffd447] text-slate-900 border-[#f2be22]"
-                        : "bg-white text-slate-600 border-slate-200"
+                        ? "bg-[#291c4d] text-white border-[#291c4d]"
+                        : "bg-white text-[#4c435e] border-[#e9dff2] hover:bg-violet-50/70"
                     }`}
                   >
                     예
@@ -675,10 +701,10 @@ export function ProfileManagerModal({
                   <button
                     type="button"
                     onClick={() => setKnowsTime(false)}
-                    className={`rounded-full px-4 py-1.5 text-xs font-extrabold border transition ${
+                    className={`min-h-[38px] rounded-full px-5 py-1.5 text-xs font-extrabold border transition ${
                       !knowsTime
-                        ? "bg-[#ffd447] text-slate-900 border-[#f2be22]"
-                        : "bg-white text-slate-600 border-slate-200"
+                        ? "bg-[#291c4d] text-white border-[#291c4d]"
+                        : "bg-white text-[#4c435e] border-[#e9dff2] hover:bg-violet-50/70"
                     }`}
                   >
                     아니오
@@ -687,17 +713,17 @@ export function ProfileManagerModal({
 
                 {knowsTime && (
                   <div className="space-y-2.5 pt-1">
-                    <div className="rounded-xl bg-slate-100/80 px-3 py-1.5 text-xs font-extrabold text-slate-700">
+                    <div className="rounded-xl bg-[#f3edf8] px-3 py-1.5 text-xs font-extrabold text-[#261e3c]">
                       정확한 시간을 아시나요?
                     </div>
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => setKnowsExactTime(true)}
-                        className={`rounded-full px-4 py-1.5 text-xs font-extrabold border transition ${
+                        className={`min-h-[38px] rounded-full px-5 py-1.5 text-xs font-extrabold border transition ${
                           knowsExactTime
-                            ? "bg-[#ffd447] text-slate-900 border-[#f2be22]"
-                            : "bg-white text-slate-600 border-slate-200"
+                            ? "bg-[#291c4d] text-white border-[#291c4d]"
+                            : "bg-white text-[#4c435e] border-[#e9dff2] hover:bg-violet-50/70"
                         }`}
                       >
                         예
@@ -705,10 +731,10 @@ export function ProfileManagerModal({
                       <button
                         type="button"
                         onClick={() => setKnowsExactTime(false)}
-                        className={`rounded-full px-4 py-1.5 text-xs font-extrabold border transition ${
+                        className={`min-h-[38px] rounded-full px-5 py-1.5 text-xs font-extrabold border transition ${
                           !knowsExactTime
-                            ? "bg-[#ffd447] text-slate-900 border-[#f2be22]"
-                            : "bg-white text-slate-600 border-slate-200"
+                            ? "bg-[#291c4d] text-white border-[#291c4d]"
+                            : "bg-white text-[#4c435e] border-[#e9dff2] hover:bg-violet-50/70"
                         }`}
                       >
                         아니오 (12시진)
@@ -719,9 +745,10 @@ export function ProfileManagerModal({
                       <WheelTimePicker value={exactTime} onChange={setExactTime} />
                     ) : (
                       <select
+                        aria-label="태어난 시진 선택"
                         value={birthHour}
                         onChange={(e) => setBirthHour(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-900 outline-none focus:border-amber-400"
+                        className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#e9dff2] text-base sm:text-sm font-semibold text-[#261e3c] focus:border-[#6d42c7]"
                       >
                         {BIRTH_HOUR_OPTIONS.filter((o) => o.value !== "unknown").map(
                           (opt) => (
@@ -739,16 +766,20 @@ export function ProfileManagerModal({
 
               {/* 출생 지역 (진태양시 자동 보정) */}
               <div className="space-y-1.5">
-                <div className="rounded-xl bg-slate-100/80 px-3 py-1.5 text-xs font-extrabold text-slate-700 flex items-center justify-between gap-2">
+                <label
+                  htmlFor="dalto-profile-city"
+                  className="rounded-xl bg-[#f3edf8] px-3 py-1.5 text-xs font-extrabold text-[#261e3c] flex items-center justify-between gap-2"
+                >
                   <span>출생 지역</span>
-                  <span className="text-[10px] font-bold text-violet-600">
-                    진태양시 자동 보정
+                  <span className="text-[11px] font-bold text-[#4e3a8f]">
+                    지역 태양시 자동 보정
                   </span>
-                </div>
+                </label>
                 <select
+                  id="dalto-profile-city"
                   value={birthCity}
                   onChange={(e) => setBirthCity(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-900 outline-none focus:border-amber-400"
+                  className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#e9dff2] text-base sm:text-sm font-semibold text-[#261e3c] focus:border-[#6d42c7]"
                 >
                   {BIRTH_REGION_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -756,15 +787,15 @@ export function ProfileManagerModal({
                     </option>
                   ))}
                 </select>
-                <p className="text-[10.5px] text-slate-400 px-0.5 break-keep">
-                  한국 표준시(동경 135°)와 실제 출생 지역 경도 차이를 반영해 시주를 정밀 계산합니다.
+                <p className="text-xs text-slate-500 px-0.5 break-keep">
+                  출생 지역의 실제 태양 시간에 맞춰 사주 시주를 정밀하게 보정해요.
                 </p>
               </div>
 
-              {/* 🔮 실시간 만세력 미리보기 🔮 */}
+              {/* 실시간 만세력 미리보기 */}
               <div className="pt-1 space-y-2 text-center">
-                <p className="text-xs font-extrabold text-violet-700">
-                  🔮 만세력 미리보기 🔮
+                <p className="text-xs font-extrabold text-[#4e3a8f]">
+                  ✨ 실시간 사주 만세력 미리보기
                 </p>
                 <div className="grid grid-cols-4 rounded-2xl overflow-hidden border border-slate-200/80 shadow-xs">
                   {livePillars.map((p) => {
@@ -862,11 +893,11 @@ export function ProfileManagerModal({
               className="w-full max-w-[360px] rounded-3xl bg-white p-6 shadow-2xl space-y-4 text-center"
             >
               <div className="space-y-1">
-                <h4 className="text-lg font-black text-slate-900 break-keep text-balance">
+                <h4 className="font-serif text-lg font-black text-[#261e3c] break-keep text-balance">
                   입력하신 내용이 맞나요?
                 </h4>
                 <p className="text-xs text-slate-500 break-keep text-balance">
-                  정확한 사주 풀이를 위해 다시 한 번 확인해 주세요! ( ˘ ³˘)♥
+                  정확한 사주 풀이를 위해 생년월일과 시간을 한 번 더 확인해 주세요.
                 </p>
               </div>
 
@@ -922,7 +953,7 @@ export function ProfileManagerModal({
                 <button
                   type="button"
                   onClick={handleFinalConfirmSave}
-                  className="py-3 rounded-full bg-[#ffd447] hover:brightness-95 text-slate-900 text-xs font-black shadow-sm transition"
+                  className="min-h-[44px] py-3 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-xs font-black shadow-sm transition"
                 >
                   맞습니다
                 </button>

@@ -158,6 +158,15 @@ export function MyPageDrawer({
 
   useEffect(() => {
     if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open) return;
     queueMicrotask(() => {
       setView("main");
       setPaymentTab("charge");
@@ -171,6 +180,15 @@ export function MyPageDrawer({
       setGiftQty(1);
     });
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -343,7 +361,7 @@ export function MyPageDrawer({
                 type="button"
                 onClick={() => setView("main")}
                 aria-label="마이페이지 메인으로"
-                className="p-1 rounded-full hover:bg-white/20 transition shrink-0"
+                className="w-10 h-10 rounded-full hover:bg-white/20 flex items-center justify-center transition shrink-0"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
@@ -356,7 +374,7 @@ export function MyPageDrawer({
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="p-1.5 rounded-full hover:bg-white/20 transition shrink-0"
+            className="w-10 h-10 rounded-full hover:bg-white/20 flex items-center justify-center transition shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -398,7 +416,7 @@ export function MyPageDrawer({
                 <div className="rounded-2xl border border-slate-200/80 bg-[#fdfcff] p-3 flex items-center justify-between gap-3">
                   {activeProfile ? (
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-10 h-10 rounded-full bg-[#38b27b] text-white font-black text-sm flex items-center justify-center shrink-0">
+                      <span className="w-10 h-10 rounded-full bg-gradient-to-br from-[#4e3a8f] to-[#6d42c7] text-white font-black text-sm flex items-center justify-center shrink-0">
                         {profileInitial}
                       </span>
                       <div className="min-w-0">
@@ -449,9 +467,10 @@ export function MyPageDrawer({
                         onClick={() => setView("gift")}
                         aria-label="당근 선물하기"
                         title="당근 선물하기"
-                        className="w-7 h-7 rounded-full border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-500 flex items-center justify-center transition"
+                        className="min-h-[36px] px-2.5 rounded-full border border-violet-200 bg-violet-50 hover:bg-violet-100 text-[#4e3a8f] text-xs font-extrabold inline-flex items-center gap-1 transition"
                       >
-                        <Send className="w-3.5 h-3.5" />
+                        <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>선물</span>
                       </button>
                     </div>
                   </div>
@@ -460,7 +479,7 @@ export function MyPageDrawer({
                     <div className="flex items-center gap-2 text-xs font-extrabold text-slate-800 min-w-0">
                       <span className="text-base">💬</span>
                       <span>남은 수다</span>
-                      <span className="rounded-full bg-rose-50 border border-rose-200/80 px-2 py-0.5 text-[10px] font-bold text-rose-600 whitespace-nowrap">
+                      <span className="rounded-full bg-[#fdf2f7] border border-[#b54872]/25 px-2 py-0.5 text-[11px] font-bold text-[#9f2d5e] whitespace-nowrap">
                         수다권 {wallet.freeChatTickets}/1
                       </span>
                     </div>
@@ -473,9 +492,10 @@ export function MyPageDrawer({
                         onClick={() => setView("exchange")}
                         aria-label="당근-수다 교환하기"
                         title="당근 1개 → 수다 9회 교환"
-                        className="w-7 h-7 rounded-full border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-500 flex items-center justify-center transition"
+                        className="min-h-[36px] px-2.5 rounded-full border border-[#b54872]/25 bg-[#fdf2f7] hover:bg-rose-100/70 text-[#9f2d5e] text-xs font-extrabold inline-flex items-center gap-1 transition"
                       >
-                        <ArrowLeftRight className="w-3.5 h-3.5" />
+                        <ArrowLeftRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>교환</span>
                       </button>
                     </div>
                   </div>
@@ -484,12 +504,11 @@ export function MyPageDrawer({
                 <button
                   type="button"
                   onClick={() => {
-                    onClose();
                     onOpenChargeModal();
                   }}
-                  className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#f7ca45] via-[#f5b433] to-[#f59e0b] hover:brightness-105 text-slate-900 text-sm font-black shadow-sm transition"
+                  className="w-full min-h-[48px] py-3.5 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-sm font-black shadow-md transition"
                 >
-                  당근 충전하기
+                  🥕 당근 충전하기
                 </button>
               </div>
 
@@ -649,10 +668,9 @@ export function MyPageDrawer({
                     <button
                       type="button"
                       onClick={() => {
-                        onClose();
                         onOpenChargeModal();
                       }}
-                      className="px-4 py-2.5 rounded-full bg-gradient-to-r from-[#f7ca45] to-[#f59e0b] text-xs font-black text-slate-900 shadow-xs"
+                      className="min-h-[44px] px-5 py-2.5 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-xs font-black text-white shadow-sm transition"
                     >
                       🥕 당근 충전하러 가기
                     </button>
@@ -814,7 +832,7 @@ export function MyPageDrawer({
                   value={couponInput}
                   onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                   placeholder="쿠폰 번호 입력 (예: DALTO2027, WELCOME9)"
-                  className="w-full rounded-xl bg-white border border-violet-200 px-3.5 py-3 text-xs font-bold text-slate-900 uppercase tracking-wider outline-none focus:border-violet-400"
+                  className="w-full rounded-xl bg-white border border-violet-200 px-3.5 py-3 text-base sm:text-sm font-bold text-slate-900 uppercase tracking-wider focus:border-[#6d42c7]"
                 />
                 <p className="text-[11px] text-slate-400">
                   오픈 기념 코드: <strong className="text-violet-700">DALTO2027</strong> (당근 1개) ·{" "}
@@ -898,7 +916,7 @@ export function MyPageDrawer({
               <button
                 type="button"
                 onClick={handleExchangeSubmit}
-                className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#f7ca45] via-[#f5b433] to-[#f59e0b] hover:brightness-105 text-slate-900 text-sm font-black shadow-md transition"
+                className="w-full min-h-[48px] py-3.5 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-sm font-black shadow-md transition"
               >
                 {wallet.coins >= exchangeQty
                   ? `🥕 당근 ${exchangeQty}개 → 수다 ${exchangeQty * 9}회 교환하기`

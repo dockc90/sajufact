@@ -349,6 +349,18 @@ export function SajuChatDrawer({
   const [isSending, setIsSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (noCarrotModalOpen) setNoCarrotModalOpen(false);
+        else onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, noCarrotModalOpen, onClose]);
+
   const activePersona = getChatPersona(selectedPersonaId);
   const activeCategory =
     CHAT_TOPIC_CATEGORIES.find((c) => c.id === selectedCategoryId) ??
@@ -682,6 +694,27 @@ export function SajuChatDrawer({
     });
   };
 
+  const handleSkipToFreeChat = () => {
+    const baseMsgs = loadPersonaMessages(walletId, selectedPersonaId);
+    const startingHistory =
+      baseMsgs.length > 0
+        ? baseMsgs
+        : [
+            {
+              id: `welcome-${selectedPersonaId}`,
+              role: "assistant" as const,
+              content: activePersona.welcomeTemplate(
+                profile.name,
+                profile.birthDate
+              ),
+              createdAt: new Date().toISOString(),
+              suggestions: activePersona.defaultSuggestions,
+            },
+          ];
+    setMessages(startingHistory);
+    setStep("chat");
+  };
+
   const currentIntakeQuestion =
     intakeStepIdx >= 2 &&
     intakeStepIdx < 2 + activeCategory.intakeQuestions.length
@@ -692,11 +725,14 @@ export function SajuChatDrawer({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-violet-950/35 backdrop-blur-sm p-0 sm:p-4"
+      aria-labelledby="saju-chat-drawer-title"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#1b1334]/40 backdrop-blur-sm p-0 sm:p-4"
     >
       <motion.div
         initial={{ opacity: 0, y: 36 }}
         animate={{ opacity: 1, y: 0 }}
+        onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-[540px] h-[92vh] sm:h-[85vh] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] flex flex-col overflow-hidden shadow-2xl border border-white"
       >
         {/* 상단 헤더 */}
@@ -713,22 +749,22 @@ export function SajuChatDrawer({
                   }
                 }}
                 aria-label="이전 단계"
-                className="p-1.5 rounded-full hover:bg-violet-100/70 text-slate-600 shrink-0"
+                className="w-10 h-10 rounded-full hover:bg-violet-100/70 text-slate-600 flex items-center justify-center shrink-0"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
             )}
             <div className="min-w-0 text-left">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <h3 className="text-sm font-black text-slate-900 break-keep">
+                <h3 id="saju-chat-drawer-title" className="font-serif text-sm sm:text-base font-black text-[#261e3c] break-keep">
                   {step === "select-model"
                     ? "🐇 달토 1:1 상담실"
                     : activePersona.name}
                 </h3>
                 <span
-                  className={`rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold whitespace-nowrap ${
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold whitespace-nowrap ${
                     step === "select-model"
-                      ? "bg-violet-100 text-violet-700 border-violet-200"
+                      ? "bg-violet-100 text-[#4e3a8f] border-violet-200"
                       : activePersona.pillClass
                   }`}
                 >
@@ -737,7 +773,7 @@ export function SajuChatDrawer({
                     : activePersona.badge}
                 </span>
               </div>
-              <p className="text-[10.5px] text-slate-500 leading-snug break-keep">
+              <p className="text-xs text-slate-500 leading-snug break-keep">
                 {profile.name}님 ({profile.birthDate})
                 {countdownLabel ? ` · ${countdownLabel}` : " · 만세력 정밀 연동"}
               </p>
@@ -752,7 +788,7 @@ export function SajuChatDrawer({
                   setIntakeStepIdx(0);
                   setStep("select-model");
                 }}
-                className="rounded-full bg-violet-50 hover:bg-violet-100 border border-violet-200 px-2.5 py-1 text-[10.5px] font-extrabold text-violet-700 whitespace-nowrap transition"
+                className="min-h-[36px] rounded-full bg-violet-50 hover:bg-violet-100 border border-violet-200 px-3 py-1 text-xs font-extrabold text-[#4e3a8f] whitespace-nowrap transition"
               >
                 상담사·주제
               </button>
@@ -761,7 +797,7 @@ export function SajuChatDrawer({
               type="button"
               onClick={onClose}
               aria-label="닫기"
-              className="p-1.5 rounded-full hover:bg-violet-100/70 text-slate-500 shrink-0"
+              className="w-10 h-10 rounded-full hover:bg-violet-100/70 text-slate-500 flex items-center justify-center shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
@@ -1011,13 +1047,22 @@ export function SajuChatDrawer({
                   animate={{ opacity: 1, x: 0 }}
                   className="space-y-3"
                 >
-                  <div className="space-y-1">
-                    <h4 className="font-serif text-base font-black text-slate-900 break-keep text-balance">
-                      어떤 큰 주제가 가장 궁금하신가요?
-                    </h4>
-                    <p className="text-xs text-slate-500">
-                      주제를 선택한 뒤 아래 &lsquo;다음 질문&rsquo; 버튼을 눌러주세요.
-                    </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <h4 className="font-serif text-base font-black text-[#261e3c] break-keep text-balance">
+                        어떤 큰 주제가 가장 궁금하신가요?
+                      </h4>
+                      <p className="text-xs text-slate-500">
+                        주제를 고르거나, 질문이 정해졌다면 바로 채팅을 시작할 수 있어요.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSkipToFreeChat}
+                      className="shrink-0 min-h-[36px] rounded-full bg-[#f3edf8] hover:bg-[#e9dff2] px-3 py-1.5 text-xs font-extrabold text-[#4e3a8f] whitespace-nowrap transition"
+                    >
+                      바로 자유 질문 →
+                    </button>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {CHAT_TOPIC_CATEGORIES.map((cat) => {
@@ -1353,7 +1398,7 @@ export function SajuChatDrawer({
                     alt={activePersona.shortName}
                     width={28}
                     height={28}
-                    className="w-7 h-7 rounded-xl object-cover animate-bounce border border-violet-200"
+                    className="w-7 h-7 rounded-xl object-cover motion-safe:animate-pulse border border-violet-200"
                   />
                   <span>
                     {activePersona.shortName}가 {profile.name}님 원국을 살피는 중... 🐇
@@ -1384,7 +1429,7 @@ export function SajuChatDrawer({
                     ? `당근 1개 → 수다 9회 교환 · ${activePersona.shortName}에게 질문하기`
                     : "당근 1개면 9번 수다떨 수 있어요!"
                 }
-                className="flex-1 rounded-2xl bg-[#fdf6f0] border border-violet-100 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-900 outline-none focus:border-violet-400 focus:bg-white"
+                className="flex-1 rounded-2xl bg-[#fdf6f0] border border-[#e9dff2] px-3.5 py-2.5 text-base sm:text-sm font-medium text-[#261e3c] focus:border-[#6d42c7] focus:bg-white"
               />
               <button
                 type="submit"
@@ -1442,10 +1487,10 @@ export function SajuChatDrawer({
                   setNoCarrotModalOpen(false);
                   onOpenChargeModal();
                 }}
-                className="mt-5 w-full py-3.5 rounded-full bg-gradient-to-r from-[#e84b8a] to-[#f472b6] hover:brightness-105 text-white text-sm font-black shadow-md transition flex items-center justify-center gap-1.5"
+                className="mt-5 w-full min-h-[48px] py-3.5 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-sm font-black shadow-md transition flex items-center justify-center gap-1.5"
               >
                 <span>🥕</span>
-                <span>당근 사러가기</span>
+                <span>당근 충전하러 가기</span>
               </button>
             </motion.div>
           </div>

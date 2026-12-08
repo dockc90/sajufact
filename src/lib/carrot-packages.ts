@@ -13,6 +13,11 @@ export interface CarrotPackage {
   totalCoins: number;
   price: number;
   priceText: string;
+  unitPrice: number;
+  savingsPct: number;
+  savingsWon: number;
+  bestFor: string;
+  unlockSummary: string;
   badge?: string;
   desc: string;
   envKey: string;
@@ -27,6 +32,11 @@ export const CARROT_PACKAGES: CarrotPackage[] = [
     totalCoins: 1,
     price: 990,
     priceText: "990원",
+    unitPrice: 990,
+    savingsPct: 0,
+    savingsWon: 0,
+    bestFor: "처음 1편 체험",
+    unlockSummary: "정밀 사주 1편 또는 수다 9회",
     desc: "정밀 사주 1편 열람 또는 수다 9회 교환",
     envKey: "GROBLE_PAY_URL_PACK_1",
   },
@@ -38,8 +48,13 @@ export const CARROT_PACKAGES: CarrotPackage[] = [
     totalCoins: 3,
     price: 2970,
     priceText: "2,970원",
-    badge: "BEST!",
-    desc: "정밀 사주·수다 교환용 인기 패키지",
+    unitPrice: 990,
+    savingsPct: 0,
+    savingsWon: 0,
+    bestFor: "입문 인기",
+    unlockSummary: "정밀 사주 3편 또는 수다 27회",
+    badge: "입문 인기",
+    desc: "내 사주·신년운세·궁합을 가볍게 보는 3당근",
     envKey: "GROBLE_PAY_URL_PACK_3",
   },
   {
@@ -50,7 +65,12 @@ export const CARROT_PACKAGES: CarrotPackage[] = [
     totalCoins: 5,
     price: 4950,
     priceText: "4,950원",
-    desc: "정밀 사주·수다 교환용 5당근 패키지",
+    unitPrice: 990,
+    savingsPct: 0,
+    savingsWon: 0,
+    bestFor: "신년·궁합 함께",
+    unlockSummary: "정밀 사주 5편 또는 수다 45회",
+    desc: "2027 신년운세·연애·궁합·수다까지 알차게",
     envKey: "GROBLE_PAY_URL_PACK_5",
   },
   {
@@ -61,8 +81,13 @@ export const CARROT_PACKAGES: CarrotPackage[] = [
     totalCoins: 11,
     price: 9900,
     priceText: "9,900원",
-    badge: "인기혜택",
-    desc: "보너스 1당근 포함 총 11당근 지급",
+    unitPrice: 900,
+    savingsPct: 9,
+    savingsWon: 990,
+    bestFor: "정밀 사주·수다 추천",
+    unlockSummary: "정밀 사주 11편 또는 수다 99회 (1당근 무료)",
+    badge: "추천 혜택",
+    desc: "보너스 1당근 포함 총 11당근 · 개당 900원",
     envKey: "GROBLE_PAY_URL_PACK_10",
   },
   {
@@ -73,8 +98,13 @@ export const CARROT_PACKAGES: CarrotPackage[] = [
     totalCoins: 34,
     price: 29700,
     priceText: "29,700원",
-    badge: "최고혜택",
-    desc: "보너스 4당근 포함 총 34당근 지급",
+    unitPrice: 874,
+    savingsPct: 12,
+    savingsWon: 3960,
+    bestFor: "가족·친구 궁합 대용량",
+    unlockSummary: "정밀 사주 34편 또는 수다 306회 (4당근 무료)",
+    badge: "최대 12% 절약",
+    desc: "보너스 4당근 포함 총 34당근 · 개당 874원",
     envKey: "GROBLE_PAY_URL_PACK_30",
   },
 ];
