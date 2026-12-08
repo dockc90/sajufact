@@ -375,7 +375,6 @@ export default function HomePage() {
   const walletRef = useRef<WalletState>(wallet);
   const [countdownLabel, setCountdownLabel] = useState("");
   const [homeTab, setHomeTab] = useState<"today" | "reports" | "faq">("today");
-  const [heroMobileCard, setHeroMobileCard] = useState<"lucky" | "saju">("lucky");
   const [heroPreview, setHeroPreview] = useState<HeroPreviewSelection | null>(null);
 
   useEffect(() => {
@@ -1912,8 +1911,8 @@ export default function HomePage() {
 
           {homeTab === "today" && (
             <>
-              {/* ① 달토사주 문라이트 히어로 — 모바일은 1장 집중 프리뷰 + 전환 필, 데스크톱은 2장 나란히 */}
-          <section className="moonlight-atelier-bg rounded-[32px] p-5 sm:p-7 text-white shadow-[0_24px_60px_rgba(32,20,68,0.28)] border border-violet-300/20 overflow-hidden space-y-5">
+              {/* ① 달토사주 문라이트 히어로 — 9:16 오늘의 행운카드 + 내 사주 카드 2장 나란히 */}
+          <section className="moonlight-atelier-bg rounded-[32px] p-4 sm:p-7 text-white shadow-[0_24px_60px_rgba(32,20,68,0.28)] border border-violet-300/20 overflow-hidden space-y-4 sm:space-y-5">
             {/* 상단 헤더 */}
             <div className="space-y-2 text-center sm:text-left">
               <h1 className="font-serif text-2xl sm:text-[32px] font-black leading-tight text-white tracking-tight break-keep text-balance">
@@ -1927,44 +1926,9 @@ export default function HomePage() {
               </p>
             </div>
 
-            {/* 모바일 전용 카드 미리보기 스위처 */}
-            <div
-              role="tablist"
-              aria-label="달토 카드 미리보기 선택"
-              className="grid grid-cols-2 gap-1.5 p-1 rounded-full bg-white/10 border border-white/15 sm:hidden"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={heroMobileCard === "lucky"}
-                onClick={() => setHeroMobileCard("lucky")}
-                className={`min-h-[38px] rounded-full text-xs font-extrabold transition ${
-                  heroMobileCard === "lucky"
-                    ? "bg-white text-[#261e3c] shadow-xs"
-                    : "text-violet-100 hover:bg-white/10"
-                }`}
-              >
-                오늘 행운카드 예시
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={heroMobileCard === "saju"}
-                onClick={() => setHeroMobileCard("saju")}
-                className={`min-h-[38px] rounded-full text-xs font-extrabold transition ${
-                  heroMobileCard === "saju"
-                    ? "bg-white text-[#261e3c] shadow-xs"
-                    : "text-violet-100 hover:bg-white/10"
-                }`}
-              >
-                내 사주 카드 예시
-              </button>
-            </div>
-
-            {/* 카드 미리보기 (모바일 1장 집중 · 데스크톱 2장 병렬, 접속 시 상위 등급·스페셜/히든·4종 프레임 1세트 랜덤) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto">
+            {/* 9:16 카드 2장 나란히 미리보기 (접속 시 상위 등급·스페셜/히든·4종 프레임 1세트 랜덤) */}
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 max-w-[480px] mx-auto">
               <HeroLuckyPreviewCard
-                visibleOnMobile={heroMobileCard === "lucky"}
                 previewReady={previewReady}
                 frame={previewLuckyFrame}
                 score={previewLuckyScore}
@@ -1975,7 +1939,6 @@ export default function HomePage() {
                 onClick={() => void runAnalysis("today", activeProfile ?? undefined)}
               />
               <HeroSajuPreviewCard
-                visibleOnMobile={heroMobileCard === "saju"}
                 previewReady={previewReady}
                 frame={previewSajuFrame}
                 stemTheme={previewStemTheme}
@@ -1987,18 +1950,18 @@ export default function HomePage() {
             </div>
 
             {/* 핵심 실행 버튼 2개 */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-2xl mx-auto">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 max-w-[480px] mx-auto">
               <button
                 type="button"
                 onClick={() => void runAnalysis("today", activeProfile ?? undefined)}
-                className="min-h-[48px] py-3 px-4 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-sm font-black shadow-md transition whitespace-nowrap"
+                className="min-h-[46px] py-3 px-2 sm:px-4 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-[11.5px] min-[400px]:text-xs sm:text-sm font-black shadow-md transition whitespace-nowrap"
               >
                 오늘 행운카드 무료 보기
               </button>
               <button
                 type="button"
                 onClick={() => void runAnalysis("lifetime", activeProfile ?? undefined)}
-                className="min-h-[48px] py-3 px-4 rounded-2xl bg-[#fffcf9] text-[#261e3c] hover:bg-[#fff4e8] text-sm font-black shadow-md transition whitespace-nowrap"
+                className="min-h-[46px] py-3 px-2 sm:px-4 rounded-2xl bg-[#fffcf9] text-[#261e3c] hover:bg-[#fff4e8] text-[11.5px] min-[400px]:text-xs sm:text-sm font-black shadow-md transition whitespace-nowrap"
               >
                 내 사주 카드 무료 만들기
               </button>
@@ -2199,7 +2162,7 @@ export default function HomePage() {
                     <div className="pt-1 flex items-center justify-between gap-1 text-xs font-extrabold border-t border-[#f3edf8]">
                       <span className="text-[#047857]">30% 무료</span>
                       <span className="text-[#c2410c] tabular-nums">
-                        🥕 {item.coinCost}개 ({(item.coinCost * 990).toLocaleString("ko-KR")}원)
+                        🥕 {item.coinCost}개
                       </span>
                     </div>
                   </div>

@@ -122,11 +122,25 @@ function PastelBarcode() {
   );
 }
 
-function LockClockOverlay({ dateText }: { dateText: string }) {
+function LockClockOverlay({
+  dateText,
+  topClass = "top-[46px]",
+  tone = "light",
+}: {
+  dateText: string;
+  topClass?: string;
+  tone?: "light" | "dark";
+}) {
+  const toneClass =
+    tone === "dark"
+      ? "text-[#261e3c] drop-shadow-[0_1px_10px_rgba(255,255,255,0.95)]"
+      : "text-white drop-shadow-[0_2px_12px_rgba(27,19,52,0.72)]";
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-4 z-30 text-center text-white drop-shadow-[0_2px_10px_rgba(27,19,52,0.55)]">
-      <p className="text-[9.5px] font-bold tracking-wide opacity-90">{dateText}</p>
-      <p className="font-serif text-[38px] font-black leading-none tracking-tight mt-0.5">
+    <div
+      className={`pointer-events-none absolute inset-x-0 ${topClass} z-30 text-center ${toneClass}`}
+    >
+      <p className="text-[9.5px] font-bold tracking-wide opacity-95">{dateText}</p>
+      <p className="font-serif text-[34px] font-black leading-none tracking-tight mt-0.5">
         09:00
       </p>
     </div>
@@ -175,7 +189,13 @@ export function LuckyCardPreview({
       <div
         className={`${shellSize} rounded-[26px] relative overflow-hidden select-none shadow-[0_22px_50px_rgba(159,45,94,0.18)] bg-gradient-to-br from-[#f9edf2] via-[#f5eefb] to-[#fdf3eb] p-2.5 flex transition-all duration-300`}
       >
-        {is916 && showLockClock && <LockClockOverlay dateText={todayStory.todayDateShort} />}
+        {is916 && showLockClock && (
+          <LockClockOverlay
+            dateText={todayStory.todayDateShort}
+            topClass="top-[56px]"
+            tone="dark"
+          />
+        )}
         <div className="flex-1 rounded-[19px] bg-[#fffcf8] border border-[#f0dbe4] px-3.5 py-3 flex flex-col justify-between shadow-[inset_0_0_0_3px_rgba(181,72,114,0.05)]">
           {/* Header */}
           <div className="flex items-center justify-between pb-1.5 border-b border-[#efe1e8]">
@@ -275,7 +295,13 @@ export function LuckyCardPreview({
           is916 ? "px-4 py-3.5" : "px-4 py-2.5"
         } flex transition-all duration-300`}
       >
-        {is916 && showLockClock && <LockClockOverlay dateText={todayStory.todayDateShort} />}
+        {is916 && showLockClock && (
+          <LockClockOverlay
+            dateText={todayStory.todayDateShort}
+            topClass="top-[68px]"
+            tone="dark"
+          />
+        )}
         <div className="flex-1 flex flex-col drop-shadow-[0_12px_18px_rgba(109,66,199,0.15)]">
           <ReceiptSawtooth />
           <div className="flex-1 bg-[#fffdf9] px-3.5 py-2.5 flex flex-col justify-between text-left">
@@ -375,7 +401,13 @@ export function LuckyCardPreview({
             "linear-gradient(135deg, #fde6f3 0%, #ddd6fe 28%, #bae6fd 56%, #fef3c7 82%, #fbcfe8 100%)",
         }}
       >
-        {is916 && showLockClock && <LockClockOverlay dateText={todayStory.todayDateShort} />}
+        {is916 && showLockClock && (
+          <LockClockOverlay
+            dateText={todayStory.todayDateShort}
+            topClass="top-[48px]"
+            tone="dark"
+          />
+        )}
         <div
           className="flex-1 rounded-[20px] px-3 py-2.5 relative overflow-hidden flex flex-col justify-between border border-white"
           style={{
@@ -525,7 +557,12 @@ export function LuckyCardPreview({
         />
       </div>
 
-      {is916 && showLockClock && <LockClockOverlay dateText={todayStory.todayDateShort} />}
+      {is916 && showLockClock && (
+        <LockClockOverlay
+          dateText={todayStory.todayDateShort}
+          topClass="top-[44px]"
+        />
+      )}
 
       {/* Top Translucent Pill */}
       <div className="relative z-10 flex justify-center pt-0.5">
@@ -649,7 +686,13 @@ export function SajuCardPreview({
       <div
         className={`${shellSize} rounded-[26px] relative overflow-hidden select-none shadow-[0_22px_50px_rgba(78,58,143,0.18)] bg-gradient-to-br from-[#f9f3ee] via-[#f5eef8] to-[#fdf6f0] p-3 flex transition-all duration-300`}
       >
-        {is916 && showLockClock && <LockClockOverlay dateText={todayDateShort} />}
+        {is916 && showLockClock && (
+          <LockClockOverlay
+            dateText={todayDateShort}
+            topClass="top-[64px]"
+            tone="dark"
+          />
+        )}
         <div className="flex-1 rounded-[8px] bg-[#fffdfb] border-[1.5px] border-[#261e3c] px-3.5 py-3 flex flex-col justify-between shadow-[inset_0_0_0_4px_#fffdfb,inset_0_0_0_5px_rgba(38,30,60,0.2)]">
           {/* Maison Header */}
           <div className="text-center pb-1.5 border-b border-[#261e3c]/18 space-y-0.5">
@@ -740,7 +783,13 @@ export function SajuCardPreview({
       <div
         className={`${shellSize} rounded-[26px] relative overflow-hidden select-none shadow-[0_22px_50px_rgba(109,66,199,0.2)] border-2 border-white bg-gradient-to-b from-[#fdf7f8] via-[#f6effd] to-[#fff9f2] flex flex-col transition-all duration-300`}
       >
-        {is916 && showLockClock && <LockClockOverlay dateText={todayDateShort} />}
+        {is916 && showLockClock && (
+          <LockClockOverlay
+            dateText={todayDateShort}
+            topClass="top-[62px]"
+            tone="dark"
+          />
+        )}
         {/* Gradient Top Banner */}
         <div className="bg-gradient-to-r from-[#4e3a8f] via-[#7c47c9] to-[#c1507e] text-white px-4 py-2.5 flex items-center justify-between shrink-0">
           <div className="text-left">
@@ -873,7 +922,13 @@ export function SajuCardPreview({
             "linear-gradient(135deg, #bae6fd 0%, #ddd6fe 28%, #fbcfe8 56%, #fef3c7 84%, #a7f3d0 100%)",
         }}
       >
-        {is916 && showLockClock && <LockClockOverlay dateText={todayDateShort} />}
+        {is916 && showLockClock && (
+          <LockClockOverlay
+            dateText={todayDateShort}
+            topClass="top-[48px]"
+            tone="dark"
+          />
+        )}
         <div
           className="flex-1 rounded-[20px] px-3 py-2.5 relative overflow-hidden flex flex-col justify-between border border-white"
           style={{
@@ -991,7 +1046,13 @@ export function SajuCardPreview({
     <div
       className={`${shellSize} rounded-[26px] relative overflow-hidden select-none shadow-[0_22px_50px_rgba(78,58,143,0.18)] bg-gradient-to-br from-[#fdf8f5] via-[#f7effc] to-[#fffaf4] p-2.5 flex transition-all duration-300`}
     >
-      {is916 && showLockClock && <LockClockOverlay dateText={todayDateShort} />}
+      {is916 && showLockClock && (
+        <LockClockOverlay
+          dateText={todayDateShort}
+          topClass="top-[58px]"
+          tone="dark"
+        />
+      )}
       <div className="flex-1 rounded-[19px] bg-white/86 border border-white px-3 py-2.5 flex flex-col justify-between shadow-[0_6px_18px_rgba(78,58,143,0.06)]">
         {/* Header */}
         <div className="flex items-center justify-between gap-2">
