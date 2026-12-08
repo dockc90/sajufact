@@ -210,8 +210,10 @@ export function LuckyCardPreview({
           {/* Photo + Wax Seal */}
           <div className="relative pb-3">
             <div
-              className={`relative w-full ${
-                is916 ? "h-[188px]" : "h-[164px]"
+              className={`relative ${
+                is916
+                  ? "w-full h-[188px]"
+                  : "w-full max-w-[240px] mx-auto h-[164px]"
               } rounded-[12px] overflow-hidden border-2 border-white shadow-[0_8px_20px_rgba(159,45,94,0.14)]`}
             >
               <Image
@@ -220,7 +222,7 @@ export function LuckyCardPreview({
                 fill
                 sizes="(max-width: 640px) 280px, 320px"
                 quality={82}
-                className="object-cover object-center"
+                className="object-cover object-[50%_42%]"
               />
             </div>
             {/* Dusty Rose Wax Seal */}
@@ -317,8 +319,10 @@ export function LuckyCardPreview({
             <div className="border-t border-dashed border-[#dfd3f2]" />
 
             <div
-              className={`relative w-full ${
-                is916 ? "h-[164px]" : "h-[138px]"
+              className={`relative ${
+                is916
+                  ? "w-full h-[164px]"
+                  : "w-full max-w-[214px] mx-auto h-[146px]"
               } rounded-[10px] overflow-hidden border border-[#efe5f8]`}
             >
               <Image
@@ -327,7 +331,7 @@ export function LuckyCardPreview({
                 fill
                 sizes="(max-width: 640px) 260px, 300px"
                 quality={82}
-                className="object-cover object-center"
+                className="object-cover object-[50%_42%]"
               />
               <div className="absolute top-1.5 right-1.5 rounded-lg bg-[#fffdf9]/92 border-[1.5px] border-[#b54872] px-1.5 py-0.5 text-center text-[#b54872] rotate-[4deg]">
                 <p className="text-[7px] font-black leading-none">
@@ -443,21 +447,27 @@ export function LuckyCardPreview({
             <PearlBowSvg className="w-[62px] h-[26px] -mb-2.5 z-20" />
             <div
               className={`w-full ${
-                is916 ? "max-w-[244px] h-[218px]" : "max-w-[260px] h-[164px]"
-              } rounded-t-[130px] rounded-b-[18px] p-[4px] shadow-[0_10px_22px_rgba(109,66,199,0.18)]`}
+                is916
+                  ? "max-w-[260px] aspect-[4/3] rounded-t-[54px]"
+                  : "max-w-[240px] h-[164px] rounded-t-[42px]"
+              } rounded-b-[18px] p-[4px] shadow-[0_10px_22px_rgba(109,66,199,0.18)]`}
               style={{
                 background:
                   "linear-gradient(135deg, #fff 0%, #ddd6fe 36%, #fbcfe8 70%, #bae6fd 100%)",
               }}
             >
-              <div className="relative w-full h-full rounded-t-[126px] rounded-b-[14px] overflow-hidden border-[1.5px] border-white">
+              <div
+                className={`relative w-full h-full ${
+                  is916 ? "rounded-t-[50px]" : "rounded-t-[38px]"
+                } rounded-b-[14px] overflow-hidden border-[1.5px] border-white`}
+              >
                 <Image
                   src={imageSrc}
                   alt={`${todayRank.titleKo} 히든 포카`}
                   fill
                   sizes="(max-width: 640px) 260px, 300px"
                   quality={82}
-                  className="object-cover object-center"
+                  className="object-cover object-[50%_42%]"
                 />
                 <span className="absolute bottom-3.5 right-2 rounded-full bg-[#26184a]/75 text-[#fef08a] border border-white/50 px-2 py-0.5 text-[7.5px] font-extrabold">
                   ★ #{variantId} {variantMeta?.label}
@@ -535,16 +545,16 @@ export function LuckyCardPreview({
         className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#40266c]/25 via-transparent to-[#2a184e]/25"
       />
 
-      {/* Feathered Hero Illustration */}
+      {/* Feathered Hero Illustration (4:3 ratio prevents left/right rabbit clipping) */}
       <div
         className={`pointer-events-none absolute inset-x-0 ${
-          is916 ? "top-[44px] h-[278px]" : "top-[16px] h-[234px]"
+          is916 ? "top-[62px] aspect-[4/3]" : "top-[16px] h-[234px]"
         }`}
         style={{
           WebkitMaskImage:
-            "linear-gradient(to bottom, transparent 0%, black 14%, black 80%, transparent 100%)",
+            "linear-gradient(to bottom, transparent 0%, black 12%, black 82%, transparent 100%)",
           maskImage:
-            "linear-gradient(to bottom, transparent 0%, black 14%, black 80%, transparent 100%)",
+            "linear-gradient(to bottom, transparent 0%, black 12%, black 82%, transparent 100%)",
         }}
       >
         <Image
@@ -553,7 +563,7 @@ export function LuckyCardPreview({
           fill
           sizes="(max-width: 640px) 300px, 340px"
           quality={85}
-          className="object-cover object-center"
+          className="object-cover object-[50%_42%]"
         />
       </div>
 
@@ -706,8 +716,10 @@ export function SajuCardPreview({
 
           {/* Artwork */}
           <div
-            className={`relative w-full ${
-              is916 ? "h-[168px]" : "h-[138px]"
+            className={`relative ${
+              is916
+                ? "w-full h-[168px]"
+                : "w-full max-w-[210px] mx-auto h-[144px]"
             } rounded-[4px] overflow-hidden border border-[#261e3c]/15`}
           >
             <Image
@@ -716,7 +728,7 @@ export function SajuCardPreview({
               fill
               sizes="(max-width: 640px) 260px, 300px"
               quality={82}
-              className="object-cover object-center"
+              className="object-cover object-[50%_42%]"
             />
           </div>
 
@@ -808,10 +820,14 @@ export function SajuCardPreview({
 
         <div className="flex-1 px-3.5 py-2.5 flex flex-col justify-between text-left">
           {/* Portrait + Stamp */}
-          <div className="relative">
+          <div
+            className={`relative ${
+              is916 ? "w-full" : "w-full max-w-[218px] mx-auto"
+            }`}
+          >
             <div
               className={`relative w-full ${
-                is916 ? "h-[178px]" : "h-[144px]"
+                is916 ? "h-[178px]" : "h-[148px]"
               } rounded-[14px] overflow-hidden border-2 border-white shadow-[0_8px_18px_rgba(109,66,199,0.14)]`}
             >
               <Image
@@ -820,7 +836,7 @@ export function SajuCardPreview({
                 fill
                 sizes="(max-width: 640px) 270px, 310px"
                 quality={82}
-                className="object-cover object-center"
+                className="object-cover object-[50%_42%]"
               />
             </div>
             <div
@@ -956,8 +972,10 @@ export function SajuCardPreview({
 
           {/* Opal-beveled Artwork */}
           <div
-            className={`relative z-10 w-full ${
-              is916 ? "h-[186px]" : "h-[146px]"
+            className={`relative z-10 ${
+              is916
+                ? "w-full h-[186px]"
+                : "w-full max-w-[218px] mx-auto h-[148px]"
             } p-[2.5px] rounded-[15px] shadow-[0_10px_22px_rgba(109,66,199,0.16)]`}
             style={{
               background:
@@ -971,7 +989,7 @@ export function SajuCardPreview({
                 fill
                 sizes="(max-width: 640px) 270px, 310px"
                 quality={82}
-                className="object-cover object-center"
+                className="object-cover object-[50%_42%]"
               />
               <span className="absolute bottom-2 right-2 rounded-full bg-[#1b1334]/75 text-[#fef08a] border border-[#f7d78c]/60 px-2 py-0.5 text-[7.5px] font-extrabold">
                 ★ #{variantId} {variantMeta?.label}
@@ -1074,8 +1092,10 @@ export function SajuCardPreview({
 
         {/* Artwork */}
         <div
-          className={`relative w-full ${
-            is916 ? "h-[172px]" : "h-[136px]"
+          className={`relative ${
+            is916
+              ? "w-full h-[172px]"
+              : "w-full max-w-[210px] mx-auto h-[144px]"
           } rounded-[13px] overflow-hidden border-2 border-white shadow-[0_8px_18px_rgba(78,58,143,0.11)]`}
         >
           <Image
@@ -1084,7 +1104,7 @@ export function SajuCardPreview({
             fill
             sizes="(max-width: 640px) 270px, 310px"
             quality={82}
-            className="object-cover object-center"
+            className="object-cover object-[50%_42%]"
           />
         </div>
 

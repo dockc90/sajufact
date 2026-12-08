@@ -48,7 +48,7 @@ function VariantBadge({
 }) {
   return (
     <span
-      className={`absolute bottom-1.5 right-1.5 z-10 rounded-full px-1.5 sm:px-2 py-0.5 text-[8px] sm:text-[9.5px] font-extrabold backdrop-blur-xs max-w-[92%] truncate ${
+      className={`absolute bottom-1.5 right-1.5 z-10 rounded-full px-1.5 sm:px-2 py-0.5 text-[7.5px] sm:text-[9px] font-extrabold backdrop-blur-xs max-w-[90%] truncate ${
         tier === "hidden"
           ? "bg-[#1b1334]/85 text-[#f7d78c] border border-[#f7d78c]/55"
           : "bg-[#1b1334]/78 text-white border border-white/30"
@@ -91,9 +91,9 @@ export function HeroLuckyPreviewCard({
       >
         <div
           aria-hidden="true"
-          className="flex-1 w-full rounded-[14px] bg-gradient-to-br from-[#ede9fe] via-[#f8f1fb] to-[#fff6ec]"
+          className="w-full aspect-[4/3] rounded-[12px] bg-gradient-to-br from-[#ede9fe] via-[#f8f1fb] to-[#fff6ec] mt-4"
         />
-        <div className="mt-2 rounded-[14px] bg-[#fffcfa]/90 border border-white px-2.5 py-2 space-y-1 shrink-0">
+        <div className="rounded-[14px] bg-[#fffcfa]/90 border border-white px-2.5 py-2 space-y-1 shrink-0">
           <div className="h-4 opacity-0" aria-hidden="true" />
           <p className="font-serif text-[10px] sm:text-xs font-black leading-snug min-h-[2.6em] opacity-0">
             &ldquo;{preventKoreanWidow(rank.moodHeadline)}&rdquo;
@@ -114,7 +114,7 @@ export function HeroLuckyPreviewCard({
         data-hero-lucky-frame="letter"
         className={`${cardBase} p-[4px] sm:p-[6px] bg-gradient-to-br from-[#f9edf2] via-[#f5eefb] to-[#fdf3eb] text-[#261e3c] hover:ring-2 hover:ring-[#f7d78c]/70`}
       >
-        <div className="flex-1 min-h-0 rounded-[16px] sm:rounded-[20px] bg-[#fffcf8] border border-[#f0dbe4] shadow-[inset_0_0_0_2px_rgba(181,72,114,0.05)] px-2 sm:px-3 py-2 sm:py-2.5 flex flex-col justify-between gap-1.5 sm:gap-2 overflow-hidden">
+        <div className="flex-1 min-h-0 rounded-[16px] sm:rounded-[20px] bg-[#fffcf8] border border-[#f0dbe4] shadow-[inset_0_0_0_2px_rgba(181,72,114,0.05)] px-2 sm:px-3 py-2 sm:py-3 flex flex-col justify-between gap-1.5 sm:gap-2 overflow-hidden">
           <div className="flex items-center justify-between gap-1 pb-1 border-b border-[#efe1e8] shrink-0">
             <span className="font-serif text-[8.5px] sm:text-[10.5px] font-black text-[#261e3c] truncate">
               TO. 오늘의 나
@@ -124,8 +124,9 @@ export function HeroLuckyPreviewCard({
             </span>
           </div>
 
-          <div className="relative flex-1 min-h-0 pb-2">
-            <div className="relative w-full h-full rounded-[10px] sm:rounded-[12px] overflow-hidden border-2 border-white shadow-[0_6px_16px_rgba(159,45,94,0.16)] bg-[#f5edff]">
+          {/* 4:3 비율 고정으로 좌우 토끼 잘림 원천 방지 */}
+          <div className="relative pb-2.5 shrink-0">
+            <div className="relative w-full aspect-[4/3] rounded-[10px] sm:rounded-[12px] overflow-hidden border-2 border-white shadow-[0_6px_16px_rgba(159,45,94,0.16)] bg-[#f5edff]">
               <Image
                 src={imageSrc}
                 alt={`오늘의 행운카드 로즈 러브레터 ${rank.titleKo} ${variantMeta.label} 예시`}
@@ -134,27 +135,27 @@ export function HeroLuckyPreviewCard({
                 fetchPriority="high"
                 sizes="(max-width: 640px) 46vw, 240px"
                 quality={80}
-                className="block object-cover object-center"
+                className="block object-cover object-[50%_42%]"
               />
               <VariantBadge tier={variantMeta.tier} label={variantMeta.label} />
             </div>
             <div
               aria-hidden="true"
-              className="absolute bottom-0 left-2 w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shadow-[0_4px_12px_rgba(116,26,67,0.34)] z-10"
+              className="absolute bottom-0 left-1/2 -translate-x-1/2 w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shadow-[0_4px_12px_rgba(116,26,67,0.34)] z-10"
               style={{
                 background:
                   "radial-gradient(circle at 32% 28%, #d46992 0%, #9f2d5e 62%, #741a43 100%)",
               }}
             >
               <div className="w-5 h-5 sm:w-7 sm:h-7 rounded-full border border-[#ffe8f0]/60 flex items-center justify-center text-[#fff7fa]">
-                <span className="font-serif text-[9.5px] sm:text-[11px] font-black leading-none tabular-nums">
+                <span className="font-serif text-[9px] sm:text-[11px] font-black leading-none tabular-nums">
                   {score}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-col gap-1 shrink-0">
+          <div className="flex flex-col gap-1 sm:gap-1.5 shrink-0">
             <div className="flex items-center justify-between gap-1">
               <span className="font-serif text-[13px] sm:text-base font-black leading-none text-[#9f2d5e] tabular-nums">
                 {score}
@@ -171,6 +172,9 @@ export function HeroLuckyPreviewCard({
             <p className="font-serif text-[10px] sm:text-[12.5px] font-black leading-snug text-[#261e3c] break-keep text-balance line-clamp-2 min-h-[2.6em]">
               &ldquo;{preventKoreanWidow(rank.moodHeadline)}&rdquo;
             </p>
+            <div className="hidden sm:block rounded-lg bg-[#fdf4f8] border border-[#f3dce7] px-2 py-1 text-[9.5px] font-bold text-[#6a5f7d] truncate">
+              P.S. {rank.subtitleKo} · 오늘의 행운 편지
+            </div>
             <p className="text-[8px] sm:text-[10px] font-extrabold text-[#9f2d5e] truncate">
               오늘의 행운카드 · 로즈 러브레터
             </p>
@@ -190,7 +194,7 @@ export function HeroLuckyPreviewCard({
       >
         <div className="flex-1 min-h-0 flex flex-col drop-shadow-[0_8px_14px_rgba(109,66,199,0.14)]">
           <HeroReceiptEdge />
-          <div className="flex-1 min-h-0 bg-[#fffdf9] px-2 sm:px-3 py-1.5 sm:py-2 flex flex-col justify-between gap-1.5 overflow-hidden">
+          <div className="flex-1 min-h-0 bg-[#fffdf9] px-2 sm:px-3 py-1.5 sm:py-2.5 flex flex-col justify-between gap-1.5 overflow-hidden">
             <div className="flex items-center justify-between gap-1 pb-1 border-b border-dashed border-[#dfd3f2] shrink-0">
               <span className="font-mono text-[7.5px] sm:text-[9.5px] font-black tracking-[0.06em] text-[#6d42c7] truncate">
                 ✦ LUCKY RECEIPT
@@ -200,7 +204,8 @@ export function HeroLuckyPreviewCard({
               </span>
             </div>
 
-            <div className="relative flex-1 min-h-0 w-full rounded-[8px] sm:rounded-[10px] overflow-hidden border border-[#efe5f8] bg-[#f5edff]">
+            {/* 4:3 비율 고정으로 좌우 토끼 잘림 원천 방지 */}
+            <div className="relative w-full aspect-[4/3] rounded-[8px] sm:rounded-[10px] overflow-hidden border border-[#efe5f8] bg-[#f5edff] shrink-0">
               <Image
                 src={imageSrc}
                 alt={`오늘의 행운카드 파스텔 영수증 ${rank.titleKo} ${variantMeta.label} 예시`}
@@ -209,17 +214,30 @@ export function HeroLuckyPreviewCard({
                 fetchPriority="high"
                 sizes="(max-width: 640px) 46vw, 240px"
                 quality={80}
-                className="block object-cover object-center"
+                className="block object-cover object-[50%_42%]"
               />
               <div className="absolute top-1 right-1 rounded-md bg-[#fffdf9]/92 border border-[#b54872] px-1 py-0.5 text-center text-[#b54872] rotate-[4deg]">
-                <p className="font-serif text-[8.5px] sm:text-[10px] font-black leading-none tabular-nums">
+                <p className="font-serif text-[8px] sm:text-[10px] font-black leading-none tabular-nums">
                   {score}점
                 </p>
               </div>
               <VariantBadge tier={variantMeta.tier} label={variantMeta.label} />
             </div>
 
-            <div className="pt-1 border-t border-dashed border-[#dfd3f2] flex flex-col gap-1 shrink-0">
+            <div className="hidden sm:flex flex-col gap-1 text-[9.5px] border-b border-dashed border-[#dfd3f2] pb-1.5 shrink-0">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[#6a5f7d]">오늘의 캐릭터</span>
+                <strong className="font-black text-[#261e3c]">
+                  ✦ {rank.rank}위 {rank.titleKo}
+                </strong>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[#6a5f7d]">일진 등급</span>
+                <strong className="font-black text-[#6d42c7]">{rank.subtitleKo}</strong>
+              </div>
+            </div>
+
+            <div className="pt-1 sm:pt-0 border-t sm:border-t-0 border-dashed border-[#dfd3f2] flex flex-col gap-1 shrink-0">
               <div className="flex items-center justify-between gap-1">
                 <span className="font-mono text-[13px] sm:text-base font-black leading-none text-[#261e3c] tabular-nums">
                   {score}
@@ -260,7 +278,7 @@ export function HeroLuckyPreviewCard({
         }}
       >
         <div
-          className="flex-1 min-h-0 rounded-[16px] sm:rounded-[21px] border border-white relative overflow-hidden px-2 sm:px-3 py-2 sm:py-2.5 flex flex-col justify-between gap-1.5 sm:gap-2"
+          className="flex-1 min-h-0 rounded-[16px] sm:rounded-[21px] border border-white relative overflow-hidden px-2 sm:px-3 py-2 sm:py-3 flex flex-col justify-between gap-1.5 sm:gap-2"
           style={{
             background:
               "radial-gradient(circle at 20% 16%, rgba(255,255,255,0.92), transparent 46%), radial-gradient(circle at 84% 78%, rgba(244,182,226,0.34), transparent 46%), linear-gradient(168deg, #fcf8ff 0%, #fff4f9 52%, #f4f7ff 100%)",
@@ -289,15 +307,16 @@ export function HeroLuckyPreviewCard({
             </span>
           </div>
 
-          <div className="relative z-10 flex-1 min-h-0">
+          {/* 4:3 완만한 아치 프레임으로 귀·측면 잘림 방지 */}
+          <div className="relative z-10 shrink-0">
             <div
-              className="w-full h-full rounded-t-[44px] sm:rounded-t-[64px] rounded-b-[11px] p-[2px] shadow-[0_6px_16px_rgba(109,66,199,0.16)]"
+              className="w-full aspect-[4/3] rounded-t-[24px] sm:rounded-t-[38px] rounded-b-[11px] p-[2px] shadow-[0_6px_16px_rgba(109,66,199,0.16)]"
               style={{
                 background:
                   "linear-gradient(135deg, #fff 0%, #ddd6fe 36%, #fbcfe8 70%, #bae6fd 100%)",
               }}
             >
-              <div className="relative w-full h-full rounded-t-[42px] sm:rounded-t-[62px] rounded-b-[9px] overflow-hidden border border-white bg-[#f5edff]">
+              <div className="relative w-full h-full rounded-t-[22px] sm:rounded-t-[36px] rounded-b-[9px] overflow-hidden border border-white bg-[#f5edff]">
                 <Image
                   src={imageSrc}
                   alt={`오늘의 행운카드 히든 포카 ${rank.titleKo} ${variantMeta.label} 예시`}
@@ -306,14 +325,14 @@ export function HeroLuckyPreviewCard({
                   fetchPriority="high"
                   sizes="(max-width: 640px) 46vw, 240px"
                   quality={80}
-                  className="block object-cover object-center"
+                  className="block object-cover object-[50%_42%]"
                 />
                 <VariantBadge tier={variantMeta.tier} label={variantMeta.label} />
               </div>
             </div>
           </div>
 
-          <div className="relative z-10 flex flex-col gap-1 shrink-0">
+          <div className="relative z-10 rounded-[12px] sm:rounded-[14px] bg-white/86 border border-white px-2 sm:px-2.5 py-1.5 sm:py-2 flex flex-col gap-1 shrink-0 shadow-2xs">
             <div className="flex items-center justify-between gap-1">
               <span
                 className={`inline-flex items-center gap-0.5 rounded-full ${rank.pillBg} px-1.5 sm:px-2 py-0.5 text-[8px] sm:text-[10px] font-black whitespace-nowrap`}
@@ -359,14 +378,14 @@ export function HeroLuckyPreviewCard({
         className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#40266c]/24 via-transparent to-[#2a184e]/26"
       />
 
-      {/* Feathered 9:16 hero illustration */}
+      {/* Feathered 4:3 hero illustration over blurred 9:16 aurora backdrop */}
       <div
-        className="pointer-events-none absolute inset-x-0 top-[7%] h-[58%]"
+        className="pointer-events-none absolute inset-x-0 top-[12%] sm:top-[13%] w-full aspect-[4/3]"
         style={{
           WebkitMaskImage:
-            "linear-gradient(to bottom, transparent 0%, black 14%, black 80%, transparent 100%)",
+            "linear-gradient(to bottom, transparent 0%, black 12%, black 82%, transparent 100%)",
           maskImage:
-            "linear-gradient(to bottom, transparent 0%, black 14%, black 80%, transparent 100%)",
+            "linear-gradient(to bottom, transparent 0%, black 12%, black 82%, transparent 100%)",
         }}
       >
         <Image
@@ -377,7 +396,7 @@ export function HeroLuckyPreviewCard({
           fetchPriority="high"
           sizes="(max-width: 640px) 46vw, 240px"
           quality={82}
-          className="block object-cover object-center"
+          className="block object-cover object-[50%_42%]"
         />
       </div>
 
@@ -398,7 +417,7 @@ export function HeroLuckyPreviewCard({
       </div>
 
       {/* Bottom Liquid Frosted Glass Sheet */}
-      <div className="relative z-20 rounded-[14px] sm:rounded-[18px] bg-[#fffcfa]/90 backdrop-blur-md border border-white/95 shadow-[0_10px_24px_rgba(48,26,84,0.2)] px-2 sm:px-3 py-2 sm:py-2.5 flex flex-col gap-1 shrink-0">
+      <div className="relative z-20 rounded-[14px] sm:rounded-[18px] bg-[#fffcfa]/90 backdrop-blur-md border border-white/95 shadow-[0_10px_24px_rgba(48,26,84,0.2)] px-2 sm:px-3 py-2 sm:py-3 flex flex-col gap-1 sm:gap-1.5 shrink-0">
         <div className="flex items-center justify-between gap-1">
           <span className="font-serif text-[16px] sm:text-[22px] font-black leading-none text-[#261e3c] tabular-nums">
             {score}
@@ -415,6 +434,14 @@ export function HeroLuckyPreviewCard({
         <p className="font-serif text-[10px] sm:text-[12.5px] font-black leading-snug text-[#261e3c] break-keep text-balance line-clamp-2 min-h-[2.6em]">
           &ldquo;{preventKoreanWidow(rank.moodHeadline)}&rdquo;
         </p>
+        <div className="hidden sm:flex items-center gap-1 flex-wrap">
+          <span className="rounded-full bg-[#fdf2f7] border border-[#f5d0e3] text-[#83224e] text-[8.5px] font-extrabold px-2 py-0.5">
+            {rank.subtitleKo}
+          </span>
+          <span className="rounded-full bg-[#f5efff] border border-[#dfd3f2] text-[#4e3a8f] text-[8.5px] font-extrabold px-2 py-0.5">
+            9:16 잠금화면
+          </span>
+        </div>
         <p className="text-[8px] sm:text-[10px] font-extrabold text-[#9f2d5e] truncate">
           오늘의 행운카드 · 오로라 글래스
         </p>
@@ -456,9 +483,9 @@ export function HeroSajuPreviewCard({
       >
         <div
           aria-hidden="true"
-          className="flex-1 w-full rounded-[14px] bg-gradient-to-br from-[#ede9fe] via-[#f8f1fb] to-[#fff6ec]"
+          className="w-full aspect-[4/3] rounded-[12px] bg-gradient-to-br from-[#ede9fe] via-[#f8f1fb] to-[#fff6ec] mt-4"
         />
-        <div className="mt-2 rounded-[14px] bg-white/90 border border-[#ede4f5] px-2.5 py-2 space-y-1 shrink-0">
+        <div className="rounded-[14px] bg-white/90 border border-[#ede4f5] px-2.5 py-2 space-y-1 shrink-0">
           <div className="h-4 opacity-0" aria-hidden="true" />
           <p className="font-serif text-[10px] sm:text-xs font-black leading-snug min-h-[2.6em] opacity-0">
             &ldquo;{preventKoreanWidow(headline)}&rdquo;
@@ -479,7 +506,7 @@ export function HeroSajuPreviewCard({
         data-hero-saju-frame="perfume"
         className={`${cardBase} p-[4px] sm:p-[6px] bg-gradient-to-br from-[#f9f3ee] via-[#f5eef8] to-[#fdf6f0] text-[#261e3c] hover:ring-2 hover:ring-[#f7d78c]/70`}
       >
-        <div className="flex-1 min-h-0 rounded-[14px] sm:rounded-[18px] bg-[#fffdfb] border-[1.5px] border-[#261e3c] shadow-[inset_0_0_0_2.5px_#fffdfb,inset_0_0_0_3.5px_rgba(38,30,60,0.18)] px-2 sm:px-3 py-2 sm:py-2.5 flex flex-col justify-between gap-1.5 sm:gap-2 overflow-hidden">
+        <div className="flex-1 min-h-0 rounded-[14px] sm:rounded-[18px] bg-[#fffdfb] border-[1.5px] border-[#261e3c] shadow-[inset_0_0_0_2.5px_#fffdfb,inset_0_0_0_3.5px_rgba(38,30,60,0.18)] px-2 sm:px-3 py-2 sm:py-3 flex flex-col justify-between gap-1.5 sm:gap-2 overflow-hidden">
           <div className="pb-1 border-b border-[#261e3c]/15 flex items-center justify-between gap-1 shrink-0">
             <span className="font-serif text-[7.5px] sm:text-[9.5px] font-black tracking-[0.08em] text-[#261e3c] truncate">
               EAU DE SAJU · {stemMeta.stemNo}
@@ -489,7 +516,8 @@ export function HeroSajuPreviewCard({
             </span>
           </div>
 
-          <div className="relative flex-1 min-h-0 w-full rounded-[5px] overflow-hidden border border-[#261e3c]/18 bg-[#f5edff]">
+          {/* 4:3 비율 고정으로 좌우 토끼 잘림 원천 방지 */}
+          <div className="relative w-full aspect-[4/3] rounded-[5px] overflow-hidden border border-[#261e3c]/18 bg-[#f5edff] shrink-0">
             <Image
               src={imageSrc}
               alt={`내 사주 카드 향수 라벨 ${stemTheme.themeLabel} ${variantMeta.label} 예시`}
@@ -498,9 +526,31 @@ export function HeroSajuPreviewCard({
               fetchPriority="high"
               sizes="(max-width: 640px) 46vw, 240px"
               quality={80}
-              className="block object-cover object-center"
+              className="block object-cover object-[50%_42%]"
             />
             <VariantBadge tier={variantMeta.tier} label={variantMeta.label} />
+          </div>
+
+          <div className="hidden sm:grid grid-cols-3 gap-1 border-y border-[#261e3c]/12 py-1.5 text-center shrink-0">
+            <div>
+              <p className="text-[7.5px] font-extrabold text-[#6a5f7d]">TOP</p>
+              <p className="text-[9px] font-black text-[#261e3c] truncate">
+                {stemTheme.stemLabelKo}
+              </p>
+            </div>
+            <div>
+              <p className="text-[7.5px] font-extrabold text-[#6a5f7d]">HEART</p>
+              <p className="text-[9px] font-black text-[#9f2d5e] truncate">
+                {stemTheme.themeLabel}
+              </p>
+            </div>
+            <div>
+              <p className="text-[7.5px] font-extrabold text-[#6a5f7d]">BASE</p>
+              <p className="text-[9px] font-black text-[#4e3a8f] truncate">
+                {stemTheme.stemHanja}
+                {stemMeta.elementHanja}
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-col gap-1 shrink-0">
@@ -552,7 +602,8 @@ export function HeroSajuPreviewCard({
         </div>
 
         <div className="flex-1 min-h-0 px-2 sm:px-3 py-2 sm:py-2.5 flex flex-col justify-between gap-1.5 sm:gap-2">
-          <div className="relative flex-1 min-h-0 w-full rounded-[10px] sm:rounded-[12px] overflow-hidden border-2 border-white shadow-[0_6px_16px_rgba(78,58,143,0.14)] bg-[#f5edff]">
+          {/* 4:3 비율 고정으로 좌우 토끼 잘림 원천 방지 */}
+          <div className="relative w-full aspect-[4/3] rounded-[10px] sm:rounded-[12px] overflow-hidden border-2 border-white shadow-[0_6px_16px_rgba(78,58,143,0.14)] bg-[#f5edff] shrink-0">
             <Image
               src={imageSrc}
               alt={`내 사주 카드 사주 여권 ${stemTheme.themeLabel} ${variantMeta.label} 예시`}
@@ -561,9 +612,24 @@ export function HeroSajuPreviewCard({
               fetchPriority="high"
               sizes="(max-width: 640px) 46vw, 240px"
               quality={80}
-              className="block object-cover object-center"
+              className="block object-cover object-[50%_42%]"
             />
             <VariantBadge tier={variantMeta.tier} label={variantMeta.label} />
+          </div>
+
+          <div className="hidden sm:grid grid-cols-2 gap-1.5 shrink-0">
+            <div className="rounded-lg bg-white/92 border border-[#ede2f4] px-2 py-1">
+              <p className="text-[7.5px] font-bold text-[#6a5f7d]">타고난 물상</p>
+              <p className="text-[9.5px] font-black text-[#261e3c] truncate">
+                {stemTheme.themeLabel}
+              </p>
+            </div>
+            <div className="rounded-lg bg-white/92 border border-[#ede2f4] px-2 py-1">
+              <p className="text-[7.5px] font-bold text-[#6a5f7d]">일간 코드</p>
+              <p className="text-[9.5px] font-black text-[#4e3a8f] truncate">
+                {stemTheme.stemLabelKo} ({stemTheme.stemHanja})
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-col gap-1 shrink-0">
@@ -601,7 +667,7 @@ export function HeroSajuPreviewCard({
         }}
       >
         <div
-          className="flex-1 min-h-0 rounded-[16px] sm:rounded-[21px] border border-white relative overflow-hidden px-2 sm:px-3 py-2 sm:py-2.5 flex flex-col justify-between gap-1.5 sm:gap-2"
+          className="flex-1 min-h-0 rounded-[16px] sm:rounded-[21px] border border-white relative overflow-hidden px-2 sm:px-3 py-2 sm:py-3 flex flex-col justify-between gap-1.5 sm:gap-2"
           style={{
             background:
               "radial-gradient(circle at 18% 14%, rgba(255,255,255,0.92), transparent 45%), radial-gradient(circle at 86% 84%, rgba(196,181,253,0.34), transparent 46%), linear-gradient(166deg, #faf6ff 0%, #fff4fa 50%, #f1f7ff 100%)",
@@ -625,9 +691,10 @@ export function HeroSajuPreviewCard({
             </span>
           </div>
 
-          <div className="relative z-10 flex-1 min-h-0">
+          {/* 4:3 비율 고정으로 좌우 토끼 잘림 원천 방지 */}
+          <div className="relative z-10 shrink-0">
             <div
-              className="w-full h-full p-[2px] rounded-[11px] sm:rounded-[13px] shadow-[0_6px_16px_rgba(109,66,199,0.16)]"
+              className="w-full aspect-[4/3] p-[2px] rounded-[11px] sm:rounded-[13px] shadow-[0_6px_16px_rgba(109,66,199,0.16)]"
               style={{
                 background:
                   "linear-gradient(135deg, #a7f3d0, #c4b5fd, #f9a8d4, #fde68a)",
@@ -642,11 +709,31 @@ export function HeroSajuPreviewCard({
                   fetchPriority="high"
                   sizes="(max-width: 640px) 46vw, 240px"
                   quality={80}
-                  className="block object-cover object-center"
+                  className="block object-cover object-[50%_42%]"
                 />
                 <VariantBadge tier={variantMeta.tier} label={variantMeta.label} />
               </div>
             </div>
+          </div>
+
+          <div className="relative z-10 hidden sm:grid grid-cols-4 gap-1 shrink-0">
+            {["년주", "월주", "일주 ★", "시주"].map((pillar, idx) => (
+              <div
+                key={pillar}
+                className={`rounded-lg border px-1 py-1 text-center ${
+                  idx === 2
+                    ? "bg-gradient-to-b from-[#f3e8ff] to-[#fdf2f8] border-[#b54872]"
+                    : "bg-white/88 border-[#e4d4fc]"
+                }`}
+              >
+                <p className="text-[7px] font-extrabold text-[#6a5f7d] truncate">
+                  {pillar}
+                </p>
+                <p className="font-serif text-[10px] font-black text-[#261e3c]">
+                  {idx === 2 ? stemTheme.stemHanja : "✦"}
+                </p>
+              </div>
+            ))}
           </div>
 
           <div className="relative z-10 flex flex-col gap-1 shrink-0">
@@ -682,7 +769,7 @@ export function HeroSajuPreviewCard({
       data-hero-saju-frame="personalColor"
       className={`${cardBase} border-2 border-white/90 bg-gradient-to-br from-[#fdf8f5] via-[#f7effc] to-[#fffaf4] text-[#261e3c] hover:border-violet-200 hover:ring-2 hover:ring-violet-200/60 p-1.5 sm:p-2`}
     >
-      <div className="flex-1 min-h-0 rounded-[15px] sm:rounded-[19px] bg-white/90 border border-white px-2 sm:px-2.5 py-2 sm:py-2.5 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_16px_rgba(78,58,143,0.06)] overflow-hidden">
+      <div className="flex-1 min-h-0 rounded-[15px] sm:rounded-[19px] bg-white/90 border border-white px-2 sm:px-2.5 py-2 sm:py-3 flex flex-col justify-between gap-1.5 sm:gap-2 shadow-[0_6px_16px_rgba(78,58,143,0.06)] overflow-hidden">
         <div className="flex items-center justify-between gap-1 shrink-0">
           <span className="rounded-full bg-[#fffcf9] text-[#9f2d5e] border border-[#f5d0e3] px-1.5 sm:px-2 py-0.5 text-[7.5px] sm:text-[9.5px] font-black whitespace-nowrap">
             ✦ 퍼스널 컬러
@@ -697,7 +784,8 @@ export function HeroSajuPreviewCard({
           </span>
         </div>
 
-        <div className="relative flex-1 min-h-0 w-full rounded-[10px] sm:rounded-[12px] overflow-hidden border border-white shadow-xs bg-[#f5edff]">
+        {/* 4:3 비율 고정으로 좌우 토끼 잘림 원천 방지 */}
+        <div className="relative w-full aspect-[4/3] rounded-[10px] sm:rounded-[12px] overflow-hidden border border-white shadow-xs bg-[#f5edff] shrink-0">
           <Image
             src={imageSrc}
             alt={`내 사주 카드 퍼스널 컬러 ${stemTheme.themeLabel} ${variantMeta.label} 예시`}
@@ -706,14 +794,14 @@ export function HeroSajuPreviewCard({
             fetchPriority="high"
             sizes="(max-width: 640px) 46vw, 240px"
             quality={80}
-            className="block object-cover object-center"
+            className="block object-cover object-[50%_42%]"
           />
           <VariantBadge tier={variantMeta.tier} label={variantMeta.label} />
         </div>
 
         {/* 5 Personal Color Swatches */}
         <div
-          className="flex items-center justify-center gap-1.5 sm:gap-2 rounded-lg bg-white border border-[#ede4f5] py-1 px-1.5 shrink-0"
+          className="flex items-center justify-center gap-1.5 sm:gap-2 rounded-lg bg-white border border-[#ede4f5] py-1 sm:py-1.5 px-1.5 shrink-0"
           aria-hidden="true"
         >
           {PERSONAL_SWATCH_ORDER.map((hex) => (

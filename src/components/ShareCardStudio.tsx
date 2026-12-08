@@ -279,7 +279,7 @@ function RabbitIllustrationStrip({
                   onPreviewLockedClick?.(item.id);
                 }
               }}
-              className={`relative w-[calc((100%-16px)/2.2)] sm:w-[calc((100%-24px)/3.2)] aspect-square rounded-xl overflow-hidden shrink-0 border-2 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6d42c7] ${
+              className={`relative w-[calc((100%-16px)/2.2)] sm:w-[calc((100%-24px)/3.2)] aspect-[4/3] rounded-xl overflow-hidden shrink-0 border-2 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6d42c7] ${
                 isSelected
                   ? "border-[#6d42c7] ring-2 ring-[#6d42c7]/30 shadow-sm"
                   : isCollected
@@ -303,7 +303,7 @@ function RabbitIllustrationStrip({
                 sizes="(max-width: 640px) 42vw, 180px"
                 quality={70}
                 draggable={false}
-                className="object-cover pointer-events-none"
+                className="object-cover object-[50%_42%] pointer-events-none"
               />
               {isSelected ? (
                 <span className="pointer-events-none absolute top-1.5 left-1.5 rounded-full bg-[#4e3a8f] text-white px-1.5 py-0.5 text-[9px] font-black shadow-2xs">

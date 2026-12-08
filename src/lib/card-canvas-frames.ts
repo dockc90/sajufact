@@ -112,6 +112,21 @@ export interface DrawSajuFrameContext {
   u: CanvasDrawUtils;
 }
 
+export const CANVAS_ARTWORK_SLOTS = {
+  lucky: {
+    aurora: { "9:16": { w: 1080, h: 840 }, "4:5": { w: 1080, h: 750 } },
+    letter: { "9:16": { w: 888, h: 672 }, "4:5": { w: 756, h: 510 } },
+    receipt: { "9:16": { w: 860, h: 600 }, "4:5": { w: 636, h: 430 } },
+    wishcore: { "9:16": { w: 860, h: 668 }, "4:5": { w: 768, h: 520 } },
+  },
+  saju: {
+    personalColor: { "9:16": { w: 912, h: 612 }, "4:5": { w: 668, h: 454 } },
+    perfume: { "9:16": { w: 868, h: 620 }, "4:5": { w: 660, h: 448 } },
+    passport: { "9:16": { w: 972, h: 652 }, "4:5": { w: 680, h: 458 } },
+    opalHidden: { "9:16": { w: 912, h: 672 }, "4:5": { w: 694, h: 468 } },
+  },
+} as const;
+
 const AI_FOOTER_BRAND = "✦ daltosaju.com · AI 생성 콘텐츠";
 
 function drawFeatheredHero(
@@ -128,15 +143,15 @@ function drawFeatheredHero(
   off.height = dh;
   const octx = off.getContext("2d");
   if (!octx) {
-    u.drawImageCoverAnchored(ctx, img, dx, dy, dw, dh, 0.5);
+    u.drawImageCoverAnchored(ctx, img, dx, dy, dw, dh, 0.42);
     return;
   }
-  u.drawImageCoverAnchored(octx, img, 0, 0, dw, dh, 0.5);
+  u.drawImageCoverAnchored(octx, img, 0, 0, dw, dh, 0.42);
   octx.globalCompositeOperation = "destination-in";
   const mask = octx.createLinearGradient(0, 0, 0, dh);
   mask.addColorStop(0, "rgba(0,0,0,0)");
-  mask.addColorStop(0.14, "rgba(0,0,0,1)");
-  mask.addColorStop(0.8, "rgba(0,0,0,1)");
+  mask.addColorStop(0.12, "rgba(0,0,0,1)");
+  mask.addColorStop(0.82, "rgba(0,0,0,1)");
   mask.addColorStop(1, "rgba(0,0,0,0)");
   octx.fillStyle = mask;
   octx.fillRect(0, 0, dw, dh);
@@ -183,14 +198,18 @@ function drawArchPath(
   h: number,
   bottomR: number
 ) {
-  const topR = w / 2;
+  // Soft cathedral arch keeps upper-left/right corners open so off-center rabbit ears are never clipped
+  const topR = Math.min(w * 0.24, h * 0.34);
   ctx.beginPath();
-  ctx.moveTo(x, y + topR);
-  ctx.arc(x + topR, y + topR, topR, Math.PI, 0, false);
+  ctx.moveTo(x + topR, y);
+  ctx.lineTo(x + w - topR, y);
+  ctx.arcTo(x + w, y, x + w, y + topR, topR);
   ctx.lineTo(x + w, y + h - bottomR);
   ctx.arcTo(x + w, y + h, x + w - bottomR, y + h, bottomR);
   ctx.lineTo(x + bottomR, y + h);
   ctx.arcTo(x, y + h, x, y + h - bottomR, bottomR);
+  ctx.lineTo(x, y + topR);
+  ctx.arcTo(x, y, x + topR, y, topR);
   ctx.closePath();
 }
 
@@ -328,7 +347,7 @@ function drawImageInRoundedBox(
   ctx.save();
   u.drawRoundedRectPath(ctx, x, y, w, h, r);
   ctx.clip();
-  u.drawImageCoverAnchored(ctx, img, x, y, w, h, 0.5);
+  u.drawImageCoverAnchored(ctx, img, x, y, w, h, 0.42);
   ctx.restore();
   if (stroke) {
     ctx.save();
@@ -409,9 +428,11 @@ function drawLuckyAurora({
   const centerX = width / 2;
   drawBlurredBackdrop(ctx, heroImg, width, height, u);
 
-  // Feathered hero artwork
-  const heroY = is916 ? 172 : 56;
-  const heroH = is916 ? 990 : 750;
+  // Feathered hero artwork (aspect ~1.29 in 9:16 prevents left/right rabbit clipping)
+  const heroY = is916 ? 230 : 56;
+  const heroH = is916
+    ? CANVAS_ARTWORK_SLOTS.lucky.aurora["9:16"].h
+    : CANVAS_ARTWORK_SLOTS.lucky.aurora["4:5"].h;
   drawFeatheredHero(ctx, heroImg, 0, heroY, width, heroH, u);
 
   // Top translucent pill
@@ -674,10 +695,16 @@ function drawLuckyLetter({
   ctx.fillRect(padX, headY + 64, contentW, 2.5);
   ctx.restore();
 
-  // Artwork
+  // Artwork (centered 4:3-safe box on 4:5 so ears/paws never clip vertically)
   const artY = headY + (is916 ? 96 : 82);
-  const artH = is916 ? 672 : 510;
-  drawImageInRoundedBox(ctx, heroImg, padX, artY, contentW, artH, 34, u, "#ffffff", 6);
+  const artW = is916
+    ? CANVAS_ARTWORK_SLOTS.lucky.letter["9:16"].w
+    : CANVAS_ARTWORK_SLOTS.lucky.letter["4:5"].w;
+  const artH = is916
+    ? CANVAS_ARTWORK_SLOTS.lucky.letter["9:16"].h
+    : CANVAS_ARTWORK_SLOTS.lucky.letter["4:5"].h;
+  const artX = centerX - artW / 2;
+  drawImageInRoundedBox(ctx, heroImg, artX, artY, artW, artH, 34, u, "#ffffff", 6);
 
   // Dusty Rose Wax Seal overlapping bottom center of photo
   const sealR = is916 ? 78 : 66;
@@ -882,14 +909,20 @@ function drawLuckyReceipt({
   const d1Y = bodyY + (is916 ? 138 : 110);
   drawDash(d1Y);
 
-  // Artwork
-  const artY = d1Y + (is916 ? 30 : 20);
-  const artH = is916 ? 600 : 416;
-  drawImageInRoundedBox(ctx, heroImg, innerX, artY, innerW, artH, 28, u, "#efe5f8", 4);
+  // Artwork (centered 4:3-safe box on 4:5 so ears/paws never clip vertically)
+  const artY = d1Y + (is916 ? 30 : 18);
+  const artW = is916
+    ? CANVAS_ARTWORK_SLOTS.lucky.receipt["9:16"].w
+    : CANVAS_ARTWORK_SLOTS.lucky.receipt["4:5"].w;
+  const artH = is916
+    ? CANVAS_ARTWORK_SLOTS.lucky.receipt["9:16"].h
+    : CANVAS_ARTWORK_SLOTS.lucky.receipt["4:5"].h;
+  const artX = centerX - artW / 2;
+  drawImageInRoundedBox(ctx, heroImg, artX, artY, artW, artH, 28, u, "#efe5f8", 4);
 
   // Tilted Rose Stamp
   ctx.save();
-  const stX = innerRight - 108;
+  const stX = artX + artW - 108;
   const stY = artY + 86;
   ctx.translate(stX, stY);
   ctx.rotate((4 * Math.PI) / 180);
@@ -1085,11 +1118,20 @@ function drawLuckyWishcore({
   ctx.fillText("PT", rightX - 48, topY + scH / 2 + 5);
   ctx.restore();
 
-  // Arch Pearl Mirror + Ribbon Bow
-  const archW = is916 ? 860 : 810;
-  const archH = is916 ? 784 : 538;
+  // Arch Pearl Mirror + Ribbon Bow (aspect ~1.29 in 9:16 prevents left/right rabbit clipping)
+  const inPad = 14;
+  const archW =
+    (is916
+      ? CANVAS_ARTWORK_SLOTS.lucky.wishcore["9:16"].w
+      : CANVAS_ARTWORK_SLOTS.lucky.wishcore["4:5"].w) +
+    inPad * 2;
+  const archH =
+    (is916
+      ? CANVAS_ARTWORK_SLOTS.lucky.wishcore["9:16"].h
+      : CANVAS_ARTWORK_SLOTS.lucky.wishcore["4:5"].h) +
+    inPad * 2;
   const archX = centerX - archW / 2;
-  const archY = topY + (is916 ? 120 : 82);
+  const archY = topY + (is916 ? 120 : 80);
 
   // Outer iridescent arch frame
   ctx.save();
@@ -1107,7 +1149,6 @@ function drawLuckyWishcore({
   ctx.restore();
 
   // Inner clipped arch illustration
-  const inPad = 14;
   ctx.save();
   drawArchPath(ctx, archX + inPad, archY + inPad, archW - inPad * 2, archH - inPad * 2, 48);
   ctx.clip();
@@ -1118,7 +1159,7 @@ function drawLuckyWishcore({
     archY + inPad,
     archW - inPad * 2,
     archH - inPad * 2,
-    0.5
+    0.42
   );
   ctx.restore();
   ctx.save();
@@ -1324,10 +1365,16 @@ function drawSajuPersonalColor({
   ctx.fillText(tierShort, rightX - tpW / 2, headY + 18 + tpH / 2 + 1);
   ctx.restore();
 
-  // Artwork
-  const artY = headY + (is916 ? 104 : 88);
-  const artH = is916 ? 612 : 446;
-  drawImageInRoundedBox(ctx, heroImg, padX, artY, contentW, artH, 38, u, "#ffffff", 6);
+  // Artwork (centered 4:3-safe box on 4:5 so ears/paws never clip vertically)
+  const artY = headY + (is916 ? 104 : 84);
+  const artW = is916
+    ? CANVAS_ARTWORK_SLOTS.saju.personalColor["9:16"].w
+    : CANVAS_ARTWORK_SLOTS.saju.personalColor["4:5"].w;
+  const artH = is916
+    ? CANVAS_ARTWORK_SLOTS.saju.personalColor["9:16"].h
+    : CANVAS_ARTWORK_SLOTS.saju.personalColor["4:5"].h;
+  const artX = centerX - artW / 2;
+  drawImageInRoundedBox(ctx, heroImg, artX, artY, artW, artH, 38, u, "#ffffff", 6);
 
   // 5 Personal Color Swatches Box
   const swY = artY + artH + (is916 ? 30 : 20);
@@ -1500,10 +1547,16 @@ function drawSajuPerfume({
   ctx.fillRect(padX, ly + (is916 ? 154 : 124), contentW, 2.5);
   ctx.restore();
 
-  // Artwork
-  const artY = ly + (is916 ? 190 : 150);
-  const artH = is916 ? 620 : 440;
-  drawImageInRoundedBox(ctx, heroImg, padX, artY, contentW, artH, 10, u, "rgba(38,30,60,0.16)", 2.5);
+  // Artwork (centered 4:3-safe box on 4:5 so ears/paws never clip vertically)
+  const artY = ly + (is916 ? 190 : 146);
+  const artW = is916
+    ? CANVAS_ARTWORK_SLOTS.saju.perfume["9:16"].w
+    : CANVAS_ARTWORK_SLOTS.saju.perfume["4:5"].w;
+  const artH = is916
+    ? CANVAS_ARTWORK_SLOTS.saju.perfume["9:16"].h
+    : CANVAS_ARTWORK_SLOTS.saju.perfume["4:5"].h;
+  const artX = centerX - artW / 2;
+  drawImageInRoundedBox(ctx, heroImg, artX, artY, artW, artH, 10, u, "rgba(38,30,60,0.16)", 2.5);
 
   // Title Block
   const titleY = artY + artH + (is916 ? 48 : 30);
@@ -1634,14 +1687,20 @@ function drawSajuPassport({
   ctx.fillText(idLabel, rightX - idW / 2, banH / 2 + 1);
   ctx.restore();
 
-  // Portrait + Circular Dashed Stamp
-  const artY = banH + (is916 ? 40 : 28);
-  const artH = is916 ? 652 : 448;
-  drawImageInRoundedBox(ctx, heroImg, padX, artY, contentW, artH, 42, u, "#ffffff", 6);
+  // Portrait + Circular Dashed Stamp (centered 4:3-safe box on 4:5)
+  const artY = banH + (is916 ? 40 : 24);
+  const artW = is916
+    ? CANVAS_ARTWORK_SLOTS.saju.passport["9:16"].w
+    : CANVAS_ARTWORK_SLOTS.saju.passport["4:5"].w;
+  const artH = is916
+    ? CANVAS_ARTWORK_SLOTS.saju.passport["9:16"].h
+    : CANVAS_ARTWORK_SLOTS.saju.passport["4:5"].h;
+  const artX = centerX - artW / 2;
+  drawImageInRoundedBox(ctx, heroImg, artX, artY, artW, artH, 42, u, "#ffffff", 6);
 
-  const stR = is916 ? 84 : 70;
-  const stCx = rightX - stR - 26;
-  const stCy = artY + stR + 24;
+  const stR = is916 ? 84 : 68;
+  const stCx = artX + artW - stR - 22;
+  const stCy = artY + stR + 22;
   ctx.save();
   ctx.translate(stCx, stCy);
   ctx.rotate((10 * Math.PI) / 180);
@@ -1824,16 +1883,23 @@ function drawSajuOpalHidden({
   ctx.fillText(`${stemVisual.stemLabelKo}(${stemVisual.stemHanja}) · #${variantId}`, rightX, headY + bH / 2 + 1);
   ctx.restore();
 
-  // Opal-Beveled Artwork
-  const artY = headY + (is916 ? 82 : 66);
-  const artH = is916 ? 672 : 466;
-  const opalGrad = ctx.createLinearGradient(padX, artY, rightX, artY + artH);
+  // Opal-Beveled Artwork (centered 4:3-safe box on 4:5)
+  const artY = headY + (is916 ? 82 : 64);
+  const artW = is916
+    ? CANVAS_ARTWORK_SLOTS.saju.opalHidden["9:16"].w
+    : CANVAS_ARTWORK_SLOTS.saju.opalHidden["4:5"].w;
+  const artH = is916
+    ? CANVAS_ARTWORK_SLOTS.saju.opalHidden["9:16"].h
+    : CANVAS_ARTWORK_SLOTS.saju.opalHidden["4:5"].h;
+  const artX = centerX - artW / 2;
+  const artRight = artX + artW;
+  const opalGrad = ctx.createLinearGradient(artX, artY, artRight, artY + artH);
   opalGrad.addColorStop(0, "#a7f3d0");
   opalGrad.addColorStop(0.35, "#c4b5fd");
   opalGrad.addColorStop(0.7, "#f9a8d4");
   opalGrad.addColorStop(1, "#fde68a");
-  u.fillRoundedBox(ctx, padX - 8, artY - 8, contentW + 16, artH + 16, 46, opalGrad);
-  drawImageInRoundedBox(ctx, heroImg, padX, artY, contentW, artH, 38, u, "#ffffff", 4);
+  u.fillRoundedBox(ctx, artX - 8, artY - 8, artW + 16, artH + 16, 46, opalGrad);
+  drawImageInRoundedBox(ctx, heroImg, artX, artY, artW, artH, 38, u, "#ffffff", 4);
 
   // Edition pill bottom-right of art
   const edText = `★ #${variantId} ${variantMeta?.label ?? "히든"}`;
@@ -1842,7 +1908,7 @@ function drawSajuOpalHidden({
   const edW = Math.ceil(ctx.measureText(edText).width) + 42;
   u.fillRoundedBox(
     ctx,
-    rightX - edW - 22,
+    artRight - edW - 22,
     artY + artH - 68,
     edW,
     46,
@@ -1854,7 +1920,7 @@ function drawSajuOpalHidden({
   ctx.fillStyle = "#fef08a";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(edText, rightX - edW / 2 - 22, artY + artH - 44);
+  ctx.fillText(edText, artRight - edW / 2 - 22, artY + artH - 44);
   ctx.restore();
 
   // 4 Pearl Pillars Chips
