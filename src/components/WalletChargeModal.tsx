@@ -76,21 +76,42 @@ export function WalletChargeModal({
     INITIAL_CHECKOUT_CONSENT
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [highlightedSection, setHighlightedSection] = useState<
+    "auth" | "consent" | null
+  >(null);
   const [pendingConfigInfo, setPendingConfigInfo] = useState<{
     refCode: string;
     packName: string;
   } | null>(null);
 
+  const scrollBodyRef = useRef<HTMLDivElement | null>(null);
   const authSectionRef = useRef<HTMLDivElement | null>(null);
   const consentSectionRef = useRef<HTMLDivElement | null>(null);
+  const consentToggleAllRef = useRef<HTMLButtonElement | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onWalletSyncedRef = useRef(onWalletSynced);
+  const initialPhoneRef = useRef(authenticatedPhoneMasked);
+
+  useEffect(() => {
+    onWalletSyncedRef.current = onWalletSynced;
+  }, [onWalletSynced]);
+
+  useEffect(() => {
+    initialPhoneRef.current = authenticatedPhoneMasked;
+  }, [authenticatedPhoneMasked]);
 
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [open, onClose]);
 
   useEffect(() => {
@@ -105,12 +126,14 @@ export function WalletChargeModal({
     queueMicrotask(() => {
       if (cancelled) return;
       setSelectedPackId(initialPackId);
-      setSessionPhoneMasked(authenticatedPhoneMasked);
+      setSessionPhoneMasked(initialPhoneRef.current);
       setShowChangePhone(false);
       setErrorMsg(null);
+      setHighlightedSection(null);
       setPendingConfigInfo(null);
       setIsProcessing(false);
       setCheckingSession(true);
+      scrollBodyRef.current?.scrollTo({ top: 0 });
 
       void fetch("/api/auth/otp/session", {
         credentials: "include",
@@ -127,7 +150,7 @@ export function WalletChargeModal({
           if (res.ok && data.ok && data.authenticated) {
             setSessionPhoneMasked(data.phoneMasked || "인증된 번호");
             if (data.wallet) {
-              onWalletSynced?.(data.wallet, data.phoneMasked);
+              onWalletSyncedRef.current?.(data.wallet, data.phoneMasked);
             }
           } else {
             setSessionPhoneMasked("");
@@ -140,9 +163,13 @@ export function WalletChargeModal({
     });
     return () => {
       cancelled = true;
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = null;
+      }
       window.removeEventListener("pageshow", handlePageShow);
     };
-  }, [open, initialPackId, authenticatedPhoneMasked, onWalletSynced]);
+  }, [open, initialPackId]);
 
   if (!open) return null;
 
@@ -151,12 +178,67 @@ export function WalletChargeModal({
   const isAuthenticated = Boolean(sessionPhoneMasked) && !showChangePhone;
   const isConsented = isCheckoutConsentComplete(consent);
 
+  const clearHighlight = () => {
+    if (highlightTimerRef.current) {
+      clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = null;
+    }
+    setHighlightedSection(null);
+  };
+
+  const scrollToSection = (
+    section: "auth" | "consent",
+    options?: { highlight?: boolean; focusConsent?: boolean }
+  ) => {
+    const highlight = options?.highlight ?? false;
+    const focusConsent = options?.focusConsent ?? false;
+
+    if (highlight) {
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+      }
+      setHighlightedSection(section);
+      highlightTimerRef.current = setTimeout(() => {
+        setHighlightedSection(null);
+        highlightTimerRef.current = null;
+      }, 3200);
+    }
+
+    // 안내 배너 마운트 직후 모달 내부 스크롤 컨테이너만 정확하게 이동 (외부 페이지 스크롤 간섭 방지)
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const container = scrollBodyRef.current;
+        const target =
+          section === "auth"
+            ? authSectionRef.current
+            : consentSectionRef.current;
+        if (container && target) {
+          const containerRect = container.getBoundingClientRect();
+          const targetRect = target.getBoundingClientRect();
+          const nextTop =
+            container.scrollTop + (targetRect.top - containerRect.top) - 14;
+          container.scrollTo({
+            top: Math.max(0, nextTop),
+            behavior: "smooth",
+          });
+        }
+        if (section === "consent" && focusConsent) {
+          consentToggleAllRef.current?.focus({ preventScroll: true });
+        }
+      });
+    });
+  };
+
   const handleOtpVerified = (result: OtpVerifiedPayload) => {
     setSessionPhoneMasked(result.phoneMasked || "인증 완료");
     setShowChangePhone(false);
     setErrorMsg(null);
+    clearHighlight();
     if (result.wallet) {
       onWalletSynced?.(result.wallet, result.phoneMasked);
+    }
+    if (!isConsented) {
+      scrollToSection("consent", { highlight: true, focusConsent: true });
     }
   };
 
@@ -168,6 +250,7 @@ export function WalletChargeModal({
     clearWalletSession();
     setSessionPhoneMasked("");
     setShowChangePhone(true);
+    clearHighlight();
     onSessionCleared?.();
   };
 
@@ -175,26 +258,21 @@ export function WalletChargeModal({
     setErrorMsg(null);
     setPendingConfigInfo(null);
 
+    if (checkingSession && !isAuthenticated) {
+      return;
+    }
+
     if (!isAuthenticated) {
-      setErrorMsg("1단계 휴대폰 6자리 문자 인증을 먼저 완료해 주세요.");
-      authSectionRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
+      scrollToSection("auth", { highlight: true });
       return;
     }
 
     if (!isConsented) {
-      setErrorMsg(
-        "2단계 결제 필수 동의(전체 동의)를 체크한 뒤 결제를 진행해 주세요."
-      );
-      consentSectionRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
+      scrollToSection("consent", { highlight: true, focusConsent: true });
       return;
     }
 
+    clearHighlight();
     setIsProcessing(true);
     try {
       const res = await fetch("/api/wallet/charge-intent", {
@@ -228,10 +306,7 @@ export function WalletChargeModal({
           data.error ||
             "로그인이 만료되었습니다. 휴대폰 6자리 문자 인증을 다시 진행해 주세요."
         );
-        authSectionRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-        });
+        scrollToSection("auth", { highlight: true });
         return;
       }
 
@@ -313,7 +388,10 @@ export function WalletChargeModal({
         </div>
 
         {/* 스크롤 본문 */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-4 text-left">
+        <div
+          ref={scrollBodyRef}
+          className="flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-6 space-y-4 text-left"
+        >
           {/* 컴팩트 문라이트 혜택 요약 리본 */}
           <div className="moonlight-atelier-bg rounded-2xl px-4 py-3 text-white border border-violet-300/20 flex items-center justify-between gap-3">
             <div className="min-w-0 space-y-0.5">
@@ -485,29 +563,40 @@ export function WalletChargeModal({
             </span>
           </div>
 
-          {/* 2단계 체크아웃 진행 표시 */}
+          {/* 2단계 체크아웃 진행 표시 (클릭 시 해당 섹션으로 바로 이동) */}
           <div className="flex items-center gap-2 text-xs font-extrabold">
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${
+            <button
+              type="button"
+              onClick={() =>
+                scrollToSection("auth", { highlight: !isAuthenticated })
+              }
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition ${
                 isAuthenticated
                   ? "bg-[#ecfdf5] text-[#047857]"
-                  : "bg-[#fff4e8] text-[#c2410c]"
+                  : "bg-[#fff4e8] text-[#c2410c] hover:bg-orange-100"
               }`}
             >
               {isAuthenticated ? "✓" : "1."} 휴대폰 인증
-            </span>
+            </button>
             <span className="text-slate-300" aria-hidden="true">
               →
             </span>
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${
+            <button
+              type="button"
+              onClick={() =>
+                scrollToSection("consent", {
+                  highlight: !isConsented,
+                  focusConsent: !isConsented,
+                })
+              }
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition ${
                 isConsented
                   ? "bg-[#ecfdf5] text-[#047857]"
-                  : "bg-[#f3edf8] text-[#4c435e]"
+                  : "bg-[#f3edf8] text-[#4c435e] hover:bg-[#e9dff2]"
               }`}
             >
               {isConsented ? "✓" : "2."} 필수 동의
-            </span>
+            </button>
             <span className="text-slate-300" aria-hidden="true">
               →
             </span>
@@ -519,8 +608,24 @@ export function WalletChargeModal({
           {/* 1단계: 휴대폰 6자리 OTP 지갑 인증 (180일 자동 로그인 유지) */}
           <div
             ref={authSectionRef}
-            className="rounded-2xl bg-white/95 border border-[#e9dff2] p-3.5 text-left"
+            className={`rounded-2xl bg-[#fffcf9] p-3.5 text-left transition-all duration-300 ${
+              highlightedSection === "auth" && !isAuthenticated
+                ? "border-2 border-[#b54872] ring-4 ring-[#b54872]/15 shadow-[0_10px_28px_rgba(181,72,114,0.16)]"
+                : "border border-[#e9dff2]"
+            }`}
           >
+            {highlightedSection === "auth" && !isAuthenticated && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mb-3 rounded-xl bg-[#fff1f2] border border-rose-200/90 px-3 py-2 text-xs font-extrabold text-[#be123c] flex items-center gap-1.5 break-keep"
+              >
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  결제 전 휴대폰 6자리 인증을 완료하면 약관 동의로 바로 이어져요.
+                </span>
+              </div>
+            )}
             {checkingSession ? (
               <p className="text-xs font-bold text-slate-500 text-center py-2">
                 휴대폰 인증 세션 확인 중...
@@ -561,9 +666,15 @@ export function WalletChargeModal({
           <div ref={consentSectionRef}>
             <CheckoutConsentBox
               value={consent}
+              highlighted={highlightedSection === "consent"}
+              highlightMessage="결제를 진행하려면 아래 필수 약관에 동의해 주세요."
+              toggleAllButtonRef={consentToggleAllRef}
               onChange={(next) => {
                 setConsent(next);
-                if (isCheckoutConsentComplete(next)) setErrorMsg(null);
+                if (isCheckoutConsentComplete(next)) {
+                  setErrorMsg(null);
+                  if (highlightedSection === "consent") clearHighlight();
+                }
               }}
             />
           </div>
@@ -613,8 +724,8 @@ export function WalletChargeModal({
           </details>
         </div>
 
-        {/* 고정 하단 결제 CTA 푸터 (스크롤 위치와 무관하게 항상 노출 + 미완료 단계로 안내) */}
-        <div className="shrink-0 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] bg-[#fffcf9]/95 backdrop-blur-md border-t border-[#e9dff2] space-y-2.5">
+        {/* 고정 하단 결제 CTA 푸터 (그로블 스타일: 하단 고정 노출 + 미동의/미인증 시 해당 섹션으로 자동 이동) */}
+        <div className="shrink-0 relative z-10 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] bg-[#fffcf9]/95 backdrop-blur-md border-t border-[#e9dff2] shadow-[0_-10px_28px_rgba(42,29,79,0.10)] space-y-2">
           {errorMsg && (
             <div
               role="alert"
@@ -645,28 +756,42 @@ export function WalletChargeModal({
 
           <motion.button
             type="button"
-            whileHover={isProcessing ? undefined : { scale: 1.008 }}
-            whileTap={isProcessing ? undefined : { scale: 0.99 }}
-            disabled={isProcessing}
+            whileHover={
+              isProcessing || (checkingSession && !isAuthenticated)
+                ? undefined
+                : { scale: 1.008 }
+            }
+            whileTap={
+              isProcessing || (checkingSession && !isAuthenticated)
+                ? undefined
+                : { scale: 0.99 }
+            }
+            disabled={isProcessing || (checkingSession && !isAuthenticated)}
             onClick={() => void handleProceedGroble()}
-            className="w-full min-h-[50px] py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white font-black text-sm shadow-lg transition disabled:opacity-60 flex items-center justify-center gap-2"
+            className="w-full min-h-[52px] py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white font-black text-[15px] shadow-[0_10px_24px_rgba(109,66,199,0.28)] transition disabled:opacity-60 flex items-center justify-center gap-2"
           >
             <Sparkles className="w-4 h-4 text-[#f7d78c] shrink-0" />
             <span className="tabular-nums">
               {isProcessing
                 ? "안전결제창으로 이동 준비 중..."
-                : `🥕 ${selectedPack.totalCoins}당근 충전하기 · ${selectedPack.priceText}`}
+                : checkingSession && !isAuthenticated
+                  ? "인증 상태 확인 중..."
+                  : `🥕 ${selectedPack.totalCoins}당근 결제하기 · ${selectedPack.priceText}`}
             </span>
           </motion.button>
 
-          <p className="text-xs text-slate-500 text-center flex items-center justify-center gap-1.5 break-keep">
+          <p className="text-[11.5px] font-semibold text-[#5c5270] text-center flex items-center justify-center gap-1.5 break-keep">
             <ShieldCheck className="w-3.5 h-3.5 text-[#047857] shrink-0" />
             <span>
-              {!isAuthenticated
-                ? "결제 전 휴대폰 6자리 인증과 필수 동의가 필요해요"
-                : !isConsented
-                  ? "필수 동의 체크 후 바로 간편결제로 이동해요"
-                  : "결제 완료 즉시 자동 복귀 · 7일 이내 미사용 100% 환불"}
+              {highlightedSection === "consent"
+                ? "위 필수 약관 전체 동의 후 결제하기를 다시 눌러주세요"
+                : highlightedSection === "auth"
+                  ? "위 휴대폰 6자리 인증 완료 후 약관 동의가 이어져요"
+                  : !isAuthenticated
+                    ? "결제하기 클릭 시 휴대폰 인증 · 약관 동의로 바로 이동해요"
+                    : !isConsented
+                      ? "결제하기 클릭 시 약관 동의 영역으로 바로 이동해요"
+                      : "결제 완료 즉시 자동 복귀 · 7일 이내 미사용 100% 환불"}
             </span>
           </p>
         </div>

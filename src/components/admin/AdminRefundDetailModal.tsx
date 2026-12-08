@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   Ban,
   BookOpen,
   Check,
+  ChevronDown,
+  ChevronUp,
   ClipboardCheck,
   Coins,
   Copy,
@@ -161,6 +164,20 @@ export function AdminRefundDetailModal({
   const [reclaimCoinsInput, setReclaimCoinsInput] = useState("");
   const [reclaimingCarrots, setReclaimingCarrots] = useState(false);
 
+  // 각 Step 박스 펼침/접힘 상태 (초기 진입 시 첫 미완료 스텝만 자동 펼침)
+  const [expandedSteps, setExpandedSteps] = useState<
+    Record<RefundStepId, boolean>
+  >({
+    verify_usage: true,
+    carrot_synced: false,
+    groble_cancel: false,
+    customer_reply: false,
+  });
+  const initializedInquiryIdRef = useRef<string | null>(null);
+  const stepBoxRefs = useRef<Partial<Record<RefundStepId, HTMLDivElement | null>>>(
+    {}
+  );
+
   // 인라인 당근 조정 (+/- 토글)
   const [coinSign, setCoinSign] = useState<"+" | "-">("-");
   const [coinQty, setCoinQty] = useState("");
@@ -210,6 +227,31 @@ export function AdminRefundDetailModal({
       setReclaimCoinsInput(String(data.wallet.coins));
     } else {
       setReclaimCoinsInput("");
+    }
+
+    if (initializedInquiryIdRef.current !== data.inquiry.id) {
+      initializedInquiryIdRef.current = data.inquiry.id;
+      const initialChecklist = computeRefundChecklistState({
+        status: data.inquiry.status,
+        adminReply: data.inquiry.adminReply,
+        storedSteps: data.inquiry.refundSteps ?? [],
+        preReclaim: data.preReclaim ?? null,
+        linkedChargeStatus: matchedTarget?.status ?? null,
+        linkedRefundedCoins: matchedTarget?.refundedCoins ?? 0,
+        hasLinkedCharge: Boolean(matchedTarget),
+      });
+      const firstPending = REFUND_STEPS.find(
+        (s) => !initialChecklist.checkedMap[s.id]
+      );
+      const activeStepId: RefundStepId = firstPending
+        ? firstPending.id
+        : "customer_reply";
+      setExpandedSteps({
+        verify_usage: activeStepId === "verify_usage",
+        carrot_synced: activeStepId === "carrot_synced",
+        groble_cancel: activeStepId === "groble_cancel",
+        customer_reply: activeStepId === "customer_reply",
+      });
     }
   }, []);
 
@@ -369,6 +411,11 @@ export function AdminRefundDetailModal({
           data.guideMessage ||
             `당근 ${data.reclaim.actualDeductedCoins}개 회수 완료 · 환불액 ${data.reclaim.confirmedRefundAmount.toLocaleString("ko-KR")}원 확정`
         );
+        setExpandedSteps((prev) => ({
+          ...prev,
+          carrot_synced: true,
+          groble_cancel: true,
+        }));
         await loadDetail(detail.inquiry.id);
       } else {
         onToast(data.error || "당근 선회수에 실패했습니다.");
@@ -380,19 +427,44 @@ export function AdminRefundDetailModal({
     }
   };
 
-  const handleToggleStep = async (stepId: RefundStepId) => {
-    if (!detail || !checklist) return;
-    const currentlyChecked = checklist.checkedMap[stepId];
-    const nextSteps: RefundStepId[] = currentlyChecked
-      ? storedSteps.filter((s) => s !== stepId)
-      : Array.from(new Set([...storedSteps, stepId]));
+  const allStepsExpanded = REFUND_STEPS.every((s) => expandedSteps[s.id]);
 
-    // 자동 감지된 스텝을 수동 해제하려 할 때 안내
-    if (currentlyChecked && checklist.autoDetectedMap[stepId] && !storedSteps.includes(stepId)) {
-      onToast("시스템(웹훅/답변 저장)으로 자동 완료 확인된 단계입니다.");
-      return;
-    }
+  const toggleStepExpanded = (stepId: RefundStepId) => {
+    setExpandedSteps((prev) => ({ ...prev, [stepId]: !prev[stepId] }));
+  };
 
+  const toggleAllSteps = () => {
+    const next = !allStepsExpanded;
+    setExpandedSteps({
+      verify_usage: next,
+      carrot_synced: next,
+      groble_cancel: next,
+      customer_reply: next,
+    });
+  };
+
+  const focusNextStep = (
+    collapseStepId: RefundStepId,
+    openStepId: RefundStepId
+  ) => {
+    setExpandedSteps((prev) => ({
+      ...prev,
+      [collapseStepId]: false,
+      [openStepId]: true,
+    }));
+    window.requestAnimationFrame(() => {
+      stepBoxRefs.current[openStepId]?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    });
+  };
+
+  const persistRefundSteps = async (
+    stepId: RefundStepId,
+    nextSteps: RefundStepId[]
+  ): Promise<boolean> => {
+    if (!detail) return false;
     setSavingStepId(stepId);
     setStoredSteps(nextSteps);
     try {
@@ -406,7 +478,7 @@ export function AdminRefundDetailModal({
       });
       if (res.status === 401 || res.status === 403) {
         onUnauthorized();
-        return;
+        return false;
       }
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (res.ok && data.ok) {
@@ -424,15 +496,53 @@ export function AdminRefundDetailModal({
           adminReply: detail.inquiry.adminReply || "",
           refundSteps: nextSteps,
         });
-      } else {
-        setStoredSteps(detail.inquiry.refundSteps ?? []);
-        onToast(data.error || "체크 상태 저장에 실패했습니다.");
+        return true;
       }
+      setStoredSteps(detail.inquiry.refundSteps ?? []);
+      onToast(data.error || "체크 상태 저장에 실패했습니다.");
+      return false;
     } catch {
       setStoredSteps(detail.inquiry.refundSteps ?? []);
       onToast("네트워크 오류로 체크 상태 저장에 실패했습니다.");
+      return false;
     } finally {
       setSavingStepId(null);
+    }
+  };
+
+  const handleToggleStep = async (stepId: RefundStepId) => {
+    if (!detail || !checklist) return;
+    const currentlyChecked = checklist.checkedMap[stepId];
+    const nextSteps: RefundStepId[] = currentlyChecked
+      ? storedSteps.filter((s) => s !== stepId)
+      : Array.from(new Set([...storedSteps, stepId]));
+
+    // 자동 감지된 스텝을 수동 해제하려 할 때 안내
+    if (
+      currentlyChecked &&
+      checklist.autoDetectedMap[stepId] &&
+      !storedSteps.includes(stepId)
+    ) {
+      onToast("시스템(웹훅/답변 저장)으로 자동 완료 확인된 단계입니다.");
+      return;
+    }
+
+    await persistRefundSteps(stepId, nextSteps);
+  };
+
+  const handleCompleteStepAndAdvance = async (
+    stepId: RefundStepId,
+    nextStepId: RefundStepId
+  ) => {
+    if (!detail || !checklist) return;
+    if (checklist.checkedMap[stepId]) {
+      focusNextStep(stepId, nextStepId);
+      return;
+    }
+    const nextSteps = Array.from(new Set<RefundStepId>([...storedSteps, stepId]));
+    const saved = await persistRefundSteps(stepId, nextSteps);
+    if (saved) {
+      focusNextStep(stepId, nextStepId);
     }
   };
 
@@ -669,6 +779,63 @@ export function AdminRefundDetailModal({
     parsedCoinQty >= 1 &&
     parsedCoinQty <= 500;
 
+  const getStepCollapsedSummary = (stepId: RefundStepId): string => {
+    if (!detail) return "";
+    if (stepId === "verify_usage") {
+      const verdict = activeEstimate
+        ? activeEstimate.eligible
+          ? activeEstimate.refundKind === "full"
+            ? `전액 ${activeEstimate.finalRefundAmount.toLocaleString("ko-KR")}원`
+            : `부분 ${activeEstimate.finalRefundAmount.toLocaleString("ko-KR")}원`
+          : activeEstimate.reasonCode === "window_7d_expired"
+            ? "환불 불가 (7일 경과)"
+            : "환불 불가"
+        : "약관 확인 필요";
+      return `${verdict} · 첨부 ${detail.inquiry.images.length}장 · 결제 ${detail.charges.length}건 · 리포트 ${detail.usage.reports.length}건`;
+    }
+    if (stepId === "carrot_synced") {
+      if (preReclaim) {
+        return `🥕 ${preReclaim.actualDeductedCoins}개 선회수 완료 · 확정 ${preReclaim.confirmedRefundAmount.toLocaleString("ko-KR")}원 (${preReclaim.refundKind === "full" ? "전액" : "부분"})`;
+      }
+      if (webhookRefunded) {
+        return `웹훅 당근 자동 차감 완료 (-${targetCharge?.refundedCoins ?? 0}🥕)`;
+      }
+      if (detail.inquiry.status === "환불 불가") {
+        return "환불 불가 건 · 당근 회수 없음";
+      }
+      if (detail.wallet) {
+        return `보유 🥕 ${detail.wallet.coins.toLocaleString()}개${
+          activeEstimate?.eligible
+            ? ` · 회수 예정 ${activeEstimate.coinsToDeduct}개`
+            : ""
+        }`;
+      }
+      return "연결 지갑 없음 · 수동 확인 필요";
+    }
+    if (stepId === "groble_cancel") {
+      if (targetCharge?.status === "refunded") {
+        return `웹훅 전액 환불 완료 (-${targetCharge.refundedAmount.toLocaleString("ko-KR")}원)`;
+      }
+      if (targetCharge?.status === "partial_refunded") {
+        return `웹훅 부분 환불 완료 (-${targetCharge.refundedAmount.toLocaleString("ko-KR")}원)`;
+      }
+      if (detail.inquiry.status === "환불 불가") {
+        return "환불 불가 건 · 그로블 취소 제외";
+      }
+      if (confirmedRefundAmount !== null && confirmedRefundAmount > 0) {
+        return `${preReclaim ? "확정" : "권장"} ${confirmedRefundAmount.toLocaleString("ko-KR")}원 (${confirmedRefundKind === "full" ? "전액" : "부분"})${
+          targetCharge?.grobleOrderId
+            ? ` · 주문 ${targetCharge.grobleOrderId}`
+            : ""
+        }`;
+      }
+      return "그로블 판매관리에서 주문 확인 필요";
+    }
+    return `상태: ${detail.inquiry.status} · ${
+      detail.inquiry.adminReply?.trim() ? "고객 답변 저장됨" : "답변 미저장"
+    }`;
+  };
+
   return (
     <div
       role="dialog"
@@ -678,123 +845,70 @@ export function AdminRefundDetailModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-3xl h-[94vh] sm:h-[90vh] rounded-t-[32px] sm:rounded-[32px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] border border-white/90 shadow-[0_24px_60px_rgba(42,29,79,0.28)] flex flex-col overflow-hidden"
+        className="w-full max-w-3xl h-[94dvh] sm:h-[90vh] rounded-t-[32px] sm:rounded-[32px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] border border-white/90 shadow-[0_24px_60px_rgba(42,29,79,0.28)] flex flex-col overflow-hidden"
       >
-        {/* 문라이트 스포트라이트 상단 헤더 */}
-        <div className="moonlight-atelier-bg px-5 py-4 text-white shrink-0">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
+        {/* 문라이트 스포트라이트 최소 상단 헤더 (모바일 화면 가림 최소화) */}
+        <div className="moonlight-atelier-bg px-4 py-2.5 sm:px-5 sm:py-3 text-white shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <span
-                  className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold ${getStatusBadgeCls(
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold leading-none ${getStatusBadgeCls(
                     detail?.inquiry.status || statusDraft
                   )}`}
                 >
                   {detail?.inquiry.status || statusDraft}
                 </span>
                 {detail?.wallet?.isAdAccount && (
-                  <span className="rounded-full bg-amber-300/20 border border-amber-300/50 px-2.5 py-0.5 text-[10.5px] font-extrabold text-amber-200">
-                    무제한 테스트계정
+                  <span className="rounded-full bg-amber-300/20 border border-amber-300/50 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-amber-200">
+                    테스트
                   </span>
                 )}
-                {detail?.inquiry.createdAt && (
-                  <span className="text-[11px] text-violet-200">
-                    {formatDateTime(detail.inquiry.createdAt)}
+                {checklist && (
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold leading-none ${
+                      checklist.isComplete
+                        ? "border-emerald-300/60 bg-emerald-400/20 text-emerald-100"
+                        : "border-rose-300/60 bg-rose-400/20 text-rose-100"
+                    }`}
+                  >
+                    {checklist.isComplete
+                      ? "✓ 완료"
+                      : `${checklist.completedCount}/${checklist.totalCount}`}
                   </span>
                 )}
               </div>
-              <h2 className="font-serif text-base sm:text-lg font-black text-white leading-snug break-keep">
-                {detail?.inquiry.title || "환불 상세 내역 불러오는 중..."}
+              <h2 className="mt-1 font-serif text-[13.5px] sm:text-base font-black text-white leading-tight truncate">
+                {detail?.inquiry.title || "환불 상세 불러오는 중..."}
               </h2>
-              {detail && (
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-violet-100/90">
-                  <span>{detail.inquiry.userEmail || "비로그인 고객"}</span>
-                  {detail.inquiry.contact && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        copyText(detail.inquiry.contact!, "연락처")
-                      }
-                      className="inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 px-2 py-0.5 font-mono text-[10.5px] text-white transition"
-                    >
-                      연락처: {detail.inquiry.contact}
-                      <Copy className="h-2.5 w-2.5" />
-                    </button>
-                  )}
-                </div>
-              )}
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={() => void loadDetail(inquiryId)}
                 disabled={loading}
                 aria-label="새로고침"
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
                 <RefreshCw
-                  className={`w-4 h-4 ${loading ? "animate-spin" : ""}`}
+                  className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${loading ? "animate-spin" : ""}`}
                 />
               </button>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="닫기"
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </button>
             </div>
           </div>
-
-          {/* 그로블 바로가기 + 핵심 주문번호/권장 환불액 원클릭 복사 바 */}
-          {detail && (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <a
-                href={detail.grobleAdminUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#f7d78c] to-[#f5b433] px-3.5 py-1.5 text-xs font-black text-[#1b1334] shadow-xs hover:brightness-105 transition"
-              >
-                그로블 판매관리 바로가기
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-              {targetCharge?.grobleOrderId && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    copyText(targetCharge.grobleOrderId!, "그로블 주문번호")
-                  }
-                  className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/10 hover:bg-white/20 px-3 py-1.5 font-mono text-[11px] font-bold text-white transition"
-                >
-                  그로블 주문: {targetCharge.grobleOrderId}
-                  <Copy className="h-3 w-3" />
-                </button>
-              )}
-              {confirmedRefundAmount !== null && confirmedRefundAmount > 0 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    copyText(
-                      String(confirmedRefundAmount),
-                      preReclaim ? "확정 환불액" : "권장 환불액"
-                    )
-                  }
-                  className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-amber-400/20 hover:bg-amber-400/30 px-3 py-1.5 text-[11px] font-extrabold text-amber-100 transition"
-                >
-                  {preReclaim ? "확정 환불액:" : "권장 환불액:"}{" "}
-                  {confirmedRefundAmount.toLocaleString("ko-KR")}원 (
-                  {confirmedRefundKind === "full" ? "전액" : "부분"})
-                  <Copy className="h-3 w-3" />
-                </button>
-              )}
-            </div>
-          )}
         </div>
 
         {/* 본문 스크롤 */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3">
           {(loading || isInitialLoading) && !detail ? (
             <div className="glass-card rounded-3xl p-12 text-center text-xs text-slate-500 flex flex-col items-center gap-2">
               <Loader2 className="h-6 w-6 animate-spin text-violet-600" />
@@ -806,42 +920,52 @@ export function AdminRefundDetailModal({
             </div>
           ) : detail ? (
             <>
-              {/* 0. 누락 방지 4단계 처리 체크리스트 */}
+              {/* 4단계 원스톱 환불 처리 워크스페이스 (각 Step 박스 안에서 확인 및 처리) */}
               {checklist && (
                 <section
-                  className={`rounded-3xl p-4 sm:p-5 space-y-3 transition ${
+                  className={`rounded-3xl p-3 sm:p-4 space-y-2.5 transition ${
                     checklist.isComplete
                       ? "border border-emerald-200 bg-emerald-50/55"
                       : "border-2 border-rose-400 bg-rose-50/50 shadow-[0_8px_24px_rgba(190,18,60,0.1)]"
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-serif text-sm font-black text-[#261e3c] flex items-center gap-1.5">
-                      <ClipboardCheck
-                        className={`h-4 w-4 ${
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h3 className="font-serif text-[13.5px] sm:text-sm font-black text-[#261e3c] flex items-center gap-1.5">
+                        <ClipboardCheck
+                          className={`h-4 w-4 ${
+                            checklist.isComplete
+                              ? "text-emerald-600"
+                              : "text-rose-600"
+                          }`}
+                        />
+                        단계별 환불 처리 ({checklist.completedCount}/
+                        {checklist.totalCount})
+                      </h3>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10.5px] font-extrabold ${
                           checklist.isComplete
-                            ? "text-emerald-600"
-                            : "text-rose-600"
+                            ? "border-emerald-300 bg-emerald-100 text-emerald-800"
+                            : "border-rose-300 bg-rose-100 text-rose-700"
                         }`}
-                      />
-                      단계별 환불 체크리스트 ({checklist.completedCount}/
-                      {checklist.totalCount})
-                    </h3>
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${
-                        checklist.isComplete
-                          ? "border-emerald-300 bg-emerald-100 text-emerald-800"
-                          : "border-rose-300 bg-rose-100 text-rose-700"
-                      }`}
+                      >
+                        {checklist.isComplete
+                          ? "✓ 모든 단계 완료"
+                          : `미완료 · ${checklist.totalCount - checklist.completedCount}단계 남음`}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={toggleAllSteps}
+                      className="rounded-full border border-violet-200/90 bg-white/90 hover:bg-violet-50 px-2.5 py-1 text-[10.5px] font-bold text-[#4e3a8f] transition"
                     >
-                      {checklist.isComplete
-                        ? "✓ 모든 단계 완료"
-                        : `미완료 · ${checklist.totalCount - checklist.completedCount}단계 남음`}
-                    </span>
+                      {allStepsExpanded ? "전체 접기" : "전체 펼치기"}
+                    </button>
                   </div>
 
                   {/* 진행 바 */}
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-white/90 border border-violet-100">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/90 border border-violet-100">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
                         checklist.isComplete
@@ -860,35 +984,49 @@ export function AdminRefundDetailModal({
                     />
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {REFUND_STEPS.map((step) => {
                       const checked = checklist.checkedMap[step.id];
                       const autoOk = checklist.autoDetectedMap[step.id];
                       const busy = savingStepId === step.id;
-                      const isStep2Carrot = step.id === "carrot_synced";
-                      const isStep3Groble = step.id === "groble_cancel";
+                      const isExpanded = expandedSteps[step.id];
+                      const summaryText = getStepCollapsedSummary(step.id);
+
                       return (
                         <div
                           key={step.id}
-                          className={`rounded-2xl border px-3.5 py-2.5 transition space-y-2 ${
+                          ref={(el) => {
+                            stepBoxRefs.current[step.id] = el;
+                          }}
+                          className={`rounded-2xl border transition overflow-hidden ${
                             checked
                               ? "border-emerald-200 bg-white/95"
-                              : "border-rose-200/90 bg-white hover:border-rose-300"
+                              : isExpanded
+                                ? "border-violet-300 bg-white shadow-xs ring-1 ring-violet-100"
+                                : "border-rose-200/90 bg-white hover:border-rose-300"
                           }`}
                         >
-                          <label className="flex items-start justify-between gap-3 cursor-pointer">
-                            <div className="flex items-start gap-2.5 min-w-0">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                disabled={busy}
-                                onChange={() => void handleToggleStep(step.id)}
-                                className="mt-0.5 h-4 w-4 rounded accent-[#6d42c7] shrink-0 cursor-pointer"
-                              />
-                              <div className="min-w-0 space-y-0.5">
+                          {/* Step 박스 헤더 (체크박스 + 펼침/접힘 토글) */}
+                          <div className="flex items-start gap-2.5 px-3 py-2.5 sm:px-3.5 sm:py-3">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={busy}
+                              aria-label={`STEP ${step.stepNo} ${step.title} 완료 체크`}
+                              onChange={() => void handleToggleStep(step.id)}
+                              className="mt-0.5 h-4 w-4 rounded accent-[#6d42c7] shrink-0 cursor-pointer"
+                            />
+
+                            <button
+                              type="button"
+                              onClick={() => toggleStepExpanded(step.id)}
+                              aria-expanded={isExpanded}
+                              className="flex-1 min-w-0 flex items-start justify-between gap-2 text-left"
+                            >
+                              <div className="min-w-0 flex-1 space-y-0.5">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span
-                                    className={`rounded-md px-1.5 py-0.2 text-[10px] font-black ${
+                                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-black leading-none ${
                                       checked
                                         ? "bg-emerald-100 text-emerald-800"
                                         : "bg-rose-100 text-rose-700"
@@ -897,7 +1035,7 @@ export function AdminRefundDetailModal({
                                     STEP {step.stepNo}
                                   </span>
                                   <span
-                                    className={`text-xs font-extrabold ${
+                                    className={`text-xs font-extrabold break-keep ${
                                       checked
                                         ? "text-slate-500 line-through"
                                         : "text-[#261e3c]"
@@ -906,874 +1044,1158 @@ export function AdminRefundDetailModal({
                                     {step.title}
                                   </span>
                                 </div>
-                                <p className="text-[11px] text-slate-500 leading-snug">
-                                  {step.description}
-                                </p>
+                                {isExpanded ? (
+                                  <p className="text-[11px] text-slate-500 leading-snug">
+                                    {step.description}
+                                  </p>
+                                ) : (
+                                  <p className="text-[11px] font-medium text-slate-600 truncate">
+                                    {summaryText}
+                                  </p>
+                                )}
                               </div>
-                            </div>
 
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              {isStep3Groble && !checked && (
-                                <a
-                                  href={detail.grobleAdminUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2 py-1 text-[10.5px] font-bold text-[#4e3a8f] hover:bg-violet-100"
+                              <div className="flex items-center gap-1 shrink-0 mt-0.5">
+                                <span
+                                  className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${
+                                    checked
+                                      ? autoOk
+                                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                        : "border-violet-200 bg-violet-50 text-violet-700"
+                                      : "border-rose-200 bg-rose-50 text-rose-600"
+                                  }`}
                                 >
-                                  그로블 열기
-                                  <ExternalLink className="h-2.5 w-2.5" />
-                                </a>
-                              )}
-                              <span
-                                className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${
-                                  checked
-                                    ? autoOk
-                                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                      : "border-violet-200 bg-violet-50 text-violet-700"
-                                    : "border-rose-200 bg-rose-50 text-rose-600"
-                                }`}
-                              >
-                                {busy
-                                  ? "저장..."
-                                  : checked
-                                    ? autoOk
-                                      ? "자동완료"
-                                      : "체크완료"
-                                    : "미완료"}
-                              </span>
-                            </div>
-                          </label>
+                                  {busy
+                                    ? "저장..."
+                                    : checked
+                                      ? autoOk
+                                        ? "자동완료"
+                                        : "체크완료"
+                                      : "미완료"}
+                                </span>
+                                {isExpanded ? (
+                                  <ChevronUp className="h-4 w-4 text-slate-400" />
+                                ) : (
+                                  <ChevronDown className="h-4 w-4 text-slate-400" />
+                                )}
+                              </div>
+                            </button>
+                          </div>
 
-                          {/* STEP 2 전용: 당근 선회수 실행 바 OR 회수 결과 + 그로블 환불액 안내 */}
-                          {isStep2Carrot && (
-                            <div className="ml-6 space-y-2">
-                              {preReclaim ? (
-                                <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 p-3 text-xs space-y-1.5">
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="font-black text-emerald-900">
-                                      🥕 당근 {preReclaim.actualDeductedCoins}개 회수 완료
-                                      <span className="ml-1.5 font-semibold text-emerald-700">
-                                        (지갑 {preReclaim.walletCoinsBefore}개 →{" "}
-                                        {preReclaim.walletCoinsAfter}개 · 유료{" "}
-                                        {preReclaim.reclaimedPaidCoins}
-                                        {preReclaim.reclaimedBonusCoins > 0
-                                          ? ` + 보너스 ${preReclaim.reclaimedBonusCoins}`
-                                          : ""}
-                                        )
-                                      </span>
-                                    </span>
-                                  </div>
-                                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/90 border border-emerald-200/80 px-2.5 py-2">
-                                    <div className="font-black text-[#261e3c]">
-                                      💰 STEP 3 그로블 환불 안내:{" "}
-                                      <span className="text-[#4e3a8f]">
-                                        {preReclaim.refundKind === "full"
-                                          ? "전액 환불"
-                                          : preReclaim.feeApplied
-                                            ? "부분 환불 (10% 공제)"
-                                            : "부분 환불 (수수료 0%)"}
-                                      </span>{" "}
-                                      <span className="text-rose-600 text-sm">
-                                        {preReclaim.confirmedRefundAmount.toLocaleString(
-                                          "ko-KR"
-                                        )}
-                                        원
+                          {/* Step 박스 본문: 해당 단계의 확인 및 실행 UI */}
+                          {isExpanded && (
+                            <div className="border-t border-violet-100/80 px-3 pb-3 pt-2.5 sm:px-3.5 sm:pb-3.5 space-y-3">
+                              {/* STEP 1: 고객 요청·첨부파일 · 약관 검토 · 결제 내역 · 사용 내역 */}
+                              {step.id === "verify_usage" && (
+                                <>
+                                  {/* 1-1. 고객 정보 · 환불 요청 내용 · 첨부 스크린샷 */}
+                                  <div className="rounded-2xl border border-violet-100 bg-[#fdfbff]/80 p-3 space-y-2.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                      <h4 className="font-serif text-xs font-black text-[#261e3c] flex items-center gap-1.5">
+                                        <ImageIcon className="h-3.5 w-3.5 text-violet-600" />
+                                        요청 내용 · 첨부 스크린샷
+                                      </h4>
+                                      <span className="rounded-full bg-violet-50 border border-violet-200/80 px-2 py-0.5 text-[10px] font-bold text-violet-700">
+                                        첨부 {detail.inquiry.images.length}장
                                       </span>
                                     </div>
-                                    <div className="flex items-center gap-1.5">
+
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
+                                      <span className="font-semibold text-[#261e3c] break-all">
+                                        {detail.inquiry.userEmail ||
+                                          "비로그인 고객"}
+                                      </span>
+                                      <span className="text-slate-400">·</span>
+                                      <span className="text-slate-500">
+                                        {formatDateTime(detail.inquiry.createdAt)}
+                                      </span>
+                                      {detail.inquiry.contact && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            copyText(
+                                              detail.inquiry.contact!,
+                                              "연락처"
+                                            )
+                                          }
+                                          className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-white hover:bg-violet-50 px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#4e3a8f] break-all transition"
+                                        >
+                                          연락처: {detail.inquiry.contact}
+                                          <Copy className="h-2.5 w-2.5 shrink-0" />
+                                        </button>
+                                      )}
+                                    </div>
+
+                                    <p className="whitespace-pre-wrap rounded-xl border border-violet-100 bg-white p-3 text-xs leading-relaxed text-[#261e3c]">
+                                      {parsedContent.userContent}
+                                    </p>
+
+                                    {detail.inquiry.images.length > 0 ? (
+                                      <div className="space-y-1.5">
+                                        <p className="text-[10.5px] font-bold text-slate-500">
+                                          클릭하면 원본 크기로 확대됩니다.
+                                        </p>
+                                        <div className="flex flex-wrap gap-2">
+                                          {detail.inquiry.images.map(
+                                            (src, idx) => (
+                                              <button
+                                                key={`${idx}-${src.slice(0, 24)}`}
+                                                type="button"
+                                                onClick={() =>
+                                                  setLightboxImage(src)
+                                                }
+                                                className="group relative h-20 w-20 sm:h-24 sm:w-24 overflow-hidden rounded-xl border border-violet-200 bg-white shadow-2xs transition hover:scale-[1.03] hover:border-violet-400"
+                                              >
+                                                <img
+                                                  src={src}
+                                                  alt={`환불 첨부 스크린샷 ${idx + 1}`}
+                                                  className="h-full w-full object-cover"
+                                                />
+                                                <span className="absolute inset-x-0 bottom-0 bg-[#1b1334]/70 py-0.5 text-[10px] font-bold text-white opacity-90">
+                                                  확대 #{idx + 1}
+                                                </span>
+                                              </button>
+                                            )
+                                          )}
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <p className="text-[11px] text-slate-400">
+                                        첨부된 스크린샷이 없습니다.
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  {/* 1-2. 실시간 약관 자동 검토 */}
+                                  <div className="rounded-2xl border border-violet-100 bg-[#fdfbff]/80 p-3 space-y-2">
+                                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                      <h4 className="font-serif text-xs font-black text-[#261e3c] flex items-center gap-1.5">
+                                        <ShieldCheck className="h-3.5 w-3.5 text-violet-600" />
+                                        실시간 약관 자동 검토
+                                      </h4>
+                                      {activeEstimate && (
+                                        <span
+                                          className={`rounded-full border px-2 py-0.5 text-[10.5px] font-extrabold ${
+                                            activeEstimate.eligible
+                                              ? activeEstimate.refundKind ===
+                                                "full"
+                                                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                                : "border-amber-200 bg-amber-50 text-amber-800"
+                                              : "border-rose-200 bg-rose-50 text-rose-700"
+                                          }`}
+                                        >
+                                          {activeEstimate.eligible
+                                            ? activeEstimate.refundKind === "full"
+                                              ? "전액 환불 대상"
+                                              : activeEstimate.feeApplied
+                                                ? "부분 환불 (10% 공제)"
+                                                : "부분 환불 (수수료 0%)"
+                                            : activeEstimate.reasonCode ===
+                                                "window_7d_expired"
+                                              ? "환불 불가 (결제 7일 경과)"
+                                              : "환불 불가"}
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    {activeEstimate ? (
+                                      <div className="space-y-2 text-xs">
+                                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                                          <div className="rounded-xl bg-[#fdf7f2] border border-orange-200/70 p-2">
+                                            <span className="text-[10px] font-bold text-slate-500 block">
+                                              결제 금액
+                                            </span>
+                                            <strong className="text-xs sm:text-sm font-black text-[#261e3c]">
+                                              {activeEstimate.paidAmount.toLocaleString(
+                                                "ko-KR"
+                                              )}
+                                              원
+                                            </strong>
+                                          </div>
+                                          <div className="rounded-xl bg-[#fdf7f2] border border-orange-200/70 p-2">
+                                            <span className="text-[10px] font-bold text-slate-500 block">
+                                              유료 / 보너스 / 사용
+                                            </span>
+                                            <strong className="text-xs font-black text-[#261e3c]">
+                                              {activeEstimate.paidCoins} /{" "}
+                                              {activeEstimate.bonusCoins} /{" "}
+                                              <span className="text-rose-600">
+                                                -{activeEstimate.usedCoins}개
+                                              </span>
+                                            </strong>
+                                          </div>
+                                          <div className="rounded-xl bg-violet-50/70 border border-violet-200/70 p-2">
+                                            <span className="text-[10px] font-bold text-slate-500 block">
+                                              권장 환불액
+                                            </span>
+                                            <strong className="text-xs sm:text-sm font-black text-[#4e3a8f]">
+                                              {activeEstimate.finalRefundAmount.toLocaleString(
+                                                "ko-KR"
+                                              )}
+                                              원
+                                            </strong>
+                                          </div>
+                                          <div className="rounded-xl bg-rose-50/70 border border-rose-200/70 p-2">
+                                            <span className="text-[10px] font-bold text-slate-500 block">
+                                              회수 예정 당근
+                                            </span>
+                                            <strong className="text-xs sm:text-sm font-black text-rose-700">
+                                              -{activeEstimate.coinsToDeduct}🥕
+                                            </strong>
+                                          </div>
+                                        </div>
+
+                                        <div className="whitespace-pre-wrap rounded-xl bg-amber-50/70 border border-amber-200/80 p-2.5 text-[11px] leading-relaxed text-amber-950">
+                                          {activeEstimate.summaryLines.join("\n")}
+                                        </div>
+                                      </div>
+                                    ) : parsedContent.autoReview ? (
+                                      <div className="whitespace-pre-wrap rounded-xl border border-amber-200 bg-amber-50/85 p-3 text-xs leading-relaxed text-amber-950">
+                                        {parsedContent.autoReview}
+                                      </div>
+                                    ) : (
+                                      <p className="text-xs text-slate-500">
+                                        자동 검토 데이터가 없어 아래 결제/사용
+                                        내역을 확인해 주세요.
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  {/* 1-3. 결제 내역 (서버 충전 원장) */}
+                                  <div className="rounded-2xl border border-violet-100 bg-[#fdfbff]/80 p-3 space-y-2">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <h4 className="font-serif text-xs font-black text-[#261e3c] flex items-center gap-1.5">
+                                        <CreditCard className="h-3.5 w-3.5 text-violet-600" />
+                                        결제 내역 ({detail.charges.length}건)
+                                      </h4>
+                                      <span className="text-[10.5px] text-slate-500">
+                                        서버 충전 원장 기준
+                                      </span>
+                                    </div>
+
+                                    {detail.charges.length === 0 ? (
+                                      <p className="rounded-xl border border-slate-200 bg-white/80 p-2.5 text-xs text-slate-500">
+                                        이 지갑에 연결된 서버 충전
+                                        원장(carrot_charge_intents) 기록이
+                                        없습니다. (테스트/로컬 결제 또는 다른
+                                        번호로 결제했을 수 있습니다.)
+                                      </p>
+                                    ) : (
+                                      <div className="space-y-2">
+                                        {detail.charges.map((ch) => (
+                                          <div
+                                            key={ch.refCode}
+                                            className={`rounded-xl border p-2.5 text-xs space-y-1.5 ${
+                                              ch.isTarget
+                                                ? "border-violet-400 bg-violet-50/60 ring-1 ring-violet-200"
+                                                : "border-violet-100 bg-white"
+                                            }`}
+                                          >
+                                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                              <div className="flex flex-wrap items-center gap-1.5">
+                                                {ch.isTarget && (
+                                                  <span className="rounded-full bg-gradient-to-r from-[#4e3a8f] to-[#6d42c7] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                                                    이번 환불 대상
+                                                  </span>
+                                                )}
+                                                <span className="font-black text-[#261e3c]">
+                                                  {ch.packName} (+
+                                                  {ch.creditedCoins}🥕) ·{" "}
+                                                  {ch.paidAmount.toLocaleString(
+                                                    "ko-KR"
+                                                  )}
+                                                  원
+                                                </span>
+                                                <span
+                                                  className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${
+                                                    ch.status === "refunded"
+                                                      ? "border-rose-200 bg-rose-50 text-rose-700"
+                                                      : ch.status ===
+                                                          "partial_refunded"
+                                                        ? "border-amber-200 bg-amber-50 text-amber-800"
+                                                        : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                                  }`}
+                                                >
+                                                  {ch.status === "refunded"
+                                                    ? "전액 환불됨"
+                                                    : ch.status ===
+                                                        "partial_refunded"
+                                                      ? `부분 환불 -${ch.refundedAmount.toLocaleString("ko-KR")}원`
+                                                      : "결제 완료"}
+                                                </span>
+                                              </div>
+                                              <span className="text-[10.5px] text-slate-500">
+                                                {formatDateTime(
+                                                  ch.completedAt || ch.createdAt
+                                                )}
+                                              </span>
+                                            </div>
+
+                                            <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                                              {ch.grobleOrderId && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    copyText(
+                                                      ch.grobleOrderId!,
+                                                      "그로블 주문번호"
+                                                    )
+                                                  }
+                                                  className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-white px-2 py-0.5 font-mono text-[#261e3c] hover:bg-violet-50 break-all"
+                                                >
+                                                  그로블: {ch.grobleOrderId}
+                                                  <Copy className="h-2.5 w-2.5 shrink-0 text-slate-400" />
+                                                </button>
+                                              )}
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  copyText(
+                                                    ch.refCode,
+                                                    "참조번호"
+                                                  )
+                                                }
+                                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 font-mono text-slate-600 hover:bg-slate-50 break-all"
+                                              >
+                                                참조: {ch.refCode}
+                                                <Copy className="h-2.5 w-2.5 shrink-0 text-slate-400" />
+                                              </button>
+                                              {ch.consentedAt && (
+                                                <span className="rounded-lg border border-emerald-200/80 bg-emerald-50/70 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                                                  ✓ 약관·청약철회 동의 (
+                                                  {formatDateTime(
+                                                    ch.consentedAt
+                                                  )}
+                                                  {ch.policyVersion
+                                                    ? ` · v${ch.policyVersion}`
+                                                    : ""}
+                                                  )
+                                                </span>
+                                              )}
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* 1-4. 당근 사용 내역 (팩트체크) */}
+                                  <div className="rounded-2xl border border-violet-100 bg-[#fdfbff]/80 p-3 space-y-2">
+                                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                      <h4 className="font-serif text-xs font-black text-[#261e3c] flex items-center gap-1.5">
+                                        <BookOpen className="h-3.5 w-3.5 text-violet-600" />
+                                        당근 사용 내역 (팩트체크)
+                                      </h4>
+                                      <div className="flex flex-wrap items-center gap-1 text-[10px] font-bold">
+                                        <span className="rounded-full bg-violet-50 border border-violet-200 px-2 py-0.5 text-violet-800">
+                                          리포트 {detail.usage.reports.length}건
+                                        </span>
+                                        <span className="rounded-full bg-orange-50 border border-orange-200 px-2 py-0.5 text-[#c2410c]">
+                                          AI 상담{" "}
+                                          {detail.usage.chatSummary.userMessages}
+                                          회
+                                        </span>
+                                        <span className="rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-slate-700">
+                                          해금 {detail.usage.unlockedBreakdown.total}
+                                          건 (카드{" "}
+                                          {detail.usage.unlockedBreakdown.todayCards}{" "}
+                                          · 궁합{" "}
+                                          {detail.usage.unlockedBreakdown.compat}{" "}
+                                          · 리포트{" "}
+                                          {detail.usage.unlockedBreakdown.reports}
+                                          )
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    {detail.usage.reports.length > 0 ? (
+                                      <div className="divide-y divide-violet-100/80 rounded-xl border border-violet-100 bg-white">
+                                        {detail.usage.reports
+                                          .slice(0, 10)
+                                          .map((rep) => (
+                                            <div
+                                              key={rep.orderCode}
+                                              className="flex flex-wrap items-center justify-between gap-1.5 px-3 py-2 text-xs"
+                                            >
+                                              <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                                                <span className="font-bold text-[#261e3c]">
+                                                  {MENU_LABEL_MAP[rep.menu] ||
+                                                    rep.menu}
+                                                </span>
+                                                <span className="text-slate-500">
+                                                  ({rep.userName})
+                                                </span>
+                                                <span className="font-mono text-[10px] text-slate-400">
+                                                  {rep.orderCode}
+                                                </span>
+                                              </div>
+                                              <div className="flex items-center gap-1.5 text-[10.5px] text-slate-500">
+                                                {rep.payMethod && (
+                                                  <span className="rounded-md bg-violet-50 px-1.5 py-0.5 font-semibold text-violet-700">
+                                                    {rep.payMethod === "ad_free"
+                                                      ? "무제한계정"
+                                                      : rep.payMethod}
+                                                  </span>
+                                                )}
+                                                <span>
+                                                  {formatDateTime(rep.createdAt)}
+                                                </span>
+                                              </div>
+                                            </div>
+                                          ))}
+                                      </div>
+                                    ) : (
+                                      <p className="rounded-xl border border-slate-200 bg-white/80 p-2.5 text-xs text-slate-500">
+                                        생성·열람된 유료 사주 리포트 기록이
+                                        없습니다.
+                                      </p>
+                                    )}
+
+                                    {detail.usage.chatSummary.recentUserPrompts
+                                      .length > 0 && (
+                                      <div className="rounded-xl border border-violet-100 bg-white p-2.5 space-y-1">
+                                        <p className="text-[10.5px] font-extrabold text-slate-600">
+                                          최근 1:1 AI 상담 질문 (총{" "}
+                                          {detail.usage.chatSummary.userMessages}
+                                          회 · 최근{" "}
+                                          {formatDateTime(
+                                            detail.usage.chatSummary.lastChatAt
+                                          )}
+                                          )
+                                        </p>
+                                        <ul className="space-y-1 text-[11px] text-slate-700">
+                                          {detail.usage.chatSummary.recentUserPrompts.map(
+                                            (msg, i) => (
+                                              <li
+                                                key={i}
+                                                className="flex items-start justify-between gap-2"
+                                              >
+                                                <span className="truncate">
+                                                  • {msg.content}
+                                                </span>
+                                                <span className="shrink-0 text-[10px] text-slate-400">
+                                                  {formatDateTime(msg.createdAt)}
+                                                </span>
+                                              </li>
+                                            )
+                                          )}
+                                        </ul>
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* STEP 1 하단 처리 액션 */}
+                                  <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
+                                    {activeEstimate && !activeEstimate.eligible && (
                                       <button
                                         type="button"
+                                        disabled={busy}
                                         onClick={() =>
-                                          copyText(
-                                            String(
-                                              preReclaim.confirmedRefundAmount
-                                            ),
-                                            "그로블 확정 환불액"
+                                          void handleCompleteStepAndAdvance(
+                                            "verify_usage",
+                                            "customer_reply"
                                           )
                                         }
-                                        className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] font-extrabold text-[#4e3a8f] hover:bg-violet-100"
+                                        className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 text-xs font-extrabold text-rose-700 transition disabled:opacity-50"
                                       >
-                                        금액 복사
-                                        <Copy className="h-3 w-3" />
+                                        <Ban className="h-3.5 w-3.5" />
+                                        환불 불가 처리 (STEP 4)
                                       </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        void handleCompleteStepAndAdvance(
+                                          "verify_usage",
+                                          "carrot_synced"
+                                        )
+                                      }
+                                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs hover:brightness-110 transition disabled:opacity-50"
+                                    >
+                                      {checked
+                                        ? "STEP 2로 이동"
+                                        : "✓ 검토 완료 · STEP 2로"}
+                                      <ArrowRight className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                </>
+                              )}
+
+                              {/* STEP 2: 유저 지갑 잔액 · 당근 선회수 · 예외 수동 당근 조정 */}
+                              {step.id === "carrot_synced" && (
+                                <>
+                                  {/* 2-1. 유저 지갑 · 실시간 잔액 */}
+                                  <div className="rounded-2xl border border-violet-100 bg-[#fdfbff]/80 p-3 space-y-2 text-xs">
+                                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                      <h4 className="font-serif text-xs font-black text-[#261e3c] flex items-center gap-1.5">
+                                        <Wallet className="h-3.5 w-3.5 text-violet-600" />
+                                        유저 지갑 · 실시간 잔액
+                                      </h4>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const seed =
+                                            detail.wallet?.walletId ||
+                                            detail.inquiry.contact?.replace(
+                                              /\D/g,
+                                              ""
+                                            ) ||
+                                            "";
+                                          onClose();
+                                          onJumpToWallet(seed);
+                                        }}
+                                        className="rounded-lg border border-violet-200 bg-white px-2 py-0.5 text-[10.5px] font-bold text-[#4e3a8f] hover:bg-violet-50"
+                                      >
+                                        유저·당근 탭 →
+                                      </button>
+                                    </div>
+
+                                    {detail.wallet ? (
+                                      <div className="space-y-2">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <span className="font-serif text-sm font-black text-[#261e3c]">
+                                            {detail.wallet.userName}
+                                          </span>
+                                          {detail.wallet.isAdAccount && (
+                                            <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                                              무제한 계정 (DB 실잔액 기준)
+                                            </span>
+                                          )}
+                                          {detail.wallet.keeperPhone && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                copyText(
+                                                  detail.wallet!.keeperPhone,
+                                                  "지갑 휴대폰"
+                                                )
+                                              }
+                                              className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#4e3a8f]"
+                                            >
+                                              {detail.wallet.keeperPhone}
+                                              <Copy className="h-2.5 w-2.5" />
+                                            </button>
+                                          )}
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              copyText(
+                                                detail.wallet!.walletId,
+                                                "지갑 ID"
+                                              )
+                                            }
+                                            className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-0.5 font-mono text-[10.5px] text-slate-600"
+                                          >
+                                            {detail.wallet.walletId}
+                                            <Copy className="h-2.5 w-2.5" />
+                                          </button>
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <span className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-[#fff4e8] px-2.5 py-0.5 font-extrabold text-[#c2410c]">
+                                            <Coins className="h-3.5 w-3.5 text-amber-500" />
+                                            보유 당근{" "}
+                                            {detail.wallet.coins.toLocaleString()}
+                                            개
+                                          </span>
+                                          <span className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 font-bold text-violet-700">
+                                            <MessageCircle className="h-3 w-3" />
+                                            무료 상담권{" "}
+                                            {detail.wallet.freeChatTickets}장 ·
+                                            추가수다{" "}
+                                            {detail.wallet.chatFollowUpCredits}회
+                                          </span>
+                                          <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-semibold text-slate-600">
+                                            <Sparkles className="h-3 w-3 text-amber-500" />
+                                            해금 {detail.wallet.unlockedCount}회
+                                          </span>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <p className="rounded-xl border border-slate-200 bg-white/80 p-2.5 text-xs text-slate-500">
+                                        연결된 휴대폰 지갑을 자동 찾지 못했습니다.
+                                        추가 연락처와 로그인 휴대폰이 다를 수
+                                        있으니 &lsquo;유저·당근&rsquo; 탭에서
+                                        이름·생년월일로 검색해 주세요.
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  {/* 2-2. 당근 선회수 실행 OR 회수 완료 결과 */}
+                                  {preReclaim ? (
+                                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 p-3 text-xs space-y-2">
+                                      <div className="font-black text-emerald-900">
+                                        🥕 당근 {preReclaim.actualDeductedCoins}개
+                                        회수 완료
+                                        <span className="ml-1.5 font-semibold text-emerald-700">
+                                          (지갑 {preReclaim.walletCoinsBefore}개 →{" "}
+                                          {preReclaim.walletCoinsAfter}개 · 유료{" "}
+                                          {preReclaim.reclaimedPaidCoins}
+                                          {preReclaim.reclaimedBonusCoins > 0
+                                            ? ` + 보너스 ${preReclaim.reclaimedBonusCoins}`
+                                            : ""}
+                                          )
+                                        </span>
+                                      </div>
+                                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/90 border border-emerald-200/80 px-2.5 py-2">
+                                        <div className="font-black text-[#261e3c]">
+                                          확정 환불액:{" "}
+                                          <span className="text-[#4e3a8f]">
+                                            {preReclaim.refundKind === "full"
+                                              ? "전액 환불"
+                                              : preReclaim.feeApplied
+                                                ? "부분 환불 (10% 공제)"
+                                                : "부분 환불 (수수료 0%)"}
+                                          </span>{" "}
+                                          <span className="text-rose-600 text-sm">
+                                            {preReclaim.confirmedRefundAmount.toLocaleString(
+                                              "ko-KR"
+                                            )}
+                                            원
+                                          </span>
+                                        </div>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            focusNextStep(
+                                              "carrot_synced",
+                                              "groble_cancel"
+                                            )
+                                          }
+                                          className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#4e3a8f] to-[#6d42c7] px-2.5 py-1 text-[11px] font-extrabold text-white hover:brightness-110"
+                                        >
+                                          STEP 3 그로블 환불로
+                                          <ArrowRight className="h-3 w-3" />
+                                        </button>
+                                      </div>
+                                      <p className="text-[10.5px] text-emerald-800/90">
+                                        {preReclaim.grobleWebhookMatched
+                                          ? "✓ 그로블 환불 웹훅 매칭 완료 (이중 차감 방지됨)"
+                                          : "✓ 이후 STEP 3 그로블 환불 웹훅 도착 시 선회수된 당근은 자동 제외되어 이중 차감되지 않습니다."}
+                                      </p>
+                                    </div>
+                                  ) : webhookRefunded ? (
+                                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-3 py-2.5 text-xs font-bold text-emerald-800 flex items-center gap-2">
+                                      <Check className="h-4 w-4 shrink-0" />
+                                      <span>
+                                        그로블 환불 웹훅으로 당근 -
+                                        {targetCharge?.refundedCoins ?? 0}개가 이미
+                                        자동 차감되었습니다. (중복 회수 금지)
+                                      </span>
+                                    </div>
+                                  ) : detail.inquiry.status === "환불 불가" ? (
+                                    <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                                      환불 불가 처리된 건으로 당근 회수 대상이
+                                      아닙니다.
+                                    </div>
+                                  ) : detail.wallet ? (
+                                    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-orange-200/90 bg-[#fff7ef] p-3 text-xs">
+                                      <div className="space-y-0.5 min-w-0">
+                                        <p className="font-extrabold text-[#261e3c]">
+                                          현재 보유 🥕 {detail.wallet.coins}개
+                                          {activeEstimate &&
+                                          activeEstimate.eligible
+                                            ? ` · 약관 회수 예정 ${activeEstimate.coinsToDeduct}개 → 환불 ${activeEstimate.finalRefundAmount.toLocaleString("ko-KR")}원 (${activeEstimate.refundKind === "full" ? "전액" : "부분"})`
+                                            : ""}
+                                        </p>
+                                        <p className="text-[10.5px] text-slate-500">
+                                          회수 수량 확인 후 버튼을 누르면 즉시
+                                          회수되고 그로블 환불액이 확정됩니다.
+                                        </p>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        <input
+                                          type="text"
+                                          inputMode="numeric"
+                                          placeholder="개수"
+                                          value={reclaimCoinsInput}
+                                          onChange={(e) =>
+                                            setReclaimCoinsInput(
+                                              e.target.value
+                                                .replace(/\D/g, "")
+                                                .slice(0, 3)
+                                            )
+                                          }
+                                          className="w-16 rounded-xl border border-orange-300 bg-white px-2.5 py-1.5 text-center text-xs font-black text-[#c2410c] focus:border-violet-500 focus:outline-none"
+                                        />
+                                        <button
+                                          type="button"
+                                          disabled={
+                                            reclaimingCarrots ||
+                                            !reclaimCoinsInput ||
+                                            Number(reclaimCoinsInput) <= 0 ||
+                                            detail.wallet.coins <= 0
+                                          }
+                                          onClick={() =>
+                                            void handleStep2ReclaimCarrots()
+                                          }
+                                          className="rounded-xl bg-gradient-to-r from-[#c2410c] to-[#b54872] px-3 py-1.5 text-xs font-extrabold text-white shadow-xs hover:brightness-110 disabled:opacity-40"
+                                        >
+                                          {reclaimingCarrots
+                                            ? "회수 중..."
+                                            : `🥕 ${reclaimCoinsInput || 0}개 선회수 · 환불액 확정`}
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ) : null}
+
+                                  {/* 2-3. 예외 상황용 인라인 당근 +/- 수동 조정 */}
+                                  {detail.wallet && (
+                                    <details className="rounded-xl border border-violet-100 bg-white/90 px-3 py-2 text-xs">
+                                      <summary className="cursor-pointer select-none font-bold text-slate-600 flex items-center justify-between gap-2">
+                                        <span>예외 수동 당근 조정 (+/-)</span>
+                                        <span className="text-[10.5px] font-medium text-slate-400">
+                                          웹훅·선회수 중복 주의
+                                        </span>
+                                      </summary>
+                                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-violet-100/80 pt-2.5">
+                                        <span className="text-[11px] text-slate-500">
+                                          선회수 외 예외 보정 시에만 사용하세요.
+                                        </span>
+                                        <div className="flex items-center gap-1.5">
+                                          <button
+                                            type="button"
+                                            disabled={adjustingCoins}
+                                            onClick={() =>
+                                              setCoinSign((prev) =>
+                                                prev === "+" ? "-" : "+"
+                                              )
+                                            }
+                                            title="클릭하여 지급(+) / 차감(-) 전환"
+                                            className={`inline-flex h-8 w-9 items-center justify-center rounded-xl border text-xs font-black transition ${
+                                              coinSign === "+"
+                                                ? "border-orange-300 bg-[#fff4e8] text-[#c2410c]"
+                                                : "border-rose-300 bg-rose-50 text-rose-700"
+                                            }`}
+                                          >
+                                            {coinSign === "+" ? "+" : "−"}
+                                          </button>
+                                          <input
+                                            type="text"
+                                            inputMode="numeric"
+                                            placeholder="수량"
+                                            value={coinQty}
+                                            onChange={(e) => {
+                                              const raw = e.target.value;
+                                              if (raw.includes("-"))
+                                                setCoinSign("-");
+                                              else if (raw.includes("+"))
+                                                setCoinSign("+");
+                                              setCoinQty(
+                                                raw
+                                                  .replace(/\D/g, "")
+                                                  .slice(0, 3)
+                                              );
+                                            }}
+                                            className="w-16 rounded-xl border border-violet-200 bg-white px-2.5 py-1.5 text-center text-xs font-bold text-[#261e3c] focus:border-violet-500 focus:outline-none"
+                                          />
+                                          <button
+                                            type="button"
+                                            disabled={
+                                              adjustingCoins || !coinQtyValid
+                                            }
+                                            onClick={() =>
+                                              void handleInlineAdjustCoins()
+                                            }
+                                            className={`rounded-xl px-3 py-1.5 text-xs font-bold text-white transition disabled:opacity-40 ${
+                                              coinSign === "-"
+                                                ? "bg-rose-600 hover:bg-rose-700"
+                                                : "bg-[#261e3c] hover:bg-[#3f3160]"
+                                            }`}
+                                          >
+                                            {adjustingCoins
+                                              ? "처리 중..."
+                                              : coinQtyValid
+                                                ? `${coinSign}${parsedCoinQty} 적용`
+                                                : "적용"}
+                                          </button>
+                                        </div>
+                                      </div>
+                                    </details>
+                                  )}
+
+                                  {/* STEP 2 하단 이동 (웹훅 자동완료 / 회수 불필요 / 지갑 미매칭 시) */}
+                                  {!preReclaim &&
+                                    (checked ||
+                                      !detail.wallet ||
+                                      detail.wallet.coins <= 0) && (
+                                      <div className="flex items-center justify-end pt-0.5">
+                                        <button
+                                          type="button"
+                                          disabled={busy}
+                                          onClick={() =>
+                                            void handleCompleteStepAndAdvance(
+                                              "carrot_synced",
+                                              "groble_cancel"
+                                            )
+                                          }
+                                          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs hover:brightness-110 transition disabled:opacity-50"
+                                        >
+                                          {checked
+                                            ? "STEP 3 그로블 환불로"
+                                            : "✓ 회수 확인 · STEP 3로"}
+                                          <ArrowRight className="h-3.5 w-3.5" />
+                                        </button>
+                                      </div>
+                                    )}
+                                </>
+                              )}
+
+                              {/* STEP 3: 그로블 환불 실행 · 주문/금액 원클릭 복사 · 웹훅 수신 이력 */}
+                              {step.id === "groble_cancel" && (
+                                <>
+                                  {/* 3-1. 그로블 웹훅 반영 상태 배너 */}
+                                  {targetCharge ? (
+                                    <div
+                                      className={`rounded-xl border px-3 py-2.5 text-xs font-bold flex items-start gap-2 ${
+                                        targetCharge.status === "refunded" ||
+                                        targetCharge.status ===
+                                          "partial_refunded"
+                                          ? "border-emerald-200 bg-emerald-50/90 text-emerald-800"
+                                          : "border-amber-200 bg-amber-50/85 text-amber-950"
+                                      }`}
+                                    >
+                                      {targetCharge.status === "refunded" ? (
+                                        <>
+                                          <Check className="h-4 w-4 shrink-0 mt-0.5" />
+                                          <span>
+                                            그로블 전액 환불 웹훅 반영 완료 (-
+                                            {targetCharge.refundedAmount.toLocaleString(
+                                              "ko-KR"
+                                            )}
+                                            원 · 당근 -
+                                            {targetCharge.refundedCoins}개 자동
+                                            차감됨 · 중복 차감 금지)
+                                          </span>
+                                        </>
+                                      ) : targetCharge.status ===
+                                        "partial_refunded" ? (
+                                        <>
+                                          <Check className="h-4 w-4 shrink-0 mt-0.5" />
+                                          <span>
+                                            그로블 부분 환불 웹훅 반영 완료 (누적
+                                            -
+                                            {targetCharge.refundedAmount.toLocaleString(
+                                              "ko-KR"
+                                            )}
+                                            원 · 당근 -
+                                            {targetCharge.refundedCoins}개 자동
+                                            차감됨 · 잔여{" "}
+                                            {targetCharge.remainingAmount.toLocaleString(
+                                              "ko-KR"
+                                            )}
+                                            원)
+                                          </span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
+                                          <span>
+                                            그로블 실결제 환불 미실행 상태 — 아래
+                                            &lsquo;그로블 판매관리
+                                            바로가기&rsquo;에서 취소 실행 시
+                                            웹훅이 자동 반영됩니다.
+                                            {preReclaim
+                                              ? " (선회수된 당근은 자동 제외)"
+                                              : ""}
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                                      연결된 서버 충전 원장이 없습니다. 그로블에서
+                                      고객명 또는 연락처로 주문을 확인해 주세요.
+                                    </div>
+                                  )}
+
+                                  {/* 3-2. 그로블 실행 컨트롤 + 원클릭 복사 카드 */}
+                                  <div className="rounded-2xl border border-violet-200/90 bg-violet-50/65 p-3 space-y-2.5 text-xs">
+                                    <div className="space-y-1">
+                                      {confirmedRefundAmount !== null &&
+                                        confirmedRefundAmount > 0 && (
+                                          <div className="font-bold text-[#261e3c]">
+                                            {preReclaim
+                                              ? "확정 환불액: "
+                                              : "권장 환불액: "}
+                                            <strong className="text-[#4e3a8f]">
+                                              {confirmedRefundKind === "full"
+                                                ? "전액 환불"
+                                                : (preReclaim?.feeApplied ??
+                                                    activeEstimate?.feeApplied)
+                                                  ? "부분 환불 (10% 공제)"
+                                                  : "부분 환불"}{" "}
+                                              {confirmedRefundAmount.toLocaleString(
+                                                "ko-KR"
+                                              )}
+                                              원
+                                            </strong>
+                                          </div>
+                                        )}
+                                      {targetCharge?.grobleOrderId && (
+                                        <div className="font-mono text-[11px] text-slate-600 break-all">
+                                          그로블 주문번호:{" "}
+                                          <strong className="text-[#261e3c]">
+                                            {targetCharge.grobleOrderId}
+                                          </strong>
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center gap-1.5">
                                       <a
                                         href={detail.grobleAdminUrl}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#4e3a8f] to-[#6d42c7] px-2.5 py-1 text-[11px] font-extrabold text-white hover:brightness-110"
+                                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#f7d78c] to-[#f5b433] px-3 py-1.5 text-xs font-black text-[#1b1334] shadow-xs hover:brightness-105 transition"
                                       >
-                                        그로블 이동
-                                        <ExternalLink className="h-3 w-3" />
+                                        그로블 판매관리 바로가기
+                                        <ExternalLink className="h-3.5 w-3.5" />
                                       </a>
+                                      {targetCharge?.grobleOrderId && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            copyText(
+                                              targetCharge.grobleOrderId!,
+                                              "그로블 주문번호"
+                                            )
+                                          }
+                                          className="inline-flex items-center gap-1 rounded-xl border border-violet-200 bg-white hover:bg-violet-50 px-2.5 py-1.5 text-[11px] font-bold text-[#261e3c] transition"
+                                        >
+                                          주문번호 복사
+                                          <Copy className="h-3 w-3 text-slate-400" />
+                                        </button>
+                                      )}
+                                      {confirmedRefundAmount !== null &&
+                                        confirmedRefundAmount > 0 && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              copyText(
+                                                String(confirmedRefundAmount),
+                                                preReclaim
+                                                  ? "확정 환불액"
+                                                  : "권장 환불액"
+                                              )
+                                            }
+                                            className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 text-[11px] font-extrabold text-rose-700 transition"
+                                          >
+                                            금액 복사
+                                            <Copy className="h-3 w-3" />
+                                          </button>
+                                        )}
+                                      <button
+                                        type="button"
+                                        disabled={loading}
+                                        onClick={() => void loadDetail(inquiryId)}
+                                        className="inline-flex items-center gap-1 rounded-xl border border-violet-200 bg-white hover:bg-violet-50 px-2.5 py-1.5 text-[11px] font-bold text-[#4e3a8f] transition disabled:opacity-50"
+                                      >
+                                        <RefreshCw
+                                          className={`h-3 w-3 ${loading ? "animate-spin" : ""}`}
+                                        />
+                                        웹훅 새로고침
+                                      </button>
                                     </div>
                                   </div>
-                                  <p className="text-[10.5px] text-emerald-800/90">
-                                    {preReclaim.grobleWebhookMatched
-                                      ? "✓ 그로블 환불 웹훅 매칭 완료 (이중 차감 방지됨)"
-                                      : "✓ 이후 STEP 3 그로블 환불 웹훅 도착 시 선회수된 당근은 자동 제외되어 이중 차감되지 않습니다."}
-                                  </p>
-                                </div>
-                              ) : !webhookRefunded &&
-                                detail.inquiry.status !== "환불 불가" &&
-                                detail.wallet ? (
-                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-200/90 bg-[#fff7ef] p-2.5 text-xs">
-                                  <div className="space-y-0.5">
-                                    <p className="font-extrabold text-[#261e3c]">
-                                      현재 보유 🥕 {detail.wallet.coins}개
-                                      {activeEstimate && activeEstimate.eligible
-                                        ? ` · 약관 회수 예정 ${activeEstimate.coinsToDeduct}개 → 환불 ${activeEstimate.finalRefundAmount.toLocaleString("ko-KR")}원 (${activeEstimate.refundKind === "full" ? "전액" : "부분"})`
-                                        : ""}
-                                    </p>
-                                    <p className="text-[10.5px] text-slate-500">
-                                      회수 수량 확인 후 버튼을 누르면 즉시 회수되고 그로블 환불액이 확정됩니다.
-                                    </p>
-                                  </div>
-                                  <div className="flex items-center gap-1.5">
-                                    <input
-                                      type="text"
-                                      inputMode="numeric"
-                                      placeholder="개수"
-                                      value={reclaimCoinsInput}
-                                      onChange={(e) =>
-                                        setReclaimCoinsInput(
-                                          e.target.value
-                                            .replace(/\D/g, "")
-                                            .slice(0, 3)
-                                        )
-                                      }
-                                      className="w-16 rounded-xl border border-orange-300 bg-white px-2.5 py-1.5 text-center text-xs font-black text-[#c2410c] focus:border-violet-500 focus:outline-none"
-                                    />
+
+                                  {/* 3-3. 그로블 웹훅 수신 이력 */}
+                                  {detail.webhookEvents.length > 0 && (
+                                    <div className="rounded-xl border border-violet-100 bg-white/90 p-2.5 space-y-1.5">
+                                      <p className="text-[11px] font-extrabold text-slate-600">
+                                        그로블 웹훅 수신 이력 (
+                                        {detail.webhookEvents.length}건)
+                                      </p>
+                                      <div className="space-y-1">
+                                        {detail.webhookEvents
+                                          .slice(0, 6)
+                                          .map((wh) => (
+                                            <div
+                                              key={wh.idempotencyKey}
+                                              className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600"
+                                            >
+                                              <span className="font-mono font-bold text-[#4e3a8f]">
+                                                {wh.eventType}
+                                              </span>
+                                              <span className="text-slate-400">
+                                                {formatDateTime(wh.processedAt)}
+                                              </span>
+                                            </div>
+                                          ))}
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {/* STEP 3 하단 처리 액션 */}
+                                  <div className="flex items-center justify-end pt-0.5">
                                     <button
                                       type="button"
-                                      disabled={
-                                        reclaimingCarrots ||
-                                        !reclaimCoinsInput ||
-                                        Number(reclaimCoinsInput) <= 0 ||
-                                        detail.wallet.coins <= 0
-                                      }
+                                      disabled={busy}
                                       onClick={() =>
-                                        void handleStep2ReclaimCarrots()
+                                        void handleCompleteStepAndAdvance(
+                                          "groble_cancel",
+                                          "customer_reply"
+                                        )
                                       }
-                                      className="rounded-xl bg-gradient-to-r from-[#c2410c] to-[#b54872] px-3 py-1.5 text-xs font-extrabold text-white shadow-xs hover:brightness-110 disabled:opacity-40"
+                                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs hover:brightness-110 transition disabled:opacity-50"
                                     >
-                                      {reclaimingCarrots
-                                        ? "회수 중..."
-                                        : `🥕 ${reclaimCoinsInput || 0}개 선회수 · 환불액 확정`}
+                                      {checked
+                                        ? "STEP 4 고객 답변으로"
+                                        : "✓ 그로블 취소 완료 체크 · STEP 4로"}
+                                      <ArrowRight className="h-3.5 w-3.5" />
                                     </button>
                                   </div>
-                                </div>
-                              ) : null}
+                                </>
+                              )}
+
+                              {/* STEP 4: 환불 완료/불가 상태 확정 및 고객 안내 메시지 저장 */}
+                              {step.id === "customer_reply" && (
+                                <>
+                                  {/* 4-1. 빠른 원클릭 액션 3종 + 환불 불가 사유 템플릿 */}
+                                  <div className="rounded-2xl border border-violet-100 bg-[#fdfbff]/80 p-3 space-y-2.5">
+                                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                                      <button
+                                        type="button"
+                                        disabled={saving}
+                                        onClick={() =>
+                                          void handleQuickFullRefund()
+                                        }
+                                        className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-extrabold text-white transition disabled:opacity-50"
+                                      >
+                                        ✓ 전액 환불 완료
+                                      </button>
+
+                                      <div className="flex items-center gap-1.5">
+                                        <input
+                                          type="number"
+                                          min={100}
+                                          step={10}
+                                          placeholder="부분환불(원)"
+                                          value={partialAmountInput}
+                                          onChange={(e) =>
+                                            setPartialAmountInput(e.target.value)
+                                          }
+                                          className="w-28 sm:w-32 rounded-xl border border-violet-200 bg-white px-2.5 py-1.5 text-xs font-bold text-[#261e3c] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
+                                        />
+                                        <button
+                                          type="button"
+                                          disabled={
+                                            saving ||
+                                            !partialAmountInput ||
+                                            Number(partialAmountInput) <= 0
+                                          }
+                                          onClick={() =>
+                                            void handleQuickPartialRefund()
+                                          }
+                                          className="rounded-xl bg-amber-600 hover:bg-amber-700 px-2.5 py-1.5 text-xs font-extrabold text-white transition disabled:opacity-40"
+                                        >
+                                          부분 환불 완료
+                                        </button>
+                                      </div>
+
+                                      <button
+                                        type="button"
+                                        disabled={saving}
+                                        onClick={() =>
+                                          void handleQuickRejectRefund()
+                                        }
+                                        className="inline-flex items-center gap-1 rounded-xl bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-xs font-extrabold text-white transition disabled:opacity-50"
+                                      >
+                                        <Ban className="h-3.5 w-3.5" />
+                                        환불 불가
+                                      </button>
+                                    </div>
+
+                                    <div className="space-y-1.5 border-t border-violet-100/80 pt-2">
+                                      <p className="text-[10.5px] font-bold text-slate-500">
+                                        환불 불가 사유 템플릿 (클릭 시 아래
+                                        메시지에 자동 입력)
+                                      </p>
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {REJECT_PRESETS.map((preset) => (
+                                          <button
+                                            key={preset.key}
+                                            type="button"
+                                            onClick={() => {
+                                              setStatusDraft("환불 불가");
+                                              setReplyDraft(preset.buildReply());
+                                            }}
+                                            className="rounded-full border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1 text-[10.5px] font-bold text-rose-700 transition"
+                                          >
+                                            {preset.label}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* 4-2. 자유 편집 고객 답변 & 상태 저장 */}
+                                  <div className="space-y-2">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <label className="text-xs font-black text-[#261e3c] flex items-center gap-1.5">
+                                        <Send className="h-3.5 w-3.5 text-violet-600" />
+                                        고객 표시 답변 (내 문의 내역에 즉시 노출)
+                                      </label>
+                                      <select
+                                        value={statusDraft}
+                                        onChange={(e) =>
+                                          setStatusDraft(e.target.value)
+                                        }
+                                        className="rounded-xl border border-violet-200 bg-white px-2.5 py-1.5 text-xs font-bold text-[#261e3c]"
+                                      >
+                                        {REFUND_STATUS_OPTIONS.map((st) => (
+                                          <option key={st} value={st}>
+                                            {st}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                    <textarea
+                                      rows={4}
+                                      value={replyDraft}
+                                      onChange={(e) =>
+                                        setReplyDraft(e.target.value)
+                                      }
+                                      placeholder="고객에게 안내할 환불 처리 결과 또는 환불 불가 사유를 입력하세요..."
+                                      className="w-full rounded-2xl border border-violet-200/90 bg-white/95 p-3 text-xs sm:text-[13px] leading-relaxed text-[#261e3c] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none resize-y"
+                                    />
+                                    <div className="flex items-center justify-end gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={onClose}
+                                        className="rounded-xl border border-violet-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-violet-50"
+                                      >
+                                        닫기
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={saving}
+                                        onClick={() =>
+                                          void saveInquiryStatus(
+                                            statusDraft,
+                                            replyDraft,
+                                            `상태(${statusDraft})와 안내 답변이 저장되었습니다.`
+                                          )
+                                        }
+                                        className="rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:brightness-110 disabled:opacity-50"
+                                      >
+                                        {saving
+                                          ? "저장 중..."
+                                          : "상태 · 메시지 저장"}
+                                      </button>
+                                    </div>
+                                  </div>
+                                </>
+                              )}
                             </div>
                           )}
-
-                          {/* STEP 3 전용: 그로블에 입력할 확정 금액/주문번호 요약 */}
-                          {isStep3Groble &&
-                            !checked &&
-                            confirmedRefundAmount !== null &&
-                            confirmedRefundAmount > 0 && (
-                              <div className="ml-6 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-200/90 bg-violet-50/70 px-3 py-2 text-[11.5px]">
-                                <span className="font-bold text-[#261e3c]">
-                                  그로블 실행 가이드:{" "}
-                                  <strong className="text-[#4e3a8f]">
-                                    {confirmedRefundKind === "full"
-                                      ? "전액 환불"
-                                      : "부분 환불"}{" "}
-                                    {confirmedRefundAmount.toLocaleString(
-                                      "ko-KR"
-                                    )}
-                                    원
-                                  </strong>
-                                  {targetCharge?.grobleOrderId
-                                    ? ` · 주문 ${targetCharge.grobleOrderId}`
-                                    : ""}
-                                </span>
-                                <div className="flex items-center gap-1.5">
-                                  {targetCharge?.grobleOrderId && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        copyText(
-                                          targetCharge.grobleOrderId!,
-                                          "그로블 주문번호"
-                                        )
-                                      }
-                                      className="rounded-lg border border-violet-200 bg-white px-2 py-0.5 text-[10.5px] font-bold text-[#261e3c] hover:bg-violet-50"
-                                    >
-                                      주문번호 복사
-                                    </button>
-                                  )}
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      copyText(
-                                        String(confirmedRefundAmount),
-                                        "환불 금액"
-                                      )
-                                    }
-                                    className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10.5px] font-extrabold text-rose-700 hover:bg-rose-100"
-                                  >
-                                    금액 복사
-                                  </button>
-                                </div>
-                              </div>
-                            )}
                         </div>
                       );
                     })}
                   </div>
                 </section>
               )}
-
-              {/* 1. 고객 환불 요청 내용 & 첨부 스크린샷 */}
-              <section className="glass-card rounded-3xl p-4 sm:p-5 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-serif text-sm font-black text-[#261e3c] flex items-center gap-1.5">
-                    <ImageIcon className="h-4 w-4 text-violet-600" />
-                    환불 요청 내용 · 첨부 스크린샷
-                  </h3>
-                  <span className="rounded-full bg-violet-50 border border-violet-200/80 px-2.5 py-0.5 text-[10.5px] font-bold text-violet-700">
-                    첨부 {detail.inquiry.images.length}장
-                  </span>
-                </div>
-
-                <p className="whitespace-pre-wrap rounded-2xl border border-violet-100 bg-white/90 p-3.5 text-xs sm:text-[13px] leading-relaxed text-[#261e3c]">
-                  {parsedContent.userContent}
-                </p>
-
-                {detail.inquiry.images.length > 0 ? (
-                  <div className="space-y-1.5">
-                    <p className="text-[11px] font-bold text-slate-500">
-                      클릭하면 원본 크기로 확대됩니다.
-                    </p>
-                    <div className="flex flex-wrap gap-2.5">
-                      {detail.inquiry.images.map((src, idx) => (
-                        <button
-                          key={`${idx}-${src.slice(0, 24)}`}
-                          type="button"
-                          onClick={() => setLightboxImage(src)}
-                          className="group relative h-24 w-24 sm:h-28 sm:w-28 overflow-hidden rounded-2xl border border-violet-200 bg-white shadow-2xs transition hover:scale-[1.03] hover:border-violet-400"
-                        >
-                          <img
-                            src={src}
-                            alt={`환불 첨부 스크린샷 ${idx + 1}`}
-                            className="h-full w-full object-cover"
-                          />
-                          <span className="absolute inset-x-0 bottom-0 bg-[#1b1334]/70 py-0.5 text-[10px] font-bold text-white opacity-90">
-                            확대 #{idx + 1}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-[11px] text-slate-400">
-                    첨부된 스크린샷이 없습니다.
-                  </p>
-                )}
-              </section>
-
-              {/* 2. 실시간 약관 자동 검토 & 웹훅 상태 */}
-              <section className="glass-card rounded-3xl p-4 sm:p-5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-serif text-sm font-black text-[#261e3c] flex items-center gap-1.5">
-                    <ShieldCheck className="h-4 w-4 text-violet-600" />
-                    실시간 약관 자동 검토
-                  </h3>
-                  {activeEstimate && (
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${
-                        activeEstimate.eligible
-                          ? activeEstimate.refundKind === "full"
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                            : "border-amber-200 bg-amber-50 text-amber-800"
-                          : "border-rose-200 bg-rose-50 text-rose-700"
-                      }`}
-                    >
-                      {activeEstimate.eligible
-                        ? activeEstimate.refundKind === "full"
-                          ? "전액 환불 대상"
-                          : activeEstimate.feeApplied
-                            ? "부분 환불 (10% 공제)"
-                            : "부분 환불 (수수료 0%)"
-                        : activeEstimate.reasonCode === "window_7d_expired"
-                          ? "환불 불가 (결제 7일 경과)"
-                          : "환불 불가"}
-                    </span>
-                  )}
-                </div>
-
-                {targetCharge && (
-                  <div
-                    className={`rounded-2xl border px-3.5 py-2.5 text-xs font-bold flex items-center gap-2 ${
-                      targetCharge.status === "refunded" ||
-                      targetCharge.status === "partial_refunded"
-                        ? "border-emerald-200 bg-emerald-50/90 text-emerald-800"
-                        : "border-amber-200 bg-amber-50/85 text-amber-950"
-                    }`}
-                  >
-                    {targetCharge.status === "refunded" ? (
-                      <>
-                        <Check className="h-4 w-4 shrink-0" />
-                        <span>
-                          그로블 전액 환불 웹훅 반영 완료 (-
-                          {targetCharge.refundedAmount.toLocaleString("ko-KR")}
-                          원 · 당근 -{targetCharge.refundedCoins}개 자동 차감됨 ·
-                          중복 차감 금지)
-                        </span>
-                      </>
-                    ) : targetCharge.status === "partial_refunded" ? (
-                      <>
-                        <Check className="h-4 w-4 shrink-0" />
-                        <span>
-                          그로블 부분 환불 웹훅 반영 완료 (누적 -
-                          {targetCharge.refundedAmount.toLocaleString("ko-KR")}
-                          원 · 당근 -{targetCharge.refundedCoins}개 자동 차감됨 ·
-                          잔여 {targetCharge.remainingAmount.toLocaleString("ko-KR")}
-                          원)
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-                        <span>
-                          그로블 실결제 환불 미실행 상태 — 상단 &lsquo;그로블
-                          판매관리 바로가기&rsquo;에서 취소 실행 시 당근·매출이
-                          웹훅으로 자동 차감됩니다.
-                        </span>
-                      </>
-                    )}
-                  </div>
-                )}
-
-                {activeEstimate ? (
-                  <div className="rounded-2xl border border-violet-200/80 bg-white/90 p-3.5 space-y-2 text-xs">
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      <div className="rounded-xl bg-[#fdf7f2] border border-orange-200/70 p-2.5">
-                        <span className="text-[10px] font-bold text-slate-500 block">
-                          결제 금액
-                        </span>
-                        <strong className="text-sm font-black text-[#261e3c]">
-                          {activeEstimate.paidAmount.toLocaleString("ko-KR")}원
-                        </strong>
-                      </div>
-                      <div className="rounded-xl bg-[#fdf7f2] border border-orange-200/70 p-2.5">
-                        <span className="text-[10px] font-bold text-slate-500 block">
-                          유료 / 보너스 / 사용
-                        </span>
-                        <strong className="text-xs font-black text-[#261e3c]">
-                          {activeEstimate.paidCoins} / {activeEstimate.bonusCoins} /{" "}
-                          <span className="text-rose-600">
-                            -{activeEstimate.usedCoins}개
-                          </span>
-                        </strong>
-                      </div>
-                      <div className="rounded-xl bg-violet-50/70 border border-violet-200/70 p-2.5">
-                        <span className="text-[10px] font-bold text-slate-500 block">
-                          권장 환불액
-                        </span>
-                        <strong className="text-sm font-black text-[#4e3a8f]">
-                          {activeEstimate.finalRefundAmount.toLocaleString(
-                            "ko-KR"
-                          )}
-                          원
-                        </strong>
-                      </div>
-                      <div className="rounded-xl bg-rose-50/70 border border-rose-200/70 p-2.5">
-                        <span className="text-[10px] font-bold text-slate-500 block">
-                          회수 예정 당근
-                        </span>
-                        <strong className="text-sm font-black text-rose-700">
-                          -{activeEstimate.coinsToDeduct}🥕
-                        </strong>
-                      </div>
-                    </div>
-
-                    <div className="whitespace-pre-wrap rounded-xl bg-amber-50/70 border border-amber-200/80 p-3 text-[11.5px] leading-relaxed text-amber-950">
-                      {activeEstimate.summaryLines.join("\n")}
-                    </div>
-                  </div>
-                ) : parsedContent.autoReview ? (
-                  <div className="whitespace-pre-wrap rounded-2xl border border-amber-200 bg-amber-50/85 p-3.5 text-xs leading-relaxed text-amber-950">
-                    {parsedContent.autoReview}
-                  </div>
-                ) : (
-                  <p className="text-xs text-slate-500">
-                    자동 검토 데이터가 없어 아래 결제/사용 내역을 확인해 주세요.
-                  </p>
-                )}
-              </section>
-
-              {/* 3. 유저 지갑 & 당근 수동 조정 (인라인 +/- 토글) */}
-              <section className="glass-card rounded-3xl p-4 sm:p-5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-serif text-sm font-black text-[#261e3c] flex items-center gap-1.5">
-                    <Wallet className="h-4 w-4 text-violet-600" />
-                    유저 지갑 · 실시간 잔액
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const seed =
-                        detail.wallet?.walletId ||
-                        detail.inquiry.contact?.replace(/\D/g, "") ||
-                        "";
-                      onClose();
-                      onJumpToWallet(seed);
-                    }}
-                    className="rounded-xl border border-violet-200 bg-white px-2.5 py-1 text-[11px] font-bold text-[#4e3a8f] hover:bg-violet-50"
-                  >
-                    유저·당근 탭에서 보기 →
-                  </button>
-                </div>
-
-                {detail.wallet ? (
-                  <div className="space-y-3 rounded-2xl border border-violet-100 bg-white/90 p-3.5 text-xs">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-serif text-sm font-black text-[#261e3c]">
-                        {detail.wallet.userName}
-                      </span>
-                      {detail.wallet.isAdAccount && (
-                        <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
-                          무제한 계정 (DB 실잔액 기준)
-                        </span>
-                      )}
-                      {detail.wallet.keeperPhone && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            copyText(detail.wallet!.keeperPhone, "지갑 휴대폰")
-                          }
-                          className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 font-mono text-[10.5px] font-bold text-[#4e3a8f]"
-                        >
-                          {detail.wallet.keeperPhone}
-                          <Copy className="h-2.5 w-2.5" />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          copyText(detail.wallet!.walletId, "지갑 ID")
-                        }
-                        className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10.5px] text-slate-600"
-                      >
-                        {detail.wallet.walletId}
-                        <Copy className="h-2.5 w-2.5" />
-                      </button>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-[#fff4e8] px-3 py-1 font-extrabold text-[#c2410c]">
-                        <Coins className="h-3.5 w-3.5 text-amber-500" />
-                        현재 보유 당근 {detail.wallet.coins.toLocaleString()}개
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 font-bold text-violet-700">
-                        <MessageCircle className="h-3 w-3" />
-                        무료 상담권 {detail.wallet.freeChatTickets}장 · 추가수다{" "}
-                        {detail.wallet.chatFollowUpCredits}회
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-semibold text-slate-600">
-                        <Sparkles className="h-3 w-3 text-amber-500" />
-                        해금 {detail.wallet.unlockedCount}회
-                      </span>
-                    </div>
-
-                    {/* 예외 상황용 인라인 당근 +/- 수동 조정 */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-violet-100/80 pt-2.5">
-                      <span className="text-[11px] font-semibold text-slate-500">
-                        예외 수동 당근 조정 (웹훅 자동 차감 건은 중복 차감 주의)
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          disabled={adjustingCoins}
-                          onClick={() =>
-                            setCoinSign((prev) => (prev === "+" ? "-" : "+"))
-                          }
-                          title="클릭하여 지급(+) / 차감(-) 전환"
-                          className={`inline-flex h-8 w-9 items-center justify-center rounded-xl border text-xs font-black transition ${
-                            coinSign === "+"
-                              ? "border-orange-300 bg-[#fff4e8] text-[#c2410c]"
-                              : "border-rose-300 bg-rose-50 text-rose-700"
-                          }`}
-                        >
-                          {coinSign === "+" ? "+" : "−"}
-                        </button>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          placeholder="수량"
-                          value={coinQty}
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            if (raw.includes("-")) setCoinSign("-");
-                            else if (raw.includes("+")) setCoinSign("+");
-                            setCoinQty(raw.replace(/\D/g, "").slice(0, 3));
-                          }}
-                          className="w-16 rounded-xl border border-violet-200 bg-white px-2.5 py-1.5 text-center text-xs font-bold text-[#261e3c] focus:border-violet-500 focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          disabled={adjustingCoins || !coinQtyValid}
-                          onClick={() => void handleInlineAdjustCoins()}
-                          className={`rounded-xl px-3 py-1.5 text-xs font-bold text-white transition disabled:opacity-40 ${
-                            coinSign === "-"
-                              ? "bg-rose-600 hover:bg-rose-700"
-                              : "bg-[#261e3c] hover:bg-[#3f3160]"
-                          }`}
-                        >
-                          {adjustingCoins
-                            ? "처리 중..."
-                            : coinQtyValid
-                              ? `${coinSign}${parsedCoinQty} 적용`
-                              : "적용"}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="rounded-2xl border border-slate-200 bg-white/80 p-3.5 text-xs text-slate-500">
-                    연결된 휴대폰 지갑을 자동 찾지 못했습니다. 추가 연락처 번호와
-                    실제 로그인 휴대폰 번호가 다를 수 있으니 &lsquo;유저·당근&rsquo;
-                    탭에서 이름·생년월일로 검색해 주세요.
-                  </div>
-                )}
-              </section>
-
-              {/* 4. 결제 내역 (carrot_charge_intents) & 웹훅 타임라인 */}
-              <section className="glass-card rounded-3xl p-4 sm:p-5 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-serif text-sm font-black text-[#261e3c] flex items-center gap-1.5">
-                    <CreditCard className="h-4 w-4 text-violet-600" />
-                    결제 내역 ({detail.charges.length}건)
-                  </h3>
-                  <span className="text-[11px] text-slate-500">
-                    서버 충전 원장 기준
-                  </span>
-                </div>
-
-                {detail.charges.length === 0 ? (
-                  <p className="rounded-2xl border border-slate-200 bg-white/80 p-3.5 text-xs text-slate-500">
-                    이 지갑에 연결된 서버 충전 원장(carrot_charge_intents) 기록이
-                    없습니다. (테스트/로컬 결제 또는 다른 번호로 결제했을 수
-                    있습니다.)
-                  </p>
-                ) : (
-                  <div className="space-y-2.5">
-                    {detail.charges.map((ch) => (
-                      <div
-                        key={ch.refCode}
-                        className={`rounded-2xl border p-3.5 text-xs space-y-2 ${
-                          ch.isTarget
-                            ? "border-violet-400 bg-violet-50/60 ring-1 ring-violet-200"
-                            : "border-violet-100 bg-white/90"
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {ch.isTarget && (
-                              <span className="rounded-full bg-gradient-to-r from-[#4e3a8f] to-[#6d42c7] px-2 py-0.5 text-[10px] font-extrabold text-white">
-                                이번 환불 대상
-                              </span>
-                            )}
-                            <span className="font-black text-[#261e3c]">
-                              {ch.packName} (+{ch.creditedCoins}🥕) ·{" "}
-                              {ch.paidAmount.toLocaleString("ko-KR")}원
-                            </span>
-                            <span
-                              className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${
-                                ch.status === "refunded"
-                                  ? "border-rose-200 bg-rose-50 text-rose-700"
-                                  : ch.status === "partial_refunded"
-                                    ? "border-amber-200 bg-amber-50 text-amber-800"
-                                    : "border-emerald-200 bg-emerald-50 text-emerald-700"
-                              }`}
-                            >
-                              {ch.status === "refunded"
-                                ? "전액 환불됨"
-                                : ch.status === "partial_refunded"
-                                  ? `부분 환불 -${ch.refundedAmount.toLocaleString("ko-KR")}원`
-                                  : "결제 완료"}
-                            </span>
-                          </div>
-                          <span className="text-[11px] text-slate-500">
-                            {formatDateTime(ch.completedAt || ch.createdAt)}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                          {ch.grobleOrderId && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                copyText(ch.grobleOrderId!, "그로블 주문번호")
-                              }
-                              className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-white px-2 py-0.5 font-mono text-[10.5px] text-[#261e3c] hover:bg-violet-50"
-                            >
-                              그로블: {ch.grobleOrderId}
-                              <Copy className="h-2.5 w-2.5 text-slate-400" />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => copyText(ch.refCode, "참조번호")}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 font-mono text-[10.5px] text-slate-600 hover:bg-slate-50"
-                          >
-                            참조: {ch.refCode}
-                            <Copy className="h-2.5 w-2.5 text-slate-400" />
-                          </button>
-                          {ch.consentedAt && (
-                            <span className="rounded-lg border border-emerald-200/80 bg-emerald-50/70 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
-                              ✓ 약관·청약철회 동의 (
-                              {formatDateTime(ch.consentedAt)}
-                              {ch.policyVersion ? ` · v${ch.policyVersion}` : ""})
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {detail.webhookEvents.length > 0 && (
-                  <div className="rounded-2xl border border-violet-100 bg-white/80 p-3 space-y-1.5">
-                    <p className="text-[11px] font-extrabold text-slate-600">
-                      그로블 웹훅 수신 이력 ({detail.webhookEvents.length}건)
-                    </p>
-                    <div className="space-y-1">
-                      {detail.webhookEvents.slice(0, 6).map((wh) => (
-                        <div
-                          key={wh.idempotencyKey}
-                          className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600"
-                        >
-                          <span className="font-mono font-bold text-[#4e3a8f]">
-                            {wh.eventType}
-                          </span>
-                          <span className="text-slate-400">
-                            {formatDateTime(wh.processedAt)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </section>
-
-              {/* 5. 실제 사용 내역 (리포트 열람 + 1:1 AI 상담 + 해금 요약) */}
-              <section className="glass-card rounded-3xl p-4 sm:p-5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-serif text-sm font-black text-[#261e3c] flex items-center gap-1.5">
-                    <BookOpen className="h-4 w-4 text-violet-600" />
-                    당근 사용 내역 (팩트체크)
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold">
-                    <span className="rounded-full bg-violet-50 border border-violet-200 px-2.5 py-0.5 text-violet-800">
-                      리포트 {detail.usage.reports.length}건
-                    </span>
-                    <span className="rounded-full bg-orange-50 border border-orange-200 px-2.5 py-0.5 text-[#c2410c]">
-                      AI 상담 질문 {detail.usage.chatSummary.userMessages}회
-                    </span>
-                    <span className="rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-slate-700">
-                      해금 총 {detail.usage.unlockedBreakdown.total}건 (카드{" "}
-                      {detail.usage.unlockedBreakdown.todayCards} · 궁합{" "}
-                      {detail.usage.unlockedBreakdown.compat} · 리포트{" "}
-                      {detail.usage.unlockedBreakdown.reports})
-                    </span>
-                  </div>
-                </div>
-
-                {detail.usage.reports.length > 0 ? (
-                  <div className="divide-y divide-violet-100/80 rounded-2xl border border-violet-100 bg-white/90">
-                    {detail.usage.reports.slice(0, 10).map((rep) => (
-                      <div
-                        key={rep.orderCode}
-                        className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
-                      >
-                        <div className="space-y-0.5 min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-bold text-[#261e3c]">
-                              {MENU_LABEL_MAP[rep.menu] || rep.menu}
-                            </span>
-                            <span className="text-slate-500">
-                              ({rep.userName})
-                            </span>
-                            <span className="font-mono text-[10px] text-slate-400">
-                              {rep.orderCode}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                          {rep.payMethod && (
-                            <span className="rounded-md bg-violet-50 px-1.5 py-0.5 font-semibold text-violet-700">
-                              {rep.payMethod === "ad_free"
-                                ? "무제한계정"
-                                : rep.payMethod}
-                            </span>
-                          )}
-                          <span>{formatDateTime(rep.createdAt)}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="rounded-2xl border border-slate-200 bg-white/80 p-3 text-xs text-slate-500">
-                    생성·열람된 유료 사주 리포트 기록이 없습니다.
-                  </p>
-                )}
-
-                {detail.usage.chatSummary.recentUserPrompts.length > 0 && (
-                  <div className="rounded-2xl border border-violet-100 bg-white/90 p-3 space-y-1.5">
-                    <p className="text-[11px] font-extrabold text-slate-600">
-                      최근 1:1 AI 상담 질문 (총{" "}
-                      {detail.usage.chatSummary.userMessages}회 · 최근{" "}
-                      {formatDateTime(detail.usage.chatSummary.lastChatAt)})
-                    </p>
-                    <ul className="space-y-1 text-[11.5px] text-slate-700">
-                      {detail.usage.chatSummary.recentUserPrompts.map(
-                        (msg, i) => (
-                          <li
-                            key={i}
-                            className="flex items-start justify-between gap-2"
-                          >
-                            <span className="truncate">• {msg.content}</span>
-                            <span className="shrink-0 text-[10px] text-slate-400">
-                              {formatDateTime(msg.createdAt)}
-                            </span>
-                          </li>
-                        )
-                      )}
-                    </ul>
-                  </div>
-                )}
-              </section>
-
-              {/* 6. 환불 처리 액션 & 환불 메시지 발송 */}
-              <section className="glass-card rounded-3xl border-violet-200/90 p-4 sm:p-5 space-y-3.5">
-                <h3 className="font-serif text-sm font-black text-[#261e3c] flex items-center gap-1.5">
-                  <Send className="h-4 w-4 text-violet-600" />
-                  환불 처리 · 고객 안내 메시지
-                </h3>
-
-                {/* 빠른 원클릭 액션 3종: 전액 환불 완료 / 부분 환불 완료 / 환불 불가 */}
-                <div className="rounded-2xl border border-violet-100 bg-white/90 p-3.5 space-y-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() => void handleQuickFullRefund()}
-                      className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-extrabold text-white transition disabled:opacity-50"
-                    >
-                      ✓ 전액 환불 완료
-                    </button>
-
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="number"
-                        min={100}
-                        step={10}
-                        placeholder="부분환불 금액(원)"
-                        value={partialAmountInput}
-                        onChange={(e) => setPartialAmountInput(e.target.value)}
-                        className="w-32 rounded-xl border border-violet-200 bg-white px-2.5 py-2 text-xs font-bold text-[#261e3c] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        disabled={
-                          saving ||
-                          !partialAmountInput ||
-                          Number(partialAmountInput) <= 0
-                        }
-                        onClick={() => void handleQuickPartialRefund()}
-                        className="rounded-xl bg-amber-600 hover:bg-amber-700 px-3 py-2 text-xs font-extrabold text-white transition disabled:opacity-40"
-                      >
-                        부분 환불 완료
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() => void handleQuickRejectRefund()}
-                      className="inline-flex items-center gap-1 rounded-xl bg-rose-600 hover:bg-rose-700 px-3.5 py-2 text-xs font-extrabold text-white transition disabled:opacity-50"
-                    >
-                      <Ban className="h-3.5 w-3.5" />
-                      환불 불가
-                    </button>
-                  </div>
-
-                  {/* 환불 불가 사유 빠른 템플릿 */}
-                  <div className="space-y-1.5 border-t border-violet-100/80 pt-2.5">
-                    <p className="text-[11px] font-bold text-slate-500">
-                      환불 불가 사유 템플릿 (클릭 시 아래 메시지에 자동 입력)
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {REJECT_PRESETS.map((preset) => (
-                        <button
-                          key={preset.key}
-                          type="button"
-                          onClick={() => {
-                            setStatusDraft("환불 불가");
-                            setReplyDraft(preset.buildReply());
-                          }}
-                          className="rounded-full border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-bold text-rose-700 transition"
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* 자유 편집 환불 메시지 & 상태 저장 */}
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="text-xs font-black text-[#261e3c]">
-                      고객 표시 답변 (내 문의 내역에 즉시 노출)
-                    </label>
-                    <select
-                      value={statusDraft}
-                      onChange={(e) => setStatusDraft(e.target.value)}
-                      className="rounded-xl border border-violet-200 bg-white px-3 py-1.5 text-xs font-bold text-[#261e3c]"
-                    >
-                      {REFUND_STATUS_OPTIONS.map((st) => (
-                        <option key={st} value={st}>
-                          {st}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <textarea
-                    rows={4}
-                    value={replyDraft}
-                    onChange={(e) => setReplyDraft(e.target.value)}
-                    placeholder="고객에게 안내할 환불 처리 결과 또는 환불 불가 사유를 입력하세요..."
-                    className="w-full rounded-2xl border border-violet-200/90 bg-white/95 p-3.5 text-xs sm:text-[13px] leading-relaxed text-[#261e3c] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none resize-y"
-                  />
-                  <div className="flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={onClose}
-                      className="rounded-xl border border-violet-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:bg-violet-50"
-                    >
-                      닫기
-                    </button>
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() =>
-                        void saveInquiryStatus(
-                          statusDraft,
-                          replyDraft,
-                          `상태(${statusDraft})와 안내 답변이 저장되었습니다.`
-                        )
-                      }
-                      className="rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-5 py-2 text-xs font-extrabold text-white shadow-xs hover:brightness-110 disabled:opacity-50"
-                    >
-                      {saving ? "저장 중..." : "상태 · 메시지 저장"}
-                    </button>
-                  </div>
-                </div>
-              </section>
             </>
           ) : null}
         </div>
