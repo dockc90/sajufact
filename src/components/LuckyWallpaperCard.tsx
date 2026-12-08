@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Download, Smartphone } from "lucide-react";
 import type { SajuReport } from "@/lib/saju-types";
 import { buildNatureStory } from "@/lib/nature-story";
@@ -13,7 +13,39 @@ export function LuckyWallpaperCard({ report }: LuckyWallpaperCardProps) {
   const [showClockOverlay, setShowClockOverlay] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [doneToast, setDoneToast] = useState<string | null>(null);
+  const [canvasReady, setCanvasReady] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const nature = useMemo(() => buildNatureStory(report), [report]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const paint = async () => {
+      try {
+        const { renderLuckyWallpaperToCanvas } = await import(
+          "@/lib/card-canvas-renderer"
+        );
+        if (cancelled) return;
+        const offscreen = document.createElement("canvas");
+        await renderLuckyWallpaperToCanvas(offscreen, report);
+        if (cancelled) return;
+        const target = canvasRef.current;
+        if (!target) return;
+        if (target.width !== offscreen.width) target.width = offscreen.width;
+        if (target.height !== offscreen.height) target.height = offscreen.height;
+        const tctx = target.getContext("2d");
+        if (!tctx) return;
+        tctx.clearRect(0, 0, target.width, target.height);
+        tctx.drawImage(offscreen, 0, 0);
+        setCanvasReady(true);
+      } catch {
+        // Keep DOM fallback visible if canvas unavailable
+      }
+    };
+    void paint();
+    return () => {
+      cancelled = true;
+    };
+  }, [report]);
 
   const handleSaveWallpaper = async () => {
     if (downloading) return;
@@ -81,14 +113,27 @@ export function LuckyWallpaperCard({ report }: LuckyWallpaperCardProps) {
         </button>
       </div>
 
-      {/* 9:16 잠금화면 미리보기 프레임 */}
+      {/* 9:16 잠금화면 미리보기 프레임 (저장되는 PNG와 100% 동일한 Canvas) */}
       <div className="flex justify-center">
-        <div className="relative w-[220px] sm:w-[240px] aspect-[9/16] rounded-[30px] border-4 border-white shadow-[0_18px_42px_rgba(92,72,155,0.2)] overflow-hidden bg-gradient-to-b from-[#fdf6f0] via-[#f5efff] to-[#fff9f3] flex flex-col justify-between p-4 text-center select-none">
-          {/* 상단 시계 Safe Area */}
-          <div className="pt-3 min-h-[78px] flex flex-col items-center justify-start">
+        <div
+          className="relative w-[220px] sm:w-[240px] aspect-[9/16] rounded-[30px] border-4 border-white shadow-[0_18px_42px_rgba(92,72,155,0.2)] overflow-hidden bg-gradient-to-b from-[#fdf6f0] via-[#f5efff] to-[#fff9f3] select-none"
+          data-wysiwyg-wallpaper-preview="canvas"
+          data-wysiwyg-ready={canvasReady ? "true" : "false"}
+        >
+          <canvas
+            ref={canvasRef}
+            role="img"
+            aria-label={`${report.input.name}님 ${nature.missingNameKo} 보완 9:16 개운 잠금화면 미리보기`}
+            className={`absolute inset-0 w-full h-full block pointer-events-none select-none transition-opacity duration-200 ${
+              canvasReady ? "opacity-100 z-10" : "opacity-0"
+            }`}
+          />
+
+          {/* 상단 시계 Safe Area 오버레이 (미리보기 전용 · 저장 PNG에는 미포함) */}
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 pt-7 px-4 text-center flex flex-col items-center justify-start">
             {showClockOverlay ? (
-              <div className="text-[#261e3c]/85 drop-shadow-xs">
-                <p className="text-[9px] font-bold tracking-wide opacity-75">
+              <div className="text-[#261e3c]/85 drop-shadow-[0_1px_10px_rgba(255,255,255,0.95)]">
+                <p className="text-[9px] font-bold tracking-wide opacity-80">
                   월요일 · 12월 5일
                 </p>
                 <p className="font-serif text-4xl font-black leading-none tracking-tight mt-0.5">
@@ -96,33 +141,36 @@ export function LuckyWallpaperCard({ report }: LuckyWallpaperCardProps) {
                 </p>
               </div>
             ) : (
-              <span className="text-[9.5px] font-bold text-slate-400">
+              <span className="text-[9.5px] font-bold text-slate-400/90">
                 상단 시계 안전 여백
               </span>
             )}
           </div>
 
-          {/* 중앙 오행 엠블럼 */}
-          <div className="w-16 h-16 mx-auto rounded-full bg-white/85 border border-violet-200/70 shadow-sm flex items-center justify-center text-3xl">
-            {nature.missingEmoji}
-          </div>
-
-          {/* 하단 개운 만트라 카드 */}
-          <div className="rounded-2xl bg-white/85 backdrop-blur-xs border border-white p-3 space-y-1.5 shadow-xs">
-            <p className="text-[9.5px] font-extrabold text-[#5c489b]">
-              {report.talisman.talismanTitle}
-            </p>
-            <p className="font-serif text-[10.5px] font-black text-[#261e3c] leading-snug break-keep">
-              “{report.talisman.talismanMantra}”
-            </p>
-            <p className="text-[9px] font-bold text-slate-500">
-              {nature.missingColorShort} · 숫자 {nature.missingNumbers} ·{" "}
-              {report.talisman.luckyDirection}
-            </p>
-            <p className="font-serif text-[9px] font-black tracking-widest text-[#55447a]/75 pt-0.5">
-              🐇 daltosaju.com
-            </p>
-          </div>
+          {/* 초기 Canvas 하이드레이션 이전 폴백 */}
+          {!canvasReady && (
+            <div className="relative z-0 w-full h-full flex flex-col justify-between p-4 text-center">
+              <div className="min-h-[78px]" />
+              <div className="w-16 h-16 mx-auto rounded-full bg-white/85 border border-violet-200/70 shadow-sm flex items-center justify-center text-3xl">
+                {nature.missingEmoji}
+              </div>
+              <div className="rounded-2xl bg-white/85 backdrop-blur-xs border border-white p-3 space-y-1.5 shadow-xs">
+                <p className="text-[9.5px] font-extrabold text-[#5c489b]">
+                  {report.talisman.talismanTitle}
+                </p>
+                <p className="font-serif text-[10.5px] font-black text-[#261e3c] leading-snug break-keep">
+                  “{report.talisman.talismanMantra}”
+                </p>
+                <p className="text-[9px] font-bold text-slate-500">
+                  {nature.missingColorShort} · 숫자 {nature.missingNumbers} ·{" "}
+                  {report.talisman.luckyDirection}
+                </p>
+                <p className="font-serif text-[9px] font-black tracking-widest text-[#55447a]/75 pt-0.5">
+                  🐇 daltosaju.com
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

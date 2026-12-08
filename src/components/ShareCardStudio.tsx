@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { Camera, Check, Download, Lock, RefreshCw, Share2, Smartphone, Sparkles, X } from "lucide-react";
 import { LuckyCardPreview, SajuCardPreview } from "@/components/CardFramePreviews";
+import { LiveCardCanvasPreview } from "@/components/LiveCardCanvasPreview";
 import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
 import {
   LUCKY_FRAME_OPTIONS,
@@ -942,16 +943,32 @@ export function ShareCardStudio({
           )}
 
           <div className="flex justify-center">
-            <LuckyCardPreview
-              frame={luckyFrame}
+            <LiveCardCanvasPreview
+              kind="today"
               ratio={ratio}
-              showLockClock={showLockClock}
+              variant={todayVariant}
               report={report}
-              todayData={todayData}
-              todayStory={todayStory}
-              todayRank={todayRank}
-              imageSrc={todayRankImage}
+              liveToday={todayData}
+              luckyFrame={luckyFrame}
+              sajuFrame={sajuFrame}
               variantId={todayImageVariant}
+              imageSrc={todayRankImage}
+              showLockClock={showLockClock}
+              todayDateShort={todayStory.todayDateShort}
+              altLabel={`${todayRank.titleKo} (${todayStory.score}점) 오늘의 행운카드 미리보기`}
+              fallback={
+                <LuckyCardPreview
+                  frame={luckyFrame}
+                  ratio={ratio}
+                  showLockClock={false}
+                  report={report}
+                  todayData={todayData}
+                  todayStory={todayStory}
+                  todayRank={todayRank}
+                  imageSrc={todayRankImage}
+                  variantId={todayImageVariant}
+                />
+              }
             />
           </div>
 
@@ -1195,15 +1212,31 @@ export function ShareCardStudio({
           )}
 
           <div className="flex justify-center">
-            <SajuCardPreview
-              frame={sajuFrame}
+            <LiveCardCanvasPreview
+              kind="saju"
               ratio={ratio}
-              showLockClock={showLockClock}
+              variant={sajuVariant}
               report={report}
-              nature={nature}
-              stemVisual={stemVisual}
-              todayDateShort={todayStory.todayDateShort}
+              liveToday={todayData}
+              luckyFrame={luckyFrame}
+              sajuFrame={sajuFrame}
               variantId={sajuImageVariant}
+              imageSrc={stemVisual.bgImage}
+              showLockClock={showLockClock}
+              todayDateShort={todayStory.todayDateShort}
+              altLabel={`${stemVisual.stemLabelKo}(${stemVisual.stemHanja}) ${stemVisual.themeLabel} 내 사주 카드 미리보기`}
+              fallback={
+                <SajuCardPreview
+                  frame={sajuFrame}
+                  ratio={ratio}
+                  showLockClock={false}
+                  report={report}
+                  nature={nature}
+                  stemVisual={stemVisual}
+                  todayDateShort={todayStory.todayDateShort}
+                  variantId={sajuImageVariant}
+                />
+              }
             />
           </div>
 

@@ -122,7 +122,7 @@ function PastelBarcode() {
   );
 }
 
-function LockClockOverlay({
+export function LockClockOverlay({
   dateText,
   topClass = "top-[46px]",
   tone = "light",

@@ -17,7 +17,7 @@ import {
   type ResolvedDaltoCardApiPayload,
 } from "./dalto-card-api-specs";
 
-const AI_FOOTER_BRAND_TEXT = "daltosaju.com · AI 생성 콘텐츠";
+const FOOTER_BRAND_TEXT = "daltosaju.com";
 const GOOGLE_FONTS_TTF_UA =
   "Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_6_8; de-at) AppleWebKit/533.21.1 (KHTML, like Gecko) Version/5.0.5 Safari/533.21.1";
 
@@ -430,7 +430,7 @@ function AiFooterMark({ color = "#4e3a8f", fontSize = 24 }: { color?: string; fo
           color,
         }}
       >
-        {AI_FOOTER_BRAND_TEXT}
+        {FOOTER_BRAND_TEXT}
       </span>
     </div>
   );
@@ -474,16 +474,16 @@ function renderLuckyAuroraElement(
   featheredHeroUri: string
 ) {
   const is916 = p.ratio === "9:16";
-  const topPillText = `${p.todayStory.todayDateShort} · ${p.todayStory.todayGanZhiLabel} · DALTO LUCKY`;
+  const topPillText = `${p.todayStory.todayDateShort} · ${p.todayStory.todayGanZhiLabel} · DALTO`;
   const [gStart, gEnd] = p.pillGradient;
-  const heroY = is916 ? 230 : 56;
+  const heroY = is916 ? 224 : 52;
   const sheetH = is916 ? 690 : 548;
   const hlLines = splitBalancedLines(`“${p.headline}”`, is916 ? 19 : 21, 2);
-  const descLines = splitBalancedLines(p.description, is916 ? 28 : 30, 3);
+  const descLines = splitBalancedLines(p.description, is916 ? 28 : 30, 2);
   const chips = [
     `길시 ${p.shortLuckyTime}`,
     `방위 ${p.liveToday.luckyDirection}`,
-    `컬러 ${p.shortLuckyColor}`,
+    p.shortLuckyColor,
   ];
 
   return (
@@ -807,7 +807,7 @@ function renderLuckyLetterElement(
                   color: "#9f2d5e",
                 }}
               >
-                {`${p.todayStory.todayDateShort} · ${p.todayStory.todayGanZhiLabel}`}
+                {p.todayStory.todayDateShort}
               </span>
             </div>
 
@@ -1016,11 +1016,11 @@ function renderLuckyReceiptElement(
     ? [
         ["오늘의 캐릭터", `★ ${p.todayRank.rank}위 ${p.todayRank.titleKo}`],
         ["행운 골든타임", p.shortLuckyTime],
-        ["오늘의 럭키 컬러", p.shortLuckyColor],
+        ["럭키 컬러", p.shortLuckyColor],
       ]
     : [
         ["오늘의 캐릭터", `★ ${p.todayRank.rank}위 ${p.todayRank.titleKo}`],
-        ["행운 골든타임 · 컬러", `${p.shortLuckyTime} · ${p.shortLuckyColor}`],
+        ["행운 골든타임", p.shortLuckyTime],
       ];
 
   return (
@@ -2550,7 +2550,7 @@ function renderSajuOpalHiddenElement(
             }}
           >
             <SparkleSvg size={20} color="#4e3a8f" />
-            <span>{`개운 포인트 · ${p.nature.missingNameKo} 보완 · ${p.nature.missingColorShort} · ${p.nature.missingNumbers}`}</span>
+            <span>{`개운 · ${p.nature.missingNameKo} · ${p.nature.missingColorShort} · ${p.nature.missingNumbers}`}</span>
           </div>
         )}
 
@@ -2570,7 +2570,7 @@ function renderSajuOpalHiddenElement(
 
 function collectPayloadChars(p: ResolvedDaltoCardApiPayload): string {
   return [
-    AI_FOOTER_BRAND_TEXT,
+    FOOTER_BRAND_TEXT,
     p.todayStory.todayDateShort,
     p.todayStory.todayGanZhiLabel,
     p.todayStory.scoreGradeLabel,
