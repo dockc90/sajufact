@@ -55,8 +55,9 @@ create table if not exists public.saju_payments (
   merchant_uid text unique not null,
   plan text not null check (plan in ('single', 'allinone', 'pack_1', 'pack_3', 'pack_5', 'pack_10', 'pack_30')),
   amount integer not null check (amount >= 0),
+  refunded_amount integer not null default 0 check (refunded_amount >= 0),
   pay_method text not null check (pay_method in ('kakao', 'toss', 'naver', 'card', 'groble')),
-  status text not null default 'paid' check (status in ('ready', 'paid', 'cancelled', 'refunded', 'failed')),
+  status text not null default 'paid' check (status in ('ready', 'paid', 'partial_refunded', 'cancelled', 'refunded', 'failed')),
   created_at timestamptz not null default now()
 );
 
@@ -103,13 +104,15 @@ create table if not exists public.carrot_charge_intents (
   pack_id text not null check (pack_id in ('pack_1', 'pack_3', 'pack_5', 'pack_10', 'pack_30')),
   expected_amount integer not null check (expected_amount >= 0),
   expected_coins integer not null check (expected_coins > 0),
-  status text not null default 'pending' check (status in ('pending', 'completed', 'refunded', 'failed')),
+  status text not null default 'pending' check (status in ('pending', 'completed', 'partial_refunded', 'refunded', 'failed')),
   groble_order_id text,
   groble_event_id text,
   groble_buyer_name text,
   groble_buyer_phone text,
   paid_amount integer,
   credited_coins integer not null default 0,
+  refunded_amount integer not null default 0 check (refunded_amount >= 0),
+  refunded_coins integer not null default 0 check (refunded_coins >= 0),
   consented_at timestamptz,
   policy_version text,
   consent_snapshot jsonb,
@@ -131,6 +134,9 @@ create index if not exists idx_carrot_charge_intents_utm_created_at
 create index if not exists idx_carrot_charge_intents_utm_content
   on public.carrot_charge_intents (utm_content)
   where utm_content is not null;
+
+create index if not exists idx_carrot_charge_intents_wallet_created_at
+  on public.carrot_charge_intents (wallet_id, created_at desc);
 
 create unique index if not exists idx_carrot_charge_intents_groble_order_id
   on public.carrot_charge_intents (groble_order_id)

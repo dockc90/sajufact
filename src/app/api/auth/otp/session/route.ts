@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { AD_ACCOUNT_COOKIE_NAME } from "@/lib/ad-account";
 import { createOrderAccessToken } from "@/lib/order-security";
 import { findOrdersByPhoneDigits, sanitizeOrderRow } from "@/lib/order-db";
 import {
@@ -93,5 +94,14 @@ export async function GET(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const res = NextResponse.json({ ok: true, authenticated: false });
   clearPhoneSessionCookie(res, req);
+  res.cookies.set(AD_ACCOUNT_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure:
+      req.nextUrl.origin.startsWith("https://") ||
+      process.env.NODE_ENV === "production",
+    maxAge: 0,
+    path: "/",
+  });
   return res;
 }

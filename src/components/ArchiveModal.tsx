@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { ELEMENT_THEMES, MENU_ITEMS } from "@/lib/saju-constants";
 import type { PaymentPlan, SajuReport } from "@/lib/saju-types";
+import type { SanitizedWallet } from "@/lib/wallet-db";
 import { OrderLookupPanel } from "@/components/OrderLookupPanel";
 
 import {
@@ -75,6 +76,9 @@ function matchesDateFilter(
 interface ArchiveModalProps {
   open: boolean;
   onClose: () => void;
+  onBeforeRouteNavigate?: () => void;
+  onWalletRestored?: (wallet: SanitizedWallet, phoneMasked?: string) => void;
+  onSessionCleared?: () => void;
   onSelectReport: (report: SajuReport, paidPlan: PaymentPlan | null, keeperPhone?: string) => void;
   currentReportId?: string;
   unlockedReportIds?: string[];
@@ -83,6 +87,9 @@ interface ArchiveModalProps {
 export function ArchiveModal({
   open,
   onClose,
+  onBeforeRouteNavigate,
+  onWalletRestored,
+  onSessionCleared,
   onSelectReport,
   currentReportId,
   unlockedReportIds = [],
@@ -265,8 +272,16 @@ export function ArchiveModal({
             )}
 
             <div className="flex-1 space-y-5 overflow-y-auto pr-1">
-              {/* 보안 주문 조회 (휴대폰 문자 인증 / 주문번호) 및 최근 20건 바로가기 */}
-              <OrderLookupPanel onNavigateStart={onClose} compact />
+              {/* 보안 주문 조회 (휴대폰 문자 인증 / 주문번호) */}
+              <OrderLookupPanel
+                onNavigateStart={() => onBeforeRouteNavigate?.()}
+                onWalletRestored={onWalletRestored}
+                onSessionCleared={() => {
+                  setLocalItems([]);
+                  onSessionCleared?.();
+                }}
+                compact
+              />
 
               {/* 소장한 리포트 / 전체 기록 전환 탭 + 사용자별 필터 칩 */}
               <div>

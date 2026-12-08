@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getAdAccountCredentials } from "@/lib/ad-account";
 import { scheduleAdminAuditLog } from "@/lib/admin-audit";
 import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
+import { normalizePhoneDigits } from "@/lib/order-security";
 
 function getSupabaseConfig() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -12,6 +14,8 @@ function getSupabaseConfig() {
 
 interface RawWalletRow {
   wallet_id: string;
+  phone_digits?: string | null;
+  keeper_phone?: string | null;
   user_name: string | null;
   gender: string | null;
   birth_date: string | null;
@@ -24,9 +28,21 @@ interface RawWalletRow {
   updated_at: string | null;
 }
 
+const WALLET_ADMIN_SELECT =
+  "wallet_id,phone_digits,keeper_phone,user_name,gender,birth_date,calendar_type,birth_hour,coins,free_chat_tickets,unlocked_themes,created_at,updated_at";
+
 function mapWallet(row: RawWalletRow) {
+  const adPhone = getAdAccountCredentials()?.phoneDigits || "01000009998";
+  const digits = normalizePhoneDigits(
+    row.phone_digits ||
+      row.keeper_phone ||
+      (row.wallet_id.startsWith("wp_") ? row.wallet_id.slice(3) : "")
+  );
   return {
     walletId: row.wallet_id,
+    phoneDigits: digits,
+    keeperPhone: row.keeper_phone || "",
+    isAdAccount: row.wallet_id === `wp_${adPhone}` || (digits !== "" && digits === adPhone),
     userName: row.user_name || "익명",
     gender: row.gender || "female",
     birthDate: row.birth_date || "",
@@ -68,7 +84,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const res = await fetch(
-      `${supabaseUrl}/rest/v1/saju_wallets?select=wallet_id,user_name,gender,birth_date,calendar_type,birth_hour,coins,free_chat_tickets,unlocked_themes,created_at,updated_at&order=updated_at.desc&limit=300`,
+      `${supabaseUrl}/rest/v1/saju_wallets?select=${WALLET_ADMIN_SELECT}&order=updated_at.desc&limit=300`,
       {
         headers: {
           apikey: serviceKey,
@@ -87,14 +103,37 @@ export async function GET(req: NextRequest) {
 
     const rows = (await res.json()) as RawWalletRow[];
     const mapped = rows.map(mapWallet);
-    const filtered = query
+    const digitsQuery = query.replace(/\D/g, "");
+    let filtered = query
       ? mapped.filter(
           (w) =>
             w.userName.toLowerCase().includes(query) ||
             w.walletId.toLowerCase().includes(query) ||
-            w.birthDate.toLowerCase().includes(query)
+            w.birthDate.toLowerCase().includes(query) ||
+            w.keeperPhone.toLowerCase().includes(query) ||
+            (digitsQuery.length >= 3 &&
+              (w.phoneDigits.includes(digitsQuery) ||
+                w.walletId.replace(/\D/g, "").includes(digitsQuery)))
         )
       : mapped;
+
+    // 최근 300건 밖에 있는 휴대폰 번호 지갑도 직접 DB 조회로 보완
+    if (query && filtered.length === 0 && digitsQuery.length >= 8) {
+      const directRes = await fetch(
+        `${supabaseUrl}/rest/v1/saju_wallets?or=(phone_digits.ilike.*${encodeURIComponent(digitsQuery)}*,wallet_id.ilike.*${encodeURIComponent(digitsQuery)}*)&select=${WALLET_ADMIN_SELECT}&limit=20`,
+        {
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+          },
+          cache: "no-store",
+        }
+      ).catch(() => null);
+      if (directRes && directRes.ok) {
+        const directRows = (await directRes.json()) as RawWalletRow[];
+        filtered = directRows.map(mapWallet);
+      }
+    }
 
     return NextResponse.json({
       ok: true,
@@ -173,7 +212,7 @@ export async function PATCH(req: NextRequest) {
 
     // 현재 잔액 조회
     const currentRes = await fetch(
-      `${supabaseUrl}/rest/v1/saju_wallets?wallet_id=eq.${encodeURIComponent(walletId)}&select=wallet_id,user_name,gender,birth_date,calendar_type,birth_hour,coins,free_chat_tickets,unlocked_themes,created_at,updated_at&limit=1`,
+      `${supabaseUrl}/rest/v1/saju_wallets?wallet_id=eq.${encodeURIComponent(walletId)}&select=${WALLET_ADMIN_SELECT}&limit=1`,
       {
         headers: {
           apikey: serviceKey,

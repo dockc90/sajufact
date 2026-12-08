@@ -3,6 +3,7 @@ import { getCarrotPackageById } from "@/lib/carrot-packages";
 import {
   findChargeIntentByRef,
   findWalletById,
+  getEffectiveIntentRefundState,
   sanitizeWalletRow,
 } from "@/lib/wallet-db";
 import { authorizeWalletAccess } from "@/lib/wallet-security";
@@ -49,6 +50,7 @@ export async function GET(
   }
 
   const pkg = getCarrotPackageById(intent.pack_id);
+  const refundState = getEffectiveIntentRefundState(intent);
 
   return NextResponse.json({
     ok: true,
@@ -56,11 +58,13 @@ export async function GET(
       refCode: intent.ref_code,
       packId: intent.pack_id,
       packName: pkg?.name || intent.pack_id,
-      status: intent.status,
+      status: refundState.effectiveStatus,
       expectedAmount: intent.expected_amount,
       expectedCoins: intent.expected_coins,
       paidAmount: intent.paid_amount ?? null,
       creditedCoins: intent.credited_coins,
+      refundedAmount: refundState.refundedAmount,
+      refundedCoins: refundState.refundedCoins,
       grobleOrderId: intent.groble_order_id ?? null,
       createdAt: intent.created_at,
       completedAt: intent.completed_at ?? null,

@@ -319,7 +319,7 @@ export function WalletChargeModal({
           </div>
         </div>
 
-        {/* 5종 패키지 선택 (1 · 3 · 5 · 10+2 · 30+8 당근) */}
+        {/* 5종 패키지 선택 (1 · 3 · 5 · 10+1 · 30+4 당근) */}
         <div className="space-y-2.5 mb-4">
           {CARROT_PACKAGES.map((pack) => {
             const active = selectedPackId === pack.id;
@@ -516,25 +516,24 @@ export function WalletChargeModal({
               서비스 제공·유효기간:
             </span>{" "}
             결제 완료 즉시 당근이 충전되며, 당근 기본 이용기간 및 생성 리포트
-            열람 기간은 결제일로부터 1년(365일)입니다. (1년 경과 후에도 상사시효
-            5년 내 잔여 유료 당근 90% 환불 가능)
+            열람 기간은 결제일로부터 1년(365일)입니다.
           </p>
           <p>
             •{" "}
             <span className="font-semibold text-slate-600">
               교환·환불·취소 규정:
             </span>{" "}
-            미사용 당근은 결제일로부터 7일 이내 고객센터 이메일(
+            미사용 유료 당근은 결제일로부터 7일 이내 고객센터 이메일(
             <a
               href={BUSINESS_INFO.emailInquiryHref}
               className="text-[#5c489b] font-semibold underline"
             >
               {BUSINESS_INFO.email}
             </a>
-            ) 또는 1:1 문의하기로 전액 환불 가능합니다. 일부 사용·7일 경과 시에는
-            유료 당근 우선 차감(무상 보너스 제외) 후 약관 기준에 따라 잔여 유료
-            당근 환불이 가능하며, 당근을 사용해 열람·생성한 디지털 콘텐츠는
-            전자상거래법 제17조에 따라 청약철회가 제한됩니다.
+            ) 또는 1:1 문의하기로 전액 환불(일부 사용 시 유료 우선 차감·보너스
+            제외 기준 부분 환불) 가능합니다. 결제일로부터 7일이 경과한 결제건과
+            당근을 사용해 열람·생성한 디지털 콘텐츠는 전자상거래법 제17조에 따라
+            청약철회가 제한됩니다.
           </p>
           <p>
             •{" "}

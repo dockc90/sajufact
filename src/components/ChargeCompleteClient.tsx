@@ -32,7 +32,7 @@ interface ChargeIntentSummary {
   refCode: string;
   packId: string;
   packName: string;
-  status: "pending" | "completed" | "refunded" | "failed";
+  status: "pending" | "completed" | "partial_refunded" | "refunded" | "failed";
   expectedAmount: number;
   expectedCoins: number;
   paidAmount: number | null;
@@ -146,6 +146,7 @@ export function ChargeCompleteClient() {
           amountText: `+🥕 ${data.intent.creditedCoins || data.intent.expectedCoins}개`,
           detail: `${(data.intent.paidAmount ?? data.intent.expectedAmount).toLocaleString()}원 · 간편결제`,
           createdAt: new Date().toLocaleString("ko-KR"),
+          walletId: data.wallet?.walletId,
         });
         setPhase("completed");
         return "completed" as const;

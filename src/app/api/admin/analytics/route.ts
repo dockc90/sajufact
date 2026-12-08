@@ -254,12 +254,15 @@ interface ChargeIntentRow {
   pack_id: string | null;
   expected_amount: number | null;
   paid_amount: number | null;
+  refunded_amount?: number | null;
   status: string | null;
+  groble_order_id?: string | null;
   utm_source?: string | null;
   utm_medium?: string | null;
   utm_campaign?: string | null;
   utm_content?: string | null;
   utm_raw?: Record<string, unknown> | null;
+  refund_ledger?: { totalRefundedAmount?: number } | null;
   created_at: string;
   completed_at?: string | null;
 }
@@ -270,6 +273,7 @@ interface PaymentRow {
   merchant_uid?: string | null;
   plan: string | null;
   amount: number | null;
+  refunded_amount?: number | null;
   pay_method: string | null;
   status: string | null;
   created_at: string;
@@ -382,16 +386,17 @@ export async function GET(req: NextRequest) {
         "saju_wallets?select=wallet_id,user_name,gender,birth_date,coins,free_chat_tickets,unlocked_themes,utm_source,utm_medium,utm_campaign,utm_content,created_at,updated_at&order=created_at.desc&limit=2000",
         "saju_wallets?select=wallet_id,user_name,gender,birth_date,coins,free_chat_tickets,unlocked_themes,created_at,updated_at&order=created_at.desc&limit=2000"
       ),
-      fetchTable<PaymentRow>(
+      fetchTableWithFallback<PaymentRow>(
         supabaseUrl,
         serviceKey,
+        "saju_payments?select=id,report_id,merchant_uid,plan,amount,refunded_amount,pay_method,status,created_at&order=created_at.desc&limit=2000",
         "saju_payments?select=id,report_id,merchant_uid,plan,amount,pay_method,status,created_at&order=created_at.desc&limit=2000"
       ),
       fetchTableWithFallback<ChargeIntentRow>(
         supabaseUrl,
         serviceKey,
-        "carrot_charge_intents?select=ref_code,wallet_id,pack_id,expected_amount,paid_amount,status,utm_source,utm_medium,utm_campaign,utm_content,utm_raw:raw_payload->utm,created_at,completed_at&order=created_at.desc&limit=2000",
-        "carrot_charge_intents?select=ref_code,wallet_id,pack_id,expected_amount,paid_amount,status,utm_raw:raw_payload->utm,created_at,completed_at&order=created_at.desc&limit=2000"
+        "carrot_charge_intents?select=ref_code,wallet_id,pack_id,expected_amount,paid_amount,refunded_amount,status,groble_order_id,utm_source,utm_medium,utm_campaign,utm_content,utm_raw:raw_payload->utm,refund_ledger:raw_payload->refundLedger,created_at,completed_at&order=created_at.desc&limit=2000",
+        "carrot_charge_intents?select=ref_code,wallet_id,pack_id,expected_amount,paid_amount,status,groble_order_id,utm_raw:raw_payload->utm,refund_ledger:raw_payload->refundLedger,created_at,completed_at&order=created_at.desc&limit=2000"
       ),
       fetchTable<ChatRow>(
         supabaseUrl,
@@ -407,7 +412,7 @@ export async function GET(req: NextRequest) {
     ]);
     allReports = reportsRes.rows;
     allWallets = walletsRes.rows;
-    allPayments = fetchedPayments;
+    allPayments = fetchedPayments.rows;
     allChargeIntents = intentsRes.rows;
     utmSchemaReady = !intentsRes.usedFallback && !walletsRes.usedFallback && !reportsRes.usedFallback;
     allChats = fetchedChats;
@@ -628,21 +633,68 @@ export async function GET(req: NextRequest) {
     count: 0,
   }));
 
+  // carrot_charge_intents 환불 원장 보조 맵 (부분 환불 SQL 마이그레이션 적용 전에도 정확한 부분 환불액 반영)
+  const intentRefundedByKey = new Map<string, number>();
+  for (const intent of allChargeIntents) {
+    const colRef = Math.max(0, Number(intent.refunded_amount ?? 0));
+    const ledgerRef = Math.max(
+      0,
+      Number(intent.refund_ledger?.totalRefundedAmount ?? 0)
+    );
+    const refAmt = Math.max(colRef, ledgerRef);
+    if (refAmt > 0) {
+      if (intent.ref_code) intentRefundedByKey.set(intent.ref_code, refAmt);
+      if (intent.groble_order_id) {
+        intentRefundedByKey.set(intent.groble_order_id, refAmt);
+      }
+    }
+  }
+
+  const resolvePaymentRefundedAmount = (p: PaymentRow): number => {
+    const amt = Math.max(0, Number(p.amount ?? 0));
+    const st = (p.status || "").toLowerCase();
+    if (st === "refunded" || st === "cancelled" || st === "canceled") {
+      return amt;
+    }
+    const colRef = Math.max(0, Number(p.refunded_amount ?? 0));
+    const intentRef =
+      (p.report_id ? intentRefundedByKey.get(p.report_id) : undefined) ??
+      (p.merchant_uid ? intentRefundedByKey.get(p.merchant_uid) : undefined) ??
+      0;
+    return Math.min(amt, Math.max(colRef, intentRef));
+  };
+
   for (const p of payments) {
     const amt = p.amount ?? 0;
     const methodLower = (p.pay_method || "").toLowerCase();
     // 광고 무료계정(0원/ad_free) 결제는 실제 매출 통계에서 제외
     if (methodLower === "ad_free" || amt <= 0) continue;
     const status = (p.status || "").toLowerCase();
-    const isRefunded =
-      status === "refunded" || status === "cancelled" || status === "canceled";
-    const isSuccess = !status || status === "paid" || status === "completed";
+    const refundedAmt = resolvePaymentRefundedAmount(p);
+    const isFullRefund =
+      status === "refunded" ||
+      status === "cancelled" ||
+      status === "canceled" ||
+      refundedAmt >= amt;
+    const isPartialRefund =
+      !isFullRefund &&
+      (status === "partial_refunded" || refundedAmt > 0);
+    const isSuccess =
+      !status ||
+      status === "paid" ||
+      status === "completed" ||
+      isPartialRefund;
 
-    if (isRefunded) {
+    if (isFullRefund) {
       refundedCount++;
       refundedAmount += amt;
     } else if (isSuccess) {
-      totalRevenue += amt;
+      const netAmt = Math.max(0, amt - refundedAmt);
+      if (isPartialRefund) {
+        refundedCount++;
+        refundedAmount += refundedAmt;
+      }
+      totalRevenue += netAmt;
       paidPaymentCount++;
       const product = (p.plan || "기타 상품").trim();
       paymentProductCounts[product] = (paymentProductCounts[product] || 0) + 1;
@@ -651,24 +703,24 @@ export async function GET(req: NextRequest) {
         planRevenueMap[product] = { count: 0, revenue: 0 };
       }
       planRevenueMap[product].count++;
-      planRevenueMap[product].revenue += amt;
+      planRevenueMap[product].revenue += netAmt;
 
       const dKey = toKstDateKey(p.created_at);
       if (dKey) {
         if (!dailyRevenueMap[dKey]) {
           dailyRevenueMap[dKey] = { revenue: 0, count: 0 };
         }
-        dailyRevenueMap[dKey].revenue += amt;
+        dailyRevenueMap[dKey].revenue += netAmt;
         dailyRevenueMap[dKey].count++;
         if (dKey === todayKst) {
-          todayRevenue += amt;
+          todayRevenue += netAmt;
           todayPaymentCount++;
         }
       }
 
       const h = toKstHour(p.created_at);
       if (h >= 0 && h < 24) {
-        hourlyRevenueArr[h].revenue += amt;
+        hourlyRevenueArr[h].revenue += netAmt;
         hourlyRevenueArr[h].count++;
       }
     }
@@ -678,7 +730,7 @@ export async function GET(req: NextRequest) {
       payMethodCounts[method] = { count: 0, amount: 0 };
     }
     payMethodCounts[method].count++;
-    payMethodCounts[method].amount += amt;
+    payMethodCounts[method].amount += Math.max(0, amt - refundedAmt);
   }
 
   const avgOrderValue =
@@ -707,16 +759,28 @@ export async function GET(req: NextRequest) {
         ).hour
       : null;
 
-  const recentPayments = payments.slice(0, 100).map((p) => ({
-    id: p.id,
-    reportId: p.report_id || null,
-    merchantUid: p.merchant_uid || null,
-    plan: (p.plan || "기타 상품").trim(),
-    amount: p.amount ?? 0,
-    payMethod: p.pay_method || "기타",
-    status: p.status || "paid",
-    createdAt: p.created_at,
-  }));
+  const recentPayments = payments.slice(0, 100).map((p) => {
+    const amt = p.amount ?? 0;
+    const refAmt = resolvePaymentRefundedAmount(p);
+    const rawStatus = (p.status || "paid").toLowerCase();
+    const effectiveStatus =
+      rawStatus === "refunded" || rawStatus === "cancelled" || rawStatus === "canceled" || (amt > 0 && refAmt >= amt)
+        ? "refunded"
+        : refAmt > 0
+          ? "partial_refunded"
+          : p.status || "paid";
+    return {
+      id: p.id,
+      reportId: p.report_id || null,
+      merchantUid: p.merchant_uid || null,
+      plan: (p.plan || "기타 상품").trim(),
+      amount: amt,
+      refundedAmount: refAmt,
+      payMethod: p.pay_method || "기타",
+      status: effectiveStatus,
+      createdAt: p.created_at,
+    };
+  });
 
   const uniqueChatWallets = new Set(
     chats.map((c) => c.wallet_id).filter(Boolean)
@@ -737,7 +801,10 @@ export async function GET(req: NextRequest) {
     (i) => i.status === "접수 완료"
   ).length;
   const pendingRefunds = allInquiries.filter(
-    (i) => i.type === "refund" && i.status !== "환불 완료"
+    (i) =>
+      i.type === "refund" &&
+      i.status !== "환불 완료" &&
+      i.status !== "환불 불가"
   ).length;
   const unresolvedErrors = allInquiries.filter(
     (i) => i.type === "error" && i.status !== "답변 완료"
@@ -1049,11 +1116,16 @@ export async function GET(req: NextRequest) {
     bumpUtm(utm, "intent", 0, intent.created_at);
 
     const status = (intent.status || "").toLowerCase();
-    const amount = Number(intent.paid_amount ?? intent.expected_amount ?? 0);
-    if (status === "completed" && amount > 0) {
+    const grossAmt = Number(intent.paid_amount ?? intent.expected_amount ?? 0);
+    const refAmt = Math.max(
+      Number(intent.refunded_amount ?? 0),
+      Number(intent.refund_ledger?.totalRefundedAmount ?? 0)
+    );
+    const netAmt = Math.max(0, grossAmt - refAmt);
+    if ((status === "completed" || status === "partial_refunded") && netAmt > 0) {
       utmPaidOrders += 1;
-      utmPaidRevenue += amount;
-      bumpUtm(utm, "paid", amount, intent.completed_at || intent.created_at);
+      utmPaidRevenue += netAmt;
+      bumpUtm(utm, "paid", netAmt, intent.completed_at || intent.created_at);
     }
   }
 

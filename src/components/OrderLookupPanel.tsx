@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -16,6 +16,7 @@ import { BUSINESS_INFO } from "@/lib/legal";
 import type { SanitizedOrder } from "@/lib/order-db";
 import type { SanitizedWallet } from "@/lib/wallet-db";
 import {
+  clearDeviceOrderCaches,
   loadRecentOrderBookmarks,
   removeRecentOrderBookmark,
   saveOrderAccessToken,
@@ -72,6 +73,10 @@ export function OrderLookupPanel({
   const [recentBookmarks, setRecentBookmarks] = useState<RecentOrderBookmark[]>(
     []
   );
+  const onWalletRestoredRef = useRef(onWalletRestored);
+  useEffect(() => {
+    onWalletRestoredRef.current = onWalletRestored;
+  }, [onWalletRestored]);
 
   useEffect(() => {
     let cancelled = false;
@@ -101,9 +106,23 @@ export function OrderLookupPanel({
               if (item.accessToken) {
                 saveOrderAccessToken(item.orderCode, item.accessToken);
               }
+              upsertRecentOrderBookmark({
+                orderCode: item.orderCode,
+                userName: item.userName,
+                birthDate: item.birthDate,
+                menu: item.menu,
+                dominantElement: item.dominantElement,
+                oneLineFact: item.report?.oneLineFact,
+                paidPlan: item.paidPlan,
+                hasPin: item.hasPin,
+                phoneMasked: item.phoneMasked,
+                createdAt: item.createdAt,
+                visitedAt: new Date().toISOString(),
+              });
             }
+            setRecentBookmarks(loadRecentOrderBookmarks());
             if (data.wallet) {
-              onWalletRestored?.(data.wallet, data.phoneMasked);
+              onWalletRestoredRef.current?.(data.wallet, data.phoneMasked);
             }
           }
         })
@@ -115,7 +134,7 @@ export function OrderLookupPanel({
     return () => {
       cancelled = true;
     };
-  }, [onWalletRestored]);
+  }, []);
 
   const handleOtpVerified = (result: OtpVerifiedPayload) => {
     setSessionPhoneMasked(result.phoneMasked || "인증 완료");
@@ -123,7 +142,7 @@ export function OrderLookupPanel({
     setSessionOrders(result.orders);
     setRecentBookmarks(loadRecentOrderBookmarks());
     if (result.wallet) {
-      onWalletRestored?.(result.wallet, result.phoneMasked);
+      onWalletRestoredRef.current?.(result.wallet, result.phoneMasked);
     }
   };
 
@@ -133,9 +152,14 @@ export function OrderLookupPanel({
       credentials: "include",
     }).catch(() => {});
     clearWalletSession();
+    clearDeviceOrderCaches();
     setSessionPhoneMasked("");
     setSessionWallet(null);
     setSessionOrders([]);
+    setRecentBookmarks([]);
+    setOrderLookupResults([]);
+    setHasSearchedOrder(false);
+    setOrderCodeInput("");
     onSessionCleared?.();
   };
 
@@ -314,7 +338,11 @@ export function OrderLookupPanel({
                 </p>
                 {sessionOrders.length === 0 ? (
                   <p className="rounded-xl bg-white/80 border border-dashed border-violet-200 p-3 text-center text-xs text-slate-500 break-keep">
-                    아직 열람한 정밀 사주 주문이 없어요. 충전한 당근으로 결과지를 열면 여기에 자동 보관됩니다.
+                    아직 열람한 정밀 사주 결과지가 없어요. 당근으로 정밀 사주 리포트를 열면 여기에 자동 보관돼요.
+                    <br />
+                    <span className="text-[10.5px] text-slate-400">
+                      (당근 충전·사용 기록은 아래 ‘결제내역’에서 확인할 수 있어요)
+                    </span>
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -415,20 +443,16 @@ export function OrderLookupPanel({
         )}
       </div>
 
-      {/* 이 기기에서 최근 열어본 주문 (최대 20건 바로가기) */}
-      <div className="rounded-3xl bg-white border border-violet-100 p-3.5 sm:p-4 space-y-2.5 shadow-2xs">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-black text-[#261e3c] flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" />
-            <span>이 기기에서 최근 만든 주문 ({recentBookmarks.length}/20)</span>
-          </p>
-        </div>
+      {/* 비로그인 상태에서 주문번호로 직접 조회한 결과지가 있을 때만 임시 바로가기 표시 */}
+      {!sessionPhoneMasked && recentBookmarks.length > 0 && (
+        <div className="rounded-3xl bg-white border border-violet-100 p-3.5 sm:p-4 space-y-2.5 shadow-2xs">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-black text-[#261e3c] flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" />
+              <span>이 기기에서 최근 조회한 결과지 ({recentBookmarks.length}/20)</span>
+            </p>
+          </div>
 
-        {recentBookmarks.length === 0 ? (
-          <p className="rounded-2xl bg-[#fdfaff] border border-dashed border-violet-200 p-3 text-center text-[11.5px] text-slate-500 break-keep">
-            아직 이 기기에 저장된 최근 주문이 없어요.
-          </p>
-        ) : (
           <div className="space-y-1.5 max-h-56 overflow-y-auto pr-0.5">
             {recentBookmarks.map((bm) => (
               <div
@@ -458,22 +482,19 @@ export function OrderLookupPanel({
               </div>
             ))}
           </div>
-        )}
+        </div>
+      )}
 
-        <p className="text-[10.5px] text-slate-400 leading-relaxed break-keep">
-          ※ 브라우저 임시 바로가기이며, 캐시 삭제·기기 변경 시 위{" "}
-          <strong className="text-slate-600">‘휴대폰 문자 인증’</strong>으로
-          언제든 당근 잔액과 사주 결과지를 100% 복구 열람할 수 있습니다. 번호
-          변경이나 인증 오류 시{" "}
-          <a
-            href={BUSINESS_INFO.emailInquiryHref}
-            className="font-semibold text-[#5c489b] underline underline-offset-2"
-          >
-            고객센터 이메일 ({BUSINESS_INFO.email})
-          </a>
-          로 문의해 주세요.
-        </p>
-      </div>
+      <p className="px-1 text-[10.5px] text-slate-400 leading-relaxed break-keep">
+        번호 변경이나 인증 오류 시{" "}
+        <a
+          href={BUSINESS_INFO.emailInquiryHref}
+          className="font-semibold text-[#5c489b] underline underline-offset-2"
+        >
+          고객센터 이메일 ({BUSINESS_INFO.email})
+        </a>
+        로 문의해 주세요.
+      </p>
     </div>
   );
 }

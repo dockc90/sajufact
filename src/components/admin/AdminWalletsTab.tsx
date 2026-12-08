@@ -15,6 +15,9 @@ import {
 
 export interface AdminWalletItem {
   walletId: string;
+  phoneDigits?: string;
+  keeperPhone?: string;
+  isAdAccount?: boolean;
   userName: string;
   gender: string;
   birthDate: string;
@@ -47,6 +50,7 @@ export function AdminWalletsTab({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busyWalletId, setBusyWalletId] = useState<string | null>(null);
   const [customDeltas, setCustomDeltas] = useState<Record<string, string>>({});
+  const [customSigns, setCustomSigns] = useState<Record<string, "+" | "-">>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const fetchWalletsData = useCallback(
@@ -202,7 +206,7 @@ export function AdminWalletsTab({
               유저 지갑 · 당근 수동 관리
             </h2>
             <p className="mt-1 text-xs text-slate-600">
-              고객 문의 보상(당근 지급), 환불 차감, 무료 상담권 지급을 이름·생년월일·지갑 ID 검색으로 즉시 처리합니다.
+              고객 문의 보상(당근 지급), 환불 차감, 무료 상담권 지급을 이름·휴대폰 번호·생년월일·지갑 ID 검색으로 즉시 처리합니다.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -228,7 +232,7 @@ export function AdminWalletsTab({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="이름, 생년월일(예: 1995-05-14), 또는 지갑 ID 검색..."
+              placeholder="이름, 휴대폰 번호(010...), 생년월일, 또는 지갑 ID 검색..."
               className="w-full rounded-2xl border border-violet-200/70 bg-white/85 py-2.5 pl-10 pr-4 text-xs text-[#261e3c] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
             />
           </div>
@@ -290,12 +294,19 @@ export function AdminWalletsTab({
         <div className="space-y-3">
           {wallets.map((w) => {
             const busy = busyWalletId === w.walletId;
+            const customSign = customSigns[w.walletId] ?? "+";
             const customVal = customDeltas[w.walletId] ?? "";
-            const parsedCustom = Number(customVal);
+            const parsedQty = Math.trunc(Number(customVal));
             const customValid =
               customVal.trim() !== "" &&
-              Number.isFinite(parsedCustom) &&
-              Math.trunc(parsedCustom) !== 0;
+              Number.isFinite(parsedQty) &&
+              parsedQty >= 1 &&
+              parsedQty <= 500;
+            const signedDelta = customValid
+              ? customSign === "-"
+                ? -parsedQty
+                : parsedQty
+              : 0;
 
             return (
               <div
@@ -308,11 +319,33 @@ export function AdminWalletsTab({
                       <span className="font-serif text-sm font-black text-[#261e3c]">
                         {w.userName}
                       </span>
+                      {w.isAdAccount && (
+                        <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                          무제한 계정
+                        </span>
+                      )}
                       <span className="rounded-full bg-violet-100/80 px-2.5 py-0.5 text-[10px] font-extrabold text-violet-800">
                         {w.gender === "male" ? "남성" : "여성"} ·{" "}
                         {w.birthDate || "생일 미상"} (
                         {w.calendarType === "lunar" ? "음력" : "양력"})
                       </span>
+                      {(w.keeperPhone || w.phoneDigits) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopyId(w.keeperPhone || w.phoneDigits || "")
+                          }
+                          className="inline-flex items-center gap-1 rounded-full border border-violet-200/80 bg-violet-50/70 px-2 py-0.5 font-mono text-[10px] font-bold text-[#4e3a8f] hover:bg-violet-100"
+                          title="휴대폰 번호 복사"
+                        >
+                          <span>{w.keeperPhone || w.phoneDigits}</span>
+                          {copiedId === (w.keeperPhone || w.phoneDigits) ? (
+                            <Check className="h-3 w-3 text-emerald-600" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleCopyId(w.walletId)}
@@ -380,31 +413,70 @@ export function AdminWalletsTab({
                       +1 상담권
                     </button>
                     <div className="flex items-center gap-1">
-                      <input
-                        type="number"
-                        step={1}
-                        min={-500}
-                        max={500}
-                        placeholder="±당근"
-                        value={customVal}
-                        onChange={(e) =>
-                          setCustomDeltas((prev) => ({
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          setCustomSigns((prev) => ({
                             ...prev,
-                            [w.walletId]: e.target.value,
+                            [w.walletId]:
+                              (prev[w.walletId] ?? "+") === "+" ? "-" : "+",
                           }))
                         }
-                        className="w-20 rounded-xl border border-violet-200/80 bg-white/90 px-2.5 py-1.5 text-[11px] text-[#261e3c] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
+                        aria-label={
+                          customSign === "+"
+                            ? "당근 지급(+) 모드 — 클릭 시 차감(-)으로 전환"
+                            : "당근 차감(-) 모드 — 클릭 시 지급(+)으로 전환"
+                        }
+                        title="클릭하여 지급(+) / 차감(-) 전환"
+                        className={`inline-flex h-8 w-9 shrink-0 items-center justify-center rounded-xl border text-xs font-black transition ${
+                          customSign === "+"
+                            ? "border-orange-300 bg-[#fff4e8] text-[#c2410c] hover:bg-orange-100"
+                            : "border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                        }`}
+                      >
+                        {customSign === "+" ? "+" : "−"}
+                      </button>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="수량"
+                        value={customVal}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (raw.includes("-")) {
+                            setCustomSigns((prev) => ({
+                              ...prev,
+                              [w.walletId]: "-",
+                            }));
+                          } else if (raw.includes("+")) {
+                            setCustomSigns((prev) => ({
+                              ...prev,
+                              [w.walletId]: "+",
+                            }));
+                          }
+                          const digitsOnly = raw.replace(/\D/g, "").slice(0, 3);
+                          setCustomDeltas((prev) => ({
+                            ...prev,
+                            [w.walletId]: digitsOnly,
+                          }));
+                        }}
+                        className="w-16 rounded-xl border border-violet-200/80 bg-white/90 px-2.5 py-1.5 text-center text-[11px] font-bold text-[#261e3c] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
                       />
                       <button
                         type="button"
                         disabled={busy || !customValid}
-                        onClick={() =>
-                          void handleAdjust(w, Math.trunc(parsedCustom), 0)
-                        }
-                        className="rounded-xl bg-[#261e3c] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#3f3160] disabled:opacity-40"
+                        onClick={() => void handleAdjust(w, signedDelta, 0)}
+                        className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-white transition disabled:opacity-40 ${
+                          customSign === "-"
+                            ? "bg-rose-600 hover:bg-rose-700"
+                            : "bg-[#261e3c] hover:bg-[#3f3160]"
+                        }`}
                       >
                         {busy ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : customValid ? (
+                          `${customSign}${parsedQty} 적용`
                         ) : (
                           "적용"
                         )}

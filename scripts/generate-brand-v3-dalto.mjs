@@ -63,8 +63,8 @@ const GROBLE_SPECS = [
     badge: "인기혜택",
     badgeBg: "linear-gradient(90deg, #d97706, #ea580c)",
     title: "애착 달토",
-    highlight: "10+2 당근",
-    sub: "총 12개 · 9,900원",
+    highlight: "10+1 당근",
+    sub: "총 11개 · 9,900원",
   },
   {
     rawId: "groble-raw-30",
@@ -72,8 +72,8 @@ const GROBLE_SPECS = [
     badge: "최고혜택",
     badgeBg: "linear-gradient(90deg, #291c4d, #b48636)",
     title: "마스터 달토",
-    highlight: "30+8 당근",
-    sub: "총 38개 · 29,700원",
+    highlight: "30+4 당근",
+    sub: "총 34개 · 29,700원",
   },
 ];
 
@@ -206,10 +206,12 @@ function renderHtmlToPng(htmlContent, width, height, outPngPath) {
   );
 }
 
-async function compositeAll() {
+async function compositeAll(onlySet = null) {
   fs.mkdirSync(SCRATCH_DIR, { recursive: true });
+  const shouldComposite = (id) => !onlySet || onlySet.size === 0 || onlySet.has(id);
 
   // 1) Composite OG Banner (1200x630 -> public/og/dalto-og-v4.webp)
+  if (shouldComposite("og-art-v4")) {
   const ogRaw = path.join(SCRATCH_DIR, "og-art-v4.png");
   if (!fs.existsSync(ogRaw)) throw new Error(`Missing ${ogRaw}`);
   const ogB64 = fs.readFileSync(ogRaw).toString("base64");
@@ -315,9 +317,11 @@ async function compositeAll() {
   const ogDest = path.join(REPO_ROOT, "public", "og", "dalto-og-v4.webp");
   await sharp(ogTmpPng).resize(1200, 630).webp({ quality: 92, effort: 6 }).toFile(ogDest);
   console.log(`Composited OG -> ${ogDest} (${Math.round(fs.statSync(ogDest).size / 1024)} KB)`);
+  }
 
-  // 2) Composite all 5 Groble Pack Cards (1200x896 -> public/groble/pack-*.jpg)
+  // 2) Composite Groble Pack Cards (1200x896 -> public/groble/pack-*.jpg)
   for (const spec of GROBLE_SPECS) {
+    if (!shouldComposite(spec.rawId)) continue;
     const rawPath = path.join(SCRATCH_DIR, `${spec.rawId}.png`);
     if (!fs.existsSync(rawPath)) throw new Error(`Missing ${rawPath}`);
     const b64 = fs.readFileSync(rawPath).toString("base64");
@@ -390,8 +394,8 @@ async function compositeAll() {
     { label: "5. Groble Pack 1 (990)", p: path.join(REPO_ROOT, "public/groble/pack-1-matbogi.jpg") },
     { label: "6. Groble Pack 3 (BEST)", p: path.join(REPO_ROOT, "public/groble/pack-3-chobo.jpg") },
     { label: "7. Groble Pack 5", p: path.join(REPO_ROOT, "public/groble/pack-5-dangol.jpg") },
-    { label: "8. Groble Pack 10+2", p: path.join(REPO_ROOT, "public/groble/pack-10-aechak.jpg") },
-    { label: "9. Groble Pack 30+8", p: path.join(REPO_ROOT, "public/groble/pack-30-master.jpg") },
+    { label: "8. Groble Pack 10+1", p: path.join(REPO_ROOT, "public/groble/pack-10-aechak.jpg") },
+    { label: "9. Groble Pack 30+4", p: path.join(REPO_ROOT, "public/groble/pack-30-master.jpg") },
   ];
   const tw = 480;
   const th = 320;
@@ -438,7 +442,10 @@ async function main() {
   const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, "utf-8"));
 
   if (opts.mode === "composite") {
-    await compositeAll();
+    const onlySet = opts.only
+      ? new Set(opts.only.split(",").map((s) => s.trim()).filter(Boolean))
+      : null;
+    await compositeAll(onlySet);
     return;
   }
 

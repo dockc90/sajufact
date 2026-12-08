@@ -157,6 +157,7 @@ export interface PaymentHistoryRecord {
   amountText: string;
   detail: string;
   createdAt: string;
+  walletId?: string;
 }
 
 export const PAYMENT_HISTORY_STORAGE_KEY = "sajufact_payment_history_v1";
@@ -171,6 +172,23 @@ export function loadPaymentHistory(): PaymentHistoryRecord[] {
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
+  }
+}
+
+export function loadPaymentHistoryForWallet(
+  walletId?: string | null
+): PaymentHistoryRecord[] {
+  const cleanId = walletId?.trim();
+  if (!cleanId) return [];
+  return loadPaymentHistory().filter((item) => item.walletId === cleanId);
+}
+
+export function clearPaymentHistory(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(PAYMENT_HISTORY_STORAGE_KEY);
+  } catch {
+    // ignore
   }
 }
 

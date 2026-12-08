@@ -135,6 +135,19 @@ export function PhoneOtpAuthBox({
         if (item.accessToken) {
           saveOrderAccessToken(item.orderCode, item.accessToken);
         }
+        upsertRecentOrderBookmark({
+          orderCode: item.orderCode,
+          userName: item.userName,
+          birthDate: item.birthDate,
+          menu: item.menu,
+          dominantElement: item.dominantElement,
+          oneLineFact: item.report?.oneLineFact,
+          paidPlan: item.paidPlan,
+          hasPin: item.hasPin,
+          phoneMasked: item.phoneMasked,
+          createdAt: item.createdAt,
+          visitedAt: new Date().toISOString(),
+        });
       }
       onVerified({
         phoneMasked: data.phoneMasked || "",

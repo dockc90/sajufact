@@ -24,7 +24,11 @@ export async function PATCH(req: NextRequest) {
   }
 
   try {
-    const body = (await req.json()) as { id?: string; status?: string };
+    const body = (await req.json()) as {
+      id?: string;
+      status?: string;
+      refundedAmount?: number;
+    };
     const id = body.id?.trim();
     if (!id) {
       return NextResponse.json(
@@ -33,14 +37,29 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    if (body.status !== "refunded" && body.status !== "paid") {
+    if (
+      body.status !== "refunded" &&
+      body.status !== "partial_refunded" &&
+      body.status !== "paid"
+    ) {
       return NextResponse.json(
         { ok: false, error: "유효하지 않은 결제 상태입니다." },
         { status: 400 }
       );
     }
 
-    const res = await fetch(
+    const patchPayload: Record<string, unknown> = { status: body.status };
+    if (body.status === "paid") {
+      patchPayload.refunded_amount = 0;
+    } else if (
+      typeof body.refundedAmount === "number" &&
+      Number.isFinite(body.refundedAmount) &&
+      body.refundedAmount >= 0
+    ) {
+      patchPayload.refunded_amount = Math.round(body.refundedAmount);
+    }
+
+    let res = await fetch(
       `${supabaseUrl}/rest/v1/saju_payments?id=eq.${encodeURIComponent(id)}`,
       {
         method: "PATCH",
@@ -50,9 +69,26 @@ export async function PATCH(req: NextRequest) {
           Authorization: `Bearer ${serviceKey}`,
           Prefer: "return=minimal",
         },
-        body: JSON.stringify({ status: body.status }),
+        body: JSON.stringify(patchPayload),
       }
     );
+
+    // 부분 환불 마이그레이션 미적용 DB 호환 폴백
+    if (!res.ok && res.status === 400 && body.status !== "partial_refunded") {
+      res = await fetch(
+        `${supabaseUrl}/rest/v1/saju_payments?id=eq.${encodeURIComponent(id)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            Prefer: "return=minimal",
+          },
+          body: JSON.stringify({ status: body.status }),
+        }
+      );
+    }
 
     if (!res.ok) {
       return NextResponse.json(
@@ -65,10 +101,18 @@ export async function PATCH(req: NextRequest) {
       action: "payments.update_status",
       targetType: "saju_payments",
       targetId: id,
-      detail: { status: body.status },
+      detail: {
+        status: body.status,
+        refundedAmount: patchPayload.refunded_amount ?? null,
+      },
     });
 
-    return NextResponse.json({ ok: true, id, status: body.status });
+    return NextResponse.json({
+      ok: true,
+      id,
+      status: body.status,
+      refundedAmount: patchPayload.refunded_amount ?? null,
+    });
   } catch {
     return NextResponse.json(
       { ok: false, error: "잘못된 요청입니다." },

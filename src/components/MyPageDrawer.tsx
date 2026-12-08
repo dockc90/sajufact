@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   Archive,
@@ -18,6 +19,8 @@ import {
 } from "lucide-react";
 import type { SavedSajuProfile, WalletState } from "@/lib/saju-types";
 import type { SanitizedWallet } from "@/lib/wallet-db";
+import { buildWalletAuthHeaders } from "@/lib/wallet-client";
+import type { ServerChargeHistoryItem } from "@/app/api/wallet/charges/route";
 import { OrderLookupPanel } from "@/components/OrderLookupPanel";
 
 import {
@@ -25,6 +28,7 @@ import {
   REDEEMED_COUPONS_STORAGE_KEY,
   appendPaymentHistory,
   loadPaymentHistory,
+  loadPaymentHistoryForWallet,
   type PaymentHistoryRecord,
 } from "@/lib/client-storage";
 export {
@@ -41,7 +45,9 @@ interface MyPageDrawerProps {
   open: boolean;
   activeProfile: SavedSajuProfile | null;
   wallet: WalletState;
+  authenticatedPhoneMasked?: string;
   onClose: () => void;
+  onBeforeRouteNavigate?: () => void;
   onOpenProfileManager: () => void;
   onOpenChargeModal: () => void;
   onOpenSupport: () => void;
@@ -56,7 +62,7 @@ interface MyPageDrawerProps {
   onWalletRestored?: (wallet: SanitizedWallet, phoneMasked?: string) => void;
   onSessionCleared?: () => void;
   onClearDeviceCache: () => void;
-  onOpenPolicy: (type: "terms" | "privacy") => void;
+  onOpenPolicy?: (type: "terms" | "privacy") => void;
 }
 
 const HISTORY_BADGE_MAP: Record<
@@ -93,7 +99,9 @@ export function MyPageDrawer({
   open,
   activeProfile,
   wallet,
+  authenticatedPhoneMasked = "",
   onClose,
+  onBeforeRouteNavigate,
   onOpenProfileManager,
   onOpenChargeModal,
   onOpenSupport,
@@ -104,11 +112,12 @@ export function MyPageDrawer({
   onWalletRestored,
   onSessionCleared,
   onClearDeviceCache,
-  onOpenPolicy,
 }: MyPageDrawerProps) {
   const [view, setView] = useState<MyPageView>("main");
   const [paymentTab, setPaymentTab] = useState<"charge" | "use" | "refund">("charge");
   const [historyList, setHistoryList] = useState<PaymentHistoryRecord[]>([]);
+  const [serverHistoryItems, setServerHistoryItems] = useState<PaymentHistoryRecord[]>([]);
+  const [authenticatedWalletId, setAuthenticatedWalletId] = useState<string | null>(null);
   const [confirmWithdrawOpen, setConfirmWithdrawOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -131,12 +140,27 @@ export function MyPageDrawer({
     message: string;
   } | null>(null);
 
+  const buildScopedHistory = useCallback(
+    (walletId: string | null, serverItems: PaymentHistoryRecord[]) => {
+      if (!walletId) return [];
+      const serverIds = new Set(serverItems.map((s) => s.id));
+      // 충전·환불 원장은 로그인 계정의 서버 데이터만 신뢰하고, 사용 기록은 동일 walletId 로컬 기록만 병합
+      const localUsageOnly = loadPaymentHistoryForWallet(walletId).filter(
+        (item) =>
+          item.kind !== "charge" &&
+          item.kind !== "refund" &&
+          !serverIds.has(item.id)
+      );
+      return [...serverItems, ...localUsageOnly];
+    },
+    []
+  );
+
   useEffect(() => {
     if (!open) return;
     queueMicrotask(() => {
       setView("main");
       setPaymentTab("charge");
-      setHistoryList(loadPaymentHistory());
       setConfirmWithdrawOpen(false);
       setToastMsg(null);
       setGeneratedGiftCode(null);
@@ -147,6 +171,93 @@ export function MyPageDrawer({
       setGiftQty(1);
     });
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      // 서버 충전·환불 원장 조회 (계정 전환·무제한 계정·로그아웃 즉시 반영, 타 계정 로컬 내역 혼선 원천 차단)
+      void (async () => {
+        try {
+          const res = await fetch("/api/wallet/charges", {
+            headers: buildWalletAuthHeaders(),
+            credentials: "include",
+            cache: "no-store",
+          });
+          if (!res.ok || cancelled) {
+            if (!cancelled) {
+              setAuthenticatedWalletId(null);
+              setServerHistoryItems([]);
+              setHistoryList([]);
+            }
+            return;
+          }
+          const data = (await res.json()) as {
+            ok?: boolean;
+            authenticated?: boolean;
+            walletId?: string;
+            charges?: ServerChargeHistoryItem[];
+          };
+          if (cancelled) return;
+          if (!data.ok || !data.authenticated || !data.walletId) {
+            setAuthenticatedWalletId(null);
+            setServerHistoryItems([]);
+            setHistoryList([]);
+            return;
+          }
+          const serverItems: PaymentHistoryRecord[] = [];
+          for (const c of Array.isArray(data.charges) ? data.charges : []) {
+            const chargeId = `groble-${c.refCode}`;
+            serverItems.push({
+              id: chargeId,
+              kind: "charge",
+              title: `${c.packName} (+${c.creditedCoins}당근)`,
+              amountText: `+🥕 ${c.creditedCoins}개`,
+              detail: `${c.paidAmount.toLocaleString("ko-KR")}원 · 간편결제`,
+              createdAt: new Date(c.completedAt || c.createdAt).toLocaleString("ko-KR"),
+              walletId: data.walletId,
+            });
+            if (
+              c.refundedAmount > 0 ||
+              c.status === "refunded" ||
+              c.status === "partial_refunded"
+            ) {
+              serverItems.push({
+                id: `groble-refund-${c.refCode}`,
+                kind: "refund",
+                title:
+                  c.status === "partial_refunded"
+                    ? `${c.packName} 부분 환불`
+                    : `${c.packName} 전액 환불`,
+                amountText: `-${c.refundedAmount.toLocaleString("ko-KR")}원`,
+                detail:
+                  c.refundedCoins > 0
+                    ? `당근 -${c.refundedCoins}개 회수 · 참조 ${c.refCode}`
+                    : `참조 ${c.refCode}`,
+                createdAt: new Date(
+                  c.refundedAt || c.completedAt || c.createdAt
+                ).toLocaleString("ko-KR"),
+                walletId: data.walletId,
+              });
+            }
+          }
+          setAuthenticatedWalletId(data.walletId);
+          setServerHistoryItems(serverItems);
+          setHistoryList(buildScopedHistory(data.walletId, serverItems));
+        } catch {
+          if (!cancelled) {
+            setAuthenticatedWalletId(null);
+            setServerHistoryItems([]);
+            setHistoryList([]);
+          }
+        }
+      })();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, wallet.walletId, authenticatedPhoneMasked, buildScopedHistory]);
 
   if (!open) return null;
 
@@ -175,7 +286,7 @@ export function MyPageDrawer({
     }
     const ok = onExchangeCarrotForChats(exchangeQty);
     if (ok) {
-      setHistoryList(loadPaymentHistory());
+      setHistoryList(buildScopedHistory(authenticatedWalletId, serverHistoryItems));
       showToast(
         `당근 ${exchangeQty}개를 수다 ${exchangeQty * 9}회로 교환했어요!`
       );
@@ -196,7 +307,7 @@ export function MyPageDrawer({
     );
     if (code) {
       setGeneratedGiftCode(code);
-      setHistoryList(loadPaymentHistory());
+      setHistoryList(buildScopedHistory(authenticatedWalletId, serverHistoryItems));
       showToast(`🥕 당근 ${giftQty}개 선물 코드가 생성되었어요!`);
     }
   };
@@ -207,7 +318,7 @@ export function MyPageDrawer({
     setCouponResult(res);
     if (res.ok) {
       setCouponInput("");
-      setHistoryList(loadPaymentHistory());
+      setHistoryList(buildScopedHistory(authenticatedWalletId, serverHistoryItems));
     }
   };
 
@@ -262,12 +373,18 @@ export function MyPageDrawer({
         <div className="flex-1 overflow-y-auto bg-[#fdfaff]">
           {view === "main" && (
             <div className="divide-y divide-violet-100/80">
-              {/* 1) 휴대폰 6자리 문자 인증 로그인 · 지갑/결과지 복구 & 최근 주문 20건 */}
+              {/* 1) 휴대폰 6자리 문자 인증 로그인 · 지갑/결과지 복구 */}
               <div className="bg-gradient-to-b from-[#fdf6f0] via-[#fdf4fc] to-white px-4 py-4">
                 <OrderLookupPanel
-                  onNavigateStart={onClose}
+                  onNavigateStart={() => onBeforeRouteNavigate?.()}
                   onWalletRestored={onWalletRestored}
-                  onSessionCleared={onSessionCleared}
+                  onSessionCleared={() => {
+                    setAuthenticatedWalletId(null);
+                    setServerHistoryItems([]);
+                    setHistoryList([]);
+                    setView("main");
+                    onSessionCleared?.();
+                  }}
                   compact
                 />
               </div>
@@ -396,7 +513,9 @@ export function MyPageDrawer({
                 <button
                   type="button"
                   onClick={() => {
-                    setHistoryList(loadPaymentHistory());
+                    setHistoryList(
+                      buildScopedHistory(authenticatedWalletId, serverHistoryItems)
+                    );
                     setView("payments");
                   }}
                   className="w-full px-4 py-3.5 hover:bg-violet-50/40 flex items-center justify-between text-xs sm:text-[13px] font-bold text-slate-800 transition"
@@ -449,27 +568,29 @@ export function MyPageDrawer({
               </div>
 
               <div className="px-4 py-4 flex items-center justify-center gap-3 text-[11px] font-semibold text-slate-400">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenPolicy("terms");
+                <Link
+                  href="/terms"
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                      onBeforeRouteNavigate?.();
+                    }
                   }}
                   className="hover:text-slate-700"
                 >
                   이용약관
-                </button>
+                </Link>
                 <span>·</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenPolicy("privacy");
+                <Link
+                  href="/privacy"
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                      onBeforeRouteNavigate?.();
+                    }
                   }}
                   className="hover:text-slate-700"
                 >
                   개인정보처리방침
-                </button>
+                </Link>
               </div>
             </div>
           )}

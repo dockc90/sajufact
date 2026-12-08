@@ -105,31 +105,74 @@ export interface ParsedGrobleEvent {
   eventType: string;
   occurredAt: string;
   orderId: string;
+  merchantUid: string;
   sellerReference: string;
   amount: number | null;
+  refundAmount: number | null;
+  isPartialRefund: boolean | null;
+  refundReason: string;
   currency: string;
   buyerName: string;
   buyerEmail: string;
   buyerPhone: string;
 }
 
+function asRecord(val: unknown): Record<string, unknown> {
+  return val && typeof val === "object" && !Array.isArray(val)
+    ? (val as Record<string, unknown>)
+    : {};
+}
+
+function parseMoneyValue(...vals: unknown[]): number | null {
+  for (const rawAmount of vals) {
+    if (typeof rawAmount === "number" && Number.isFinite(rawAmount)) {
+      return Math.round(rawAmount);
+    }
+    if (typeof rawAmount === "string") {
+      const cleaned = rawAmount.replace(/,/g, "").trim();
+      if (cleaned && /^\d+(\.\d+)?$/.test(cleaned)) {
+        return Math.round(Number(cleaned));
+      }
+    }
+  }
+  return null;
+}
+
+function pickBoolValue(...vals: unknown[]): boolean | null {
+  for (const v of vals) {
+    if (typeof v === "boolean") return v;
+    if (typeof v === "string") {
+      const lower = v.trim().toLowerCase();
+      if (lower === "true") return true;
+      if (lower === "false") return false;
+    }
+  }
+  return null;
+}
+
 export function parseGrobleWebhookPayload(
   raw: Record<string, unknown>
 ): ParsedGrobleEvent {
-  const data =
-    raw.data && typeof raw.data === "object"
-      ? (raw.data as Record<string, unknown>)
-      : {};
-  const obj =
-    data.object && typeof data.object === "object"
-      ? (data.object as Record<string, unknown>)
-      : data;
+  const data = asRecord(raw.data);
+  const obj = Object.keys(asRecord(data.object)).length > 0 ? asRecord(data.object) : data;
+  const paymentObj = Object.keys(asRecord(obj.payment)).length > 0
+    ? asRecord(obj.payment)
+    : asRecord(data.payment);
+  const orderObj = Object.keys(asRecord(obj.order)).length > 0
+    ? asRecord(obj.order)
+    : asRecord(data.order);
+  const refundObj = Object.keys(asRecord(obj.refund)).length > 0
+    ? asRecord(obj.refund)
+    : asRecord(data.refund);
+
   const buyer =
-    obj.buyer && typeof obj.buyer === "object"
-      ? (obj.buyer as Record<string, unknown>)
-      : obj.customer && typeof obj.customer === "object"
-        ? (obj.customer as Record<string, unknown>)
-        : {};
+    Object.keys(asRecord(obj.buyer)).length > 0
+      ? asRecord(obj.buyer)
+      : Object.keys(asRecord(obj.customer)).length > 0
+        ? asRecord(obj.customer)
+        : Object.keys(asRecord(orderObj.buyer)).length > 0
+          ? asRecord(orderObj.buyer)
+          : asRecord(paymentObj.buyer);
 
   const pickStr = (...vals: unknown[]): string => {
     for (const v of vals) {
@@ -138,39 +181,95 @@ export function parseGrobleWebhookPayload(
     return "";
   };
 
-  const rawAmount =
-    obj.amount ??
-    obj.paidAmount ??
-    obj.totalAmount ??
-    obj.finalPrice ??
-    obj.totalPrice ??
-    obj.price;
-  const cleanedAmountStr =
-    typeof rawAmount === "string"
-      ? rawAmount.replace(/,/g, "").trim()
-      : "";
-  const parsedAmount =
-    typeof rawAmount === "number" && Number.isFinite(rawAmount)
-      ? Math.round(rawAmount)
-      : cleanedAmountStr && /^\d+(\.\d+)?$/.test(cleanedAmountStr)
-        ? Math.round(Number(cleanedAmountStr))
-        : null;
+  const eventType = pickStr(raw.type, raw.eventType);
+  const parsedAmount = parseMoneyValue(
+    obj.amount,
+    obj.paidAmount,
+    obj.totalAmount,
+    obj.finalPrice,
+    obj.totalPrice,
+    obj.price,
+    paymentObj.amount,
+    paymentObj.paidAmount,
+    paymentObj.totalAmount,
+    orderObj.totalAmount,
+    orderObj.amount
+  );
+
+  const explicitRefundAmount = parseMoneyValue(
+    refundObj.amount,
+    refundObj.refundAmount,
+    refundObj.cancelAmount,
+    obj.refundAmount,
+    obj.cancelAmount,
+    data.refundAmount,
+    data.cancelAmount
+  );
+
+  const refundAmount =
+    explicitRefundAmount ??
+    (eventType === "payment.refunded" ? parsedAmount : null);
+
+  const isPartialRefund = pickBoolValue(
+    refundObj.partialRefund,
+    refundObj.isPartialRefund,
+    refundObj.isPartial,
+    obj.partialRefund,
+    obj.isPartialRefund,
+    obj.isPartial,
+    data.partialRefund,
+    data.isPartialRefund
+  );
+
+  const merchantUid = pickStr(
+    obj.merchantUid,
+    paymentObj.merchantUid,
+    orderObj.merchantUid,
+    data.merchantUid
+  );
+
+  // 그로블 공식 웹훅 규격: payment.completed와 payment.refunded/cancel_requested 간 공통 매칭 키는 merchantUid
+  const orderId = pickStr(
+    merchantUid,
+    obj.orderId,
+    paymentObj.orderId,
+    orderObj.orderId,
+    obj.id
+  );
 
   return {
     eventId: pickStr(raw.id, raw.eventId),
-    eventType: pickStr(raw.type, raw.eventType),
+    eventType,
     occurredAt: pickStr(raw.occurredAt, raw.createdAt, new Date().toISOString()),
-    orderId: pickStr(obj.orderId, obj.id, obj.merchantUid),
+    orderId,
+    merchantUid,
     sellerReference: pickStr(
       obj.sellerReference,
+      paymentObj.sellerReference,
+      orderObj.sellerReference,
       obj.ref,
       obj.reference,
       data.sellerReference
     ),
     amount: parsedAmount,
-    currency: pickStr(obj.currency) || "KRW",
-    buyerName: pickStr(buyer.name, obj.buyerName),
-    buyerEmail: pickStr(buyer.email, obj.buyerEmail),
-    buyerPhone: pickStr(buyer.phone, buyer.phoneNumber, obj.buyerPhone),
+    refundAmount,
+    isPartialRefund,
+    refundReason: pickStr(
+      refundObj.reason,
+      refundObj.cancelReason,
+      obj.cancelReason,
+      obj.refundReason,
+      data.cancelReason,
+      data.reason
+    ),
+    currency: pickStr(refundObj.currency, obj.currency, paymentObj.currency) || "KRW",
+    buyerName: pickStr(buyer.name, obj.buyerName, orderObj.buyerName),
+    buyerEmail: pickStr(buyer.email, obj.buyerEmail, orderObj.buyerEmail),
+    buyerPhone: pickStr(
+      buyer.phone,
+      buyer.phoneNumber,
+      obj.buyerPhone,
+      orderObj.buyerPhone
+    ),
   };
 }

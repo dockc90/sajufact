@@ -65,6 +65,7 @@ import {
   WALLET_STORAGE_KEY,
   appendPaymentHistory,
   clearDeviceArchive,
+  clearPaymentHistory,
   createProfileId,
   loadLocalArchive,
   upsertLocalArchive,
@@ -248,7 +249,7 @@ const HOME_FAQ_ITEMS = [
   },
   {
     q: "환불 규정은 어떻게 되나요?",
-    a: `사용하지 않은 미사용 당근 패키지는 결제일로부터 7일 이내 우측 상단 문의하기(?)의 '환불 요청' 메뉴 또는 고객센터 이메일(${BUSINESS_INFO.email})로 접수해 주시면 전액 환불됩니다. 일부 사용하거나 7일이 경과한 경우에도 이용약관 제6조 기준(유료 당근 우선 차감·무상 보너스 제외)에 따라 잔여 유료 당근 환불이 가능하며, 이미 당근을 사용해 열람·생성한 디지털 사주 리포트는 전자상거래법 제17조에 따라 청약철회가 제한됩니다.`,
+    a: `사용하지 않은 미사용 유료 당근은 결제일로부터 7일 이내 우측 상단 문의하기(?)의 '환불 요청' 메뉴 또는 고객센터 이메일(${BUSINESS_INFO.email})로 접수해 주시면 전액 환불됩니다. 7일 이내 일부 사용한 경우에는 유료 당근 우선 차감·무상 보너스 제외 기준에 따라 잔여 유료 당근만 부분 환불되며, 결제일로부터 7일이 경과한 결제건과 이미 열람·생성한 디지털 사주 리포트는 전자상거래법 제17조에 따라 청약철회가 제한됩니다.`,
   },
   {
     q: "사주를 보면 미래를 알 수 있나요?",
@@ -454,6 +455,10 @@ export default function HomePage() {
   const pushedDepthRef = useRef(0);
   const ignorePopCountRef = useRef(0);
   const isHandlingPopRef = useRef(false);
+  const isRouteNavigatingRef = useRef(false);
+  const markRouteNavigating = () => {
+    isRouteNavigatingRef.current = true;
+  };
   const navStateRef = useRef({
     phase,
     supportOpen,
@@ -522,7 +527,7 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || isRouteNavigatingRef.current) return;
 
     if (isHandlingPopRef.current) {
       isHandlingPopRef.current = false;
@@ -605,6 +610,7 @@ export default function HomePage() {
 
   const applyServerWallet = (serverWallet: SanitizedWallet): WalletState => {
     const prev = walletRef.current;
+    const isSameWallet = prev.walletId === serverWallet.walletId;
     const next: WalletState = {
       ...prev,
       walletId: serverWallet.walletId,
@@ -612,9 +618,12 @@ export default function HomePage() {
       freeChatTickets: serverWallet.freeChatTickets,
       chatFollowUpCredits: serverWallet.chatFollowUpCredits,
       lastFreeResetKey: serverWallet.lastFreeResetKey,
-      unlockedReportIds: Array.from(
-        new Set([...prev.unlockedReportIds, ...serverWallet.unlockedReportIds])
-      ),
+      // 다른 계정(또는 비로그인 캐시)에서 전환 시 이전 계정의 해금 기록이 섞이지 않도록 서버 원장 기준으로 교체
+      unlockedReportIds: isSameWallet
+        ? Array.from(
+            new Set([...prev.unlockedReportIds, ...serverWallet.unlockedReportIds])
+          )
+        : [...serverWallet.unlockedReportIds],
       paywallVersion: PAYWALL_SCHEMA_VERSION,
     };
     walletRef.current = next;
@@ -661,7 +670,7 @@ export default function HomePage() {
     exchangeQty?: number;
     report?: SajuReport;
   }) => {
-    if (!authPhoneRef.current && !loadWalletSession()) return;
+    // HttpOnly 쿠키 세션을 우선 신뢰해 로그인 직후·보관함 로그인 등 모든 경로에서 서버 주문/차감 동기화 보장
     void fetch("/api/wallet/spend", {
       method: "POST",
       headers: buildWalletAuthHeaders({ "Content-Type": "application/json" }),
@@ -1409,6 +1418,15 @@ export default function HomePage() {
         chatFollowUpCredits: 8,
       }));
       syncServerWalletSpend({ action: "spend_chat", cost: 1 });
+      appendPaymentHistory({
+        id: `pay-${Date.now()}`,
+        kind: "exchange",
+        title: "달토 1:1 수다 추가 이용 (당근 1개)",
+        amountText: "-🥕 1개",
+        detail: "1:1 상담 추가 수다 9회 충전",
+        createdAt: new Date().toLocaleString("ko-KR"),
+        walletId: walletRef.current.walletId,
+      });
       return receipt;
     }
     return null;
@@ -1439,6 +1457,7 @@ export default function HomePage() {
       amountText: `+수다 ${qty * 9}회`,
       detail: `당근 ${qty}개 차감`,
       createdAt: new Date().toLocaleString("ko-KR"),
+      walletId: walletRef.current.walletId,
     });
     return true;
   };
@@ -1451,7 +1470,10 @@ export default function HomePage() {
     message: "현재 진행 중인 쿠폰 등록 이벤트가 없습니다.",
   });
 
-  const handleClearDeviceCache = () => {
+  const resetDeviceUserData = (opts?: {
+    closeMenu?: boolean;
+    callServerLogout?: boolean;
+  }) => {
     const cycleKey = getKst23ResetCycleKey();
     const freshWallet: WalletState = {
       walletId: "w_guest_1996-05-14_unknown",
@@ -1472,12 +1494,15 @@ export default function HomePage() {
     clearDeviceArchive();
     clearDeviceOrderCaches();
     clearWalletSession();
+    clearPaymentHistory();
     authPhoneRef.current = "";
     setAuthenticatedPhoneMasked("");
-    void fetch("/api/auth/otp/session", {
-      method: "DELETE",
-      credentials: "include",
-    }).catch(() => {});
+    if (opts?.callServerLogout) {
+      void fetch("/api/auth/otp/session", {
+        method: "DELETE",
+        credentials: "include",
+      }).catch(() => {});
+    }
     try {
       [
         WALLET_STORAGE_KEY,
@@ -1488,7 +1513,14 @@ export default function HomePage() {
         "sajufact_support_inquiries_v1",
         PAYMENT_HISTORY_STORAGE_KEY,
         REDEEMED_COUPONS_STORAGE_KEY,
+        "sajufact_card_collection_v1",
+        "daltosaju_card_variants_v2",
       ].forEach((k) => localStorage.removeItem(k));
+      Object.keys(localStorage).forEach((k) => {
+        if (k.startsWith("sajufact_chat_")) {
+          localStorage.removeItem(k);
+        }
+      });
     } catch {}
     walletRef.current = freshWallet;
     setWallet(freshWallet);
@@ -1497,8 +1529,24 @@ export default function HomePage() {
     setDailyDraw(null);
     setReport(null);
     setPaidPlan(null);
+    setKeeperPhone("");
+    setPartnerName("");
+    setPartnerBirthDate("");
+    setPartnerBirthHour("unknown");
+    setPartnerRelation("연인");
+    setInviterBanner(null);
     setPhase("home");
-    setMenuOpen(false);
+    if (opts?.closeMenu) {
+      setMenuOpen(false);
+    }
+  };
+
+  const handleClearDeviceCache = () => {
+    resetDeviceUserData({ closeMenu: true, callServerLogout: true });
+  };
+
+  const handleSessionCleared = () => {
+    resetDeviceUserData({ closeMenu: false, callServerLogout: false });
   };
 
   const handleUnlockReportWithCoins = (
@@ -1534,12 +1582,19 @@ export default function HomePage() {
     appendPaymentHistory({
       id: `pay-${Date.now()}`,
       kind: "redraw",
-      title: isTodayCard ? "오늘의 행운카드 열기" : "정밀 사주 리포트 열기",
+      title: isTodayCard
+        ? "오늘의 행운카드 열기"
+        : isCompat
+          ? "오행 궁합 스캔"
+          : "정밀 사주 리포트 열기",
       amountText: `-🥕 ${coinCost}개`,
       detail: isTodayCard
         ? "오늘의 신분 토끼 카드 잠금 해제"
-        : "정밀 사주 전체 풀이 잠금 해제",
+        : isCompat
+          ? "상대방과의 오행 보완 궁합 잠금 해제"
+          : "정밀 사주 전체 풀이 잠금 해제",
       createdAt: new Date().toLocaleString("ko-KR"),
+      walletId: walletRef.current.walletId,
     });
     return true;
   };
@@ -1564,6 +1619,7 @@ export default function HomePage() {
           ? "오늘의 행운카드 일러스트 1회 다시 뽑기"
           : "내 사주 카드 일러스트 1회 다시 뽑기",
       createdAt: new Date().toLocaleString("ko-KR"),
+      walletId: walletRef.current.walletId,
     });
     return true;
   };
@@ -1591,8 +1647,8 @@ export default function HomePage() {
       />
 
       {/* 상단 고정 GNB — 모바일/데스크톱 모두 달토사주·지갑·프로필·보관함·문의·메뉴 한눈에 표시 */}
-      <header className="fixed top-0 inset-x-0 z-40 w-full backdrop-blur-xl bg-white/88 border-b border-violet-100/90 shadow-[0_2px_12px_rgba(42,29,79,0.05)]">
-        <div className="max-w-6xl mx-auto px-2 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-1 sm:gap-2">
+      <header className="fixed top-0 inset-x-0 z-40 w-full overflow-x-clip backdrop-blur-xl bg-white/88 border-b border-violet-100/90 shadow-[0_2px_12px_rgba(42,29,79,0.05)]">
+        <div className="max-w-6xl mx-auto px-1.5 min-[380px]:px-2.5 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-1 sm:gap-2">
           <button
             type="button"
             onClick={handleGoHome}
@@ -1600,7 +1656,7 @@ export default function HomePage() {
             title="홈으로 이동"
             className="group flex items-center gap-1 sm:gap-2 text-left shrink-0"
           >
-            <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl overflow-hidden border border-[#dcc8f2] bg-[#f8effd] shadow-[0_2px_10px_rgba(109,66,199,0.18)] flex items-center justify-center group-hover:scale-105 active:scale-95 transition">
+            <span className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl overflow-hidden border border-[#dcc8f2] bg-[#f8effd] shadow-[0_2px_10px_rgba(109,66,199,0.18)] flex items-center justify-center group-hover:scale-105 active:scale-95 transition shrink-0">
               <Image
                 src="/logo/dalto-logo.png"
                 alt="달토사주 로고"
@@ -1609,26 +1665,29 @@ export default function HomePage() {
                 className="w-full h-full object-cover"
               />
             </span>
-            <span className="font-serif text-[13px] sm:text-lg font-black tracking-tight text-[#261e3c] whitespace-nowrap">
+            <span className="hidden min-[345px]:inline font-serif text-[11.5px] min-[380px]:text-[12.5px] sm:text-lg font-black tracking-tighter sm:tracking-tight text-[#261e3c] whitespace-nowrap">
               달토사주
             </span>
           </button>
 
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            <div className="inline-flex items-center rounded-full bg-gradient-to-r from-[#fff5eb] via-white to-[#fdf0f6] border border-orange-200/80 shadow-xs p-0.5 text-[10px] sm:text-[11px] font-extrabold">
+          <div className="flex items-center gap-0.5 min-[380px]:gap-1 sm:gap-1.5 min-w-0">
+            <div className="inline-flex items-center rounded-full bg-gradient-to-r from-[#fff5eb] via-white to-[#fdf0f6] border border-orange-200/80 shadow-xs p-0.5 text-[10px] sm:text-[11px] font-extrabold shrink-0">
               <button
                 type="button"
                 onClick={() => setChargeOpen(true)}
                 aria-label="당근 충전하기"
                 title="클릭해서 당근 충전하기"
-                className="inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-full hover:bg-orange-100/80 text-orange-800 transition whitespace-nowrap"
+                className="inline-flex items-center gap-0.5 sm:gap-1 px-1 min-[380px]:px-1.5 sm:px-2.5 py-1 rounded-full hover:bg-orange-100/80 text-orange-800 transition whitespace-nowrap tabular-nums"
               >
-                <span>
-                  🥕 <span className="hidden sm:inline">당근 </span>
-                  {wallet.coins}
+                <span className="inline-flex items-center gap-0.5">
+                  <span>🥕</span>
+                  <span>
+                    <span className="hidden sm:inline">당근 </span>
+                    {wallet.coins}
+                  </span>
                 </span>
-                <span className="inline-flex items-center justify-center w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-[#c2410c] text-white shadow-2xs">
-                  <Plus className="w-2.5 h-2.5 stroke-[3]" />
+                <span className="inline-flex items-center justify-center w-3 h-3 sm:w-4 sm:h-4 rounded-full bg-[#c2410c] text-white shadow-2xs shrink-0">
+                  <Plus className="w-2 h-2 sm:w-2.5 sm:h-2.5 stroke-[3]" />
                 </span>
               </button>
               <span className="w-px h-3.5 bg-orange-200/80 shrink-0" aria-hidden="true" />
@@ -1637,7 +1696,7 @@ export default function HomePage() {
                 onClick={() => handleOpenChat()}
                 aria-label="무료 수다권으로 달토 1:1 상담 열기"
                 title="무료 수다권 · 매일 밤 11시 1장 충전"
-                className="inline-flex items-center gap-0.5 px-1.5 sm:px-2.5 py-1 rounded-full hover:bg-rose-100/70 text-[#9f2d5e] transition whitespace-nowrap"
+                className="inline-flex items-center gap-0.5 px-1 min-[380px]:px-1.5 sm:px-2.5 py-1 rounded-full hover:bg-rose-100/70 text-[#9f2d5e] transition whitespace-nowrap tabular-nums"
               >
                 <Ticket className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                 <span>{wallet.freeChatTickets}</span>
@@ -1652,14 +1711,14 @@ export default function HomePage() {
               }}
               className={
                 activeProfile
-                  ? "inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-[10px] sm:text-[11px] font-extrabold transition whitespace-nowrap shadow-2xs"
-                  : "inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-[10px] sm:text-[11px] font-black transition whitespace-nowrap shadow-2xs"
+                  ? "inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-[10px] sm:text-[11px] font-extrabold transition shadow-2xs min-w-0 max-w-[64px] min-[400px]:max-w-[84px] sm:max-w-[160px]"
+                  : "inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-[10px] sm:text-[11px] font-black transition whitespace-nowrap shadow-2xs shrink-0"
               }
             >
               {activeProfile ? (
                 <>
                   <UserRound className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-violet-500 shrink-0" />
-                  <span className="whitespace-nowrap">
+                  <span className="truncate">
                     {activeProfile.name}
                     <span className="hidden sm:inline">
                       ({activeProfile.relation})
@@ -1678,10 +1737,10 @@ export default function HomePage() {
               onClick={() => setArchiveOpen(true)}
               aria-label="내 결과 다시 보기"
               title="내 사주 결과 다시 보기"
-              className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full bg-white/95 hover:bg-amber-50 border border-amber-200/80 text-[10px] sm:text-[11px] font-extrabold text-slate-800 transition whitespace-nowrap shadow-2xs"
+              className="w-7 h-7 min-[430px]:w-auto min-[430px]:h-auto min-[430px]:px-2 sm:px-2.5 min-[430px]:py-1 sm:py-1.5 inline-flex items-center justify-center gap-1 rounded-full bg-white/95 hover:bg-amber-50 border border-amber-200/80 text-[10px] sm:text-[11px] font-extrabold text-slate-800 transition whitespace-nowrap shadow-2xs shrink-0"
             >
               <FolderOpen className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              <span className="sm:hidden">내 결과</span>
+              <span className="hidden min-[430px]:inline sm:hidden">내 결과</span>
               <span className="hidden sm:inline">내 결과 다시 보기</span>
             </button>
             <button
@@ -1691,7 +1750,7 @@ export default function HomePage() {
               title="문의하기 · 오류·피드백·리뷰·환불"
               className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200/80 flex items-center justify-center text-[#4c3787] transition shadow-2xs shrink-0"
             >
-              <HelpCircle className="w-4 h-4" />
+              <HelpCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
             <button
               type="button"
@@ -1700,7 +1759,7 @@ export default function HomePage() {
               title="메뉴"
               className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200/80 flex items-center justify-center text-[#4c3787] transition shadow-2xs shrink-0"
             >
-              <Menu className="w-4 h-4" />
+              <Menu className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
           </div>
         </div>
@@ -2841,6 +2900,15 @@ export default function HomePage() {
         currentReportId={report?.id}
         unlockedReportIds={wallet.unlockedReportIds}
         onClose={() => setArchiveOpen(false)}
+        onBeforeRouteNavigate={markRouteNavigating}
+        onWalletRestored={(restoredWallet, phoneMasked) => {
+          if (phoneMasked) {
+            authPhoneRef.current = phoneMasked;
+            setAuthenticatedPhoneMasked(phoneMasked);
+          }
+          applyServerWallet(restoredWallet);
+        }}
+        onSessionCleared={handleSessionCleared}
         onSelectReport={(selectedReport, _selectedPlan, selectedPhone) => {
           const isFullUnlocked =
             selectedReport.input.menu === "today"
@@ -2918,9 +2986,7 @@ export default function HomePage() {
             }
             applyServerWallet(serverWallet);
           }}
-          onSessionCleared={() => {
-            clearUnauthenticatedWalletCoins();
-          }}
+          onSessionCleared={handleSessionCleared}
         />
       )}
 
@@ -2937,7 +3003,9 @@ export default function HomePage() {
         open={menuOpen}
         activeProfile={activeProfile}
         wallet={wallet}
+        authenticatedPhoneMasked={authenticatedPhoneMasked}
         onClose={() => setMenuOpen(false)}
+        onBeforeRouteNavigate={markRouteNavigating}
         onOpenProfileManager={() => {
           setPendingAction(null);
           setProfileInitialForm(!activeProfile);
@@ -2956,13 +3024,8 @@ export default function HomePage() {
           }
           applyServerWallet(restoredWallet);
         }}
-        onSessionCleared={() => {
-          clearUnauthenticatedWalletCoins();
-        }}
+        onSessionCleared={handleSessionCleared}
         onClearDeviceCache={handleClearDeviceCache}
-        onOpenPolicy={(type) => {
-          router.push(type === "terms" ? "/terms" : "/privacy");
-        }}
       />
     </>
   );

@@ -26,10 +26,11 @@ import {
 } from "@/lib/order-client";
 import {
   loadLocalArchive,
-  loadPaymentHistory,
   type PaymentHistoryRecord,
   type SavedReportRecord,
 } from "@/lib/client-storage";
+import { buildWalletAuthHeaders } from "@/lib/wallet-client";
+import type { ServerChargeHistoryItem } from "@/app/api/wallet/charges/route";
 
 export type SupportInquiryType = "error" | "feedback" | "review" | "refund";
 type SupportView = "hub" | "error" | "feedback" | "review" | "refund" | "detail" | "payments";
@@ -134,6 +135,37 @@ function formatKoreanTimestamp(iso: string): string {
     minute: "2-digit",
     second: "2-digit",
   });
+}
+
+function isDateStringWithin7Days(raw?: string | null): boolean | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  let ts = new Date(trimmed).getTime();
+  if (Number.isNaN(ts)) {
+    const m = trimmed.match(
+      /(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\.(?:\s*(오전|오후)\s*(\d{1,2}):(\d{2})(?::(\d{2}))?)?/
+    );
+    if (m) {
+      let hour = m[5] ? Number(m[5]) : 0;
+      const min = m[6] ? Number(m[6]) : 0;
+      const sec = m[7] ? Number(m[7]) : 0;
+      if (m[4] === "오후" && hour < 12) hour += 12;
+      if (m[4] === "오전" && hour === 12) hour = 0;
+      ts = new Date(
+        Number(m[1]),
+        Number(m[2]) - 1,
+        Number(m[3]),
+        hour,
+        min,
+        sec
+      ).getTime();
+    }
+  }
+  if (Number.isNaN(ts)) return null;
+  const diffDays = (Date.now() - ts) / (24 * 60 * 60 * 1000);
+  return diffDays >= -1 && diffDays <= 7;
 }
 
 interface ScreenshotUploaderProps {
@@ -266,6 +298,10 @@ export function SupportCenterModal({
   const [marketingAgreed, setMarketingAgreed] = useState(false);
 
   // 환불 요청 상태
+  const [serverCharges, setServerCharges] = useState<ServerChargeHistoryItem[]>([]);
+  const [serverChargesAuth, setServerChargesAuth] = useState(false);
+  const [loadingServerCharges, setLoadingServerCharges] = useState(false);
+  const [serverWalletCoins, setServerWalletCoins] = useState<number | null>(null);
   const [chargeHistory, setChargeHistory] = useState<PaymentHistoryRecord[]>([]);
   const [selectedRefundPaymentId, setSelectedRefundPaymentId] = useState<string | null>(null);
   const [refundContact, setRefundContact] = useState("");
@@ -290,21 +326,65 @@ export function SupportCenterModal({
       setInquiries(localList);
       const reports = loadLocalArchive();
       setRecentReports(reports);
-      const charges = loadPaymentHistory().filter(
-        (p) =>
-          p.kind === "charge" &&
-          !p.id.startsWith("rev-") &&
-          !p.title.includes("리뷰") &&
-          !p.title.includes("쿠폰") &&
-          !p.detail.includes("리뷰") &&
-          !p.detail.includes("쿠폰") &&
-          !p.detail.includes("무료") &&
-          !p.detail.includes("선물")
-      );
-      setChargeHistory(charges);
-      setSelectedRefundPaymentId(charges[0]?.id ?? null);
+      setChargeHistory([]);
+      setServerCharges([]);
+      setServerChargesAuth(false);
+      setServerWalletCoins(null);
+      setSelectedRefundPaymentId(null);
       setSelectedDetail(null);
       setToastMsg(null);
+      setLoadingServerCharges(true);
+
+      // 서버 충전 원장(carrot_charge_intents) 조회 — 로그인 계정의 실제 충전 내역만 표시 (타 계정 로컬 기록 혼선 차단)
+      void (async () => {
+        try {
+          const chargeRes = await fetch("/api/wallet/charges", {
+            headers: buildWalletAuthHeaders(),
+            credentials: "include",
+            cache: "no-store",
+          });
+          if (!chargeRes.ok) return;
+          const chargeData = (await chargeRes.json()) as {
+            ok?: boolean;
+            authenticated?: boolean;
+            walletCoins?: number | null;
+            charges?: ServerChargeHistoryItem[];
+          };
+          if (chargeData.ok) {
+            const isAuthed = Boolean(chargeData.authenticated);
+            setServerChargesAuth(isAuthed);
+            if (!isAuthed) {
+              setServerCharges([]);
+              setChargeHistory([]);
+              setServerWalletCoins(null);
+              setSelectedRefundPaymentId(null);
+              return;
+            }
+            if (typeof chargeData.walletCoins === "number") {
+              setServerWalletCoins(chargeData.walletCoins);
+            }
+            const list = Array.isArray(chargeData.charges)
+              ? chargeData.charges
+              : [];
+            setServerCharges(list);
+            setChargeHistory([]);
+            const firstRefundable =
+              list.find(
+                (c) =>
+                  c.status !== "refunded" &&
+                  c.refundPreview.within7Days !== false &&
+                  isDateStringWithin7Days(c.completedAt || c.createdAt) !== false
+              ) ?? null;
+            setSelectedRefundPaymentId(
+              firstRefundable ? `srv:${firstRefundable.refCode}` : null
+            );
+          }
+        } catch {
+          // keep empty when network fails
+        } finally {
+          setLoadingServerCharges(false);
+        }
+      })();
 
       void (async () => {
         try {
@@ -446,11 +526,16 @@ export function SupportCenterModal({
       i.status !== "해결 완료" &&
       i.status !== "등록완료" &&
       i.status !== "환불 완료" &&
+      i.status !== "환불 불가" &&
       i.status !== "처리 완료"
   ).length;
   const errorInquiryCount = inquiries.filter((i) => i.type === "error").length;
 
-  const appendInquiry = (rec: SupportInquiryRecord, successNotice: string) => {
+  const appendInquiry = (
+    rec: SupportInquiryRecord,
+    successNotice: string,
+    extraPayload?: { chargeRefCode?: string }
+  ) => {
     const next = [rec, ...inquiries];
     setInquiries(next);
     saveInquiries(next);
@@ -466,11 +551,11 @@ export function SupportCenterModal({
           ? `${latestOrder.userName} (비로그인 주문)`
           : "비로그인 고객";
 
-        await fetch("/api/inquiries", {
+        const postRes = await fetch("/api/inquiries", {
           method: "POST",
-          headers: {
+          headers: buildWalletAuthHeaders({
             "Content-Type": "application/json",
-          },
+          }),
           credentials: "include",
           body: JSON.stringify({
             type: rec.type,
@@ -480,12 +565,35 @@ export function SupportCenterModal({
             marketingAgreed: rec.marketingAgreed,
             contact: rec.contact || draftPhone || undefined,
             orderCode: orderCode || undefined,
+            chargeRefCode: extraPayload?.chargeRefCode || undefined,
             userLabel,
             selectedReportLabels: rec.selectedReportLabels,
             images: rec.images,
-            remainingCoins: walletCoins,
+            remainingCoins: serverWalletCoins ?? walletCoins,
           }),
         });
+        if (postRes.ok) {
+          const postData = (await postRes.json()) as {
+            ok?: boolean;
+            inquiry?: { id?: string; status?: string };
+          };
+          const savedId = postData.inquiry?.id;
+          if (savedId) {
+            setInquiries((prev) => {
+              const synced = prev.map((item) =>
+                item.id === rec.id
+                  ? {
+                      ...item,
+                      id: savedId,
+                      status: postData.inquiry?.status || item.status,
+                    }
+                  : item
+              );
+              saveInquiries(synced);
+              return synced;
+            });
+          }
+        }
       } catch {
         // ignore network errors; localStorage already saved
       }
@@ -571,26 +679,48 @@ export function SupportCenterModal({
     const cleanReason = refundReason.trim();
     const cleanContact = refundContact.trim();
     if (!cleanReason) return;
-    const selectedPayment = chargeHistory.find(
-      (p) => p.id === selectedRefundPaymentId
-    );
-    const paymentSummary = selectedPayment
-      ? `[선택한 결제건] ${selectedPayment.createdAt} · ${selectedPayment.title} (${selectedPayment.amountText}) · ${selectedPayment.detail}\n\n`
-      : "";
+
+    const selectedServerCharge = selectedRefundPaymentId?.startsWith("srv:")
+      ? serverCharges.find(
+          (c) => `srv:${c.refCode}` === selectedRefundPaymentId
+        ) ?? null
+      : null;
+
+    const selectedPayment = !selectedServerCharge
+      ? chargeHistory.find((p) => p.id === selectedRefundPaymentId)
+      : null;
+
+    const paymentSummary = selectedServerCharge
+      ? `[선택한 결제건] ${formatKoreanTimestamp(selectedServerCharge.completedAt || selectedServerCharge.createdAt)} · ${selectedServerCharge.packName} (+${selectedServerCharge.creditedCoins}당근) · ${selectedServerCharge.paidAmount.toLocaleString("ko-KR")}원 · 참조번호 ${selectedServerCharge.refCode}${
+          selectedServerCharge.refundedAmount > 0
+            ? ` (기환불 ${selectedServerCharge.refundedAmount.toLocaleString("ko-KR")}원)`
+            : ""
+        }\n\n`
+      : selectedPayment
+        ? `[선택한 결제건] ${selectedPayment.createdAt} · ${selectedPayment.title} (${selectedPayment.amountText}) · ${selectedPayment.detail}\n\n`
+        : "";
+
+    const refundTitle = selectedServerCharge
+      ? `당근 환불 요청 (${selectedServerCharge.packName} · ${selectedServerCharge.paidAmount.toLocaleString("ko-KR")}원)`
+      : selectedPayment
+        ? `당근 환불 요청 (${selectedPayment.title} · ${selectedPayment.amountText})`
+        : `당근 환불 요청 (현재 보유 ${serverWalletCoins ?? walletCoins}개)`;
+
     appendInquiry(
       {
         id: `inq-${Date.now()}`,
         type: "refund",
-        title: selectedPayment
-          ? `당근 환불 요청 (${selectedPayment.title} · ${selectedPayment.amountText})`
-          : `당근 환불 요청 (현재 보유 ${walletCoins}개)`,
+        title: refundTitle,
         content: `${paymentSummary}${cleanReason}`,
         contact: cleanContact || undefined,
         createdAt: new Date().toISOString(),
         status: "접수 완료",
         images: refundImages,
       },
-      "환불 요청이 접수되었어요. 내 문의 내역에서 처리 상태를 바로 확인하실 수 있어요."
+      "환불 요청이 접수되었어요. 내 문의 내역에서 처리 상태를 바로 확인하실 수 있어요.",
+      selectedServerCharge
+        ? { chargeRefCode: selectedServerCharge.refCode }
+        : undefined
     );
     setRefundContact("");
     setRefundReason("");
@@ -844,9 +974,11 @@ export function SupportCenterModal({
                           className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold ${
                             inq.status === "답변 완료"
                               ? "bg-slate-100 border-slate-300 text-slate-500"
-                              : inq.status === "접수 완료"
-                                ? "bg-rose-50 border-rose-200 text-rose-600"
-                                : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                              : inq.status === "환불 불가"
+                                ? "bg-slate-100 border-slate-300 text-slate-600"
+                                : inq.status === "접수 완료"
+                                  ? "bg-rose-50 border-rose-200 text-rose-600"
+                                  : "bg-emerald-50 border-emerald-200 text-emerald-700"
                           }`}
                         >
                           {inq.status}
@@ -1195,71 +1327,302 @@ export function SupportCenterModal({
             </div>
           )}
 
-          {view === "refund" && (
+          {view === "refund" && (() => {
+            const effectiveCoins = serverWalletCoins ?? walletCoins;
+            const selectedServerCharge = selectedRefundPaymentId?.startsWith("srv:")
+              ? serverCharges.find(
+                  (c) => `srv:${c.refCode}` === selectedRefundPaymentId
+                ) ?? null
+              : null;
+            const selectedLocalCharge =
+              !selectedServerCharge && selectedRefundPaymentId
+                ? chargeHistory.find((p) => p.id === selectedRefundPaymentId) ?? null
+                : null;
+
+            const hasAnyCharges =
+              serverCharges.length > 0 || chargeHistory.length > 0;
+            const selectableServerCount = serverCharges.filter(
+              (c) =>
+                c.status !== "refunded" &&
+                c.refundPreview.within7Days !== false &&
+                isDateStringWithin7Days(c.completedAt || c.createdAt) !== false
+            ).length;
+            const selectableLocalCount = chargeHistory.filter(
+              (c) => isDateStringWithin7Days(c.createdAt) !== false
+            ).length;
+            const hasSelectableCharge =
+              serverCharges.length > 0
+                ? selectableServerCount > 0
+                : selectableLocalCount > 0;
+            const isSelectionBlockedByExpiry =
+              hasAnyCharges && !hasSelectableCharge;
+            const hasActiveSelection = Boolean(
+              selectedServerCharge || selectedLocalCharge
+            );
+            const canSubmitRefund =
+              Boolean(refundReason.trim()) &&
+              !isSelectionBlockedByExpiry &&
+              (!hasAnyCharges || hasActiveSelection);
+
+            return (
             <div className="space-y-4">
-              <div className="bg-gradient-to-r from-[#fff3d6] via-[#ffe9df] to-[#fce7f3] px-4 py-4 text-center border-b border-amber-200/70 space-y-0.5">
-                <p className="text-xs sm:text-[13px] font-black text-slate-800 break-keep text-balance">
-                  당근 환불을 원하시나요?
+              {/* 사주아이식 한눈에 보는 환불 체크리스트 (달토사주 약관 제5조·제6조 기준) */}
+              <div className="bg-gradient-to-r from-[#fff3d6] via-[#ffe9df] to-[#fce7f3] px-4 py-4 border-b border-amber-200/70 space-y-2 text-left">
+                <p className="text-xs sm:text-[13px] font-black text-[#261e3c]">
+                  환불 전 꼭 확인해 주세요
                 </p>
-                <p className="text-xs font-semibold text-slate-600 leading-relaxed break-keep text-balance">
-                  미사용 당근은 결제일로부터 7일 이내 전액 환불되며, 일부 사용·7일 경과 시에도 약관 기준(유료 당근 우선 차감·무상 보너스 제외)에 따라 잔여 유료 당근 환불이 가능합니다. 당근을 사용해 열람·생성한 디지털 콘텐츠는 청약철회가 제한됩니다.
-                </p>
+                <ul className="space-y-1.5 text-[11.5px] font-semibold text-[#4c435e] leading-snug break-keep">
+                  <li className="flex items-start gap-1.5">
+                    <span className="shrink-0">✅</span>
+                    <span>
+                      <strong className="underline decoration-amber-500/80 text-[#261e3c]">
+                        결제 후 7일 이내
+                      </strong>
+                      ,{" "}
+                      <strong className="underline decoration-amber-500/80 text-[#261e3c]">
+                        사용하지 않은 유료 당근
+                      </strong>
+                      만 환불 가능합니다.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-1.5">
+                    <span className="shrink-0">❌</span>
+                    <span>
+                      무료·이벤트·보너스 당근 및 이미 열람한{" "}
+                      <strong className="text-[#261e3c]">디지털 콘텐츠 사용분</strong>은
+                      환불이 불가합니다.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-1.5">
+                    <span className="shrink-0">⏰</span>
+                    <span>
+                      결제일로부터{" "}
+                      <strong className="underline decoration-rose-400/80 text-rose-700">
+                        7일이 경과한 결제건
+                      </strong>
+                      은 청약철회 기간 만료로 환불이 제한됩니다.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-1.5">
+                    <span className="shrink-0">➗</span>
+                    <span>
+                      7일 이내 <strong className="text-[#261e3c]">일부 사용</strong> 시
+                      유료 당근이 우선 차감되며, 잔여 유료 당근만 약관 기준(기준 미만
+                      사용 시 10% 공제)으로 부분 환불됩니다.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-1.5">
+                    <span className="shrink-0">🥕</span>
+                    <span>
+                      환불 승인 시 구매하신 당근(보너스 포함)은 지갑에서 자동 차감됩니다.
+                    </span>
+                  </li>
+                </ul>
               </div>
 
               <div className="px-4 pb-5 space-y-3.5 text-left">
                 <div className="rounded-2xl bg-[#fff7ef] border border-orange-200/80 px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold">
                   <span className="text-orange-900">현재 보유 당근</span>
                   <span className="text-orange-600 font-black">
-                    🥕 {walletCoins}개
+                    🥕 {effectiveCoins}개
                   </span>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-black text-slate-900 block">
-                    환불할 결제건 선택
-                  </label>
-                  {chargeHistory.length === 0 ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-black text-slate-900 block">
+                      환불할 결제건 선택
+                    </label>
+                    {serverChargesAuth && (
+                      <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
+                        서버 결제내역 연동됨
+                      </span>
+                    )}
+                  </div>
+
+                  {loadingServerCharges && serverCharges.length === 0 && chargeHistory.length === 0 ? (
                     <div className="rounded-xl bg-white border border-violet-200/80 px-3.5 py-3 text-xs text-slate-400 text-center">
-                      충전 결제 내역이 없습니다.
+                      결제 내역을 불러오는 중이에요...
                     </div>
-                  ) : (
+                  ) : serverCharges.length > 0 ? (
+                    <div className="space-y-1.5 max-h-52 overflow-y-auto pr-0.5">
+                      {serverCharges.map((item) => {
+                        const key = `srv:${item.refCode}`;
+                        const isSelected = selectedRefundPaymentId === key;
+                        const isFullyRefunded = item.status === "refunded";
+                        const isPartialRefunded = item.status === "partial_refunded";
+                        const isExpired7d =
+                          item.refundPreview.within7Days === false ||
+                          isDateStringWithin7Days(item.completedAt || item.createdAt) ===
+                            false;
+                        const isDisabled = isFullyRefunded || isExpired7d;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            disabled={isDisabled}
+                            onClick={() => setSelectedRefundPaymentId(key)}
+                            className={`w-full rounded-xl border px-3.5 py-2.5 text-left transition flex items-center justify-between gap-2 ${
+                              isDisabled
+                                ? "bg-slate-50 border-slate-200 opacity-60 cursor-not-allowed"
+                                : isSelected
+                                  ? "bg-violet-50 border-violet-400 ring-1 ring-violet-300"
+                                  : "bg-white border-violet-200/80 hover:bg-violet-50/40"
+                            }`}
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <p className="text-xs font-black text-slate-900 truncate">
+                                  {item.packName} (+{item.creditedCoins}당근) ·{" "}
+                                  {item.paidAmount.toLocaleString("ko-KR")}원
+                                </p>
+                                {isFullyRefunded && (
+                                  <span className="rounded-full bg-rose-50 border border-rose-200 px-1.5 py-0.2 text-[10px] font-extrabold text-rose-700">
+                                    전액 환불 완료
+                                  </span>
+                                )}
+                                {!isFullyRefunded && isExpired7d && (
+                                  <span className="rounded-full bg-slate-100 border border-slate-300 px-1.5 py-0.2 text-[10px] font-extrabold text-slate-600">
+                                    7일 경과 · 환불 불가
+                                  </span>
+                                )}
+                                {!isFullyRefunded && !isExpired7d && isPartialRefunded && (
+                                  <span className="rounded-full bg-amber-50 border border-amber-200 px-1.5 py-0.2 text-[10px] font-extrabold text-amber-800">
+                                    부분 환불 -{item.refundedAmount.toLocaleString("ko-KR")}원
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-slate-500 truncate">
+                                {formatKoreanTimestamp(item.completedAt || item.createdAt)} ·{" "}
+                                <span className="font-mono text-[10px]">{item.refCode}</span>
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 w-4 h-4 rounded-full border flex items-center justify-center ${
+                                isSelected && !isDisabled
+                                  ? "bg-violet-600 border-violet-600 text-white"
+                                  : "border-slate-300 bg-white"
+                              }`}
+                            >
+                              {isSelected && !isDisabled && (
+                                <Check className="w-2.5 h-2.5" />
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : chargeHistory.length > 0 ? (
                     <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
                       {chargeHistory.map((item) => {
                         const isSelected = selectedRefundPaymentId === item.id;
+                        const isExpired7d =
+                          isDateStringWithin7Days(item.createdAt) === false;
                         return (
                           <button
                             key={item.id}
                             type="button"
+                            disabled={isExpired7d}
                             onClick={() => setSelectedRefundPaymentId(item.id)}
                             className={`w-full rounded-xl border px-3.5 py-2.5 text-left transition flex items-center justify-between gap-2 ${
-                              isSelected
-                                ? "bg-violet-50 border-violet-400 ring-1 ring-violet-300"
-                                : "bg-white border-violet-200/80 hover:bg-violet-50/40"
+                              isExpired7d
+                                ? "bg-slate-50 border-slate-200 opacity-60 cursor-not-allowed"
+                                : isSelected
+                                  ? "bg-violet-50 border-violet-400 ring-1 ring-violet-300"
+                                  : "bg-white border-violet-200/80 hover:bg-violet-50/40"
                             }`}
                           >
                             <div className="min-w-0 space-y-0.5">
-                              <p className="text-xs font-black text-slate-900 truncate">
-                                {item.title} · {item.amountText}
-                              </p>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <p className="text-xs font-black text-slate-900 truncate">
+                                  {item.title} · {item.amountText}
+                                </p>
+                                {isExpired7d && (
+                                  <span className="rounded-full bg-slate-100 border border-slate-300 px-1.5 py-0.2 text-[10px] font-extrabold text-slate-600">
+                                    7일 경과 · 환불 불가
+                                  </span>
+                                )}
+                              </div>
                               <p className="text-[11px] text-slate-500 truncate">
                                 {item.createdAt} · {item.detail}
                               </p>
                             </div>
                             <span
                               className={`shrink-0 w-4 h-4 rounded-full border flex items-center justify-center ${
-                                isSelected
+                                isSelected && !isExpired7d
                                   ? "bg-violet-600 border-violet-600 text-white"
                                   : "border-slate-300 bg-white"
                               }`}
                             >
-                              {isSelected && <Check className="w-2.5 h-2.5" />}
+                              {isSelected && !isExpired7d && (
+                                <Check className="w-2.5 h-2.5" />
+                              )}
                             </span>
                           </button>
                         );
                       })}
                     </div>
+                  ) : (
+                    <div className="rounded-xl bg-white border border-violet-200/80 px-3.5 py-3 text-xs text-slate-500 text-center space-y-1 break-keep">
+                      <p className="font-bold text-slate-600">
+                        확인되는 충전 결제 내역이 없습니다.
+                      </p>
+                      {!serverChargesAuth && (
+                        <p className="text-[11px] text-slate-400">
+                          마이페이지에서 휴대폰 6자리 문자 인증을 완료하면 다른 기기에서 결제한 내역도 자동으로 불러와져요. 인증 없이도 아래에 결제 정보를 적어 접수하실 수 있어요.
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
+
+                {isSelectionBlockedByExpiry && (
+                  <div className="rounded-2xl border border-rose-200 bg-rose-50/85 p-3 text-[11.5px] leading-relaxed text-rose-900 break-keep space-y-1">
+                    <p className="font-black text-xs">
+                      ⏰ 환불 가능한 7일 이내 결제건이 없습니다
+                    </p>
+                    <p className="text-[11px] opacity-90">
+                      결제일로부터 7일이 경과하였거나 이미 환불 완료된 결제건은 이용약관 제6조에 따라 인앱 환불 요청이 제한됩니다. 중복 결제·시스템 오류 등 예외 사유는 고객센터 이메일(
+                      <a
+                        href={BUSINESS_INFO.emailInquiryHref}
+                        className="font-bold underline"
+                      >
+                        {BUSINESS_INFO.email}
+                      </a>
+                      )로 문의해 주세요.
+                    </p>
+                  </div>
+                )}
+
+                {selectedServerCharge &&
+                  selectedServerCharge.status !== "refunded" &&
+                  !isSelectionBlockedByExpiry && (
+                  <div
+                    className={`rounded-2xl border p-3 text-[11.5px] leading-relaxed break-keep space-y-1 ${
+                      selectedServerCharge.refundPreview.eligible
+                        ? "bg-emerald-50/80 border-emerald-200 text-emerald-950"
+                        : "bg-amber-50/85 border-amber-200 text-amber-950"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 font-black text-xs">
+                      <span>
+                        {selectedServerCharge.refundPreview.refundKind === "full"
+                          ? "✨ 예상 환불: 전액 환불 대상"
+                          : selectedServerCharge.refundPreview.refundKind === "partial"
+                            ? `✨ 예상 환불: 부분 환불${selectedServerCharge.refundPreview.feeApplied ? " (수수료 10% 공제)" : " (수수료 없음)"}`
+                            : "⚠️ 약관상 환불 불가 예상"}
+                      </span>
+                      {selectedServerCharge.refundPreview.eligible && (
+                        <span className="text-emerald-700">
+                          {selectedServerCharge.refundPreview.finalRefundAmount.toLocaleString("ko-KR")}원
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] opacity-90">
+                      {selectedServerCharge.refundPreview.customerSummary}
+                    </p>
+                  </div>
+                )}
 
                 <div className="space-y-1">
                   <label className="text-xs font-black text-slate-900 block">
@@ -1277,7 +1640,7 @@ export function SupportCenterModal({
 
                 <div className="space-y-1">
                   <label className="text-xs font-black text-slate-900 block">
-                    환불 사유 및 결제 정보{" "}
+                    {hasActiveSelection ? "환불 요청 사유" : "환불 사유 및 결제 정보"}{" "}
                     <span className="text-rose-500">(필수)</span>
                   </label>
                   <textarea
@@ -1285,7 +1648,11 @@ export function SupportCenterModal({
                     maxLength={400}
                     value={refundReason}
                     onChange={(e) => setRefundReason(e.target.value)}
-                    placeholder="결제 일시, 결제 수단(카카오페이/토스/네이버페이), 환불 요청 사유를 적어주세요."
+                    placeholder={
+                      hasActiveSelection
+                        ? "환불 요청 사유를 적어주세요. (선택하신 결제건 정보는 자동으로 함께 전달돼요.)"
+                        : "결제 일시, 결제 수단(카카오페이/토스/네이버페이), 결제자명과 환불 사유를 적어주세요."
+                    }
                     className="w-full rounded-2xl bg-white border border-violet-200/80 p-3.5 text-xs sm:text-[13px] text-slate-900 leading-relaxed outline-none focus:border-violet-400 resize-none"
                   />
                 </div>
@@ -1302,11 +1669,13 @@ export function SupportCenterModal({
 
                 <button
                   type="button"
-                  disabled={!refundReason.trim()}
+                  disabled={!canSubmitRefund}
                   onClick={handleSubmitRefund}
                   className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white font-black text-sm shadow-md transition disabled:opacity-45 disabled:cursor-not-allowed"
                 >
-                  환불 요청 제출하기
+                  {isSelectionBlockedByExpiry
+                    ? "7일 경과 결제건은 환불 불가"
+                    : "환불 요청 제출하기"}
                 </button>
 
                 <p className="text-[11px] text-slate-400 text-center break-keep">
@@ -1321,7 +1690,8 @@ export function SupportCenterModal({
                 </p>
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {view === "detail" && selectedDetail && (
             <div className="p-4 space-y-3.5 text-left">
@@ -1338,9 +1708,11 @@ export function SupportCenterModal({
                     className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold ${
                       selectedDetail.status === "답변 완료"
                         ? "bg-slate-100 border-slate-300 text-slate-500"
-                        : selectedDetail.status === "접수 완료"
-                          ? "bg-rose-50 border-rose-200 text-rose-600"
-                          : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                        : selectedDetail.status === "환불 불가"
+                          ? "bg-slate-100 border-slate-300 text-slate-600"
+                          : selectedDetail.status === "접수 완료"
+                            ? "bg-rose-50 border-rose-200 text-rose-600"
+                            : "bg-emerald-50 border-emerald-200 text-emerald-700"
                     }`}
                   >
                     {selectedDetail.status}
@@ -1407,16 +1779,40 @@ export function SupportCenterModal({
                 )}
 
                 {selectedDetail.adminReply && (
-                  <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5 space-y-1">
+                  <div
+                    className={`mt-3 rounded-xl border p-3.5 space-y-1 ${
+                      selectedDetail.status === "환불 불가"
+                        ? "border-slate-200 bg-slate-50/90"
+                        : "border-emerald-200 bg-emerald-50/80"
+                    }`}
+                  >
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-black text-emerald-800">
+                      <span
+                        className={`text-[11px] font-black ${
+                          selectedDetail.status === "환불 불가"
+                            ? "text-slate-700"
+                            : "text-emerald-800"
+                        }`}
+                      >
                         🐇 달토사주 관리자 답변
                       </span>
-                      <span className="text-[10px] font-semibold text-emerald-700">
+                      <span
+                        className={`text-[10px] font-semibold ${
+                          selectedDetail.status === "환불 불가"
+                            ? "text-slate-600"
+                            : "text-emerald-700"
+                        }`}
+                      >
                         {selectedDetail.status}
                       </span>
                     </div>
-                    <p className="text-xs sm:text-[13px] text-emerald-950 leading-relaxed whitespace-pre-wrap">
+                    <p
+                      className={`text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap ${
+                        selectedDetail.status === "환불 불가"
+                          ? "text-slate-800"
+                          : "text-emerald-950"
+                      }`}
+                    >
                       {selectedDetail.adminReply}
                     </p>
                   </div>

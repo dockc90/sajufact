@@ -211,7 +211,9 @@ export async function POST(req: NextRequest) {
     );
 
     if (phoneSession && shouldRefreshPhoneSession(phoneSession)) {
-      setPhoneSessionCookie(res, req, phoneSession.phoneDigits);
+      setPhoneSessionCookie(res, req, phoneSession.phoneDigits, {
+        isAdAccount: Boolean(phoneSession.isAdAccount),
+      });
     }
 
     return res;

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { scheduleAdminAuditLog } from "@/lib/admin-audit";
 import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
+import { getCarrotPackageById } from "@/lib/carrot-packages";
 import { BUSINESS_INFO } from "@/lib/legal";
 import { findOrderByCode } from "@/lib/order-db";
 import {
@@ -9,6 +10,95 @@ import {
   normalizePhoneDigits,
 } from "@/lib/order-security";
 import { getPhoneSessionFromRequest } from "@/lib/phone-session";
+import { calculateRefundEstimate } from "@/lib/refund-policy";
+import {
+  encodeRefundStepsForLabels,
+  extractStoredRefundSteps,
+  stripRefundStepLabels,
+} from "@/lib/refund-steps";
+import {
+  findChargeIntentByRef,
+  findChargeIntentsByRefCodes,
+  findWalletById,
+  findWalletByPhoneDigits,
+  getEffectiveIntentRefundState,
+  listChargeIntentsByWalletId,
+  type ChargeIntentDbRow,
+  type WalletDbRow,
+} from "@/lib/wallet-db";
+import {
+  parseWalletTokenSubject,
+  verifyWalletAccessToken,
+  WALLET_TOKEN_HEADER,
+} from "@/lib/wallet-security";
+
+function extractChargeRefCodeFromText(text?: string | null): string | null {
+  if (!text) return null;
+  const m = text.match(/\b(chg_[A-Za-z0-9_-]{6,64})\b/);
+  return m ? m[1] : null;
+}
+
+function extractWalletIdFromText(text?: string | null): string | null {
+  if (!text) return null;
+  const m = text.match(/\b(wp_\d{10,11})\b/);
+  return m ? m[1] : null;
+}
+
+function extractPhoneDigitsFromText(text?: string | null): string | null {
+  if (!text) return null;
+  const m = text.match(/01[016789][-\s]?\d{3,4}[-\s]?\d{4}/);
+  if (!m) return null;
+  const clean = normalizePhoneDigits(m[0]);
+  return /^01[016789]\d{7,8}$/.test(clean) ? clean : null;
+}
+
+function parsePaymentSummaryFromContent(content?: string | null): {
+  paidAtIso: string | null;
+  totalCarrots: number | null;
+  paidAmount: number | null;
+} {
+  if (!content) return { paidAtIso: null, totalCarrots: null, paidAmount: null };
+  let paidAtIso: string | null = null;
+  let totalCarrots: number | null = null;
+  let paidAmount: number | null = null;
+
+  const dateMatch = content.match(
+    /\[선택한 결제건\]\s*(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\.(?:\s*(오전|오후)\s*(\d{1,2}):(\d{2})(?::(\d{2}))?)?/
+  );
+  if (dateMatch) {
+    let hour = dateMatch[5] ? Number(dateMatch[5]) : 12;
+    const min = dateMatch[6] ? Number(dateMatch[6]) : 0;
+    const sec = dateMatch[7] ? Number(dateMatch[7]) : 0;
+    if (dateMatch[4] === "오후" && hour < 12) hour += 12;
+    if (dateMatch[4] === "오전" && hour === 12) hour = 0;
+    // 한국시간(KST, +09:00) 기준 ISO 변환
+    const y = dateMatch[1];
+    const mo = String(Number(dateMatch[2])).padStart(2, "0");
+    const d = String(Number(dateMatch[3])).padStart(2, "0");
+    const hh = String(hour).padStart(2, "0");
+    const mm = String(min).padStart(2, "0");
+    const ss = String(sec).padStart(2, "0");
+    const parsed = new Date(`${y}-${mo}-${d}T${hh}:${mm}:${ss}+09:00`);
+    if (!Number.isNaN(parsed.getTime())) {
+      paidAtIso = parsed.toISOString();
+    }
+  }
+
+  // "당근 38개 충전", "(+12당근)", "(3당근)", "+🥕 12개" 모두 지원
+  const carrotMatch =
+    content.match(/당근\s*(\d+)개\s*충전/) ||
+    content.match(/\(\+?(\d+)당근\)/) ||
+    content.match(/\+🥕\s*(\d+)개/);
+  if (carrotMatch) totalCarrots = Number(carrotMatch[1]);
+
+  const amountMatch = content.match(/([0-9,]+)원/);
+  if (amountMatch) {
+    const parsed = Number(amountMatch[1].replace(/,/g, ""));
+    if (!Number.isNaN(parsed) && parsed > 0) paidAmount = parsed;
+  }
+
+  return { paidAtIso, totalCarrots, paidAmount };
+}
 
 function getSupabaseConfig() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -66,8 +156,245 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const rows = await res.json();
-    return NextResponse.json({ ok: true, inquiries: rows });
+    const rows = (await res.json()) as Array<Record<string, unknown>>;
+
+    // 환불 문의 건에 대해 서버 충전 원장(carrot_charge_intents) + 지갑 실시간 잔액을 조인해
+    // 관리자 화면에서 그로블 주문번호·웹훅 자동 차감 여부·최신 환불 산출액을 바로 확인할 수 있게 제공
+    // (구버전/레거시 접수 건도 지갑 ID·연락처 휴대폰 번호로 역추적 매칭)
+    const refCodesToLoad: string[] = [];
+    const rowRefMap = new Map<string, string>();
+    const rowWalletHintMap = new Map<string, string>();
+    const rowPhoneHintMap = new Map<string, string>();
+    const fallbackWalletIds = new Set<string>();
+    const fallbackPhoneDigits = new Set<string>();
+
+    for (const row of rows) {
+      if (row.type !== "refund" || typeof row.id !== "string") continue;
+      const contentStr = typeof row.content === "string" ? row.content : "";
+      const contactStr = typeof row.contact === "string" ? row.contact : "";
+      const emailStr = typeof row.user_email === "string" ? row.user_email : "";
+
+      const refCode =
+        extractChargeRefCodeFromText(contentStr) ||
+        extractChargeRefCodeFromText(contactStr);
+      if (refCode) {
+        rowRefMap.set(row.id, refCode);
+        refCodesToLoad.push(refCode);
+      }
+
+      const walletHint =
+        extractWalletIdFromText(contentStr) ||
+        extractWalletIdFromText(emailStr) ||
+        extractWalletIdFromText(contactStr);
+      if (walletHint) {
+        rowWalletHintMap.set(row.id, walletHint);
+        fallbackWalletIds.add(walletHint);
+      }
+
+      const phoneHint =
+        extractPhoneDigitsFromText(contactStr) ||
+        extractPhoneDigitsFromText(contentStr);
+      if (phoneHint) {
+        rowPhoneHintMap.set(row.id, phoneHint);
+        fallbackPhoneDigits.add(phoneHint);
+        fallbackWalletIds.add(`wp_${phoneHint}`);
+      }
+    }
+
+    const intentByRef = new Map<string, ChargeIntentDbRow>();
+    const intentsByWalletId = new Map<string, ChargeIntentDbRow[]>();
+    const intentsByPhone = new Map<string, ChargeIntentDbRow[]>();
+    const walletCoinsById = new Map<string, number>();
+    const walletIdsToLoad = new Set<string>(fallbackWalletIds);
+
+    if (refCodesToLoad.length > 0) {
+      const intents = await findChargeIntentsByRefCodes(refCodesToLoad);
+      for (const intent of intents) {
+        intentByRef.set(intent.ref_code, intent);
+        if (intent.wallet_id) walletIdsToLoad.add(intent.wallet_id);
+      }
+    }
+
+    // refCode가 없는 환불 건의 지갑/휴대폰 충전 내역도 일괄 로드
+    if (fallbackWalletIds.size > 0 || fallbackPhoneDigits.size > 0) {
+      const orParts: string[] = [];
+      if (fallbackWalletIds.size > 0) {
+        const wList = Array.from(fallbackWalletIds)
+          .slice(0, 60)
+          .map((id) => `"${id.replace(/"/g, "")}"`)
+          .join(",");
+        orParts.push(`wallet_id.in.(${wList})`);
+      }
+      if (fallbackPhoneDigits.size > 0) {
+        const pList = Array.from(fallbackPhoneDigits)
+          .slice(0, 60)
+          .map((p) => `"${p.replace(/"/g, "")}"`)
+          .join(",");
+        orParts.push(`phone_digits.in.(${pList})`);
+      }
+      const fbIntentRes = await fetch(
+        `${supabaseUrl}/rest/v1/carrot_charge_intents?or=(${encodeURIComponent(orParts.join(","))})&status=in.(completed,partial_refunded,refunded)&order=created_at.desc&limit=120`,
+        {
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+          },
+          cache: "no-store",
+        }
+      ).catch(() => null);
+      if (fbIntentRes && fbIntentRes.ok) {
+        const fbIntents = (await fbIntentRes.json()) as ChargeIntentDbRow[];
+        for (const it of fbIntents) {
+          if (it.wallet_id) {
+            walletIdsToLoad.add(it.wallet_id);
+            const arr = intentsByWalletId.get(it.wallet_id) || [];
+            arr.push(it);
+            intentsByWalletId.set(it.wallet_id, arr);
+          }
+          const cleanP = normalizePhoneDigits(it.phone_digits);
+          if (cleanP) {
+            const arr = intentsByPhone.get(cleanP) || [];
+            arr.push(it);
+            intentsByPhone.set(cleanP, arr);
+          }
+        }
+      }
+    }
+
+    if (walletIdsToLoad.size > 0) {
+      const wInList = Array.from(walletIdsToLoad)
+        .slice(0, 100)
+        .map((id) => `"${id.replace(/"/g, "")}"`)
+        .join(",");
+      const wRes = await fetch(
+        `${supabaseUrl}/rest/v1/saju_wallets?wallet_id=in.(${encodeURIComponent(wInList)})&select=wallet_id,coins`,
+        {
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+          },
+          cache: "no-store",
+        }
+      ).catch(() => null);
+      if (wRes && wRes.ok) {
+        const wRows = (await wRes.json()) as Array<{
+          wallet_id: string;
+          coins: number | null;
+        }>;
+        for (const w of wRows) {
+          walletCoinsById.set(w.wallet_id, Math.max(0, Number(w.coins ?? 0)));
+        }
+      }
+    }
+
+    const enrichedRows = rows.map((row) => {
+      if (row.type !== "refund" || typeof row.id !== "string") return row;
+      const contentStr = typeof row.content === "string" ? row.content : "";
+      const refCode = rowRefMap.get(row.id);
+      let intent: ChargeIntentDbRow | undefined = refCode
+        ? intentByRef.get(refCode)
+        : undefined;
+
+      const walletHint = rowWalletHintMap.get(row.id);
+      const phoneHint = rowPhoneHintMap.get(row.id);
+      const parsedFromText = parsePaymentSummaryFromContent(contentStr);
+
+      if (!intent) {
+        const candidates =
+          (walletHint ? intentsByWalletId.get(walletHint) : undefined) ||
+          (phoneHint ? intentsByPhone.get(phoneHint) : undefined) ||
+          (phoneHint ? intentsByWalletId.get(`wp_${phoneHint}`) : undefined) ||
+          [];
+        if (candidates.length > 0) {
+          intent =
+            (parsedFromText.paidAmount
+              ? candidates.find(
+                  (c) =>
+                    (c.paid_amount ?? c.expected_amount) ===
+                    parsedFromText.paidAmount
+                )
+              : undefined) || candidates[0];
+        }
+      }
+
+      const resolvedWalletId =
+        intent?.wallet_id ||
+        (walletHint && walletCoinsById.has(walletHint) ? walletHint : null) ||
+        (phoneHint && walletCoinsById.has(`wp_${phoneHint}`)
+          ? `wp_${phoneHint}`
+          : walletHint || null);
+
+      const refundSteps = extractStoredRefundSteps(
+        Array.isArray(row.selected_report_labels)
+          ? (row.selected_report_labels as string[])
+          : null
+      );
+
+      if (!intent) {
+        return {
+          ...row,
+          refund_steps: refundSteps,
+          matched_wallet_id: resolvedWalletId,
+        };
+      }
+
+      const state = getEffectiveIntentRefundState(intent);
+      const pkg = getCarrotPackageById(intent.pack_id);
+      const liveWalletCoins = walletCoinsById.get(intent.wallet_id) ?? null;
+      const liveEstimate =
+        liveWalletCoins !== null
+          ? calculateRefundEstimate({
+              packId: intent.pack_id,
+              paidAmount: state.paidAmount,
+              totalCoins: state.creditedCoins,
+              walletCoins: liveWalletCoins,
+              paidAtIso: intent.completed_at || intent.created_at,
+              alreadyRefundedAmount: state.refundedAmount,
+              alreadyRefundedCoins: state.refundedCoins,
+            })
+          : null;
+
+      return {
+        ...row,
+        refund_steps: refundSteps,
+        matched_wallet_id: intent.wallet_id,
+        linked_charge: {
+          refCode: intent.ref_code,
+          grobleOrderId: intent.groble_order_id ?? null,
+          walletId: intent.wallet_id,
+          packId: intent.pack_id,
+          packName: pkg?.name || intent.pack_id,
+          status: state.effectiveStatus,
+          paidAmount: state.paidAmount,
+          creditedCoins: state.creditedCoins,
+          refundedAmount: state.refundedAmount,
+          refundedCoins: state.refundedCoins,
+          remainingAmount: state.remainingAmount,
+          refundedAt: intent.refunded_at ?? null,
+          completedAt: intent.completed_at ?? intent.created_at,
+          webhookEventCount: state.ledger.events.length,
+          liveWalletCoins,
+          liveEstimate: liveEstimate
+            ? {
+                eligible: liveEstimate.eligible,
+                refundKind: liveEstimate.refundKind,
+                within7Days: liveEstimate.within7Days,
+                reasonCode: liveEstimate.reasonCode,
+                finalRefundAmount: liveEstimate.finalRefundAmount,
+                feeApplied: liveEstimate.feeApplied,
+                feeRatePct: liveEstimate.feeRatePct,
+                feeAmount: liveEstimate.feeAmount,
+                refundablePaidCoins: liveEstimate.refundablePaidCoins,
+                coinsToDeduct: liveEstimate.coinsToDeduct,
+                usedCoins: liveEstimate.usedCoins,
+                customerSummary: liveEstimate.customerSummary,
+              }
+            : null,
+        },
+      };
+    });
+
+    return NextResponse.json({ ok: true, inquiries: enrichedRows });
   }
 
   // 보안 강화 (개인정보보호법 제29조): 비관리자 조회는 반드시 인증된 휴대폰 OTP 세션
@@ -154,6 +481,11 @@ export async function GET(req: NextRequest) {
 
   const sanitizedRows = ownedRows.map((row) => ({
     ...row,
+    selected_report_labels: stripRefundStepLabels(
+      Array.isArray(row.selected_report_labels)
+        ? (row.selected_report_labels as string[])
+        : null
+    ),
     content:
       typeof row.content === "string"
         ? row.content.split("\n\n[약관 자동 검토:")[0]
@@ -180,6 +512,7 @@ export async function POST(req: NextRequest) {
       marketingAgreed?: boolean;
       contact?: string;
       orderCode?: string;
+      chargeRefCode?: string;
       userLabel?: string;
       selectedReportLabels?: string[];
       images?: string[];
@@ -193,205 +526,240 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const phoneSession = getPhoneSessionFromRequest(req);
+    let authedWallet: WalletDbRow | null = null;
+    if (phoneSession) {
+      authedWallet = await findWalletByPhoneDigits(phoneSession.phoneDigits);
+    }
+    if (!authedWallet) {
+      const headerToken = req.headers.get(WALLET_TOKEN_HEADER)?.trim();
+      if (headerToken) {
+        const subjectId = parseWalletTokenSubject(headerToken);
+        if (subjectId) {
+          const candidate = await findWalletById(subjectId);
+          if (
+            candidate &&
+            verifyWalletAccessToken(headerToken, candidate.wallet_id, candidate.pin_hash)
+          ) {
+            authedWallet = candidate;
+          }
+        }
+      }
+    }
+
     let autoReviewNote = "";
+    let resolvedChargeRefCode =
+      body.chargeRefCode?.trim() ||
+      extractChargeRefCodeFromText(body.content) ||
+      null;
     let refundReview: {
       eligible: boolean | null;
       reason: string;
       remainingCoins: number | null;
       within7Days: boolean | null;
+      refundKind?: "full" | "partial" | "ineligible";
+      finalRefundAmount?: number | null;
+      coinsToDeduct?: number | null;
+      feeApplied?: boolean;
     } | null = null;
 
+    const isAdAccountSession = Boolean(phoneSession?.isAdAccount);
+
     if (body.type === "refund") {
-      const walletId = body.orderCode?.trim() || null;
-      let remainingCoins: number | null = null;
-      let within7Days: boolean | null = null;
+      // 1) 서버 충전 원장(carrot_charge_intents) 우선 조회 (인증된 본인 지갑 소유권 검증 포함)
+      let matchedIntent: ChargeIntentDbRow | null = null;
+      let targetWallet: WalletDbRow | null = authedWallet;
+      const parsedFromText = parsePaymentSummaryFromContent(body.content);
 
-      if (walletId) {
-        try {
-          const walletRes = await fetch(
-            `${supabaseUrl}/rest/v1/saju_wallets?wallet_id=eq.${encodeURIComponent(walletId)}&select=coins&limit=1`,
-            {
-              headers: {
-                apikey: serviceKey,
-                Authorization: `Bearer ${serviceKey}`,
-              },
-              cache: "no-store",
-            }
-          );
-          if (walletRes.ok) {
-            const wRows = (await walletRes.json()) as Array<{ coins?: number }>;
-            if (wRows[0] && typeof wRows[0].coins === "number") {
-              remainingCoins = wRows[0].coins;
+      if (resolvedChargeRefCode) {
+        const candidateIntent = await findChargeIntentByRef(resolvedChargeRefCode);
+        if (candidateIntent) {
+          const ownsIntent =
+            (authedWallet && candidateIntent.wallet_id === authedWallet.wallet_id) ||
+            (phoneSession &&
+              normalizePhoneDigits(candidateIntent.phone_digits) ===
+                phoneSession.phoneDigits);
+          if (ownsIntent) {
+            matchedIntent = candidateIntent;
+            if (!targetWallet) {
+              targetWallet = await findWalletById(candidateIntent.wallet_id);
             }
           }
-        } catch {
-          // ignore wallet lookup error
-        }
-
-        if (remainingCoins === null && typeof body.remainingCoins === "number") {
-          remainingCoins = body.remainingCoins;
-        }
-
-        try {
-          const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-          const payRes = await fetch(
-            `${supabaseUrl}/rest/v1/saju_payments?report_id=eq.${encodeURIComponent(walletId)}&status=eq.paid&created_at=gte.${encodeURIComponent(sevenDaysAgo)}&select=id,created_at,amount&order=created_at.desc&limit=1`,
-            {
-              headers: {
-                apikey: serviceKey,
-                Authorization: `Bearer ${serviceKey}`,
-              },
-              cache: "no-store",
-            }
-          );
-          if (payRes.ok) {
-            const pRows = (await payRes.json()) as Array<{ id: string }>;
-            within7Days = pRows.length > 0;
-          }
-        } catch {
-          // ignore payment lookup error
         }
       }
 
-      if (!within7Days && body.content) {
-        const match = body.content.match(
-          /\[선택한 결제건\]\s*(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\./
+      if (!matchedIntent && authedWallet) {
+        const walletIntents = await listChargeIntentsByWalletId(
+          authedWallet.wallet_id,
+          15
         );
-        if (match) {
-          const parsedDate = new Date(
-            Number(match[1]),
-            Number(match[2]) - 1,
-            Number(match[3])
-          );
-          if (!Number.isNaN(parsedDate.getTime())) {
-            const diffDays =
-              (Date.now() - parsedDate.getTime()) / (24 * 60 * 60 * 1000);
-            if (diffDays >= -1 && diffDays <= 7) {
-              within7Days = true;
-            }
-          }
+        const byAmount = parsedFromText.paidAmount
+          ? walletIntents.find(
+              (it) =>
+                (it.paid_amount ?? it.expected_amount) ===
+                parsedFromText.paidAmount
+            )
+          : undefined;
+        const activeIntent =
+          byAmount ||
+          walletIntents.find((it) => {
+            const st = getEffectiveIntentRefundState(it).effectiveStatus;
+            return st === "completed" || st === "partial_refunded";
+          }) ||
+          walletIntents[0] ||
+          null;
+        if (activeIntent) {
+          matchedIntent = activeIntent;
+          resolvedChargeRefCode = activeIntent.ref_code;
         }
       }
 
-      // 결제건 정보 파싱 (보너스 당근 구분 및 환불 예정 금액 산정)
-      let totalCarrots: number | null = null;
-      let paidAmount: number | null = null;
-      if (body.content) {
-        const carrotMatch = body.content.match(/당근\s*(\d+)개\s*충전/);
-        if (carrotMatch) totalCarrots = Number(carrotMatch[1]);
-        const amountMatch = body.content.match(/([0-9,]+)원/);
-        if (amountMatch) {
-          const parsed = Number(amountMatch[1].replace(/,/g, ""));
-          if (!Number.isNaN(parsed) && parsed > 0) paidAmount = parsed;
-        }
-      }
+      if (matchedIntent) {
+        const state = getEffectiveIntentRefundState(matchedIntent);
+        // 무제한 계정의 화면 표시 999개가 아니라 항상 DB 실제 지갑 잔액 기준
+        const liveCoins =
+          targetWallet && typeof targetWallet.coins === "number"
+            ? Math.max(0, targetWallet.coins)
+            : typeof body.remainingCoins === "number"
+              ? Math.max(0, body.remainingCoins)
+              : 0;
 
-      let paidCarrots = totalCarrots ?? 0;
-      let bonusCarrots = 0;
-      if (totalCarrots === 38) {
-        paidCarrots = 30;
-        bonusCarrots = 8;
-      } else if (totalCarrots === 12) {
-        paidCarrots = 10;
-        bonusCarrots = 2;
-      } else if (totalCarrots && paidAmount) {
-        const inferredPaid = Math.min(totalCarrots, Math.round(paidAmount / 990));
-        paidCarrots = inferredPaid > 0 ? inferredPaid : totalCarrots;
-        bonusCarrots = Math.max(0, totalCarrots - paidCarrots);
-      }
+        const estimate = calculateRefundEstimate({
+          packId: matchedIntent.pack_id,
+          paidAmount: state.paidAmount,
+          totalCoins: state.creditedCoins,
+          walletCoins: liveCoins,
+          paidAtIso: matchedIntent.completed_at || matchedIntent.created_at,
+          alreadyRefundedAmount: state.refundedAmount,
+          alreadyRefundedCoins: state.refundedCoins,
+        });
 
-      let refundCalcNote = "";
-      let estimatedRefundAmount: number | null = null;
-      let refundableCarrots: number | null = null;
-      let usedFromPurchase = 0;
-      let unitPrice = 990;
-
-      if (
-        typeof remainingCoins === "number" &&
-        totalCarrots &&
-        totalCarrots > 0 &&
-        paidAmount &&
-        paidAmount > 0
-      ) {
-        usedFromPurchase = Math.max(0, totalCarrots - remainingCoins);
-        refundableCarrots = Math.max(0, paidCarrots - usedFromPurchase);
-        unitPrice = paidCarrots > 0 ? Math.round(paidAmount / paidCarrots) : 990;
-        estimatedRefundAmount =
-          usedFromPurchase === 0
-            ? paidAmount
-            : Math.min(paidAmount, refundableCarrots * unitPrice);
-
-        refundCalcNote =
-          `\n\n[환불 예정 금액] ${estimatedRefundAmount.toLocaleString("ko-KR")}원` +
-          `\n- 결제 구성: 유료 ${paidCarrots}개${bonusCarrots > 0 ? ` + 보너스 ${bonusCarrots}개(무상)` : ""} (결제액 ${paidAmount.toLocaleString("ko-KR")}원)` +
-          `\n- 사용 차감: ${usedFromPurchase}개 (유료 당근 우선 차감) → 환불 가능 유료 당근 ${refundableCarrots}개 × ${unitPrice.toLocaleString("ko-KR")}원` +
-          (bonusCarrots > 0
-            ? `\n- 안내: 보너스 당근(${bonusCarrots}개)은 무상 지급 혜택으로 환불 금액 산정에서 제외됩니다.`
-            : "");
-      }
-
-      if (remainingCoins === 0 || refundableCarrots === 0) {
         refundReview = {
-          eligible: false,
-          reason:
-            refundableCarrots === 0 && usedFromPurchase > 0
-              ? `유료 당근(${paidCarrots}개)을 모두 사용(${usedFromPurchase}개 사용)하여 환불 가능한 유료 잔여 당근이 0개입니다. 보너스 당근은 무상 혜택으로 환불 대상에서 제외됩니다.`
-              : "미사용 잔여 당근이 0개입니다. 이미 당근을 사용하여 열람한 디지털 콘텐츠는 약관에 따라 청약철회가 제한됩니다.",
-          remainingCoins,
-          within7Days,
+          eligible: estimate.eligible,
+          reason: estimate.summaryLines.join("\n"),
+          remainingCoins: liveCoins,
+          within7Days: estimate.within7Days,
+          refundKind: estimate.refundKind,
+          finalRefundAmount: estimate.finalRefundAmount,
+          coinsToDeduct: estimate.coinsToDeduct,
+          feeApplied: estimate.feeApplied,
         };
-      } else if (within7Days === false) {
-        refundReview = {
-          eligible: false,
-          reason: "최근 7일 이내 결제 내역이 확인되지 않아 약관상 청약철회 기한(구매일로부터 7일)이 경과했을 수 있습니다. (담당자 수동 확인 예정)",
-          remainingCoins,
-          within7Days,
-        };
-      } else if (within7Days === true && typeof remainingCoins === "number" && remainingCoins > 0) {
-        refundReview = {
-          eligible: true,
-          reason: `구매일로부터 7일 이내 결제 및 미사용 잔여 당근(${remainingCoins}개)이 확인되어 환불 요건을 충족합니다.${refundCalcNote}`,
-          remainingCoins,
-          within7Days,
-        };
+
+        const statusLabel = estimate.eligible
+          ? estimate.refundKind === "full"
+            ? "전액 환불 요건 충족"
+            : "부분 환불 요건 충족"
+          : estimate.reasonCode === "window_7d_expired"
+            ? "환불 불가 (결제 7일 경과)"
+            : "환불 불가 (청약철회 제한)";
+
+        const draftReply = estimate.eligible
+          ? `안녕하세요, 달토사주입니다. 요청하신 결제건의 환불 접수가 완료되었습니다. ${estimate.customerSummary} 영업일 기준 2~3일 내 기존 결제 수단으로 환불 처리될 예정입니다.`
+          : `안녕하세요, 달토사주입니다. 확인 결과 ${estimate.customerSummary} 추가 확인이 필요하신 경우 고객센터 이메일(${BUSINESS_INFO.email})로 회신 부탁드립니다.`;
+
+        const metaHeader =
+          `[충전 참조] ${matchedIntent.ref_code}` +
+          (matchedIntent.groble_order_id
+            ? ` | [그로블 주문] ${matchedIntent.groble_order_id}`
+            : "") +
+          ` | [지갑 ID] ${matchedIntent.wallet_id}` +
+          (isAdAccountSession ? " | [계정] 무제한 테스트계정" : "");
+
+        autoReviewNote =
+          `\n\n[약관 자동 검토: ${statusLabel}]\n${metaHeader}\n` +
+          `${estimate.summaryLines.join("\n")}\n\n[답변 초안]\n${draftReply}`;
       } else {
-        refundReview = {
-          eligible: null,
-          reason: `결제 내역 또는 잔여 당근 정보를 자동 확인하지 못해 담당자가 수동 검토 후 안내해 드립니다.${refundCalcNote}`,
-          remainingCoins,
-          within7Days,
-        };
-      }
+        // 2) 서버 충전 원장 미매칭 폴백: 인증 지갑 DB 잔액 + 본문 파싱 결과로 약관 계산기 적용
+        const remainingCoins =
+          targetWallet && typeof targetWallet.coins === "number"
+            ? Math.max(0, targetWallet.coins)
+            : typeof body.remainingCoins === "number"
+              ? Math.max(0, Math.trunc(body.remainingCoins))
+              : null;
 
-      const statusLabel =
-        refundReview.eligible === true
-          ? "요건 충족"
-          : refundReview.eligible === false
-            ? "청약철회 제한/기한경과 가능"
-            : "수동 확인 필요";
-      const draftReply =
-        refundReview.eligible === true
-          ? estimatedRefundAmount !== null
-            ? `안녕하세요, 달토사주입니다. 요청하신 결제건에 대해 환불 접수가 완료되었습니다. ${
-                usedFromPurchase > 0
-                  ? `결제하신 유료 당근 ${paidCarrots}개 중 사용하신 ${usedFromPurchase}개를 차감한 잔여 유료 당근 ${refundableCarrots}개(${estimatedRefundAmount.toLocaleString("ko-KR")}원)가`
-                  : `결제 금액 전액(${estimatedRefundAmount.toLocaleString("ko-KR")}원)이`
-              }${bonusCarrots > 0 ? " (무상 보너스 당근 제외)" : ""} 영업일 기준 2~3일 내 결제 수단으로 환불 처리될 예정입니다.`
-            : "안녕하세요, 달토사주입니다. 요청하신 결제건(구매일로부터 7일 이내 및 미사용 잔여 당근 확인)에 대해 환불 접수가 완료되었습니다. 영업일 기준 2~3일 내 결제 수단으로 환불 처리될 예정입니다."
-          : refundReview.eligible === false
-            ? `안녕하세요, 달토사주입니다. 확인 결과 ${refundReview.reason} 추가 확인이 필요하신 경우 고객센터 이메일(${BUSINESS_INFO.email})로 회신 부탁드립니다.`
-            : "안녕하세요, 달토사주입니다. 요청하신 환불 건은 담당자가 결제 내역 확인 후 영업일 기준 1~2일 내 순차적으로 안내해 드리겠습니다.";
-      autoReviewNote = `\n\n[약관 자동 검토: ${statusLabel}]\n${refundReview.reason}\n\n[답변 초안]\n${draftReply}`;
+        const { paidAtIso: parsedPaidAtIso, totalCarrots, paidAmount } =
+          parsedFromText;
+
+        const walletMetaLine = targetWallet
+          ? `[지갑 ID] ${targetWallet.wallet_id} (DB 보유 🥕 ${Math.max(0, targetWallet.coins ?? 0)}개${isAdAccountSession ? " · 무제한 테스트계정" : ""})\n`
+          : "";
+
+        if (
+          remainingCoins !== null &&
+          totalCarrots &&
+          totalCarrots > 0 &&
+          paidAmount &&
+          paidAmount > 0
+        ) {
+          const estimate = calculateRefundEstimate({
+            paidAmount,
+            totalCoins: totalCarrots,
+            walletCoins: remainingCoins,
+            paidAtIso: parsedPaidAtIso,
+          });
+          refundReview = {
+            eligible: estimate.eligible,
+            reason:
+              `${walletMetaLine}${estimate.summaryLines.join("\n")}\n` +
+              `(참고: 서버 충전 원장(refCode) 미매칭 건으로 담당자가 그로블 주문 내역과 대조 후 최종 확정합니다.)`,
+            remainingCoins,
+            within7Days: estimate.within7Days,
+            refundKind: estimate.refundKind,
+            finalRefundAmount: estimate.finalRefundAmount,
+            coinsToDeduct: estimate.coinsToDeduct,
+            feeApplied: estimate.feeApplied,
+          };
+        } else {
+          refundReview = {
+            eligible: null,
+            reason:
+              `${walletMetaLine}서버 충전 원장 또는 결제 금액 정보를 자동 매칭하지 못해 담당자가 그로블 주문 내역과 지갑 잔액을 수동 확인 후 안내해 드립니다.`,
+            remainingCoins,
+            within7Days: null,
+          };
+        }
+
+        const statusLabel =
+          refundReview.eligible === true
+            ? refundReview.refundKind === "full"
+              ? "전액 환불 요건 충족(수동대조 필요)"
+              : "부분 환불 요건 충족(수동대조 필요)"
+            : refundReview.eligible === false
+              ? refundReview.within7Days === false
+                ? "환불 불가 (결제 7일 경과)"
+                : "환불 불가 (청약철회 제한)"
+              : "수동 확인 필요";
+
+        const draftReply =
+          refundReview.eligible === true && refundReview.finalRefundAmount
+            ? `안녕하세요, 달토사주입니다. 요청하신 결제건 확인 후 영업일 기준 2~3일 내 기존 결제 수단으로 ${refundReview.finalRefundAmount.toLocaleString("ko-KR")}원 환불 처리될 예정입니다.`
+            : refundReview.eligible === false
+              ? `안녕하세요, 달토사주입니다. 확인 결과 ${refundReview.within7Days === false ? "결제일로부터 7일(청약철회 기간)이 경과하여 이용약관 제6조에 따라 환불이 어렵습니다." : "약관상 환불 가능한 미사용 유료 당근이 없어 환불이 어렵습니다."} 추가 확인이 필요하신 경우 고객센터 이메일(${BUSINESS_INFO.email})로 회신 부탁드립니다.`
+              : "안녕하세요, 달토사주입니다. 요청하신 환불 건은 담당자가 결제 내역 확인 후 영업일 기준 1~2일 내 순차적으로 안내해 드리겠습니다.";
+
+        autoReviewNote = `\n\n[약관 자동 검토: ${statusLabel}]\n${refundReview.reason}\n\n[답변 초안]\n${draftReply}`;
+      }
     }
 
-    const phoneSession = getPhoneSessionFromRequest(req);
     const resolvedContact =
       body.contact?.trim() ||
       (phoneSession ? formatPhoneNumber(phoneSession.phoneDigits) : "");
+    const contactRefSuffix =
+      resolvedChargeRefCode ||
+      body.orderCode ||
+      (authedWallet ? authedWallet.wallet_id : "");
+
+    const resolvedUserEmail = isAdAccountSession
+      ? `${authedWallet?.user_name || "달토회원"} (무제한계정 · ${authedWallet?.wallet_id || "wp_01000009998"})`
+      : authedWallet && (!body.userLabel || body.userLabel === "비로그인 고객")
+        ? `${authedWallet.user_name || "달토회원"} (휴대폰 인증)`
+        : body.userLabel
+          ? body.userLabel.slice(0, 120)
+          : null;
 
     const payload = {
       user_id: null,
-      user_email: body.userLabel ? body.userLabel.slice(0, 120) : null,
+      user_email: resolvedUserEmail ? resolvedUserEmail.slice(0, 120) : null,
       type: body.type,
       title: body.title.slice(0, 200),
       content: `${body.content}${autoReviewNote}`.slice(0, 5000),
@@ -402,11 +770,11 @@ export async function POST(req: NextRequest) {
       rating: typeof body.rating === "number" ? body.rating : null,
       marketing_agreed: Boolean(body.marketingAgreed),
       contact: resolvedContact
-        ? body.orderCode
-          ? `${resolvedContact.slice(0, 120)} (${body.orderCode.slice(0, 60)})`
+        ? contactRefSuffix
+          ? `${resolvedContact.slice(0, 120)} (${contactRefSuffix.slice(0, 60)})`
           : resolvedContact.slice(0, 200)
-        : body.orderCode
-          ? body.orderCode.slice(0, 200)
+        : contactRefSuffix
+          ? contactRefSuffix.slice(0, 200)
           : null,
       selected_report_labels: body.selectedReportLabels ?? null,
       images: Array.isArray(body.images) ? body.images.slice(0, 4) : null,
@@ -465,6 +833,7 @@ export async function PATCH(req: NextRequest) {
       id: string;
       status?: string;
       admin_reply?: string;
+      refund_steps?: string[];
     };
 
     if (!body.id) {
@@ -480,6 +849,11 @@ export async function PATCH(req: NextRequest) {
     if (body.status) updatePayload.status = body.status;
     if (typeof body.admin_reply === "string") {
       updatePayload.admin_reply = body.admin_reply;
+    }
+    if (Array.isArray(body.refund_steps)) {
+      updatePayload.selected_report_labels = encodeRefundStepsForLabels(
+        body.refund_steps
+      );
     }
 
     const res = await fetch(
@@ -504,6 +878,17 @@ export async function PATCH(req: NextRequest) {
     }
 
     const updated = (await res.json()) as Array<Record<string, unknown>>;
+    const updatedRow = updated[0] ?? null;
+    const savedRefundSteps = updatedRow
+      ? extractStoredRefundSteps(
+          Array.isArray(updatedRow.selected_report_labels)
+            ? (updatedRow.selected_report_labels as string[])
+            : null
+        )
+      : Array.isArray(body.refund_steps)
+        ? body.refund_steps
+        : undefined;
+
     scheduleAdminAuditLog(req, {
       action: "inquiries.update",
       targetType: "saju_inquiries",
@@ -511,9 +896,22 @@ export async function PATCH(req: NextRequest) {
       detail: {
         status: body.status ?? null,
         hasReply: typeof body.admin_reply === "string" && body.admin_reply.trim().length > 0,
+        refundStepsCount: Array.isArray(body.refund_steps)
+          ? body.refund_steps.length
+          : null,
       },
     });
-    return NextResponse.json({ ok: true, inquiry: updated[0] ?? null });
+    return NextResponse.json({
+      ok: true,
+      inquiry: updatedRow
+        ? {
+            ...updatedRow,
+            ...(savedRefundSteps !== undefined
+              ? { refund_steps: savedRefundSteps }
+              : {}),
+          }
+        : null,
+    });
   } catch {
     return NextResponse.json(
       { ok: false, error: "잘못된 요청입니다." },

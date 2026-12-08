@@ -7,9 +7,12 @@ import {
   ArrowLeft,
   ArrowUpRight,
   BarChart3,
+  Check,
   Coins,
   Cpu,
   Download,
+  ExternalLink,
+  Image as ImageIcon,
   Inbox,
   KeyRound,
   Lightbulb,
@@ -26,6 +29,12 @@ import {
 } from "lucide-react";
 import { AdminLoginView } from "@/components/admin/AdminLoginView";
 import type { UtmAnalyticsData } from "@/components/admin/AdminUtmTab";
+import {
+  computeRefundChecklistState,
+  extractStoredRefundSteps,
+  REFUND_STEPS,
+  type RefundStepId,
+} from "@/lib/refund-steps";
 
 const AdminWalletsTab = dynamic(
   () =>
@@ -34,6 +43,13 @@ const AdminWalletsTab = dynamic(
 );
 const AdminUtmTab = dynamic(
   () => import("@/components/admin/AdminUtmTab").then((m) => m.AdminUtmTab),
+  { ssr: false }
+);
+const AdminRefundDetailModal = dynamic(
+  () =>
+    import("@/components/admin/AdminRefundDetailModal").then(
+      (m) => m.AdminRefundDetailModal
+    ),
   { ssr: false }
 );
 
@@ -96,6 +112,38 @@ function parseRefundContent(content: string) {
 type PeriodDays = "1" | "3" | "7" | "15" | "30" | "all";
 type MarketingChannel = "reels" | "push" | "product";
 
+interface LinkedRefundCharge {
+  refCode: string;
+  grobleOrderId: string | null;
+  walletId: string;
+  packId: string;
+  packName: string;
+  status: "pending" | "completed" | "partial_refunded" | "refunded" | "failed";
+  paidAmount: number;
+  creditedCoins: number;
+  refundedAmount: number;
+  refundedCoins: number;
+  remainingAmount: number;
+  refundedAt: string | null;
+  completedAt: string | null;
+  webhookEventCount: number;
+  liveWalletCoins: number | null;
+  liveEstimate: {
+    eligible: boolean;
+    refundKind: "full" | "partial" | "ineligible";
+    within7Days?: boolean | null;
+    reasonCode?: string;
+    finalRefundAmount: number;
+    feeApplied: boolean;
+    feeRatePct: number;
+    feeAmount: number;
+    refundablePaidCoins: number;
+    coinsToDeduct: number;
+    usedCoins: number;
+    customerSummary: string;
+  } | null;
+}
+
 interface AdminInquiry {
   id: string;
   user_id: string | null;
@@ -111,6 +159,9 @@ interface AdminInquiry {
   selected_report_labels: string[] | null;
   images: string[] | null;
   created_at: string;
+  refund_steps?: RefundStepId[];
+  matched_wallet_id?: string | null;
+  linked_charge?: LinkedRefundCharge | null;
 }
 
 interface NameCount {
@@ -223,6 +274,7 @@ interface AnalyticsData {
       merchantUid?: string | null;
       plan: string;
       amount: number;
+      refundedAmount?: number;
       payMethod: string;
       status: string;
       createdAt: string;
@@ -426,8 +478,10 @@ export default function AdminPage() {
   const [walletSearchSeed, setWalletSearchSeed] = useState("");
 
   const [refundSubTab, setRefundSubTab] = useState<
-    "refund" | "payments" | "refunded"
-  >("refund");
+    "pending" | "completed" | "rejected" | "all"
+  >("pending");
+  const [refundQuery, setRefundQuery] = useState("");
+  const [selectedRefundId, setSelectedRefundId] = useState<string | null>(null);
   const [periodDays, setPeriodDays] = useState<PeriodDays>("15");
   const [marketingChannel, setMarketingChannel] =
     useState<MarketingChannel>("reels");
@@ -454,11 +508,11 @@ export default function AdminPage() {
   const [inquiryQuery, setInquiryQuery] = useState("");
   const [worryQuery, setWorryQuery] = useState("");
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [savingRefundStepKey, setSavingRefundStepKey] = useState<string | null>(
+    null
+  );
   const [copiedReviewId, setCopiedReviewId] = useState<string | null>(null);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
-  const [partialRefundAmounts, setPartialRefundAmounts] = useState<
-    Record<string, string>
-  >({});
   const [statusDrafts, setStatusDrafts] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<string | null>(null);
 
@@ -766,11 +820,95 @@ export default function AdminPage() {
         (i) => i.type === "review" && i.status !== "확인 완료"
       ).length,
       refund: inquiries.filter((i) => i.type === "refund").length,
-      pendingRefund: inquiries.filter(
-        (i) => i.type === "refund" && i.status !== "환불 완료"
-      ).length,
+      pendingRefund: inquiries.filter((i) => {
+        if (i.type !== "refund") return false;
+        const storedSteps =
+          i.refund_steps ?? extractStoredRefundSteps(i.selected_report_labels);
+        return !computeRefundChecklistState({
+          status: i.status,
+          adminReply: i.admin_reply,
+          storedSteps,
+          linkedChargeStatus: i.linked_charge?.status ?? null,
+          linkedRefundedCoins: i.linked_charge?.refundedCoins ?? 0,
+          hasLinkedCharge: Boolean(i.linked_charge),
+        }).isComplete;
+      }).length,
     };
   }, [inquiries]);
+
+  const getRefundItemChecklist = (item: AdminInquiry) => {
+    const storedSteps =
+      item.refund_steps ?? extractStoredRefundSteps(item.selected_report_labels);
+    return {
+      storedSteps,
+      checklist: computeRefundChecklistState({
+        status: item.status,
+        adminReply: item.admin_reply,
+        storedSteps,
+        linkedChargeStatus: item.linked_charge?.status ?? null,
+        linkedRefundedCoins: item.linked_charge?.refundedCoins ?? 0,
+        hasLinkedCharge: Boolean(item.linked_charge),
+      }),
+    };
+  };
+
+  const handleToggleCardStep = async (
+    item: AdminInquiry,
+    stepId: RefundStepId
+  ) => {
+    const { storedSteps, checklist } = getRefundItemChecklist(item);
+    const currentlyChecked = checklist.checkedMap[stepId];
+    if (
+      currentlyChecked &&
+      checklist.autoDetectedMap[stepId] &&
+      !storedSteps.includes(stepId)
+    ) {
+      showToast("시스템(웹훅/답변 저장)으로 자동 완료된 단계입니다.");
+      return;
+    }
+    const nextSteps: RefundStepId[] = currentlyChecked
+      ? storedSteps.filter((s) => s !== stepId)
+      : Array.from(new Set([...storedSteps, stepId]));
+
+    const busyKey = `${item.id}:${stepId}`;
+    setSavingRefundStepKey(busyKey);
+    setInquiries((prev) =>
+      prev.map((it) =>
+        it.id === item.id ? { ...it, refund_steps: nextSteps } : it
+      )
+    );
+    try {
+      const res = await fetch("/api/inquiries", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: item.id,
+          refund_steps: nextSteps,
+        }),
+      });
+      if (res.status === 401 || res.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+      if (!res.ok) {
+        setInquiries((prev) =>
+          prev.map((it) =>
+            it.id === item.id ? { ...it, refund_steps: storedSteps } : it
+          )
+        );
+        showToast("단계 체크 저장에 실패했습니다.");
+      }
+    } catch {
+      setInquiries((prev) =>
+        prev.map((it) =>
+          it.id === item.id ? { ...it, refund_steps: storedSteps } : it
+        )
+      );
+      showToast("네트워크 오류로 단계 체크 저장에 실패했습니다.");
+    } finally {
+      setSavingRefundStepKey(null);
+    }
+  };
 
   const handleConfirmInquiry = async (id: string) => {
     setSavingId(id);
@@ -1884,10 +2022,15 @@ export default function AdminPage() {
             const qPay = paymentQuery.trim().toLowerCase();
             const recentPayments = (s?.recentPayments ?? []).filter((p) => {
               const st = (p.status || "").toLowerCase();
-              const isRef =
+              const isFullRef =
                 st === "refunded" || st === "cancelled" || st === "canceled";
-              if (salesStatusFilter === "paid" && isRef) return false;
-              if (salesStatusFilter === "refunded" && !isRef) return false;
+              const isPartialRef =
+                !isFullRef &&
+                (st === "partial_refunded" || (p.refundedAmount ?? 0) > 0);
+              if (salesStatusFilter === "paid" && isFullRef) return false;
+              if (salesStatusFilter === "refunded" && !isFullRef && !isPartialRef) {
+                return false;
+              }
               if (qPay) {
                 const hay = [
                   p.id,
@@ -1912,13 +2055,14 @@ export default function AdminPage() {
             const handleDownloadCsv = () => {
               downloadCsv(
                 `daltosaju-sales-${periodDays}d-${new Date().toISOString().slice(0, 10)}.csv`,
-                ["일시", "주문번호", "상품명", "결제수단", "금액(원)", "상태"],
+                ["일시", "주문번호", "상품명", "결제수단", "결제금액(원)", "환불금액(원)", "상태"],
                 recentPayments.map((p) => [
                   new Date(p.createdAt).toLocaleString("ko-KR"),
                   p.merchantUid || p.id,
                   PLAN_KR[p.plan] || p.plan,
                   p.payMethod,
                   String(p.amount),
+                  String(p.refundedAmount ?? 0),
                   p.status,
                 ])
               );
@@ -2332,6 +2476,10 @@ export default function AdminPage() {
                               st === "refunded" ||
                               st === "cancelled" ||
                               st === "canceled";
+                            const refundedAmt = p.refundedAmount ?? 0;
+                            const isPartialRef =
+                              !isRef &&
+                              (st === "partial_refunded" || refundedAmt > 0);
                             const busy = busyPaymentId === p.id;
                             const planLabel = PLAN_KR[p.plan] || p.plan;
                             return (
@@ -2355,7 +2503,12 @@ export default function AdminPage() {
                                   {p.payMethod}
                                 </td>
                                 <td className="py-2.5 pr-3 text-right font-bold text-[#261e3c]">
-                                  {p.amount.toLocaleString()}원
+                                  <div>{p.amount.toLocaleString()}원</div>
+                                  {isPartialRef && refundedAmt > 0 && (
+                                    <div className="text-[10px] font-bold text-amber-700">
+                                      부분환불 -{refundedAmt.toLocaleString()}원
+                                    </div>
+                                  )}
                                 </td>
                                 <td className="py-2.5 text-right">
                                   <div className="inline-flex items-center gap-1.5">
@@ -2363,10 +2516,16 @@ export default function AdminPage() {
                                       className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                                         isRef
                                           ? "border-rose-200 bg-rose-50 text-rose-700"
-                                          : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                          : isPartialRef
+                                            ? "border-amber-200 bg-amber-50 text-amber-800"
+                                            : "border-emerald-200 bg-emerald-50 text-emerald-700"
                                       }`}
                                     >
-                                      {isRef ? "취소/환불" : "결제완료"}
+                                      {isRef
+                                        ? "전액 환불"
+                                        : isPartialRef
+                                          ? "부분 환불"
+                                          : "결제완료"}
                                     </span>
                                     <button
                                       type="button"
@@ -2386,7 +2545,7 @@ export default function AdminPage() {
                                       ) : isRef ? (
                                         "복구"
                                       ) : (
-                                        "환불"
+                                        "전액환불"
                                       )}
                                     </button>
                                   </div>
@@ -2558,7 +2717,7 @@ export default function AdminPage() {
             );
           })()
         ) : activeTab === "utm" && analytics ? (
-          <AdminUtmTab data={analytics.utmAnalytics} onToast={showToast} />
+          <AdminUtmTab data={analytics.utmAnalytics} />
         ) : activeTab === "wallets" ? (
           <AdminWalletsTab
             key={walletSearchSeed}
@@ -3074,362 +3233,325 @@ export default function AdminPage() {
           (() => {
             const refundItems = inquiries.filter((i) => i.type === "refund");
             const pendingRefunds = refundItems.filter(
-              (i) => i.status !== "환불 완료"
+              (i) => !getRefundItemChecklist(i).checklist.isComplete
             );
             const completedRefunds = refundItems.filter(
               (i) => i.status === "환불 완료"
             );
+            const rejectedRefunds = refundItems.filter(
+              (i) => i.status === "환불 불가"
+            );
 
-            const handleApproveRefund = async (
-              id: string,
-              partialAmount?: number
-            ) => {
-              const targetItem = refundItems.find((r) => r.id === id);
-              const label = targetItem?.title || id;
-              const confirmMsg =
-                typeof partialAmount === "number" && partialAmount > 0
-                  ? `[${label}] 건을 ${partialAmount.toLocaleString("ko-KR")}원 부분 환불 승인 처리하시겠습니까?`
-                  : `[${label}] 건을 전액 환불 승인 처리하시겠습니까?`;
-              if (!window.confirm(confirmMsg)) return;
+            const baseList =
+              refundSubTab === "pending"
+                ? pendingRefunds
+                : refundSubTab === "completed"
+                  ? completedRefunds
+                  : refundSubTab === "rejected"
+                    ? rejectedRefunds
+                    : refundItems;
 
-              setSavingId(id);
-              const { autoReview } = targetItem
-                ? parseRefundContent(targetItem.content)
-                : { autoReview: null };
-              const estMatch = autoReview?.match(
-                /\[환불 예정 금액\]\s*([0-9,]+원)/
-              );
-              const estimatedText = estMatch ? estMatch[1] : null;
-
-              const approvalReply =
-                typeof partialAmount === "number" && partialAmount > 0
-                  ? `안녕하세요, 달토사주입니다. 요청하신 결제건에 대해 부분 환불(${partialAmount.toLocaleString("ko-KR")}원)이 완료되었습니다.\n` +
-                    `[환불 근거] 결제하신 유료 당근 중 사용하신 수량을 차감한 잔여 유료 당근 기준으로 산정되었습니다. (무상 보너스 당근은 환불 대상에서 제외)\n` +
-                    `영업일 기준 2~3일 내 기존 결제 수단으로 입금/취소 처리될 예정입니다. 이용해 주셔서 감사합니다.`
-                  : `안녕하세요, 달토사주입니다. 요청하신 결제건의 환불 처리가 완료되었습니다.${
-                      estimatedText ? ` (환불 금액: ${estimatedText})` : ""
-                    }\n` +
-                    `[환불 근거] 구매일로부터 7일 이내 청약철회 요건 및 미사용 유료 당근 잔여분이 확인되어 정상 승인되었습니다.\n` +
-                    `영업일 기준 2~3일 내 기존 결제 수단으로 환불 처리될 예정입니다. 이용해 주셔서 감사합니다.`;
-              try {
-                const res = await fetch("/api/inquiries", {
-                  method: "PATCH",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    id,
-                    status: "환불 완료",
-                    admin_reply: approvalReply,
-                  }),
-                });
-                if (res.status === 401 || res.status === 403) {
-                  handleUnauthorized();
-                  return;
-                }
-                const data = (await res.json()) as {
-                  ok: boolean;
-                  error?: string;
-                };
-                if (res.ok && data.ok) {
-                  setInquiries((prev) =>
-                    prev.map((it) =>
-                      it.id === id
-                        ? {
-                            ...it,
-                            status: "환불 완료",
-                            admin_reply: approvalReply,
-                          }
-                        : it
-                    )
+            const q = refundQuery.trim().toLowerCase();
+            const qDigits = q.replace(/\D/g, "");
+            const visibleRefunds = q
+              ? baseList.filter((item) => {
+                  const contactDigits = (item.contact || "").replace(/\D/g, "");
+                  return (
+                    item.title.toLowerCase().includes(q) ||
+                    item.content.toLowerCase().includes(q) ||
+                    (item.user_email || "").toLowerCase().includes(q) ||
+                    (item.contact || "").toLowerCase().includes(q) ||
+                    (item.matched_wallet_id || "").toLowerCase().includes(q) ||
+                    (item.linked_charge?.grobleOrderId || "")
+                      .toLowerCase()
+                      .includes(q) ||
+                    (qDigits.length >= 3 && contactDigits.includes(qDigits))
                   );
-                  setStatusDrafts((prev) => ({ ...prev, [id]: "환불 완료" }));
-                  setReplyDrafts((prev) => ({ ...prev, [id]: approvalReply }));
-                  showToast("환불 완료 처리 및 안내 답변이 저장되었습니다.");
-                } else {
-                  showToast(data.error || "환불 처리에 실패했습니다.");
-                }
-              } finally {
-                setSavingId(null);
+                })
+              : baseList;
+
+            const statusPillCls = (status: string) => {
+              if (status === "환불 완료") {
+                return "border-emerald-200 bg-emerald-50 text-emerald-700";
               }
+              if (status === "환불 불가") {
+                return "border-rose-200 bg-rose-50 text-rose-700";
+              }
+              if (status === "확인 중") {
+                return "border-amber-200 bg-amber-50 text-amber-800";
+              }
+              if (status === "답변 완료") {
+                return "border-slate-200 bg-slate-100 text-slate-600";
+              }
+              return "border-sky-200 bg-sky-50 text-sky-700";
             };
 
             return (
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  {(
-                    [
-                      {
-                        key: "refund",
-                        label: `환불 요청 (${pendingRefunds.length})`,
-                      },
-                      {
-                        key: "payments",
-                        label: `결제 내역 (${refundItems.length})`,
-                      },
-                      {
-                        key: "refunded",
-                        label: `환불 내역 (${completedRefunds.length})`,
-                      },
-                    ] as const
-                  ).map((sub) => (
-                    <button
-                      key={sub.key}
-                      type="button"
-                      onClick={() => setRefundSubTab(sub.key)}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-                        refundSubTab === sub.key
-                          ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white"
-                          : "border border-violet-200/80 bg-white/85 text-slate-600 hover:bg-violet-50"
-                      }`}
-                    >
-                      {sub.label}
-                    </button>
-                  ))}
+                {/* 그로블 전액·부분 환불 운영 가이드 배너 + 바로가기 */}
+                <div className="glass-card rounded-3xl border-violet-200/80 p-4 text-xs text-slate-600 leading-relaxed flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-1">
+                    <p className="font-serif text-sm font-black text-[#261e3c]">
+                      🐇 환불 원스톱 관리 · 4단계 체크리스트로 누락 방지
+                    </p>
+                    <p>
+                      <span className="font-bold text-rose-600">붉은색 테두리 카드</span>는 아직 완료되지 않은(또는 단계가 누락된) 환불 건입니다. 카드를 누르면 결제·사용내역·첨부사진·그로블 바로가기를 한 번에 보고 처리할 수 있습니다.
+                    </p>
+                  </div>
+                  <a
+                    href="https://www.groble.im"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-4 py-2.5 text-xs font-extrabold text-white shadow-xs hover:brightness-110 transition"
+                  >
+                    그로블 판매관리
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
                 </div>
 
-                {refundSubTab === "refund" ? (
-                  pendingRefunds.length === 0 ? (
-                    <div className="glass-card rounded-3xl p-10 text-center text-sm text-slate-500">
-                      대기 중인 환불 요청이 없습니다.
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {pendingRefunds.map((item) => {
-                        const { userContent, autoReview } = parseRefundContent(
-                          item.content
-                        );
-                        return (
-                          <div
-                            key={item.id}
-                            className="glass-card rounded-3xl p-5"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-bold text-sky-700">
-                                  환불 요청
-                                </span>
-                                <span className="text-xs text-slate-500">
-                                  {new Date(item.created_at).toLocaleString(
-                                    "ko-KR"
-                                  )}
-                                </span>
-                              </div>
-                              <div className="w-full min-w-0 space-y-0.5 break-all text-left text-xs text-slate-500 sm:w-auto sm:text-right">
-                                <div>
-                                  {formatAdminUserLabel(item.user_email)}
-                                </div>
-                                {item.contact && (
-                                  <div className="break-all font-semibold text-slate-700">
-                                    연락처: {item.contact}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
+                {/* 상태 필터 탭 + 검색 */}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(
+                      [
+                        {
+                          key: "pending",
+                          label: `미완료 (${pendingRefunds.length})`,
+                        },
+                        {
+                          key: "completed",
+                          label: `환불 완료 (${completedRefunds.length})`,
+                        },
+                        {
+                          key: "rejected",
+                          label: `환불 불가 (${rejectedRefunds.length})`,
+                        },
+                        {
+                          key: "all",
+                          label: `전체 (${refundItems.length})`,
+                        },
+                      ] as const
+                    ).map((sub) => (
+                      <button
+                        key={sub.key}
+                        type="button"
+                        onClick={() => setRefundSubTab(sub.key)}
+                        className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                          refundSubTab === sub.key
+                            ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white shadow-xs"
+                            : "border border-violet-200/80 bg-white/85 text-slate-600 hover:bg-violet-50"
+                        }`}
+                      >
+                        {sub.label}
+                      </button>
+                    ))}
+                  </div>
 
-                            <h2 className="mt-2.5 font-serif text-base font-black text-[#261e3c]">
-                              {item.title}
-                            </h2>
-                            <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
-                              {userContent}
-                            </p>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={refundQuery}
+                      onChange={(e) => setRefundQuery(e.target.value)}
+                      placeholder="번호·이름·주문번호·내용 검색"
+                      className="w-full sm:w-56 rounded-full border border-violet-200/80 bg-white/90 py-1.5 pl-8 pr-3 text-xs text-[#261e3c] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
 
-                            {autoReview && (
-                              <div className="mt-3 whitespace-pre-wrap rounded-2xl border border-amber-200 bg-amber-50/85 p-3.5 text-xs leading-relaxed text-amber-950">
-                                {autoReview}
-                              </div>
-                            )}
-
-                            <div className="mt-4 flex flex-col gap-2 border-t border-violet-100/80 pt-3 sm:flex-row sm:items-center">
-                              <select
-                                value={statusDrafts[item.id] || "접수 완료"}
-                                onChange={(e) =>
-                                  setStatusDrafts((prev) => ({
-                                    ...prev,
-                                    [item.id]: e.target.value,
-                                  }))
-                                }
-                                className="rounded-xl border border-violet-200/80 bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-[#261e3c]"
-                              >
-                                {STATUS_OPTIONS.map((st) => (
-                                  <option key={st} value={st}>
-                                    {st}
-                                  </option>
-                                ))}
-                              </select>
-                              <input
-                                type="text"
-                                value={replyDrafts[item.id] ?? ""}
-                                onChange={(e) =>
-                                  setReplyDrafts((prev) => ({
-                                    ...prev,
-                                    [item.id]: e.target.value,
-                                  }))
-                                }
-                                placeholder="관리자 메모 또는 답변 입력..."
-                                className="flex-1 rounded-xl border border-violet-200/80 bg-white/90 px-3 py-1.5 text-xs text-[#261e3c] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
-                              />
-                              <button
-                                type="button"
-                                disabled={savingId === item.id}
-                                onClick={() => void handleSave(item.id)}
-                                className="rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-4 py-1.5 text-xs font-extrabold text-white hover:brightness-110 disabled:opacity-50"
-                              >
-                                {savingId === item.id ? "저장 중..." : "저장"}
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )
-                ) : refundSubTab === "payments" ? (
-                  <div className="glass-card space-y-3 rounded-3xl p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-serif text-sm font-black text-[#261e3c]">
-                        결제 내역 · 환불 허가 ({refundItems.length}건)
-                      </h3>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-700">
-                        <Coins className="h-3.5 w-3.5" />
-                        환불 후 유료 당근 차감은 &apos;유저 · 당근&apos; 탭에서 바로 처리하세요
-                      </span>
-                    </div>
-                    {refundItems.length === 0 ? (
-                      <p className="text-xs text-slate-500">
-                        표시할 결제 내역이 없습니다.
-                      </p>
-                    ) : (
-                      <div className="divide-y divide-violet-100/70">
-                        {refundItems.map((item) => {
-                          const isApproved = item.status === "환불 완료";
-                          return (
-                            <div
-                              key={item.id}
-                              className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
-                            >
-                              <div className="space-y-0.5">
-                                <p className="font-bold text-[#261e3c]">
-                                  {item.title}
-                                </p>
-                                <p className="break-all text-slate-500">
-                                  {formatAdminUserLabel(item.user_email)}
-                                  {item.contact
-                                    ? ` · 연락처: ${item.contact}`
-                                    : ""}{" "}
-                                  ·{" "}
-                                  {new Date(item.created_at).toLocaleString(
-                                    "ko-KR"
-                                  )}
-                                </p>
-                              </div>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded-full bg-violet-50 border border-violet-200/80 px-2.5 py-1 font-bold text-violet-800">
-                                  {item.status}
-                                </span>
-                                {isApproved ? (
-                                  <span className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-bold text-emerald-700">
-                                    ✓ 환불 완료됨
-                                  </span>
-                                ) : (
-                                  <>
-                                    <input
-                                      type="number"
-                                      min={100}
-                                      step={10}
-                                      placeholder="부분환불 금액(원)"
-                                      value={
-                                        partialRefundAmounts[item.id] ?? ""
-                                      }
-                                      onChange={(e) =>
-                                        setPartialRefundAmounts((prev) => ({
-                                          ...prev,
-                                          [item.id]: e.target.value,
-                                        }))
-                                      }
-                                      className="w-32 rounded-xl border border-violet-200/80 bg-white/90 px-2.5 py-1.5 text-xs text-[#261e3c] placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
-                                    />
-                                    <button
-                                      type="button"
-                                      disabled={
-                                        savingId === item.id ||
-                                        !partialRefundAmounts[item.id] ||
-                                        Number(partialRefundAmounts[item.id]) <=
-                                          0
-                                      }
-                                      onClick={() =>
-                                        void handleApproveRefund(
-                                          item.id,
-                                          Number(partialRefundAmounts[item.id])
-                                        )
-                                      }
-                                      className="rounded-xl bg-amber-600 px-3 py-1.5 font-bold text-white hover:bg-amber-700 disabled:opacity-40"
-                                    >
-                                      {savingId === item.id
-                                        ? "처리 중..."
-                                        : "부분 환불"}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={savingId === item.id}
-                                      onClick={() =>
-                                        void handleApproveRefund(item.id)
-                                      }
-                                      className="rounded-xl bg-rose-600 px-3 py-1.5 font-bold text-white hover:bg-rose-700 disabled:opacity-50"
-                                    >
-                                      {savingId === item.id
-                                        ? "처리 중..."
-                                        : "전액 환불"}
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
+                {visibleRefunds.length === 0 ? (
+                  <div className="glass-card rounded-3xl p-10 text-center text-sm text-slate-500">
+                    표시할 환불 내역이 없습니다.
                   </div>
                 ) : (
-                  <div className="glass-card space-y-3 rounded-3xl p-5">
-                    <h3 className="font-serif text-sm font-black text-[#261e3c]">
-                      환불 완료 내역 ({completedRefunds.length}건)
-                    </h3>
-                    {completedRefunds.length === 0 ? (
-                      <p className="text-xs text-slate-500">
-                        환불 처리된 내역이 없습니다.
-                      </p>
-                    ) : (
-                      <div className="divide-y divide-violet-100/70">
-                        {completedRefunds.map((item) => (
-                          <div
-                            key={item.id}
-                            className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
-                          >
-                            <div className="space-y-0.5">
-                              <p className="font-bold text-[#261e3c]">
-                                {item.title}
-                              </p>
-                              <p className="break-all text-slate-500">
-                                {formatAdminUserLabel(item.user_email)}
-                                {item.contact
-                                  ? ` · 연락처: ${item.contact}`
-                                  : ""}{" "}
-                                ·{" "}
+                  <div className="space-y-3">
+                    {visibleRefunds.map((item) => {
+                      const { userContent } = parseRefundContent(item.content);
+                      const { checklist } = getRefundItemChecklist(item);
+                      const isIncomplete = !checklist.isComplete;
+                      const linked = item.linked_charge ?? null;
+                      const est = linked?.liveEstimate ?? null;
+                      const imgCount = Array.isArray(item.images)
+                        ? item.images.length
+                        : 0;
+                      const isWebhookRefunded =
+                        linked?.status === "refunded" ||
+                        linked?.status === "partial_refunded";
+
+                      return (
+                        <div
+                          key={item.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setSelectedRefundId(item.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setSelectedRefundId(item.id);
+                            }
+                          }}
+                          className={`glass-card w-full cursor-pointer rounded-3xl p-4 sm:p-5 text-left transition ${
+                            isIncomplete
+                              ? "!border-2 !border-rose-500/90 ring-2 ring-rose-200/80 bg-gradient-to-br from-[#fff7f8] via-[#fffcf9] to-[#fff4f6] shadow-[0_10px_28px_rgba(190,18,60,0.14)] hover:ring-rose-300"
+                              : "hover:border-violet-300 hover:shadow-[0_12px_32px_rgba(78,58,143,0.12)]"
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${statusPillCls(
+                                  item.status
+                                )}`}
+                              >
+                                {item.status}
+                              </span>
+                              <span
+                                className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-black ${
+                                  isIncomplete
+                                    ? "border-rose-300 bg-rose-100 text-rose-700"
+                                    : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                }`}
+                              >
+                                {isIncomplete
+                                  ? `미완료 ${checklist.completedCount}/${checklist.totalCount}`
+                                  : `✓ ${checklist.totalCount}/${checklist.totalCount} 완료`}
+                              </span>
+                              <span className="text-xs text-slate-500">
                                 {new Date(item.created_at).toLocaleString(
                                   "ko-KR"
                                 )}
-                              </p>
-                              {item.admin_reply && (
-                                <p className="pt-0.5 text-slate-600">
-                                  답변: {item.admin_reply}
-                                </p>
+                              </span>
+                              {imgCount > 0 && (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[10.5px] font-bold text-violet-700">
+                                  <ImageIcon className="h-3 w-3" />
+                                  사진 {imgCount}장
+                                </span>
                               )}
                             </div>
-                            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-bold text-emerald-700">
-                              환불 완료
+
+                            <div className="w-full min-w-0 space-y-0.5 break-all text-left text-xs text-slate-500 sm:w-auto sm:text-right">
+                              <div className="font-semibold text-slate-700">
+                                {formatAdminUserLabel(item.user_email)}
+                              </div>
+                              {item.contact && (
+                                <div className="font-mono text-[11px] text-slate-600">
+                                  연락처: {item.contact}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          <h2 className="mt-2 font-serif text-base font-black text-[#261e3c]">
+                            {item.title}
+                          </h2>
+                          <p className="mt-1 line-clamp-2 whitespace-pre-wrap text-xs sm:text-sm leading-relaxed text-slate-600">
+                            {userContent}
+                          </p>
+
+                          {/* 4단계 완료 체크박스 바 (카드에서 즉시 체크 가능) */}
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className={`mt-3 grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-2xl border p-2 ${
+                              isIncomplete
+                                ? "border-rose-200/90 bg-white/90"
+                                : "border-emerald-200/70 bg-emerald-50/40"
+                            }`}
+                          >
+                            {REFUND_STEPS.map((step) => {
+                              const checked = checklist.checkedMap[step.id];
+                              const busy =
+                                savingRefundStepKey === `${item.id}:${step.id}`;
+                              return (
+                                <label
+                                  key={step.id}
+                                  className={`flex items-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-bold cursor-pointer transition select-none ${
+                                    checked
+                                      ? "border-emerald-200 bg-emerald-50/80 text-emerald-800"
+                                      : "border-rose-200/80 bg-rose-50/50 text-rose-700 hover:bg-rose-50"
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    disabled={busy}
+                                    onChange={() =>
+                                      void handleToggleCardStep(item, step.id)
+                                    }
+                                    className="h-3.5 w-3.5 rounded accent-[#6d42c7] shrink-0 cursor-pointer"
+                                  />
+                                  <span className="truncate">
+                                    S{step.stepNo}. {step.shortLabel}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+
+                          {/* 핵심 요약 배지 바 */}
+                          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                            {linked && (
+                              <span className="rounded-full bg-violet-100/90 px-2.5 py-0.5 font-extrabold text-violet-900">
+                                {linked.packName} ·{" "}
+                                {linked.paidAmount.toLocaleString("ko-KR")}원
+                              </span>
+                            )}
+                            {linked && linked.liveWalletCoins !== null && (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-[#fff4e8] px-2.5 py-0.5 font-extrabold text-[#c2410c]">
+                                <Coins className="h-3 w-3 text-amber-500" />
+                                보유 {linked.liveWalletCoins}개
+                              </span>
+                            )}
+                            {!linked && item.matched_wallet_id && (
+                              <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-mono text-[10.5px] text-slate-600">
+                                지갑 {item.matched_wallet_id}
+                              </span>
+                            )}
+                            {linked && isWebhookRefunded && (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-extrabold text-emerald-700">
+                                <Check className="h-3 w-3" />
+                                웹훅 환불 반영 (-
+                                {linked.refundedAmount.toLocaleString("ko-KR")}원)
+                              </span>
+                            )}
+                            {linked && !isWebhookRefunded && est && (
+                              <span
+                                className={`rounded-full border px-2.5 py-0.5 font-extrabold ${
+                                  est.eligible
+                                    ? est.refundKind === "full"
+                                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                      : "border-amber-200 bg-amber-50 text-amber-800"
+                                    : "border-rose-200 bg-rose-50 text-rose-700"
+                                }`}
+                              >
+                                {est.eligible
+                                  ? `권장 ${est.finalRefundAmount.toLocaleString("ko-KR")}원 (${
+                                      est.refundKind === "full"
+                                        ? "전액"
+                                        : est.feeApplied
+                                          ? "부분·10%공제"
+                                          : "부분·0%"
+                                    })`
+                                  : est.reasonCode === "window_7d_expired"
+                                    ? "약관 검토: 7일 경과·환불 불가"
+                                    : "약관 검토: 환불 불가"}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="mt-3 flex items-center justify-between gap-2 border-t border-violet-100/80 pt-2.5 text-[11.5px] font-bold text-[#5c489b]">
+                            <span className="truncate text-slate-500 font-medium">
+                              {item.admin_reply
+                                ? `최근 답변: ${item.admin_reply.slice(0, 60)}${item.admin_reply.length > 60 ? "..." : ""}`
+                                : "아직 등록된 안내 답변이 없습니다."}
+                            </span>
+                            <span className="inline-flex shrink-0 items-center gap-1 text-[#4e3a8f]">
+                              결제·사용내역 · 처리 열기
+                              <ArrowUpRight className="h-3.5 w-3.5" />
                             </span>
                           </div>
-                        ))}
-                      </div>
-                    )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -3437,6 +3559,36 @@ export default function AdminPage() {
           })()
         )}
       </main>
+
+      {selectedRefundId && (
+        <AdminRefundDetailModal
+          key={selectedRefundId}
+          inquiryId={selectedRefundId}
+          onClose={() => setSelectedRefundId(null)}
+          onUnauthorized={handleUnauthorized}
+          onToast={showToast}
+          onJumpToWallet={(walletSearch) => {
+            setWalletSearchSeed(walletSearch);
+            setActiveTab("wallets");
+          }}
+          onUpdated={({ id, status, adminReply, refundSteps }) => {
+            setInquiries((prev) =>
+              prev.map((it) =>
+                it.id === id
+                  ? {
+                      ...it,
+                      status,
+                      admin_reply: adminReply,
+                      ...(refundSteps ? { refund_steps: refundSteps } : {}),
+                    }
+                  : it
+              )
+            );
+            setStatusDrafts((prev) => ({ ...prev, [id]: status }));
+            setReplyDrafts((prev) => ({ ...prev, [id]: adminReply }));
+          }}
+        />
+      )}
     </div>
   );
 }

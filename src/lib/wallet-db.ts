@@ -7,6 +7,10 @@ import {
 } from "@/lib/order-security";
 import { buildPhoneWalletId } from "@/lib/wallet-security";
 import type { CarrotPackId } from "@/lib/carrot-packages";
+import {
+  extractRefundLedgerFromRawPayload,
+  type RefundLedgerSnapshot,
+} from "@/lib/refund-policy";
 import { toUtmDbFields, type UtmAttribution } from "@/lib/utm";
 
 export interface WalletDbRow {
@@ -54,13 +58,15 @@ export interface ChargeIntentDbRow {
   pack_id: CarrotPackId;
   expected_amount: number;
   expected_coins: number;
-  status: "pending" | "completed" | "refunded" | "failed";
+  status: "pending" | "completed" | "partial_refunded" | "refunded" | "failed";
   groble_order_id?: string | null;
   groble_event_id?: string | null;
   groble_buyer_name?: string | null;
   groble_buyer_phone?: string | null;
   paid_amount?: number | null;
   credited_coins: number;
+  refunded_amount?: number | null;
+  refunded_coins?: number | null;
   utm_source?: string | null;
   utm_medium?: string | null;
   utm_campaign?: string | null;
@@ -70,6 +76,62 @@ export interface ChargeIntentDbRow {
   created_at: string;
   completed_at?: string | null;
   refunded_at?: string | null;
+}
+
+export interface EffectiveIntentRefundState {
+  effectiveStatus: ChargeIntentDbRow["status"];
+  paidAmount: number;
+  creditedCoins: number;
+  refundedAmount: number;
+  refundedCoins: number;
+  remainingAmount: number;
+  ledger: RefundLedgerSnapshot;
+}
+
+/**
+ * 부분 환불 마이그레이션(20261207180000_partial_refund_tracking.sql) 적용 전/후 모두
+ * 정확한 환불 상태·누적 환불액·회수 당근 수를 반환합니다.
+ */
+export function getEffectiveIntentRefundState(
+  intent: ChargeIntentDbRow
+): EffectiveIntentRefundState {
+  const paidAmount = Math.max(
+    0,
+    Math.round(intent.paid_amount ?? intent.expected_amount ?? 0)
+  );
+  const creditedCoins = Math.max(
+    0,
+    Math.trunc(intent.credited_coins || intent.expected_coins || 0)
+  );
+  const ledger = extractRefundLedgerFromRawPayload(intent.raw_payload);
+  const colRefundedAmount = Math.max(0, Math.round(intent.refunded_amount ?? 0));
+  const colRefundedCoins = Math.max(0, Math.trunc(intent.refunded_coins ?? 0));
+
+  let refundedAmount = Math.max(colRefundedAmount, ledger.totalRefundedAmount);
+  let refundedCoins = Math.max(colRefundedCoins, ledger.totalRefundedCoins);
+
+  if (intent.status === "refunded" && refundedAmount === 0) {
+    refundedAmount = paidAmount;
+    refundedCoins = creditedCoins;
+  }
+
+  let effectiveStatus: ChargeIntentDbRow["status"] = intent.status;
+  if (intent.status === "completed" && refundedAmount > 0) {
+    effectiveStatus =
+      paidAmount > 0 && refundedAmount >= paidAmount
+        ? "refunded"
+        : "partial_refunded";
+  }
+
+  return {
+    effectiveStatus,
+    paidAmount,
+    creditedCoins,
+    refundedAmount: Math.min(paidAmount, refundedAmount),
+    refundedCoins: Math.min(creditedCoins, refundedCoins),
+    remainingAmount: Math.max(0, paidAmount - refundedAmount),
+    ledger,
+  };
 }
 
 const WALLET_SELECT_COLS =
@@ -287,12 +349,15 @@ export async function creditWalletCoins(
 export async function deductWalletCoinsForRefund(
   walletId: string,
   refundCoins: number
-): Promise<WalletDbRow | null> {
-  if (refundCoins <= 0) return findWalletById(walletId);
+): Promise<{ wallet: WalletDbRow | null; actualDeducted: number }> {
   const current = await findWalletById(walletId);
-  if (!current) return null;
-  const nextCoins = Math.max(0, Number(current.coins ?? 0) - refundCoins);
-  return updateWalletFields(walletId, { coins: nextCoins });
+  if (!current) return { wallet: null, actualDeducted: 0 };
+  if (refundCoins <= 0) return { wallet: current, actualDeducted: 0 };
+  const prevCoins = Math.max(0, Number(current.coins ?? 0));
+  const nextCoins = Math.max(0, prevCoins - Math.trunc(refundCoins));
+  const actualDeducted = Math.max(0, prevCoins - nextCoins);
+  const updated = await updateWalletFields(walletId, { coins: nextCoins });
+  return { wallet: updated ?? current, actualDeducted };
 }
 
 export async function createChargeIntent(params: {
@@ -410,6 +475,53 @@ export async function findChargeIntentByGrobleOrderId(
   return rows[0] ?? null;
 }
 
+export async function listChargeIntentsByWalletId(
+  walletId: string,
+  limit = 30
+): Promise<ChargeIntentDbRow[]> {
+  const { supabaseUrl, supabaseKey } = getSupabaseConfig();
+  if (!supabaseUrl || !supabaseKey || !walletId.trim()) return [];
+
+  const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
+  const res = await fetch(
+    `${supabaseUrl}/rest/v1/carrot_charge_intents?wallet_id=eq.${encodeURIComponent(walletId.trim())}&status=in.(completed,partial_refunded,refunded)&order=created_at.desc&limit=${safeLimit}`,
+    { headers: authHeaders(supabaseKey), cache: "no-store" }
+  );
+  if (!res.ok) {
+    // 마이그레이션 전(partial_refunded 제약 미적용) 호환 폴백
+    const fallbackRes = await fetch(
+      `${supabaseUrl}/rest/v1/carrot_charge_intents?wallet_id=eq.${encodeURIComponent(walletId.trim())}&status=in.(completed,refunded)&order=created_at.desc&limit=${safeLimit}`,
+      { headers: authHeaders(supabaseKey), cache: "no-store" }
+    );
+    if (!fallbackRes.ok) return [];
+    return (await fallbackRes.json()) as ChargeIntentDbRow[];
+  }
+  return (await res.json()) as ChargeIntentDbRow[];
+}
+
+export async function findChargeIntentsByRefCodes(
+  refCodes: string[]
+): Promise<ChargeIntentDbRow[]> {
+  const { supabaseUrl, supabaseKey } = getSupabaseConfig();
+  if (!supabaseUrl || !supabaseKey) return [];
+  const unique = Array.from(
+    new Set(
+      refCodes
+        .map((c) => c.trim())
+        .filter((c) => /^[A-Za-z0-9_-]{4,80}$/.test(c))
+    )
+  ).slice(0, 100);
+  if (unique.length === 0) return [];
+
+  const inList = unique.map((c) => `"${c}"`).join(",");
+  const res = await fetch(
+    `${supabaseUrl}/rest/v1/carrot_charge_intents?ref_code=in.(${encodeURIComponent(inList)})`,
+    { headers: authHeaders(supabaseKey), cache: "no-store" }
+  );
+  if (!res.ok) return [];
+  return (await res.json()) as ChargeIntentDbRow[];
+}
+
 export async function updateChargeIntent(
   refCode: string,
   patch: Partial<ChargeIntentDbRow>
@@ -417,7 +529,7 @@ export async function updateChargeIntent(
   const { supabaseUrl, supabaseKey } = getSupabaseConfig();
   if (!supabaseUrl || !supabaseKey) return null;
 
-  const res = await fetch(
+  let res = await fetch(
     `${supabaseUrl}/rest/v1/carrot_charge_intents?ref_code=eq.${encodeURIComponent(refCode)}`,
     {
       method: "PATCH",
@@ -429,6 +541,36 @@ export async function updateChargeIntent(
       cache: "no-store",
     }
   );
+
+  // 부분 환불 마이그레이션 미적용 DB 호환 폴백:
+  // refunded_amount/refunded_coins 컬럼 또는 partial_refunded 상태 제약 실패 시 raw_payload(refundLedger)는 보존하고 호환 필드로 저장
+  if (
+    !res.ok &&
+    res.status === 400 &&
+    (patch.refunded_amount !== undefined ||
+      patch.refunded_coins !== undefined ||
+      patch.status === "partial_refunded")
+  ) {
+    const compatPatch: Record<string, unknown> = { ...patch };
+    delete compatPatch.refunded_amount;
+    delete compatPatch.refunded_coins;
+    if (compatPatch.status === "partial_refunded") {
+      compatPatch.status = "completed";
+    }
+    res = await fetch(
+      `${supabaseUrl}/rest/v1/carrot_charge_intents?ref_code=eq.${encodeURIComponent(refCode)}`,
+      {
+        method: "PATCH",
+        headers: authHeaders(supabaseKey, {
+          "Content-Type": "application/json",
+          Prefer: "return=representation",
+        }),
+        body: JSON.stringify(compatPatch),
+        cache: "no-store",
+      }
+    );
+  }
+
   if (!res.ok) return null;
   const rows = (await res.json()) as ChargeIntentDbRow[];
   return rows[0] ?? null;

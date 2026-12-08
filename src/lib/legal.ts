@@ -2,7 +2,7 @@
  * 달토사주 (DaltoSaju) 사업자 정보 · 법적 고지 · 위탁/국외 이전 안내 단일 진실 원천 (SSOT)
  */
 
-export const POLICY_VERSION = "2026-12-07";
+export const POLICY_VERSION = "2026-12-08";
 
 const INQUIRY_MAIL_SUBJECT = "[달토사주 문의] ";
 const INQUIRY_MAIL_BODY = [
@@ -34,7 +34,7 @@ export const BUSINESS_INFO = {
   )}&body=${encodeURIComponent(INQUIRY_MAIL_BODY)}`,
   supportHours:
     "이메일 24시간 접수 · 평일 10:00 ~ 18:00 순차 답변 (주말·공휴일 휴무)",
-  termsEffectiveDate: "2026년 12월 7일",
+  termsEffectiveDate: "2026년 12월 8일",
   privacyEffectiveDate: "2026년 12월 7일",
 } as const;
 

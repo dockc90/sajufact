@@ -60,14 +60,24 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const sanitizedWallet = phoneSession?.isAdAccount
+    ? {
+        ...sanitizeWalletRow(row),
+        coins: Math.max(999, Number(row.coins ?? 0)),
+      }
+    : sanitizeWalletRow(row);
+
   const res = NextResponse.json({
     ok: true,
     authenticated: true,
-    wallet: sanitizeWalletRow(row),
+    isAdAccount: Boolean(phoneSession?.isAdAccount),
+    wallet: sanitizedWallet,
   });
 
   if (phoneSession && shouldRefreshPhoneSession(phoneSession)) {
-    setPhoneSessionCookie(res, req, phoneSession.phoneDigits);
+    setPhoneSessionCookie(res, req, phoneSession.phoneDigits, {
+      isAdAccount: Boolean(phoneSession.isAdAccount),
+    });
   }
 
   return res;
