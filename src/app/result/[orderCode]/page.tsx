@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { OrderResultClient } from "@/components/OrderResultClient";
 
 export const metadata: Metadata = {
-  title: "사주 결과지 | 달토사주 (DaltoSaju)",
+  title: "사주 결과지",
   robots: { index: false, follow: false },
 };
 

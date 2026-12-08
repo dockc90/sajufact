@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import Link from "next/link";
-import { Check, ExternalLink, ShieldCheck, X } from "lucide-react";
+import { AlertCircle, Check, ExternalLink, ShieldCheck, X } from "lucide-react";
 import {
   BUSINESS_INFO,
   DOMESTIC_DELEGATION_PROVIDERS,
@@ -29,6 +29,9 @@ export const INITIAL_CHECKOUT_CONSENT: CheckoutConsentState = {
 interface CheckoutConsentBoxProps {
   value: CheckoutConsentState;
   onChange: (next: CheckoutConsentState) => void;
+  highlighted?: boolean;
+  highlightMessage?: string;
+  toggleAllButtonRef?: RefObject<HTMLButtonElement | null>;
 }
 
 type LegalModalTab = "terms" | "privacy" | "overseas" | "refund";
@@ -47,9 +50,13 @@ export function isCheckoutConsentComplete(
 export function CheckoutConsentBox({
   value,
   onChange,
+  highlighted = false,
+  highlightMessage,
+  toggleAllButtonRef,
 }: CheckoutConsentBoxProps) {
   const [modalTab, setModalTab] = useState<LegalModalTab | null>(null);
   const allChecked = isCheckoutConsentComplete(value);
+  const showHighlight = highlighted && !allChecked;
 
   const toggleAll = () => {
     const next = !allChecked;
@@ -63,15 +70,38 @@ export function CheckoutConsentBox({
 
   return (
     <>
-      <div className="mb-4 rounded-2xl bg-white/95 border border-violet-200/80 p-3.5 shadow-2xs text-left space-y-2.5">
+      <div
+        className={`rounded-2xl bg-[#fffcf9] p-3.5 text-left space-y-2.5 transition-all duration-300 ${
+          showHighlight
+            ? "border-2 border-[#b54872] ring-4 ring-[#b54872]/15 shadow-[0_10px_28px_rgba(181,72,114,0.16)]"
+            : "border border-[#e9dff2] shadow-2xs"
+        }`}
+      >
+        {showHighlight && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-xl bg-[#fff1f2] border border-rose-200/90 px-3 py-2 text-xs font-extrabold text-[#be123c] flex items-center gap-1.5 break-keep"
+          >
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {highlightMessage ||
+                "결제를 진행하려면 아래 필수 약관에 동의해 주세요."}
+            </span>
+          </div>
+        )}
+
         <button
+          ref={toggleAllButtonRef}
           type="button"
           onClick={toggleAll}
           aria-pressed={allChecked}
-          className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 border transition text-left ${
+          className={`w-full min-h-[46px] flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 border transition text-left ${
             allChecked
               ? "bg-gradient-to-r from-[#fff4e8] via-[#fdf3fa] to-[#f5efff] border-[#7c5cb8] text-[#261e3c]"
-              : "bg-slate-50/90 border-violet-100 text-slate-700 hover:border-violet-300"
+              : showHighlight
+                ? "bg-[#fdf2f7] border-[#b54872]/70 text-[#261e3c] hover:border-[#b54872]"
+                : "bg-slate-50/90 border-violet-100 text-slate-700 hover:border-violet-300"
           }`}
         >
           <span className="flex items-center gap-2 text-xs font-black">

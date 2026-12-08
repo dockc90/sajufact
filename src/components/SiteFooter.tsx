@@ -17,93 +17,93 @@ export function SiteFooter({
 }: SiteFooterProps) {
   return (
     <footer
-      className={`pt-5 pb-4 border-t border-violet-200/60 text-center text-[11px] text-slate-500 space-y-3 ${className}`.trim()}
+      className={`pt-6 pb-5 border-t border-violet-200/60 text-center text-xs text-slate-500 space-y-3.5 ${className}`.trim()}
     >
-      <div className="flex items-center justify-center gap-3 text-xs font-bold text-slate-600 flex-wrap">
+      <div className="flex items-center justify-center gap-2 sm:gap-3 text-xs font-bold text-slate-600 flex-wrap">
         {onOpenTerms ? (
           <button
             type="button"
             onClick={onOpenTerms}
-            className="hover:text-violet-700 underline underline-offset-2"
+            className="py-2 px-1.5 hover:text-violet-700 underline underline-offset-4"
           >
             이용약관
           </button>
         ) : (
           <Link
             href="/terms"
-            className="hover:text-violet-700 underline underline-offset-2"
+            className="py-2 px-1.5 hover:text-violet-700 underline underline-offset-4"
           >
             이용약관
           </Link>
         )}
-        <span className="text-slate-300">|</span>
+        <span className="text-slate-300" aria-hidden="true">|</span>
         {onOpenPrivacy ? (
           <button
             type="button"
             onClick={onOpenPrivacy}
-            className="hover:text-violet-700 underline underline-offset-2 font-extrabold"
+            className="py-2 px-1.5 hover:text-violet-700 underline underline-offset-4 font-extrabold text-[#261e3c]"
           >
             개인정보처리방침
           </button>
         ) : (
           <Link
             href="/privacy"
-            className="hover:text-violet-700 underline underline-offset-2 font-extrabold"
+            className="py-2 px-1.5 hover:text-violet-700 underline underline-offset-4 font-extrabold text-[#261e3c]"
           >
             개인정보처리방침
           </Link>
         )}
-        <span className="text-slate-300">|</span>
+        <span className="text-slate-300" aria-hidden="true">|</span>
         {onOpenSupport ? (
           <button
             type="button"
             onClick={onOpenSupport}
-            className="hover:text-violet-700 underline underline-offset-2 text-[#5c489b]"
+            className="py-2 px-1.5 hover:text-violet-700 underline underline-offset-4 text-[#4e3a8f]"
           >
             고객센터
           </button>
         ) : (
           <Link
             href="/?support=1"
-            className="hover:text-violet-700 underline underline-offset-2 text-[#5c489b]"
+            className="py-2 px-1.5 hover:text-violet-700 underline underline-offset-4 text-[#4e3a8f]"
           >
             고객센터
           </Link>
         )}
       </div>
 
-      <div className="max-w-xl mx-auto rounded-2xl bg-white/75 border border-violet-200/70 px-4 py-3 text-left space-y-1 shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+      <div className="max-w-xl mx-auto rounded-2xl bg-[#fffcf9]/90 border border-[#e9dff2] px-4 py-3 text-left space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <a
             href={BUSINESS_INFO.emailInquiryHref}
-            className="inline-flex items-center gap-1.5 font-extrabold text-[#261e3c] hover:text-[#5c489b] transition"
+            className="inline-flex items-center gap-1.5 py-1 font-extrabold text-[#261e3c] hover:text-[#4e3a8f] transition"
           >
-            <Mail className="w-3.5 h-3.5 text-[#5c489b] shrink-0" />
+            <Mail className="w-3.5 h-3.5 text-[#4e3a8f] shrink-0" />
             <span>이메일 문의: {BUSINESS_INFO.email}</span>
           </a>
           {onOpenSupport ? (
             <button
               type="button"
               onClick={onOpenSupport}
-              className="text-[11px] font-bold text-[#5c489b] hover:underline"
+              className="py-1 text-xs font-bold text-[#4e3a8f] hover:underline underline-offset-4"
             >
-              1:1 문의 안내 →
+              1:1 문의하기 →
             </button>
           ) : (
             <Link
               href="/?support=1"
-              className="text-[11px] font-bold text-[#5c489b] hover:underline"
+              className="py-1 text-xs font-bold text-[#4e3a8f] hover:underline underline-offset-4"
             >
-              1:1 문의 안내 →
+              1:1 문의하기 →
             </Link>
           )}
         </div>
-        <p className="text-[10.5px] text-slate-500 leading-relaxed break-keep">
+        <p className="text-xs text-slate-500 leading-relaxed break-keep">
           {BUSINESS_INFO.supportHours} (빠르고 정확한 확인을 위해 이메일로 접수해 주세요)
         </p>
       </div>
 
-      <div className="text-[10.5px] text-slate-400 leading-relaxed space-y-0.5 max-w-xl mx-auto">
+      <div className="text-xs text-slate-500 leading-relaxed space-y-1 max-w-xl mx-auto">
         <p>
           상호명: {BUSINESS_INFO.companyName} | 대표자: {BUSINESS_INFO.ceoName} | 사업자등록번호:{" "}
           {BUSINESS_INFO.businessRegNo}{" "}
@@ -111,7 +111,7 @@ export function SiteFooter({
             href={BUSINESS_INFO.businessInfoVerifyUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="underline hover:text-violet-600"
+            className="inline-block py-0.5 text-[#4e3a8f] font-semibold underline underline-offset-2 hover:text-[#6d42c7]"
           >
             [사업자정보확인]
           </a>
@@ -124,12 +124,12 @@ export function SiteFooter({
         <p>
           개인정보 보호책임자: {BUSINESS_INFO.privacyOfficer} ({BUSINESS_INFO.email})
         </p>
-        <p className="pt-1 text-[10px] text-slate-400/90 break-keep">
+        <p className="pt-1.5 text-xs text-slate-500 break-keep">
           {LEGAL_NOTICES.aiDisclosureShort}
         </p>
       </div>
 
-      <p className="font-serif tracking-widest text-violet-700 font-bold">
+      <p className="font-serif tracking-wide text-[#4e3a8f] font-bold text-xs">
         🐇 {BUSINESS_INFO.domain} · © {BUSINESS_INFO.companyName} All rights reserved.
       </p>
     </footer>

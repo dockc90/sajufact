@@ -10,9 +10,10 @@ import {
 } from "@/lib/legal";
 
 export const metadata: Metadata = {
-  title: "개인정보처리방침 | 달토사주 (DaltoSaju)",
+  title: "개인정보처리방침",
   description:
     "달토사주 개인정보처리방침, 국내 위탁·국외 이전 고지, 쿠키 거부 및 개인정보 보호책임자 안내",
+  alternates: { canonical: "/privacy" },
 };
 
 export default function PrivacyPage() {

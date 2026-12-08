@@ -1,27 +1,24 @@
 import type { MetadataRoute } from "next";
+import { POLICY_VERSION } from "@/lib/legal";
+import { SITE_ORIGIN } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : "https://daltosaju.com");
   return [
     {
-      url: baseUrl,
-      lastModified: "2026-12-01",
+      url: SITE_ORIGIN,
+      lastModified: POLICY_VERSION,
       changeFrequency: "daily",
       priority: 1,
     },
     {
-      url: `${baseUrl}/terms`,
-      lastModified: "2026-12-01",
+      url: `${SITE_ORIGIN}/terms`,
+      lastModified: POLICY_VERSION,
       changeFrequency: "monthly",
       priority: 0.3,
     },
     {
-      url: `${baseUrl}/privacy`,
-      lastModified: "2026-12-01",
+      url: `${SITE_ORIGIN}/privacy`,
+      lastModified: POLICY_VERSION,
       changeFrequency: "monthly",
       priority: 0.3,
     },

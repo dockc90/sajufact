@@ -8,9 +8,10 @@ import {
 } from "@/lib/legal";
 
 export const metadata: Metadata = {
-  title: "이용약관 | 달토사주 (DaltoSaju)",
+  title: "이용약관",
   description:
     "달토사주 서비스 이용약관, 생성형 AI 고지 및 유료 재화(당근)·디지털 콘텐츠 환불 규정",
+  alternates: { canonical: "/terms" },
 };
 
 export default function TermsPage() {
