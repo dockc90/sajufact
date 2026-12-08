@@ -72,7 +72,7 @@ describe("hero preview randomization", () => {
     ]);
     expect(HERO_PREVIEW_SAJU_FRAMES).toEqual([
       "personalColor",
-      "perfume",
+      "dreamCover",
       "passport",
       "opalHidden",
     ]);

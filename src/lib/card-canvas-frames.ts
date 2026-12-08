@@ -121,7 +121,7 @@ export const CANVAS_ARTWORK_SLOTS = {
   },
   saju: {
     personalColor: { "9:16": { w: 912, h: 612 }, "4:5": { w: 668, h: 454 } },
-    perfume: { "9:16": { w: 868, h: 620 }, "4:5": { w: 660, h: 448 } },
+    dreamCover: { "9:16": { w: 1080, h: 840 }, "4:5": { w: 1080, h: 750 } },
     passport: { "9:16": { w: 972, h: 652 }, "4:5": { w: 680, h: 458 } },
     opalHidden: { "9:16": { w: 912, h: 672 }, "4:5": { w: 694, h: 468 } },
   },
@@ -1285,13 +1285,13 @@ function drawLuckyWishcore({
 }
 
 // =========================================================================
-// SAJU FRAME RENDERERS (FS1 personalColor | FS4 perfume | FS2 passport | FS7 opalHidden)
+// SAJU FRAME RENDERERS (FS1 personalColor | FS6 dreamCover | FS2 passport | FS7 opalHidden)
 // =========================================================================
 
 export function drawSajuCardFrame(p: DrawSajuFrameContext) {
   switch (p.frame) {
-    case "perfume":
-      drawSajuPerfume(p);
+    case "dreamCover":
+      drawSajuDreamCover(p);
       return;
     case "passport":
       drawSajuPassport(p);
@@ -1499,7 +1499,7 @@ function drawSajuPersonalColor({
   ctx.restore();
 }
 
-function drawSajuPerfume({
+function drawSajuDreamCover({
   ctx,
   width,
   height,
@@ -1508,125 +1508,213 @@ function drawSajuPerfume({
   heroImg,
   report,
   nature,
+  stemVisual,
   cleanHeadline,
   u,
 }: DrawSajuFrameContext) {
-  const centerX = width / 2;
   const stemMeta = getStemEditorialMeta(report.dayMasterHanja);
+  const tierShort = report.tierBadge.replace(/^TIER:\s*/i, "").trim() || "SSR";
 
-  const bg = ctx.createLinearGradient(0, 0, width, height);
-  bg.addColorStop(0, "#f9f3ee");
-  bg.addColorStop(0.55, "#f5eef8");
-  bg.addColorStop(1, "#fdf6f0");
-  ctx.fillStyle = bg;
+  // 1. Deep plum base + blurred full-bleed ambient artwork
+  ctx.fillStyle = "#1e1538";
   ctx.fillRect(0, 0, width, height);
 
-  const m = 44;
-  const lx = m;
-  const ly = m;
-  const lw = width - m * 2;
-  const lh = height - m * 2;
-  u.fillRoundedBox(ctx, lx, ly, lw, lh, 18, "#fffdfb", "#261e3c", 4);
-  u.fillRoundedBox(ctx, lx + 16, ly + 16, lw - 32, lh - 32, 10, "rgba(0,0,0,0)", "rgba(38,30,60,0.22)", 2);
+  ctx.save();
+  try {
+    ctx.filter = "blur(58px) saturate(1.25) brightness(0.8)";
+    u.drawImageCoverAnchored(ctx, heroImg, -72, -72, width + 144, height + 144, 0.5);
+  } catch {
+    // Fallback solid plum base already drawn
+  }
+  ctx.restore();
 
-  const padX = lx + 60;
-  const rightX = lx + lw - 60;
+  // Top-to-bottom plum wash
+  const topScrim = ctx.createLinearGradient(0, 0, 0, height);
+  topScrim.addColorStop(0, "rgba(30, 20, 56, 0.48)");
+  topScrim.addColorStop(0.25, "rgba(30, 20, 56, 0)");
+  topScrim.addColorStop(0.48, "rgba(30, 20, 56, 0)");
+  topScrim.addColorStop(0.92, "#21153e");
+  topScrim.addColorStop(1, "#21153e");
+  ctx.fillStyle = topScrim;
+  ctx.fillRect(0, 0, width, height);
+
+  // 2. Feathered 4:3-safe full-bleed hero artwork
+  const heroSlot = is916
+    ? CANVAS_ARTWORK_SLOTS.saju.dreamCover["9:16"]
+    : CANVAS_ARTWORK_SLOTS.saju.dreamCover["4:5"];
+  const heroY = is916 ? 240 : 48;
+  drawFeatheredHero(ctx, heroImg, 0, heroY, heroSlot.w, heroSlot.h, u);
+
+  // 3. Rich bottom plum editorial scrim
+  const botScrimH = Math.round(height * 0.52);
+  const botScrimY = height - botScrimH;
+  const botScrim = ctx.createLinearGradient(0, botScrimY, 0, height);
+  botScrim.addColorStop(0, "rgba(33, 21, 62, 0)");
+  botScrim.addColorStop(0.34, "rgba(33, 21, 62, 0.74)");
+  botScrim.addColorStop(0.86, "rgba(33, 21, 62, 0.96)");
+  botScrim.addColorStop(1, "rgba(33, 21, 62, 0.98)");
+  ctx.fillStyle = botScrim;
+  ctx.fillRect(0, botScrimY, width, botScrimH);
+
+  const padX = 62;
+  const rightX = width - 62;
   const contentW = rightX - padX;
 
-  // Maison Header
+  // 4. Top Masthead ("DALTO ATELIER" + white stem pill)
+  const mastY = is916 ? 56 : 42;
+  const pillText = `✦ ${stemVisual.stemLabelKo}(${stemVisual.stemHanja})`;
   ctx.save();
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  ctx.font = `900 ${is916 ? 24 : 21}px ${fonts.sans}`;
-  ctx.fillStyle = "#6a5f7d";
-  ctx.fillText("MAISON DALTO  ·  PARIS & SEOUL", centerX, ly + (is916 ? 54 : 40));
+  ctx.font = `900 ${is916 ? 30 : 27}px ${fonts.sans}`;
+  const mpW = Math.ceil(ctx.measureText(pillText).width) + 56;
+  const mpH = is916 ? 58 : 50;
+
   ctx.font = `900 ${is916 ? 34 : 30}px ${fonts.serif}`;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText("DALTO ATELIER", padX, mastY + mpH / 2);
+
+  u.fillRoundedBox(
+    ctx,
+    rightX - mpW,
+    mastY,
+    mpW,
+    mpH,
+    mpH / 2,
+    "rgba(255, 255, 255, 0.92)"
+  );
+  ctx.font = `900 ${is916 ? 30 : 27}px ${fonts.sans}`;
   ctx.fillStyle = "#261e3c";
-  ctx.fillText(`EAU DE SAJU  ·  NO.${stemMeta.stemNo}`, centerX, ly + (is916 ? 94 : 74));
-  ctx.fillStyle = "rgba(38,30,60,0.2)";
-  ctx.fillRect(padX, ly + (is916 ? 154 : 124), contentW, 2.5);
-  ctx.restore();
-
-  // Artwork (centered 4:3-safe box on 4:5 so ears/paws never clip vertically)
-  const artY = ly + (is916 ? 190 : 146);
-  const artW = is916
-    ? CANVAS_ARTWORK_SLOTS.saju.perfume["9:16"].w
-    : CANVAS_ARTWORK_SLOTS.saju.perfume["4:5"].w;
-  const artH = is916
-    ? CANVAS_ARTWORK_SLOTS.saju.perfume["9:16"].h
-    : CANVAS_ARTWORK_SLOTS.saju.perfume["4:5"].h;
-  const artX = centerX - artW / 2;
-  drawImageInRoundedBox(ctx, heroImg, artX, artY, artW, artH, 10, u, "rgba(38,30,60,0.16)", 2.5);
-
-  // Title Block
-  const titleY = artY + artH + (is916 ? 48 : 30);
-  ctx.save();
   ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  ctx.font = `700 ${is916 ? 26 : 23}px ${fonts.serif}`;
-  ctx.fillStyle = "#9f2d5e";
-  ctx.fillText(stemMeta.perfumeTitle, centerX, titleY);
+  ctx.textBaseline = "middle";
+  ctx.fillText(pillText, rightX - mpW / 2, mastY + mpH / 2 + 1);
   ctx.restore();
 
-  const hlFit = fitBalancedCanvasText(ctx, `“${cleanHeadline}”`, {
-    fontWeight: 900,
+  // 5. Bottom Editorial Copy (bottom-anchored so hero artwork is never obstructed)
+  const footY = height - (is916 ? 50 : 40);
+  const chipH = is916 ? 58 : 50;
+  const chipY = footY - (is916 ? 106 : 92);
+
+  // Faint rose-pink Hanja watermark behind copy
+  ctx.save();
+  ctx.font = `900 ${is916 ? 400 : 310}px ${fonts.serif}`;
+  ctx.fillStyle = "#f9a8d4";
+  ctx.globalAlpha = 0.14;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "bottom";
+  ctx.fillText(stemVisual.stemHanja, rightX + 18, chipY + 24);
+  ctx.restore();
+
+  const descFit = fitBalancedCanvasText(ctx, nature.metaphorDesc, {
+    fontWeight: 500,
+    fontFamily: fonts.sans,
+    baseFontSize: is916 ? 34 : 28,
+    minFontSize: is916 ? 27 : 23,
+    lineHeightRatio: is916 ? 1.52 : 1.46,
+    maxWidth: contentW,
+    maxLines: is916 ? 3 : 2,
+    minOrphanChars: 2,
+    preferKoreanPhrasing: true,
+  });
+
+  const quoteFit = fitBalancedCanvasText(ctx, `“${cleanHeadline}”`, {
+    fontWeight: 700,
     fontFamily: fonts.serif,
-    baseFontSize: is916 ? 50 : 42,
-    minFontSize: 34,
-    lineHeightRatio: 1.36,
-    maxWidth: contentW - 24,
+    baseFontSize: is916 ? 44 : 36,
+    minFontSize: is916 ? 34 : 29,
+    lineHeightRatio: 1.38,
+    maxWidth: contentW,
     maxLines: 2,
     minOrphanChars: 2,
     preferKoreanPhrasing: true,
   });
-  ctx.fillStyle = "#261e3c";
-  u.drawFittedLines(ctx, hlFit, 900, fonts.serif, centerX, titleY + (is916 ? 48 : 38), "center");
 
-  // 3-Row Fragrance Notes
-  const notes: Array<[string, string]> = is916
-    ? [
-        ["TOP · 첫인상", stemMeta.topNote],
-        ["HEART · 본질", `${nature.dominantNameKo} ${nature.dominantPct}% · ${stemMeta.heartTrait}`],
-        ["BASE · 개운", `${nature.missingNameKo} 보완 · ${nature.missingColorShort} · ${nature.missingNumbers}`],
-      ]
-    : [
-        ["TOP · 첫인상", stemMeta.topNote],
-        ["BASE · 개운", `${nature.missingNameKo} · ${nature.missingColorShort} · ${nature.missingNumbers}`],
-      ];
+  const descY = chipY - (is916 ? 34 : 24) - descFit.totalHeight;
+  const quoteY = descY - (is916 ? 20 : 14) - quoteFit.totalHeight;
+  const titleSize = is916 ? 92 : 74;
+  const titleY = quoteY - (is916 ? 22 : 16) - titleSize;
+  const kickerSize = is916 ? 27 : 23;
+  const kickerY = titleY - (is916 ? 16 : 12) - kickerSize;
 
-  const notesBoxH = is916 ? 264 : 168;
-  const notesY = ly + lh - 122 - notesBoxH;
-  ctx.fillStyle = "rgba(38,30,60,0.2)";
-  ctx.fillRect(padX, notesY, contentW, 2.5);
-  ctx.fillRect(padX, notesY + notesBoxH, contentW, 2.5);
-
-  const rowGap = notesBoxH / notes.length;
+  // Kicker
   ctx.save();
-  notes.forEach(([k, v], idx) => {
-    const ry = notesY + rowGap * idx + rowGap / 2;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.font = `800 ${kickerSize}px ${fonts.sans}`;
+  ctx.fillStyle = "#f9a8d4";
+  ctx.fillText(
+    u.truncateSingleLine(ctx, `${stemMeta.editorialTitle}  ·  ${tierShort}`, contentW),
+    padX,
+    kickerY
+  );
+
+  // Large white serif theme title
+  ctx.font = `900 ${titleSize}px ${fonts.serif}`;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(stemVisual.themeLabel, padX, titleY);
+  ctx.restore();
+
+  // Warm champagne-blush quote
+  ctx.fillStyle = "#fde2d2";
+  u.drawFittedLines(ctx, quoteFit, 700, fonts.serif, padX, quoteY, "left");
+
+  // Soft lilac-white description
+  ctx.fillStyle = "rgba(246, 238, 255, 0.88)";
+  u.drawFittedLines(ctx, descFit, 500, fonts.sans, padX, descY, "left");
+
+  // 3 Frosted Glass Chips
+  const chips = [
+    nature.dominantSummary,
+    `${nature.missingNameKo} ${nature.missingPct}% 보완`,
+    `행운 ${nature.missingNumbers}`,
+  ];
+  ctx.save();
+  let chipFont = is916 ? 28 : 24;
+  let chipPadX = is916 ? 28 : 22;
+  const chipGap = 14;
+  const measureRow = (fontSize: number, pad: number) => {
+    ctx.font = `800 ${fontSize}px ${fonts.sans}`;
+    return chips.map((c) => Math.ceil(ctx.measureText(c).width) + pad * 2);
+  };
+  let widths = measureRow(chipFont, chipPadX);
+  let totalW = widths.reduce((a, b) => a + b, 0) + chipGap * (chips.length - 1);
+  while (totalW > contentW && chipFont > 19) {
+    chipFont -= 1;
+    chipPadX = Math.max(16, chipPadX - 1);
+    widths = measureRow(chipFont, chipPadX);
+    totalW = widths.reduce((a, b) => a + b, 0) + chipGap * (chips.length - 1);
+  }
+
+  let curX = padX;
+  chips.forEach((label, idx) => {
+    const cw = widths[idx];
+    u.fillRoundedBox(
+      ctx,
+      curX,
+      chipY,
+      cw,
+      chipH,
+      chipH / 2,
+      "rgba(255, 255, 255, 0.14)",
+      "rgba(255, 255, 255, 0.28)",
+      2
+    );
+    ctx.font = `800 ${chipFont}px ${fonts.sans}`;
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `900 ${is916 ? 25 : 22}px ${fonts.sans}`;
-    ctx.fillStyle = "#6a5f7d";
-    ctx.textAlign = "left";
-    ctx.fillText(k, padX, ry);
-    ctx.font = `800 ${is916 ? 28 : 25}px ${fonts.sans}`;
-    ctx.fillStyle = "#261e3c";
-    ctx.textAlign = "right";
-    ctx.fillText(u.truncateSingleLine(ctx, v, contentW * 0.68), rightX, ry);
+    ctx.fillText(label, curX + cw / 2, chipY + chipH / 2 + 1);
+    curX += cw + chipGap;
   });
   ctx.restore();
 
-  // Footer
+  // Footer (AI 기본법 제31조 표기 포함)
   ctx.save();
-  ctx.textBaseline = "bottom";
-  ctx.font = `800 24px ${fonts.sans}`;
-  ctx.fillStyle = "#6a5f7d";
-  ctx.textAlign = "left";
-  ctx.fillText("50ML · 1.7 FL.OZ", padX, ly + lh - 46);
-  ctx.font = `900 25px ${fonts.serif}`;
-  ctx.fillStyle = "#261e3c";
+  ctx.font = `900 ${is916 ? 26 : 24}px ${fonts.serif}`;
+  ctx.fillStyle = "#f5c6aa";
   ctx.textAlign = "right";
-  ctx.fillText(AI_FOOTER_BRAND, rightX, ly + lh - 46);
+  ctx.textBaseline = "bottom";
+  ctx.fillText(AI_FOOTER_BRAND, rightX, footY);
   ctx.restore();
 }
 

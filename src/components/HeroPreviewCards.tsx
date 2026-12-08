@@ -498,81 +498,110 @@ export function HeroSajuPreviewCard({
     );
   }
 
-  if (frame === "perfume") {
+  if (frame === "dreamCover") {
     return (
       <button
         type="button"
         onClick={onClick}
-        data-hero-saju-frame="perfume"
-        className={`${cardBase} p-[4px] sm:p-[6px] bg-gradient-to-br from-[#f9f3ee] via-[#f5eef8] to-[#fdf6f0] text-[#261e3c] hover:ring-2 hover:ring-[#f7d78c]/70`}
+        data-hero-saju-frame="dreamCover"
+        className={`${cardBase} border-2 border-white/85 bg-[#1e1538] text-white hover:border-[#f7d78c] hover:ring-2 hover:ring-[#f7d78c]/60 p-2 sm:p-2.5 justify-between`}
       >
-        <div className="flex-1 min-h-0 rounded-[14px] sm:rounded-[18px] bg-[#fffdfb] border-[1.5px] border-[#261e3c] shadow-[inset_0_0_0_2.5px_#fffdfb,inset_0_0_0_3.5px_rgba(38,30,60,0.18)] px-2 sm:px-3 py-2 sm:py-3 flex flex-col justify-between gap-1.5 sm:gap-2 overflow-hidden">
-          <div className="pb-1 border-b border-[#261e3c]/15 flex items-center justify-between gap-1 shrink-0">
-            <span className="font-serif text-[7.5px] sm:text-[9.5px] font-black tracking-[0.08em] text-[#261e3c] truncate">
-              EAU DE SAJU · {stemMeta.stemNo}
+        {/* Ambient blurred full-bleed aura */}
+        <Image
+          src={imageSrc}
+          alt=""
+          fill
+          aria-hidden="true"
+          sizes="(max-width: 640px) 180px, 260px"
+          quality={35}
+          className="object-cover scale-125 blur-[18px] saturate-125 brightness-[0.8] pointer-events-none"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[1]"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(30,20,56,0.48) 0%, transparent 25%, transparent 48%, #21153e 92%)",
+          }}
+        />
+
+        {/* Feathered 4:3 hero illustration over blurred 9:16 dream cover backdrop */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-[12%] sm:top-[13%] w-full aspect-[4/3] z-[2]"
+          style={{
+            WebkitMaskImage:
+              "linear-gradient(to bottom, transparent 0%, black 14%, black 78%, transparent 100%)",
+            maskImage:
+              "linear-gradient(to bottom, transparent 0%, black 14%, black 78%, transparent 100%)",
+          }}
+        >
+          <Image
+            src={imageSrc}
+            alt={`내 사주 카드 드림 매거진 커버 ${stemTheme.themeLabel} ${variantMeta.label} 예시`}
+            fill
+            loading="eager"
+            fetchPriority="high"
+            sizes="(max-width: 640px) 46vw, 240px"
+            quality={82}
+            className="block object-cover object-[50%_42%]"
+          />
+        </div>
+
+        {/* Bottom plum editorial scrim */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[54%] z-[3]"
+          style={{
+            background:
+              "linear-gradient(180deg, transparent 0%, rgba(33,21,62,0.74) 34%, rgba(33,21,62,0.96) 86%)",
+          }}
+        />
+
+        {/* Top Editorial Masthead */}
+        <div className="relative z-10 flex items-center justify-between gap-1 shrink-0">
+          <span className="font-serif text-[7px] sm:text-[9px] font-black tracking-[0.12em] text-white/92 truncate">
+            DALTO ATELIER
+          </span>
+          <span className="rounded-full bg-white/92 text-[#261e3c] px-1.5 sm:px-2 py-0.5 text-[7.5px] sm:text-[9px] font-black whitespace-nowrap shrink-0">
+            ✦ {stemTheme.stemLabelKo}({stemTheme.stemHanja})
+          </span>
+        </div>
+
+        {/* Bottom Magazine Cover Copy */}
+        <div className="relative z-20 flex flex-col gap-0.5 sm:gap-1 shrink-0">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-1 bottom-4 font-serif text-[56px] sm:text-[74px] font-black leading-none text-[#f9a8d4] opacity-[0.14] select-none"
+          >
+            {stemTheme.stemHanja}
+          </span>
+
+          <div className="relative z-10 flex items-center justify-between gap-1">
+            <span className="text-[6.5px] sm:text-[8px] font-extrabold tracking-[0.1em] text-[#f9a8d4] uppercase truncate">
+              {stemMeta.editorialTitle}
             </span>
-            <span className="rounded-full bg-[#261e3c] text-[#fffdfb] px-1.5 py-0.5 text-[7.5px] sm:text-[9px] font-extrabold whitespace-nowrap shrink-0">
-              향수 라벨
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[7px] sm:text-[8.5px] font-extrabold backdrop-blur-xs whitespace-nowrap shrink-0 ${
+                variantMeta.tier === "hidden"
+                  ? "bg-[#1b1334]/85 text-[#f7d78c] border border-[#f7d78c]/55"
+                  : "bg-white/15 text-white border border-white/30"
+              }`}
+            >
+              {variantMeta.tier === "hidden" ? "✨ 히든" : "✦ 스페셜"}
             </span>
           </div>
 
-          {/* 4:3 비율 고정으로 좌우 토끼 잘림 원천 방지 */}
-          <div className="relative w-full aspect-[4/3] rounded-[5px] overflow-hidden border border-[#261e3c]/18 bg-[#f5edff] shrink-0">
-            <Image
-              src={imageSrc}
-              alt={`내 사주 카드 향수 라벨 ${stemTheme.themeLabel} ${variantMeta.label} 예시`}
-              fill
-              loading="eager"
-              fetchPriority="high"
-              sizes="(max-width: 640px) 46vw, 240px"
-              quality={80}
-              className="block object-cover object-[50%_42%]"
-            />
-            <VariantBadge tier={variantMeta.tier} label={variantMeta.label} />
-          </div>
+          <p className="relative z-10 font-serif text-[14px] sm:text-[18px] font-black text-white leading-tight tracking-tight truncate">
+            {stemTheme.themeLabel}
+          </p>
 
-          <div className="hidden sm:grid grid-cols-3 gap-1 border-y border-[#261e3c]/12 py-1.5 text-center shrink-0">
-            <div>
-              <p className="text-[7.5px] font-extrabold text-[#6a5f7d]">TOP</p>
-              <p className="text-[9px] font-black text-[#261e3c] truncate">
-                {stemTheme.stemLabelKo}
-              </p>
-            </div>
-            <div>
-              <p className="text-[7.5px] font-extrabold text-[#6a5f7d]">HEART</p>
-              <p className="text-[9px] font-black text-[#9f2d5e] truncate">
-                {stemTheme.themeLabel}
-              </p>
-            </div>
-            <div>
-              <p className="text-[7.5px] font-extrabold text-[#6a5f7d]">BASE</p>
-              <p className="text-[9px] font-black text-[#4e3a8f] truncate">
-                {stemTheme.stemHanja}
-                {stemMeta.elementHanja}
-              </p>
-            </div>
-          </div>
+          <p className="relative z-10 font-serif text-[9.5px] sm:text-[11.5px] font-bold leading-snug text-[#fde2d2] break-keep text-balance line-clamp-2 min-h-[2.6em]">
+            &ldquo;{preventKoreanWidow(headline)}&rdquo;
+          </p>
 
-          <div className="flex flex-col gap-1 shrink-0">
-            <div className="flex items-center justify-between gap-1">
-              <span className="font-serif text-[7.5px] sm:text-[9.5px] font-bold tracking-[0.08em] text-[#9f2d5e] truncate">
-                {stemMeta.perfumeTitle}
-              </span>
-              <span
-                className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[8px] sm:text-[9.5px] font-extrabold whitespace-nowrap shrink-0 ${
-                  ELEMENT_BADGE_STYLES[stemTheme.element].soft
-                }`}
-              >
-                {stemTheme.stemLabelKo}
-              </span>
-            </div>
-            <p className="font-serif text-[10px] sm:text-[12.5px] font-black leading-snug text-[#261e3c] break-keep text-balance line-clamp-2 min-h-[2.6em]">
-              &ldquo;{preventKoreanWidow(headline)}&rdquo;
-            </p>
-            <p className="text-[8px] sm:text-[10px] font-extrabold text-[#4e3a8f] truncate">
-              내 사주 카드 · 시그니처 향수 라벨
-            </p>
-          </div>
+          <p className="relative z-10 text-[8px] sm:text-[10px] font-extrabold text-[#f5c6aa] truncate">
+            내 사주 카드 · 드림 매거진 커버
+          </p>
         </div>
       </button>
     );

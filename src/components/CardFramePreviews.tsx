@@ -652,7 +652,7 @@ export function LuckyCardPreview({
 }
 
 // =========================================================================
-// SAJU CARD PREVIEW (4 FRAMES: personalColor | perfume | passport | opalHidden)
+// SAJU CARD PREVIEW (4 FRAMES: personalColor | dreamCover | passport | opalHidden)
 // =========================================================================
 
 export interface SajuCardPreviewProps {
@@ -691,98 +691,138 @@ export function SajuCardPreview({
   const displayPillars = report.pillars.slice(0, 4);
   const tierShort = report.tierBadge.replace(/^TIER:\s*/i, "").trim() || "SSR";
 
-  if (frame === "perfume") {
+  if (frame === "dreamCover") {
     return (
       <div
-        className={`${shellSize} rounded-[26px] relative overflow-hidden select-none shadow-[0_22px_50px_rgba(78,58,143,0.18)] bg-gradient-to-br from-[#f9f3ee] via-[#f5eef8] to-[#fdf6f0] p-3 flex transition-all duration-300`}
+        className={`${shellSize} rounded-[26px] relative overflow-hidden select-none shadow-[0_22px_52px_rgba(30,20,56,0.34)] bg-[#1e1538] text-white flex flex-col justify-between transition-all duration-300 ${
+          is916 ? "px-4 pt-3.5 pb-3" : "px-4 pt-3 pb-2.5"
+        }`}
       >
+        {/* Ambient blurred full-bleed aura */}
+        <Image
+          src={stemVisual.bgImage}
+          alt=""
+          fill
+          aria-hidden="true"
+          sizes="340px"
+          quality={35}
+          className="object-cover scale-125 blur-[24px] saturate-125 brightness-[0.8] pointer-events-none"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[1]"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(30,20,56,0.48) 0%, transparent 25%, transparent 48%, #21153e 92%)",
+          }}
+        />
+
+        {/* Feathered Hero Illustration (4:3 ratio prevents left/right rabbit clipping) */}
+        <div
+          className={`pointer-events-none absolute inset-x-0 z-[2] ${
+            is916 ? "top-[58px] aspect-[4/3]" : "top-[16px] h-[234px]"
+          }`}
+          style={{
+            WebkitMaskImage:
+              "linear-gradient(to bottom, transparent 0%, black 14%, black 78%, transparent 100%)",
+            maskImage:
+              "linear-gradient(to bottom, transparent 0%, black 14%, black 78%, transparent 100%)",
+          }}
+        >
+          <Image
+            src={stemVisual.bgImage}
+            alt={`${stemVisual.themeLabel} 달토 일러스트`}
+            fill
+            sizes="(max-width: 640px) 300px, 340px"
+            quality={85}
+            className="object-cover object-[50%_42%]"
+          />
+        </div>
+
+        {/* Rich bottom plum editorial scrim */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[52%] z-[3]"
+          style={{
+            background:
+              "linear-gradient(180deg, transparent 0%, rgba(33,21,62,0.74) 34%, rgba(33,21,62,0.96) 86%)",
+          }}
+        />
+
         {is916 && showLockClock && (
           <LockClockOverlay
             dateText={todayDateShort}
-            topClass="top-[64px]"
-            tone="dark"
+            topClass="top-[44px]"
           />
         )}
-        <div className="flex-1 rounded-[8px] bg-[#fffdfb] border-[1.5px] border-[#261e3c] px-3.5 py-3 flex flex-col justify-between shadow-[inset_0_0_0_4px_#fffdfb,inset_0_0_0_5px_rgba(38,30,60,0.2)]">
-          {/* Maison Header */}
-          <div className="text-center pb-1.5 border-b border-[#261e3c]/18 space-y-0.5">
-            <p className="text-[7.5px] font-black tracking-[0.18em] text-[#6a5f7d]">
-              MAISON DALTO · PARIS &amp; SEOUL
-            </p>
-            <p className="font-serif text-[10px] font-black tracking-[0.14em] text-[#261e3c]">
-              EAU DE SAJU · NO.{stemMeta.stemNo}
-            </p>
-          </div>
 
-          {/* Artwork */}
-          <div
-            className={`relative ${
-              is916
-                ? "w-full h-[168px]"
-                : "w-full max-w-[210px] mx-auto h-[144px]"
-            } rounded-[4px] overflow-hidden border border-[#261e3c]/15`}
+        {/* Top Editorial Masthead */}
+        <div className="relative z-20 flex items-center justify-between gap-2">
+          <span className="font-serif text-[10px] font-black tracking-[0.18em] text-white/92">
+            DALTO ATELIER
+          </span>
+          <span className="rounded-full bg-white/92 text-[#261e3c] px-2.5 py-0.5 text-[9.5px] font-black shadow-2xs whitespace-nowrap">
+            ✦ {stemVisual.stemLabelKo}({stemVisual.stemHanja})
+          </span>
+        </div>
+
+        {/* Bottom Magazine Cover Editorial Zone */}
+        <div
+          className={`relative z-20 flex flex-col text-left ${
+            is916 ? "gap-2" : "gap-1.5"
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute -right-1 bottom-7 font-serif font-black leading-none text-[#f9a8d4] opacity-[0.14] select-none ${
+              is916 ? "text-[112px]" : "text-[88px]"
+            }`}
           >
-            <Image
-              src={stemVisual.bgImage}
-              alt={`${stemVisual.themeLabel} 달토 일러스트`}
-              fill
-              sizes="(max-width: 640px) 260px, 300px"
-              quality={82}
-              className="object-cover object-[50%_42%]"
-            />
-          </div>
+            {stemVisual.stemHanja}
+          </span>
 
-          {/* Perfume Name & Quote */}
-          <div className="text-center space-y-0.5">
-            <p className="font-serif text-[8px] font-bold tracking-[0.16em] text-[#9f2d5e]">
-              {stemMeta.perfumeTitle}
-            </p>
-            <h4
-              className={`font-serif font-black text-[#261e3c] leading-snug break-keep text-balance ${
-                is916 ? "text-[13.5px]" : "text-[12.5px]"
+          <div className="relative z-10 flex flex-col gap-1">
+            <span className="text-[8px] font-extrabold tracking-[0.14em] text-[#f9a8d4] uppercase truncate">
+              {stemMeta.editorialTitle} · {tierShort}
+            </span>
+            <h3
+              className={`font-serif font-black text-white leading-[1.12] tracking-tight ${
+                is916 ? "text-[24px]" : "text-[20px]"
+              }`}
+            >
+              {stemVisual.themeLabel}
+            </h3>
+            <p
+              className={`font-serif font-bold text-[#fde2d2] leading-snug break-keep text-balance ${
+                is916 ? "text-[12px]" : "text-[11px]"
               }`}
             >
               “{preventKoreanWidow(cleanHeadline)}”
-            </h4>
+            </p>
+            <p
+              className={`text-[#f6eeff]/88 font-medium leading-relaxed break-keep line-clamp-2 ${
+                is916 ? "text-[9.5px]" : "text-[8.5px]"
+              }`}
+            >
+              {preventKoreanWidow(nature.metaphorDesc)}
+            </p>
           </div>
 
-          {/* Top / Heart / Base Notes */}
-          <div className="border-y border-[#261e3c]/18 py-2 space-y-1.5 text-[9px]">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[7.5px] font-black tracking-wider text-[#6a5f7d] shrink-0">
-                TOP · 첫인상
-              </span>
-              <span className="font-extrabold text-[#261e3c] text-right truncate">
-                {stemMeta.topNote}
-              </span>
-            </div>
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[7.5px] font-black tracking-wider text-[#6a5f7d] shrink-0">
-                HEART · 본질
-              </span>
-              <span className="font-extrabold text-[#261e3c] text-right truncate">
-                {nature.dominantNameKo} {nature.dominantPct}% · {stemMeta.heartTrait}
-              </span>
-            </div>
-            {is916 && (
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[7.5px] font-black tracking-wider text-[#6a5f7d] shrink-0">
-                  BASE · 개운
-                </span>
-                <span className="font-extrabold text-[#261e3c] text-right truncate">
-                  {nature.missingNameKo} · {nature.missingColorShort} · {nature.missingNumbers}
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Footer */}
-          <div className="flex items-center justify-between text-[7.5px] font-extrabold tracking-widest text-[#6a5f7d]">
-            <span>50ML · 1.7 FL.OZ</span>
-            <span className="font-serif text-[9px] font-black text-[#261e3c] tracking-wider">
-              <BrandMoonMark className="w-2 h-2" />
-              daltosaju.com
+          <div className="relative z-10 flex flex-wrap gap-1">
+            <span className="rounded-full bg-white/14 border border-white/28 text-white px-2 py-0.5 text-[8.5px] font-extrabold backdrop-blur-xs">
+              {nature.dominantSummary}
             </span>
+            <span className="rounded-full bg-white/14 border border-white/28 text-white px-2 py-0.5 text-[8.5px] font-extrabold backdrop-blur-xs">
+              {nature.missingNameKo} {nature.missingPct}% 보완
+            </span>
+            <span className="rounded-full bg-white/14 border border-white/28 text-white px-2 py-0.5 text-[8.5px] font-extrabold backdrop-blur-xs">
+              행운 {nature.missingNumbers}
+            </span>
+          </div>
+
+          <div className="relative z-10 text-right font-serif text-[9px] font-black tracking-[0.1em] text-[#f5c6aa]">
+            <BrandMoonMark className="w-2 h-2" />
+            daltosaju.com
           </div>
         </div>
       </div>
