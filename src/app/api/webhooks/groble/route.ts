@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCarrotPackageById } from "@/lib/carrot-packages";
 import {
+  buildGrobleAuditPayload,
   parseGrobleWebhookPayload,
   verifyGrobleWebhookSignature,
+  type GrobleAuditPayload,
+  type ParsedGrobleEvent,
 } from "@/lib/groble";
 import { BUSINESS_INFO } from "@/lib/legal";
 import { getSupabaseConfig } from "@/lib/order-db";
@@ -32,6 +35,15 @@ import {
 
 const DEFAULT_FORWARD_WEBHOOK_URL =
   "https://oneulbam-saju.com/api/payments/groble/webhook";
+const DEFAULT_FORWARD_TIMEOUT_MS = 7500;
+
+function getForwardTimeoutMs(): number {
+  const raw = Number(process.env.GROBLE_FORWARD_TIMEOUT_MS);
+  if (Number.isFinite(raw) && raw >= 2000 && raw <= 8500) {
+    return Math.round(raw);
+  }
+  return DEFAULT_FORWARD_TIMEOUT_MS;
+}
 
 function getForwardWebhookUrl(): string | null {
   const configured = process.env.GROBLE_FORWARD_WEBHOOK_URL?.trim();
@@ -47,16 +59,25 @@ function getForwardWebhookUrl(): string | null {
 /**
  * 달토사주 주문(chg_...)이 아닌 그로블 이벤트(예: 오늘밤 사주 결제/환불)는
  * 원본 Raw Body 바이트와 모든 X-Groble-* 서명 헤더를 1바이트도 변경하지 않고 그대로 전달합니다.
+ * - 정상 응답은 즉시 반환되어 그로블 5초 리다이렉트 대기 내 완료되며,
+ *   다운스트림 행(hang)은 기본 7.5초에 중단하여 그로블 10초 웹훅 타임아웃 전에 안전하게 502를 반환합니다.
  */
 async function forwardToSecondaryWebhook(
   req: NextRequest,
   rawBuffer: Buffer,
   forwardUrl: string
-): Promise<{ ok: boolean; status: number }> {
+): Promise<{ ok: boolean; status: number; durationMs: number }> {
   const forwardHeaders: Record<string, string> = {
     "content-type": req.headers.get("content-type") || "application/json",
     "x-dalto-forwarded": "1",
   };
+
+  req.headers.forEach((val, key) => {
+    const lower = key.toLowerCase();
+    if (lower.startsWith("x-groble-") && val) {
+      forwardHeaders[lower] = val;
+    }
+  });
 
   for (const h of [
     "x-groble-signature",
@@ -69,8 +90,9 @@ async function forwardToSecondaryWebhook(
     if (val) forwardHeaders[h] = val;
   }
 
+  const startedAt = Date.now();
   const controller = new AbortController();
-  const tid = setTimeout(() => controller.abort(), 4200);
+  const tid = setTimeout(() => controller.abort(), getForwardTimeoutMs());
   try {
     const res = await fetch(forwardUrl, {
       method: "POST",
@@ -80,12 +102,48 @@ async function forwardToSecondaryWebhook(
       cache: "no-store",
     });
     clearTimeout(tid);
-    return { ok: res.ok, status: res.status };
+    return { ok: res.ok, status: res.status, durationMs: Date.now() - startedAt };
   } catch (err) {
     clearTimeout(tid);
     console.error("[Groble Webhook] Forward error:", forwardUrl, err);
-    return { ok: false, status: 502 };
+    return { ok: false, status: 502, durationMs: Date.now() - startedAt };
   }
+}
+
+type PaymentVerificationFailure =
+  | { reason: "invalid_currency"; error: string }
+  | { reason: "amount_missing"; error: string }
+  | { reason: "non_positive_amount"; error: string }
+  | { reason: "amount_mismatch"; error: string };
+
+/**
+ * Fail-closed 결제 금액·통화 검증:
+ * - 통화가 KRW가 아니거나,
+ * - 실결제 금액(pricing.finalAmount)이 누락되었거나(null),
+ * - 0원(전액 쿠폰) 또는 음수이거나,
+ * - 기대 결제 금액(expectedAmount)보다 적으면 무조건 지급을 차단합니다.
+ */
+function verifyCompletedPaymentAmount(
+  evt: ParsedGrobleEvent,
+  expectedAmount: number
+): PaymentVerificationFailure | null {
+  if (evt.currency !== "KRW") {
+    return { reason: "invalid_currency", error: "Unsupported currency" };
+  }
+  if (evt.amount === null) {
+    return { reason: "amount_missing", error: "Payment amount missing" };
+  }
+  if (evt.amount <= 0) {
+    return { reason: "non_positive_amount", error: "Invalid payment amount" };
+  }
+  if (evt.amount < expectedAmount) {
+    return { reason: "amount_mismatch", error: "Amount mismatch" };
+  }
+  return null;
+}
+
+function toAuditRecord(audit: GrobleAuditPayload): Record<string, unknown> {
+  return audit as unknown as Record<string, unknown>;
 }
 
 async function recordPaymentToAnalyticsTable(params: {
@@ -355,17 +413,27 @@ export async function POST(req: NextRequest) {
         ? null
         : getForwardWebhookUrl();
 
+    const hasExplicitRef = Boolean(evt.sellerReference);
     const isDaltoRef = evt.sellerReference.startsWith("chg_");
+    const isExplicitForeignRef = hasExplicitRef && !isDaltoRef;
 
-    // 1) 달토사주 주문인지 판별 (chg_ 접두사 또는 기존 저장된 groble_order_id / merchantUid 매칭)
+    // 1) 달토사주 주문인지 판별:
+    //    - 타 서비스 명시적 sellerReference(예: 오늘밤 사주 obs_...)는 DB 조회 없이 즉시 포워딩(지연 최소화)
+    //    - chg_ 접두사는 ref_code 조회
+    //    - sellerReference가 생략되는 payment.refunded / payment.cancel_requested는 merchantUid로 조회
     let matchedIntent: ChargeIntentDbRow | null = null;
     if (isDaltoRef) {
       matchedIntent = await findChargeIntentByRef(evt.sellerReference);
     }
-    if (!matchedIntent && evt.orderId) {
+    if (!isExplicitForeignRef && !matchedIntent && evt.orderId) {
       matchedIntent = await findChargeIntentByGrobleOrderId(evt.orderId);
     }
-    if (!matchedIntent && evt.merchantUid && evt.merchantUid !== evt.orderId) {
+    if (
+      !isExplicitForeignRef &&
+      !matchedIntent &&
+      evt.merchantUid &&
+      evt.merchantUid !== evt.orderId
+    ) {
       matchedIntent = await findChargeIntentByGrobleOrderId(evt.merchantUid);
     }
 
@@ -377,7 +445,9 @@ export async function POST(req: NextRequest) {
           console.warn(
             "[Groble Webhook] Secondary forward returned HTTP",
             fwd.status,
-            "for event:",
+            "durationMs:",
+            fwd.durationMs,
+            "event:",
             evt.eventType,
             evt.orderId
           );
@@ -411,17 +481,22 @@ export async function POST(req: NextRequest) {
 
     if (evt.eventType === "payment.completed") {
       if (!matchedIntent) {
+        const unmatchedAudit = buildGrobleAuditPayload(rawJson, evt, {
+          outcome: "intent_not_found",
+          paidAmount: evt.amount,
+          currency: evt.currency,
+        });
         await recordGrobleWebhookEvent({
           idempotencyKey,
           eventId: evt.eventId,
           eventType: evt.eventType,
           refCode: evt.sellerReference || undefined,
           grobleOrderId: evt.orderId || undefined,
-          payload: rawJson,
+          payload: toAuditRecord(unmatchedAudit),
         });
         console.warn(
           "[Groble Webhook] Dalto chg_ ref not found:",
-          evt.sellerReference
+          JSON.stringify(unmatchedAudit)
         );
         return NextResponse.json({
           ok: true,
@@ -431,26 +506,39 @@ export async function POST(req: NextRequest) {
       }
 
       if (matchedIntent.status === "completed") {
+        const dupAudit = buildGrobleAuditPayload(rawJson, evt, {
+          outcome: "already_completed",
+          expectedAmount: matchedIntent.expected_amount,
+          paidAmount: evt.amount,
+          currency: evt.currency,
+        });
         await recordGrobleWebhookEvent({
           idempotencyKey,
           eventId: evt.eventId,
           eventType: evt.eventType,
           refCode: matchedIntent.ref_code,
           grobleOrderId: evt.orderId || matchedIntent.groble_order_id || undefined,
-          payload: rawJson,
+          payload: toAuditRecord(dupAudit),
         });
         return NextResponse.json({ ok: true, alreadyCompleted: true });
       }
 
-      // 결제 금액 위변조 방어: 실제 결제 금액이 패키지 기대 금액보다 적으면 지급 보류
-      if (evt.amount !== null && evt.amount < matchedIntent.expected_amount) {
+      // 결제 금액·통화 위변조 방어 (Fail-Closed: 누락·0원·음수·과소결제·비원화 모두 차단)
+      const verificationFailure = verifyCompletedPaymentAmount(
+        evt,
+        matchedIntent.expected_amount
+      );
+      if (verificationFailure) {
+        const failedAudit = buildGrobleAuditPayload(rawJson, evt, {
+          outcome: "blocked",
+          reason: verificationFailure.reason,
+          expectedAmount: matchedIntent.expected_amount,
+          paidAmount: evt.amount,
+          currency: evt.currency,
+        });
         console.error(
-          "[Groble Webhook] Amount mismatch:",
-          evt.amount,
-          "< expected",
-          matchedIntent.expected_amount,
-          "ref:",
-          matchedIntent.ref_code
+          "[Groble Webhook] Payment verification blocked:",
+          JSON.stringify(failedAudit)
         );
         await updateChargeIntent(matchedIntent.ref_code, {
           status: "failed",
@@ -462,7 +550,7 @@ export async function POST(req: NextRequest) {
           raw_payload: mergeIntentRawPayload(
             matchedIntent.raw_payload,
             "grobleFailed",
-            rawJson
+            toAuditRecord(failedAudit)
           ),
         });
         await recordGrobleWebhookEvent({
@@ -471,18 +559,40 @@ export async function POST(req: NextRequest) {
           eventType: evt.eventType,
           refCode: matchedIntent.ref_code,
           grobleOrderId: evt.orderId || undefined,
-          payload: rawJson,
+          payload: toAuditRecord(failedAudit),
         });
         return NextResponse.json(
-          { ok: false, error: "Amount mismatch" },
+          {
+            ok: false,
+            error: verificationFailure.error,
+            reason: verificationFailure.reason,
+          },
           { status: 422 }
         );
       }
 
+      const verifiedPaidAmount = evt.amount as number;
       const updatedWallet = await creditWalletCoins(
         matchedIntent.wallet_id,
         matchedIntent.expected_coins
       );
+      if (!updatedWallet) {
+        console.error(
+          "[Groble Webhook] Failed to credit wallet coins for ref:",
+          matchedIntent.ref_code
+        );
+        return NextResponse.json(
+          { ok: false, error: "Wallet credit failed" },
+          { status: 500 }
+        );
+      }
+
+      const completedAudit = buildGrobleAuditPayload(rawJson, evt, {
+        outcome: "credited",
+        expectedAmount: matchedIntent.expected_amount,
+        paidAmount: verifiedPaidAmount,
+        currency: evt.currency,
+      });
 
       await updateChargeIntent(matchedIntent.ref_code, {
         status: "completed",
@@ -490,12 +600,12 @@ export async function POST(req: NextRequest) {
         groble_event_id: evt.eventId || null,
         groble_buyer_name: evt.buyerName || null,
         groble_buyer_phone: evt.buyerPhone || null,
-        paid_amount: evt.amount ?? matchedIntent.expected_amount,
+        paid_amount: verifiedPaidAmount,
         credited_coins: matchedIntent.expected_coins,
         raw_payload: mergeIntentRawPayload(
           matchedIntent.raw_payload,
           "grobleCompleted",
-          rawJson
+          toAuditRecord(completedAudit)
         ),
         completed_at: new Date().toISOString(),
       });
@@ -506,27 +616,69 @@ export async function POST(req: NextRequest) {
         eventType: evt.eventType,
         refCode: matchedIntent.ref_code,
         grobleOrderId: evt.orderId || undefined,
-        payload: rawJson,
+        payload: toAuditRecord(completedAudit),
       });
 
       await recordPaymentToAnalyticsTable({
         refCode: matchedIntent.ref_code,
         grobleOrderId: evt.orderId,
         packId: matchedIntent.pack_id,
-        amount: evt.amount ?? matchedIntent.expected_amount,
+        amount: verifiedPaidAmount,
         status: "paid",
       });
+
+      console.info(
+        "[Groble Webhook] Audit:",
+        JSON.stringify(completedAudit)
+      );
 
       return NextResponse.json({
         ok: true,
         matched: true,
         refCode: matchedIntent.ref_code,
         creditedCoins: matchedIntent.expected_coins,
-        walletCoins: updatedWallet?.coins ?? null,
+        walletCoins: updatedWallet.coins,
       });
     }
 
     if (evt.eventType === "payment.refunded") {
+      if (
+        evt.currency !== "KRW" ||
+        (evt.refundAmount !== null && evt.refundAmount < 0)
+      ) {
+        const invalidRefundReason =
+          evt.currency !== "KRW" ? "invalid_currency" : "non_positive_amount";
+        const invalidRefundAudit = buildGrobleAuditPayload(rawJson, evt, {
+          outcome: "blocked",
+          reason: invalidRefundReason,
+          paidAmount: evt.refundAmount,
+          currency: evt.currency,
+        });
+        console.error(
+          "[Groble Webhook] Refund verification blocked:",
+          JSON.stringify(invalidRefundAudit)
+        );
+        await recordGrobleWebhookEvent({
+          idempotencyKey,
+          eventId: evt.eventId,
+          eventType: evt.eventType,
+          refCode: matchedIntent?.ref_code || evt.sellerReference || undefined,
+          grobleOrderId: evt.orderId || evt.merchantUid || undefined,
+          payload: toAuditRecord(invalidRefundAudit),
+        });
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              invalidRefundReason === "invalid_currency"
+                ? "Unsupported currency"
+                : "Invalid refund amount",
+            reason: invalidRefundReason,
+          },
+          { status: 422 }
+        );
+      }
+
       let refundSummary: {
         partialRefund: boolean;
         refundAmount: number;
@@ -535,6 +687,12 @@ export async function POST(req: NextRequest) {
         totalRefundedCoins: number;
         nextStatus: "partial_refunded" | "refunded";
       } | null = null;
+
+      const refundedAudit = buildGrobleAuditPayload(rawJson, evt, {
+        outcome: matchedIntent ? "refund_processed" : "intent_not_found",
+        paidAmount: evt.refundAmount,
+        currency: evt.currency,
+      });
 
       if (matchedIntent) {
         const refundState = getEffectiveIntentRefundState(matchedIntent);
@@ -656,7 +814,7 @@ export async function POST(req: NextRequest) {
             raw_payload: mergeIntentRawPayload(
               matchedIntent.raw_payload,
               "grobleRefunded",
-              rawJson,
+              toAuditRecord(refundedAudit),
               {
                 refundLedger: nextLedger,
                 ...(preReclaim
@@ -698,8 +856,13 @@ export async function POST(req: NextRequest) {
         eventType: evt.eventType,
         refCode: matchedIntent?.ref_code || evt.sellerReference || undefined,
         grobleOrderId: evt.orderId || evt.merchantUid || undefined,
-        payload: rawJson,
+        payload: toAuditRecord(refundedAudit),
       });
+
+      console.info(
+        "[Groble Webhook] Audit:",
+        JSON.stringify(refundedAudit)
+      );
 
       return NextResponse.json({
         ok: true,
@@ -709,12 +872,17 @@ export async function POST(req: NextRequest) {
     }
 
     if (evt.eventType === "payment.cancel_requested") {
+      const cancelAudit = buildGrobleAuditPayload(rawJson, evt, {
+        outcome: matchedIntent ? "cancel_requested" : "intent_not_found",
+        currency: evt.currency,
+      });
+
       if (matchedIntent) {
         await updateChargeIntent(matchedIntent.ref_code, {
           raw_payload: mergeIntentRawPayload(
             matchedIntent.raw_payload,
             "grobleCancelRequested",
-            rawJson
+            toAuditRecord(cancelAudit)
           ),
         });
         await ensureRefundInquiryForCancelRequest({
@@ -731,8 +899,13 @@ export async function POST(req: NextRequest) {
         eventType: evt.eventType,
         refCode: matchedIntent?.ref_code || evt.sellerReference || undefined,
         grobleOrderId: evt.orderId || evt.merchantUid || undefined,
-        payload: rawJson,
+        payload: toAuditRecord(cancelAudit),
       });
+
+      console.info(
+        "[Groble Webhook] Audit:",
+        JSON.stringify(cancelAudit)
+      );
 
       return NextResponse.json({
         ok: true,
@@ -742,13 +915,17 @@ export async function POST(req: NextRequest) {
     }
 
     // 달토사주 주문의 기타 이벤트 기록
+    const otherAudit = buildGrobleAuditPayload(rawJson, evt, {
+      outcome: "ignored",
+      currency: evt.currency,
+    });
     await recordGrobleWebhookEvent({
       idempotencyKey,
       eventId: evt.eventId,
       eventType: evt.eventType || "unknown",
       refCode: matchedIntent?.ref_code || evt.sellerReference || undefined,
       grobleOrderId: evt.orderId || evt.merchantUid || undefined,
-      payload: rawJson,
+      payload: toAuditRecord(otherAudit),
     });
 
     return NextResponse.json({
