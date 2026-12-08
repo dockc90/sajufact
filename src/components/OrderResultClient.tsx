@@ -809,6 +809,10 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
         <WalletChargeModal
           open={chargeModalOpen}
           currentCoins={walletCoins}
+          authenticatedPhoneMasked={
+            accessVia === "phone_session" ? order.phoneMasked || "인증됨" : ""
+          }
+          sessionChecked={accessVia === "phone_session"}
           profile={{
             name: order.userName,
             birthDate: order.birthDate,

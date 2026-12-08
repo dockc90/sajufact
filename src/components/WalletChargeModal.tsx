@@ -38,6 +38,7 @@ interface WalletChargeModalProps {
   initialPackId?: CarrotPackId;
   currentCoins: number;
   authenticatedPhoneMasked?: string;
+  sessionChecked?: boolean;
   profile?: {
     name?: string;
     birthDate?: string;
@@ -58,6 +59,7 @@ export function WalletChargeModal({
   initialPackId = "pack_10",
   currentCoins,
   authenticatedPhoneMasked = "",
+  sessionChecked = false,
   profile,
   onClose,
   onWalletSynced,
@@ -68,7 +70,9 @@ export function WalletChargeModal({
   const [sessionPhoneMasked, setSessionPhoneMasked] = useState<string>(
     authenticatedPhoneMasked
   );
-  const [checkingSession, setCheckingSession] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(
+    () => !authenticatedPhoneMasked && !sessionChecked
+  );
   const [showChangePhone, setShowChangePhone] = useState(false);
 
   const [isProcessing, setIsProcessing] = useState(false);
@@ -89,30 +93,40 @@ export function WalletChargeModal({
   const consentSectionRef = useRef<HTMLDivElement | null>(null);
   const consentToggleAllRef = useRef<HTMLButtonElement | null>(null);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onWalletSyncedRef = useRef(onWalletSynced);
+  const onCloseRef = useRef(onClose);
   const initialPhoneRef = useRef(authenticatedPhoneMasked);
+  const sessionCheckedRef = useRef(sessionChecked);
+  const initialPackIdRef = useRef(initialPackId);
 
   useEffect(() => {
-    onWalletSyncedRef.current = onWalletSynced;
-  }, [onWalletSynced]);
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     initialPhoneRef.current = authenticatedPhoneMasked;
   }, [authenticatedPhoneMasked]);
 
   useEffect(() => {
+    sessionCheckedRef.current = sessionChecked;
+  }, [sessionChecked]);
+
+  useEffect(() => {
+    initialPackIdRef.current = initialPackId;
+  }, [initialPackId]);
+
+  useEffect(() => {
     if (!open) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -123,19 +137,30 @@ export function WalletChargeModal({
     window.addEventListener("pageshow", handlePageShow);
 
     let cancelled = false;
+    const knownPhone = initialPhoneRef.current;
+    const alreadyChecked = sessionCheckedRef.current;
+
     queueMicrotask(() => {
       if (cancelled) return;
-      setSelectedPackId(initialPackId);
-      setSessionPhoneMasked(initialPhoneRef.current);
+      setSelectedPackId(initialPackIdRef.current);
+      setSessionPhoneMasked(knownPhone);
       setShowChangePhone(false);
       setErrorMsg(null);
       setHighlightedSection(null);
       setPendingConfigInfo(null);
       setIsProcessing(false);
-      setCheckingSession(true);
       scrollBodyRef.current?.scrollTo({ top: 0 });
 
-      void fetch("/api/auth/otp/session", {
+      // 이미 휴대폰 로그인 상태이거나 상위에서 초기 세션 확인이 완료된 경우 중복 조회/로딩 화면 생략
+      // (실제 결제 진입 시 /api/wallet/charge-intent가 HttpOnly 세션 쿠키를 서버에서 최종 검증)
+      if (knownPhone || alreadyChecked) {
+        setCheckingSession(false);
+        return;
+      }
+
+      // 예외: 상위 초기 세션 동기화 완료 직전에 모달을 연 경우에만 DB 조회 없는 경량 쿠키 검증 1회 수행
+      setCheckingSession(true);
+      void fetch("/api/auth/otp/session?checkOnly=1", {
         credentials: "include",
         cache: "no-store",
       })
@@ -145,13 +170,9 @@ export function WalletChargeModal({
             ok?: boolean;
             authenticated?: boolean;
             phoneMasked?: string;
-            wallet?: SanitizedWallet | null;
           };
           if (res.ok && data.ok && data.authenticated) {
             setSessionPhoneMasked(data.phoneMasked || "인증된 번호");
-            if (data.wallet) {
-              onWalletSyncedRef.current?.(data.wallet, data.phoneMasked);
-            }
           } else {
             setSessionPhoneMasked("");
           }
@@ -169,7 +190,18 @@ export function WalletChargeModal({
       }
       window.removeEventListener("pageshow", handlePageShow);
     };
-  }, [open, initialPackId]);
+  }, [open]);
+
+  // 모달이 열린 직후 상위의 초기 세션 동기화가 완료되어 로그인 번호가 도착하면 즉시 반영
+  useEffect(() => {
+    if (!open || showChangePhone) return;
+    if (authenticatedPhoneMasked && !sessionPhoneMasked) {
+      queueMicrotask(() => {
+        setSessionPhoneMasked(authenticatedPhoneMasked);
+        setCheckingSession(false);
+      });
+    }
+  }, [open, authenticatedPhoneMasked, sessionPhoneMasked, showChangePhone]);
 
   if (!open) return null;
 
@@ -212,6 +244,9 @@ export function WalletChargeModal({
           section === "auth"
             ? authSectionRef.current
             : consentSectionRef.current;
+        if (section === "consent" && focusConsent) {
+          consentToggleAllRef.current?.focus({ preventScroll: true });
+        }
         if (container && target) {
           const containerRect = container.getBoundingClientRect();
           const targetRect = target.getBoundingClientRect();
@@ -221,9 +256,6 @@ export function WalletChargeModal({
             top: Math.max(0, nextTop),
             behavior: "smooth",
           });
-        }
-        if (section === "consent" && focusConsent) {
-          consentToggleAllRef.current?.focus({ preventScroll: true });
         }
       });
     });
@@ -626,11 +658,7 @@ export function WalletChargeModal({
                 </span>
               </div>
             )}
-            {checkingSession ? (
-              <p className="text-xs font-bold text-slate-500 text-center py-2">
-                휴대폰 인증 세션 확인 중...
-              </p>
-            ) : isAuthenticated ? (
+            {isAuthenticated ? (
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-black text-[#047857] flex items-center gap-1.5">
@@ -649,6 +677,14 @@ export function WalletChargeModal({
                 <p className="text-xs text-[#047857] bg-[#ecfdf5] border border-emerald-200/80 rounded-xl px-3 py-2 leading-relaxed break-keep">
                   최대 180일간 로그인 상태가 유지되며, 결제 즉시 위 번호의 지갑으로 당근이 적립됩니다.
                 </p>
+              </div>
+            ) : checkingSession ? (
+              <div
+                aria-busy="true"
+                className="flex items-center justify-center gap-2 py-3 text-xs font-bold text-[#6a5f7d]"
+              >
+                <span className="w-3.5 h-3.5 rounded-full border-2 border-[#6d42c7]/30 border-t-[#6d42c7] animate-spin" />
+                <span>로그인 상태 확인 중...</span>
               </div>
             ) : (
               <PhoneOtpAuthBox

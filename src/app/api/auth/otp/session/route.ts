@@ -29,6 +29,28 @@ export async function GET(req: NextRequest) {
     });
   }
 
+  const checkOnly = req.nextUrl.searchParams.get("checkOnly") === "1";
+  if (checkOnly) {
+    const res = NextResponse.json({
+      ok: true,
+      authenticated: true,
+      isAdAccount: Boolean(session.isAdAccount),
+      phoneMasked: session.phoneMasked,
+      walletId: session.walletId,
+      expiresAt: new Date(session.exp).toISOString(),
+      wallet: null,
+      orders: [],
+    });
+
+    if (shouldRefreshPhoneSession(session)) {
+      setPhoneSessionCookie(res, req, session.phoneDigits, {
+        isAdAccount: Boolean(session.isAdAccount),
+      });
+    }
+
+    return res;
+  }
+
   const includeOrders = req.nextUrl.searchParams.get("includeOrders") === "1";
 
   const [initialWalletRow, rawOrders] = await Promise.all([

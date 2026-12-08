@@ -47,12 +47,15 @@ import type {
 import { captureUtmFromCurrentUrl, getStoredUtm } from "@/lib/utm";
 import { AuraBackground } from "@/components/AuraBackground";
 import {
+  HeroLuckyPreviewCard,
+  HeroSajuPreviewCard,
+} from "@/components/HeroPreviewCards";
+import {
   LUCKY_RANK_VARIANT_META,
   getLuckyRankByScore,
   getLuckyRankImage,
 } from "@/lib/luckyRanks";
 import {
-  ELEMENT_BADGE_STYLES,
   STEM_BG_VARIANT_META,
   getStemBgImage,
   resolveStemVisual,
@@ -329,6 +332,7 @@ export default function HomePage() {
 
   // 180일 HttpOnly 휴대폰 OTP 인증 세션 상태
   const [authenticatedPhoneMasked, setAuthenticatedPhoneMasked] = useState("");
+  const [sessionChecked, setSessionChecked] = useState(false);
   const authPhoneRef = useRef("");
   const lastSessionSyncAtRef = useRef(0);
 
@@ -389,8 +393,10 @@ export default function HomePage() {
   const previewReady = heroPreview !== null;
   const previewLuckyScore = activeHeroPreview.luckyScore;
   const previewLuckyVariant = activeHeroPreview.luckyVariant;
+  const previewLuckyFrame = activeHeroPreview.luckyFrame;
   const previewStemTheme = activeHeroPreview.stemTheme;
   const previewStemVariant = activeHeroPreview.stemVariant;
+  const previewSajuFrame = activeHeroPreview.sajuFrame;
   const previewFallbackGender = activeHeroPreview.fallbackGender;
 
   const previewLuckyRank = getLuckyRankByScore(previewLuckyScore);
@@ -990,7 +996,10 @@ export default function HomePage() {
             clearUnauthenticatedWalletCoins();
           }
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          if (active) setSessionChecked(true);
+        });
 
       // 2) 저장된 프로필 수첩 로드 (비로그인 기기 로컬 저장, 기존 로그인 키 하위 호환 마이그레이션 포함)
       let resolvedInitialProfile: SavedSajuProfile | null = null;
@@ -1952,158 +1961,29 @@ export default function HomePage() {
               </button>
             </div>
 
-            {/* 카드 미리보기 (모바일 1장 집중 · 데스크톱 2장 병렬, 접속 시 상위 등급·스페셜/히든 1세트 랜덤) */}
+            {/* 카드 미리보기 (모바일 1장 집중 · 데스크톱 2장 병렬, 접속 시 상위 등급·스페셜/히든·4종 프레임 1세트 랜덤) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto">
-              <button
-                type="button"
+              <HeroLuckyPreviewCard
+                visibleOnMobile={heroMobileCard === "lucky"}
+                previewReady={previewReady}
+                frame={previewLuckyFrame}
+                score={previewLuckyScore}
+                rank={previewLuckyRank}
+                imageSrc={previewLuckyImage}
+                variant={previewLuckyVariant}
+                variantMeta={previewLuckyVariantMeta}
                 onClick={() => void runAnalysis("today", activeProfile ?? undefined)}
-                className={`${
-                  heroMobileCard === "lucky" ? "flex" : "hidden sm:flex"
-                } group text-left rounded-[24px] overflow-hidden border-2 border-white/90 bg-[#fffcf9] text-[#261e3c] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:border-[#f7d78c] focus-visible:ring-2 focus-visible:ring-[#f7d78c] transition-[box-shadow,border-color] duration-200 flex-col`}
-              >
-                <div className="relative h-[200px] sm:h-[184px] w-full overflow-hidden bg-[#f5edff] shrink-0">
-                  {previewReady ? (
-                    <Image
-                      src={previewLuckyImage}
-                      alt={`오늘의 행운카드 ${previewLuckyRank.titleKo} ${previewLuckyVariantMeta.label} 예시`}
-                      fill
-                      loading="eager"
-                      fetchPriority="high"
-                      sizes="(max-width: 640px) 92vw, 320px"
-                      quality={80}
-                      className="block object-cover object-center group-hover:scale-[1.03] transition-transform duration-300"
-                    />
-                  ) : (
-                    <div
-                      aria-hidden="true"
-                      className="w-full h-full bg-gradient-to-br from-[#ede9fe] via-[#f8f1fb] to-[#fff6ec]"
-                    />
-                  )}
-                  <span className="absolute top-2.5 left-2.5 z-10 rounded-full bg-[#1b1334]/80 text-white border border-white/30 px-2.5 py-1 text-[11px] font-extrabold backdrop-blur-xs">
-                    ✦ 오로라 글래스
-                  </span>
-                  {previewReady && (
-                    <span
-                      className={`absolute bottom-2 right-2 z-10 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold backdrop-blur-xs ${
-                        previewLuckyVariantMeta.tier === "hidden"
-                          ? "bg-[#1b1334]/85 text-[#f7d78c] border border-[#f7d78c]/55"
-                          : "bg-[#1b1334]/78 text-white border border-white/30"
-                      }`}
-                    >
-                      {previewLuckyVariantMeta.tier === "hidden"
-                        ? `✨ 히든 · ${previewLuckyVariantMeta.label}`
-                        : `✦ 스페셜 · ${previewLuckyVariantMeta.label}`}
-                    </span>
-                  )}
-                </div>
-
-                <div className="px-4 py-3.5 flex flex-col gap-1.5 flex-1 justify-between bg-[#fffcf9]">
-                  <div
-                    className={`flex items-center justify-between gap-2 transition-opacity duration-150 ${
-                      previewReady ? "opacity-100" : "opacity-0"
-                    }`}
-                  >
-                    <span className="font-serif text-xl font-black leading-none text-[#261e3c] tabular-nums">
-                      {previewLuckyScore}
-                      <span className="text-xs font-bold text-[#6a5f7d]">/100</span>
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full ${previewLuckyRank.pillBg} px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap`}
-                    >
-                      ✦ {previewLuckyRank.titleKo}
-                    </span>
-                  </div>
-                  <p
-                    className={`font-serif text-[13px] sm:text-sm font-black leading-snug text-[#261e3c] break-keep text-balance line-clamp-2 min-h-[2.6em] transition-opacity duration-150 ${
-                      previewReady ? "opacity-100" : "opacity-0"
-                    }`}
-                  >
-                    &ldquo;{preventKoreanWidow(previewLuckyRank.moodHeadline)}&rdquo;
-                  </p>
-                  <p className="text-xs font-extrabold text-[#9f2d5e]">
-                    오늘의 행운카드 · 4종 프레임 무료
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
+              />
+              <HeroSajuPreviewCard
+                visibleOnMobile={heroMobileCard === "saju"}
+                previewReady={previewReady}
+                frame={previewSajuFrame}
+                stemTheme={previewStemTheme}
+                imageSrc={previewStemImage}
+                variant={previewStemVariant}
+                variantMeta={previewStemVariantMeta}
                 onClick={() => void runAnalysis("lifetime", activeProfile ?? undefined)}
-                className={`${
-                  heroMobileCard === "saju" ? "flex" : "hidden sm:flex"
-                } group text-left rounded-[24px] overflow-hidden border-2 border-white/90 bg-[#fffcf9] text-[#261e3c] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:border-violet-200 focus-visible:ring-2 focus-visible:ring-[#f7d78c] transition-[box-shadow,border-color] duration-200 flex-col`}
-              >
-                <div className="relative h-[200px] sm:h-[184px] w-full overflow-hidden bg-[#f5edff] shrink-0">
-                  {previewReady ? (
-                    <Image
-                      src={previewStemImage}
-                      alt={`내 사주 카드 ${previewStemTheme.themeLabel} ${previewStemVariantMeta.label} 예시`}
-                      fill
-                      loading="eager"
-                      fetchPriority="high"
-                      sizes="(max-width: 640px) 92vw, 320px"
-                      quality={80}
-                      className="block object-cover object-center group-hover:scale-[1.03] transition-transform duration-300"
-                    />
-                  ) : (
-                    <div
-                      aria-hidden="true"
-                      className="w-full h-full bg-gradient-to-br from-[#ede9fe] via-[#f8f1fb] to-[#fff6ec]"
-                    />
-                  )}
-                  <span className="absolute top-2.5 left-2.5 z-10 rounded-full bg-[#fffcf9]/95 text-[#9f2d5e] border border-[#f5d0e3] px-2.5 py-1 text-[11px] font-extrabold">
-                    ✦ 퍼스널 컬러
-                  </span>
-                  {previewReady && (
-                    <span
-                      className={`absolute bottom-2 right-2 z-10 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold backdrop-blur-xs ${
-                        previewStemVariantMeta.tier === "hidden"
-                          ? "bg-[#1b1334]/85 text-[#f7d78c] border border-[#f7d78c]/55"
-                          : "bg-[#1b1334]/78 text-white border border-white/30"
-                      }`}
-                    >
-                      {previewStemVariantMeta.tier === "hidden"
-                        ? `✨ 히든 · ${previewStemVariantMeta.label}`
-                        : `✦ 스페셜 · ${previewStemVariantMeta.label}`}
-                    </span>
-                  )}
-                </div>
-
-                <div className="px-4 py-3.5 flex flex-col gap-1.5 flex-1 justify-between bg-[#fffcf9]">
-                  <div
-                    className={`flex items-center justify-between gap-2 transition-opacity duration-150 ${
-                      previewReady ? "opacity-100" : "opacity-0"
-                    }`}
-                  >
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold whitespace-nowrap ${
-                        ELEMENT_BADGE_STYLES[previewStemTheme.element].soft
-                      }`}
-                    >
-                      {previewStemTheme.stemLabelKo} · {previewStemTheme.themeLabel}
-                    </span>
-                    <div className="flex items-center gap-1" aria-hidden="true">
-                      {["#15803d", "#be123c", "#a16207", "#475569", "#1d4ed8"].map((hex) => (
-                        <span
-                          key={hex}
-                          className="w-3 h-3 rounded-full border border-white shadow-2xs"
-                          style={{ backgroundColor: hex }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                  <p
-                    className={`font-serif text-[13px] sm:text-sm font-black leading-snug text-[#261e3c] break-keep text-balance line-clamp-2 min-h-[2.6em] transition-opacity duration-150 ${
-                      previewReady ? "opacity-100" : "opacity-0"
-                    }`}
-                  >
-                    &ldquo;{preventKoreanWidow(`${previewStemTheme.stemLabelKo}의 기운이 담긴 나만의 사주 카드`)}&rdquo;
-                  </p>
-                  <p className="text-xs font-extrabold text-[#4e3a8f]">
-                    내 사주 카드 · 오행 컬러 + 4기둥 무료
-                  </p>
-                </div>
-              </button>
+              />
             </div>
 
             {/* 핵심 실행 버튼 2개 */}
@@ -3103,6 +2983,7 @@ export default function HomePage() {
           initialPackId={chargeInitialPackId}
           currentCoins={wallet.coins}
           authenticatedPhoneMasked={authenticatedPhoneMasked}
+          sessionChecked={sessionChecked}
           profile={
             activeProfile
               ? {

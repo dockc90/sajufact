@@ -3,9 +3,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_HERO_PREVIEW,
+  HERO_PREVIEW_LUCKY_FRAMES,
   HERO_PREVIEW_LUCKY_VARIANTS,
   HERO_PREVIEW_MAX_SCORE,
   HERO_PREVIEW_MIN_SCORE,
+  HERO_PREVIEW_SAJU_FRAMES,
   HERO_PREVIEW_STEM_VARIANTS,
   HERO_PREVIEW_STORAGE_KEY,
   pickAndRememberHeroPreview,
@@ -61,22 +63,41 @@ describe("hero preview randomization", () => {
     }
   });
 
+  it("exposes all 4 lucky frames and all 4 saju frames for preview rotation", () => {
+    expect(HERO_PREVIEW_LUCKY_FRAMES).toEqual([
+      "aurora",
+      "letter",
+      "receipt",
+      "wishcore",
+    ]);
+    expect(HERO_PREVIEW_SAJU_FRAMES).toEqual([
+      "personalColor",
+      "perfume",
+      "passport",
+      "opalHidden",
+    ]);
+  });
+
   it("uses a high-score special/hidden card for the SSR fallback default", () => {
     expect(DEFAULT_HERO_PREVIEW.luckyScore).toBeGreaterThanOrEqual(HERO_PREVIEW_MIN_SCORE);
     expect(DEFAULT_HERO_PREVIEW.luckyScore).toBeLessThanOrEqual(HERO_PREVIEW_MAX_SCORE);
     expect(HERO_PREVIEW_LUCKY_VARIANTS).toContain(DEFAULT_HERO_PREVIEW.luckyVariant);
+    expect(HERO_PREVIEW_LUCKY_FRAMES).toContain(DEFAULT_HERO_PREVIEW.luckyFrame);
     expect(HERO_PREVIEW_STEM_VARIANTS).toContain(DEFAULT_HERO_PREVIEW.stemVariant);
+    expect(HERO_PREVIEW_SAJU_FRAMES).toContain(DEFAULT_HERO_PREVIEW.sajuFrame);
     expect(Object.keys(TEN_STEM_BG_THEMES)).toContain(
       DEFAULT_HERO_PREVIEW.stemTheme.stemHanja
     );
   });
 
-  it("always picks high scores (80~100 / top 4 ranks), special/hidden variants, and valid stems across many samples", () => {
+  it("always picks high scores (80~100 / top 4 ranks), special/hidden variants, valid stems, and all 4 frames across many samples", () => {
     const rng = createSeededRng(20261208);
     const seenRankIds = new Set<string>();
     const seenLuckyVariants = new Set<number>();
+    const seenLuckyFrames = new Set<string>();
     const seenStems = new Set<string>();
     const seenStemVariants = new Set<number>();
+    const seenSajuFrames = new Set<string>();
 
     for (let i = 0; i < 400; i += 1) {
       const picked = pickRandomHeroPreview({ rng });
@@ -86,47 +107,59 @@ describe("hero preview randomization", () => {
       expect(picked.luckyScore).toBeLessThanOrEqual(100);
       expect(TOP_FOUR_RANK_IDS.has(rank.id)).toBe(true);
       expect(HERO_PREVIEW_LUCKY_VARIANTS).toContain(picked.luckyVariant);
+      expect(HERO_PREVIEW_LUCKY_FRAMES).toContain(picked.luckyFrame);
       expect(HERO_PREVIEW_STEM_VARIANTS).toContain(picked.stemVariant);
+      expect(HERO_PREVIEW_SAJU_FRAMES).toContain(picked.sajuFrame);
       expect(TEN_STEM_BG_THEMES[picked.stemTheme.stemHanja]).toBe(picked.stemTheme);
       expect(["male", "female"]).toContain(picked.fallbackGender);
 
       seenRankIds.add(rank.id);
       seenLuckyVariants.add(picked.luckyVariant);
+      seenLuckyFrames.add(picked.luckyFrame);
       seenStems.add(picked.stemTheme.stemHanja);
       seenStemVariants.add(picked.stemVariant);
+      seenSajuFrames.add(picked.sajuFrame);
     }
 
-    // All 4 top ranks, all 10 stems, and all 11 special/hidden variants should be reachable
+    // All 4 top ranks, all 10 stems, all 11 special/hidden variants, and all 4 frames should be reachable
     expect(seenRankIds.size).toBe(4);
     expect(seenStems.size).toBe(10);
     expect(seenLuckyVariants.size).toBe(11);
+    expect(seenLuckyFrames.size).toBe(4);
     expect(seenStemVariants.size).toBe(11);
+    expect(seenSajuFrames.size).toBe(4);
   });
 
-  it("avoids repeating the excluded rank, stem, and variants when specified", () => {
+  it("avoids repeating the excluded rank, stem, variants, and frames when specified", () => {
     const rng = createSeededRng(99);
     for (let i = 0; i < 100; i += 1) {
       const picked = pickRandomHeroPreview({
         rng,
         excludeRankId: "rank-01-king",
         excludeLuckyVariant: 12,
+        excludeLuckyFrame: "aurora",
         excludeStemHanja: "乙",
         excludeStemVariant: 10,
+        excludeSajuFrame: "personalColor",
       });
 
       expect(getLuckyRankByScore(picked.luckyScore).id).not.toBe("rank-01-king");
       expect(picked.luckyVariant).not.toBe(12);
+      expect(picked.luckyFrame).not.toBe("aurora");
       expect(picked.stemTheme.stemHanja).not.toBe("乙");
       expect(picked.stemVariant).not.toBe(10);
+      expect(picked.sajuFrame).not.toBe("personalColor");
     }
   });
 
-  it("persists the last selection in storage so consecutive visits never repeat rank or stem", () => {
+  it("persists the last selection in storage so consecutive visits never repeat rank, stem, or frames", () => {
     const storage = createMemoryStorage();
     const rng = createSeededRng(42);
 
     let prevRankId: string | null = null;
     let prevStemHanja: string | null = null;
+    let prevLuckyFrame: string | null = null;
+    let prevSajuFrame: string | null = null;
 
     for (let i = 0; i < 30; i += 1) {
       const picked = pickAndRememberHeroPreview({ storage, rng });
@@ -138,9 +171,17 @@ describe("hero preview randomization", () => {
       if (prevStemHanja !== null) {
         expect(picked.stemTheme.stemHanja).not.toBe(prevStemHanja);
       }
+      if (prevLuckyFrame !== null) {
+        expect(picked.luckyFrame).not.toBe(prevLuckyFrame);
+      }
+      if (prevSajuFrame !== null) {
+        expect(picked.sajuFrame).not.toBe(prevSajuFrame);
+      }
 
       prevRankId = rankId;
       prevStemHanja = picked.stemTheme.stemHanja;
+      prevLuckyFrame = picked.luckyFrame;
+      prevSajuFrame = picked.sajuFrame;
     }
 
     expect(storage.getItem(HERO_PREVIEW_STORAGE_KEY)).toBeTruthy();

@@ -14,6 +14,12 @@ import {
   type StemBgVariant,
   type StemHanjaKey,
 } from "./elementVisuals";
+import {
+  LUCKY_FRAME_OPTIONS,
+  SAJU_FRAME_OPTIONS,
+  type LuckyFrameId,
+  type SajuFrameId,
+} from "./card-frames";
 
 export const HERO_PREVIEW_MIN_SCORE = 80;
 export const HERO_PREVIEW_MAX_SCORE = 100;
@@ -28,6 +34,12 @@ export const HERO_PREVIEW_STEM_VARIANTS: readonly StemBgVariant[] =
     (variant) => STEM_BG_VARIANT_META[variant].tier !== "free"
   );
 
+export const HERO_PREVIEW_LUCKY_FRAMES: readonly LuckyFrameId[] =
+  LUCKY_FRAME_OPTIONS.map((option) => option.id);
+
+export const HERO_PREVIEW_SAJU_FRAMES: readonly SajuFrameId[] =
+  SAJU_FRAME_OPTIONS.map((option) => option.id);
+
 export const HERO_PREVIEW_TOP_RANKS: readonly LuckyRankInfo[] =
   LUCKY_RANKS.filter(
     (rank) =>
@@ -40,8 +52,10 @@ export const HERO_PREVIEW_STORAGE_KEY = "dalto_hero_preview_last_v1";
 export interface HeroPreviewSelection {
   luckyScore: number;
   luckyVariant: LuckyRankVariant;
+  luckyFrame: LuckyFrameId;
   stemTheme: StemBgTheme;
   stemVariant: StemBgVariant;
+  sajuFrame: SajuFrameId;
   fallbackGender: "male" | "female";
 }
 
@@ -54,22 +68,28 @@ export interface PickHeroPreviewOptions {
   rng?: () => number;
   excludeRankId?: string;
   excludeLuckyVariant?: LuckyRankVariant;
+  excludeLuckyFrame?: LuckyFrameId;
   excludeStemHanja?: StemHanjaKey;
   excludeStemVariant?: StemBgVariant;
+  excludeSajuFrame?: SajuFrameId;
 }
 
 interface StoredHeroPreviewMeta {
   rankId?: string;
   luckyVariant?: LuckyRankVariant;
+  luckyFrame?: LuckyFrameId;
   stemHanja?: StemHanjaKey;
   stemVariant?: StemBgVariant;
+  sajuFrame?: SajuFrameId;
 }
 
 export const DEFAULT_HERO_PREVIEW: HeroPreviewSelection = {
   luckyScore: 96,
   luckyVariant: 12,
+  luckyFrame: "aurora",
   stemTheme: TEN_STEM_BG_THEMES["乙"],
   stemVariant: 10,
+  sajuFrame: "personalColor",
   fallbackGender: "female",
 };
 
@@ -115,6 +135,12 @@ export function pickRandomHeroPreview(
     rng
   );
 
+  const luckyFrame = pickExcluding(
+    HERO_PREVIEW_LUCKY_FRAMES,
+    options.excludeLuckyFrame,
+    rng
+  );
+
   const allStems = Object.values(TEN_STEM_BG_THEMES);
   const stemCandidates = options.excludeStemHanja
     ? allStems.filter((stem) => stem.stemHanja !== options.excludeStemHanja)
@@ -130,13 +156,21 @@ export function pickRandomHeroPreview(
     rng
   );
 
+  const sajuFrame = pickExcluding(
+    HERO_PREVIEW_SAJU_FRAMES,
+    options.excludeSajuFrame,
+    rng
+  );
+
   const fallbackGender: "male" | "female" = rng() < 0.5 ? "female" : "male";
 
   return {
     luckyScore,
     luckyVariant,
+    luckyFrame,
     stemTheme,
     stemVariant,
+    sajuFrame,
     fallbackGender,
   };
 }
@@ -166,8 +200,10 @@ function writeStoredMeta(
     const payload: StoredHeroPreviewMeta = {
       rankId: rank.id,
       luckyVariant: selection.luckyVariant,
+      luckyFrame: selection.luckyFrame,
       stemHanja: selection.stemTheme.stemHanja,
       stemVariant: selection.stemVariant,
+      sajuFrame: selection.sajuFrame,
     };
     storage.setItem(HERO_PREVIEW_STORAGE_KEY, JSON.stringify(payload));
   } catch {
@@ -191,8 +227,10 @@ export function pickAndRememberHeroPreview(options?: {
     rng: options?.rng,
     excludeRankId: previous.rankId,
     excludeLuckyVariant: previous.luckyVariant,
+    excludeLuckyFrame: previous.luckyFrame,
     excludeStemHanja: previous.stemHanja,
     excludeStemVariant: previous.stemVariant,
+    excludeSajuFrame: previous.sajuFrame,
   });
 
   writeStoredMeta(storage, selection);
