@@ -172,7 +172,7 @@ function calculatePillars(input: SajuInput): {
   }
 
   const rawPillars = [
-    { label: "시주", hanja: input.birthHour === "unknown" ? "미상" : ec.getTime() },
+    { label: "시주", hanja: parsedTime === "unknown" ? "미상" : ec.getTime() },
     { label: "일주", hanja: ec.getDay() },
     { label: "월주", hanja: ec.getMonth() },
     { label: "연주", hanja: ec.getYear() },
