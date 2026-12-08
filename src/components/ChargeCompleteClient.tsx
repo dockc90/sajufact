@@ -152,6 +152,27 @@ export function ChargeCompleteClient() {
         return "completed" as const;
       }
 
+      if (data.intent.status === "failed") {
+        clearPendingChargeRef();
+        setErrorMsg(
+          `결제 승인 검증이 보류되었거나 만료된 요청입니다 (참조번호: ${data.intent.refCode}). 실제 결제가 완료되었다면 아래 다시 확인하기를 누르거나 고객센터로 문의해 주세요.`
+        );
+        setPhase("error");
+        return "error" as const;
+      }
+
+      if (
+        data.intent.status === "refunded" ||
+        data.intent.status === "partial_refunded"
+      ) {
+        clearPendingChargeRef();
+        setErrorMsg(
+          `이미 환불 처리된 충전 내역입니다 (참조번호: ${data.intent.refCode}).`
+        );
+        setPhase("error");
+        return "error" as const;
+      }
+
       setPhase("pending");
       return "pending" as const;
     } catch {
@@ -370,6 +391,16 @@ export function ChargeCompleteClient() {
             <p className="text-xs text-rose-600 font-semibold break-keep">
               {errorMsg || "잠시 후 다시 시도해 주세요."}
             </p>
+            {refCode && (
+              <button
+                type="button"
+                onClick={() => void checkStatus(refCode)}
+                className="w-full py-2.5 rounded-2xl bg-white border border-violet-200 text-xs font-bold text-[#4c3787] flex items-center justify-center gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                충전 상태 다시 확인하기
+              </button>
+            )}
             <Link
               href="/"
               className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white text-sm font-black flex items-center justify-center gap-1.5"
