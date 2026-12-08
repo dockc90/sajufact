@@ -1917,23 +1917,40 @@ export default function HomePage() {
               </p>
             </div>
 
-            {/* 한 줄 2카드 예시 (오늘의 행운카드 · 내 사주 카드) */}
+            {/* 한 줄 2카드 예시 (오늘의 행운카드 FL1 오로라 글래스 · 내 사주 카드 FS1 퍼스널 컬러) */}
             <div className="grid grid-cols-2 gap-2.5 sm:gap-4 max-w-2xl mx-auto">
               <button
                 type="button"
                 onClick={() => void runAnalysis("today", activeProfile ?? undefined)}
-                className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#faf5ff] text-[#261e3c] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:border-amber-200 active:border-amber-200 hover:ring-2 hover:ring-amber-200/60 active:ring-2 active:ring-amber-200/60 hover:shadow-[0_0_24px_rgba(251,191,36,0.32),0_16px_36px_rgba(12,8,30,0.45)] active:shadow-[0_0_24px_rgba(251,191,36,0.32),0_16px_36px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition-[box-shadow,border-color] duration-200 flex flex-col"
+                className="group relative text-left rounded-[22px] sm:rounded-[26px] overflow-hidden border-2 border-white/90 bg-[#f8effa] text-[#261e3c] shadow-[0_14px_34px_rgba(12,8,30,0.42)] hover:border-amber-200 active:border-amber-200 hover:ring-2 hover:ring-amber-200/60 active:ring-2 active:ring-amber-200/60 hover:shadow-[0_0_24px_rgba(251,191,36,0.32),0_16px_36px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition-[box-shadow,border-color] duration-200 flex flex-col justify-between p-2 sm:p-2.5 min-h-[246px] sm:min-h-[304px]"
               >
-                <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0] shrink-0">
+                {previewReady && (
+                  <Image
+                    src={previewLuckyImage}
+                    alt=""
+                    fill
+                    aria-hidden="true"
+                    sizes="280px"
+                    quality={35}
+                    className="object-cover scale-125 blur-[20px] saturate-125 brightness-105 pointer-events-none"
+                  />
+                )}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#40266c]/22 via-transparent to-[#2a184e]/25"
+                />
+
+                {/* 상단 일러스트 (페더링) */}
+                <div className="relative z-10 h-[126px] sm:h-[164px] w-full rounded-[14px] overflow-hidden shrink-0 border border-white/80 shadow-xs bg-[#fffaf0]">
                   {previewReady ? (
                     <Image
                       src={previewLuckyImage}
                       alt={`오늘의 행운카드 ${previewLuckyRank.titleKo} 등급 예시`}
                       fill
                       sizes="(max-width: 640px) 46vw, 320px"
-                      quality={75}
+                      quality={78}
                       fetchPriority="high"
-                      className="block object-cover object-[50%_50%]"
+                      className="block object-cover object-center"
                     />
                   ) : (
                     <div
@@ -1941,24 +1958,29 @@ export default function HomePage() {
                       className="w-full h-full bg-gradient-to-b from-[#f5edff] via-[#fff6ec] to-[#fffaf0]"
                     />
                   )}
-                  <span className="absolute top-2 left-2 z-10 rounded-full bg-[#047857]/90 text-white px-2 py-0.5 text-[9px] sm:text-[10px] font-black shadow-sm backdrop-blur-2xs">
-                    #1 무료
+                  <span className="absolute top-1.5 left-1.5 z-10 rounded-full bg-[#26184a]/75 text-white border border-white/40 px-2 py-0.5 text-[8.5px] sm:text-[9.5px] font-black shadow-sm backdrop-blur-xs">
+                    ✦ 오로라 글래스
                   </span>
-                  <div className="absolute inset-x-0 -bottom-px z-10 h-8 bg-gradient-to-t from-[#fffaf0] to-transparent pointer-events-none" />
                 </div>
-                <div className="flex-1 px-2.5 pb-2.5 pt-1 text-center flex flex-col justify-between gap-1">
-                  <div className="flex items-center justify-center">
+
+                {/* 하단 프로스티드 글래스 시트 */}
+                <div className="relative z-10 -mt-3 rounded-[15px] bg-[#fffcfa]/92 backdrop-blur-md border border-white px-2.5 py-2 shadow-sm flex flex-col gap-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-serif text-[17px] sm:text-[21px] font-black leading-none text-[#261e3c]">
+                      {previewLuckyScore}
+                      <span className="text-[8.5px] font-bold text-[#6a5f7d]">/100</span>
+                    </span>
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full ${previewLuckyRank.pillBg} px-2 py-0.5 text-[9px] sm:text-[10px] font-black shadow-2xs whitespace-nowrap`}
+                      className={`inline-flex items-center gap-0.5 rounded-full ${previewLuckyRank.pillBg} px-2 py-0.5 text-[8.5px] sm:text-[9.5px] font-black shadow-2xs whitespace-nowrap`}
                     >
-                      {previewLuckyRank.emoji} {previewLuckyRank.titleKo} · {previewLuckyScore}점
+                      ✦ {previewLuckyRank.titleKo}
                     </span>
                   </div>
-                  <p className="font-serif text-[10.5px] sm:text-[12.5px] font-black leading-snug text-[#261e3c] break-keep text-balance line-clamp-2 min-h-[2.7em] flex items-center justify-center">
+                  <p className="font-serif text-[10px] sm:text-[12px] font-black leading-snug text-[#261e3c] break-keep text-balance line-clamp-2 min-h-[2.6em]">
                     “{preventKoreanWidow(previewLuckyRank.moodHeadline)}”
                   </p>
-                  <p className="text-[9px] sm:text-[10px] font-bold text-[#047857]">
-                    오늘의 행운카드 · #1 무료 저장
+                  <p className="text-[8.5px] sm:text-[9.5px] font-extrabold text-[#9f2d5e]">
+                    행운카드 · 4종 프레임 무료
                   </p>
                 </div>
               </button>
@@ -1966,18 +1988,18 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => void runAnalysis("lifetime", activeProfile ?? undefined)}
-                className="group text-left rounded-[20px] sm:rounded-[24px] overflow-hidden border-2 border-white/90 bg-gradient-to-b from-[#fffaf0] to-[#f5f3ff] text-[#261e3c] shadow-[0_14px_34px_rgba(12,8,30,0.4)] hover:border-violet-200 active:border-violet-200 hover:ring-2 hover:ring-violet-200/60 active:ring-2 active:ring-violet-200/60 hover:shadow-[0_0_24px_rgba(196,181,253,0.35),0_16px_36px_rgba(12,8,30,0.45)] active:shadow-[0_0_24px_rgba(196,181,253,0.35),0_16px_36px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition-[box-shadow,border-color] duration-200 flex flex-col"
+                className="group relative text-left rounded-[22px] sm:rounded-[26px] overflow-hidden border-2 border-white/90 bg-gradient-to-br from-[#fdf8f5] via-[#f7effc] to-[#fffaf4] text-[#261e3c] shadow-[0_14px_34px_rgba(12,8,30,0.42)] hover:border-violet-200 active:border-violet-200 hover:ring-2 hover:ring-violet-200/60 active:ring-2 active:ring-violet-200/60 hover:shadow-[0_0_24px_rgba(196,181,253,0.35),0_16px_36px_rgba(12,8,30,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 transition-[box-shadow,border-color] duration-200 flex flex-col justify-between p-2 sm:p-2.5 min-h-[246px] sm:min-h-[304px]"
               >
-                <div className="relative h-[126px] sm:h-[172px] w-full overflow-hidden bg-[#fffaf0] shrink-0">
+                <div className="relative h-[116px] sm:h-[154px] w-full rounded-[14px] overflow-hidden bg-[#fffaf0] border border-white shadow-xs shrink-0">
                   {previewReady ? (
                     <Image
                       src={previewStemImage}
                       alt={`내 사주 카드 ${previewStemTheme.themeLabel} 예시`}
                       fill
                       sizes="(max-width: 640px) 46vw, 320px"
-                      quality={75}
+                      quality={78}
                       fetchPriority="high"
-                      className="block object-cover object-[50%_52%]"
+                      className="block object-cover object-center"
                     />
                   ) : (
                     <div
@@ -1985,26 +2007,37 @@ export default function HomePage() {
                       className="w-full h-full bg-gradient-to-b from-[#ede9fe] via-[#faf5ff] to-[#fffaf0]"
                     />
                   )}
-                  <span className="absolute top-2 left-2 z-10 rounded-full bg-[#047857]/90 text-white px-2 py-0.5 text-[9px] sm:text-[10px] font-black shadow-sm backdrop-blur-2xs">
-                    #1 무료
+                  <span className="absolute top-1.5 left-1.5 z-10 rounded-full bg-white/90 text-[#9f2d5e] border border-[#f5d0e3] px-2 py-0.5 text-[8.5px] sm:text-[9.5px] font-black shadow-2xs">
+                    ✦ 퍼스널 컬러
                   </span>
-                  <div className="absolute inset-x-0 -bottom-px z-10 h-8 bg-gradient-to-t from-[#fffaf0] to-transparent pointer-events-none" />
                 </div>
-                <div className="flex-1 px-2.5 pb-2.5 pt-1 text-center flex flex-col justify-between gap-1">
+
+                {/* 오행 퍼스널 컬러 스와치 5칩 */}
+                <div className="flex items-center justify-center gap-1.5 sm:gap-2 py-1">
+                  {["#2f9e66", "#e56b8c", "#e4b25c", "#94a3b8", "#5a7ee0"].map((hex) => (
+                    <span
+                      key={hex}
+                      className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full border-[1.5px] border-white shadow-xs"
+                      style={{ backgroundColor: hex }}
+                    />
+                  ))}
+                </div>
+
+                <div className="rounded-[14px] bg-white/90 border border-[#ede4f5] px-2.5 py-2 text-center flex flex-col justify-between gap-1">
                   <div className="flex items-center justify-center">
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold whitespace-nowrap ${
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[8.5px] sm:text-[9.5px] font-extrabold whitespace-nowrap ${
                         ELEMENT_BADGE_STYLES[previewStemTheme.element].soft
                       }`}
                     >
-                      {previewStemTheme.emoji} {previewStemTheme.themeLabel}({previewStemTheme.stemLabelKo})
+                      {previewStemTheme.emoji} {previewStemTheme.stemLabelKo} · {previewStemTheme.themeLabel}
                     </span>
                   </div>
-                  <p className="font-serif text-[10.5px] sm:text-[12.5px] font-black leading-snug text-[#261e3c] break-keep text-balance line-clamp-2 min-h-[2.7em] flex items-center justify-center">
+                  <p className="font-serif text-[10px] sm:text-[12px] font-black leading-snug text-[#261e3c] break-keep text-balance line-clamp-2 min-h-[2.6em] flex items-center justify-center">
                     “{preventKoreanWidow(`${previewStemTheme.stemLabelKo}의 기운이 담긴 카드`)}”
                   </p>
-                  <p className="text-[9px] sm:text-[10px] font-bold text-[#047857]">
-                    내 사주 카드 · #1 무료 저장
+                  <p className="text-[8.5px] sm:text-[9.5px] font-extrabold text-[#4e3a8f]">
+                    사주카드 · 4기둥+스와치
                   </p>
                 </div>
               </button>
@@ -2015,14 +2048,14 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => void runAnalysis("today", activeProfile ?? undefined)}
-                className="py-3 px-2 sm:px-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-[11.5px] sm:text-sm font-black shadow-md transition whitespace-nowrap"
+                className="py-3 px-1.5 sm:px-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-[11px] min-[410px]:text-xs sm:text-sm font-black shadow-md transition whitespace-nowrap"
               >
                 ☀️ 오늘 행운카드 무료 보기
               </button>
               <button
                 type="button"
                 onClick={() => void runAnalysis("lifetime", activeProfile ?? undefined)}
-                className="py-3 px-2 sm:px-3 rounded-2xl bg-white text-[#291c4d] hover:bg-amber-50 text-[11.5px] sm:text-sm font-black shadow-md transition whitespace-nowrap"
+                className="py-3 px-1.5 sm:px-3 rounded-2xl bg-white text-[#291c4d] hover:bg-amber-50 text-[11px] min-[410px]:text-xs sm:text-sm font-black shadow-md transition whitespace-nowrap"
               >
                 🎴 내 사주 카드 무료 만들기
               </button>

@@ -1,6 +1,15 @@
-import type { CardTierKey, CardVariant } from "@/lib/card-collection";
-import { resolveStemVisual } from "@/lib/elementVisuals";
-import { getLuckyRankByScore, getLuckyRankImage } from "@/lib/luckyRanks";
+import type { CardVariant } from "@/lib/card-collection";
+import {
+  drawLuckyCardFrame,
+  drawSajuCardFrame,
+} from "@/lib/card-canvas-frames";
+import type { LuckyFrameId, SajuFrameId } from "@/lib/card-frames";
+import { resolveStemVisual, type StemBgVariant } from "@/lib/elementVisuals";
+import {
+  getLuckyRankByScore,
+  getLuckyRankImage,
+  type LuckyRankVariant,
+} from "@/lib/luckyRanks";
 import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
 import type { ResolvedDestinyMatch } from "@/lib/destiny-matches";
 import type { ElementKey, SajuReport, TodayFortuneReport } from "@/lib/saju-types";
@@ -18,6 +27,9 @@ export interface RenderDaltoCardParams {
   fileName: string;
   imageSrc?: string;
   isStemScene?: boolean;
+  luckyFrame?: LuckyFrameId;
+  sajuFrame?: SajuFrameId;
+  variantId?: number;
 }
 
 export interface RenderedCardResult {
@@ -28,55 +40,6 @@ export interface RenderedCardResult {
   width: number;
   height: number;
 }
-
-interface TierCanvasPalette {
-  bgTop: string;
-  bgBottom: string;
-  panelTop: string;
-  panelBottom: string;
-  pillGradStart: string;
-  pillGradEnd: string;
-  accentText: string;
-}
-
-const TIER_PALETTE: Record<CardTierKey, TierCanvasPalette> = {
-  SSR: {
-    bgTop: "#fef3c7",
-    bgBottom: "#f3e8ff",
-    panelTop: "#fffaf0",
-    panelBottom: "#faf5ff",
-    pillGradStart: "#d97706",
-    pillGradEnd: "#7c3aed",
-    accentText: "#8a4b08",
-  },
-  SR: {
-    bgTop: "#ede9fe",
-    bgBottom: "#fff7ed",
-    panelTop: "#faf7ff",
-    panelBottom: "#fff9f3",
-    pillGradStart: "#7c3aed",
-    pillGradEnd: "#ec4899",
-    accentText: "#5b21b6",
-  },
-  S: {
-    bgTop: "#fce7f3",
-    bgBottom: "#f4ecff",
-    panelTop: "#fff8fc",
-    panelBottom: "#fdf6ff",
-    pillGradStart: "#ec4899",
-    pillGradEnd: "#f97316",
-    accentText: "#9d174d",
-  },
-  A: {
-    bgTop: "#e0e7ff",
-    bgBottom: "#fff7ed",
-    panelTop: "#f8f9ff",
-    panelBottom: "#fffaf4",
-    pillGradStart: "#4f46e5",
-    pillGradEnd: "#8b5cf6",
-    accentText: "#3730a3",
-  },
-};
 
 const SANS_FONT =
   '"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", -apple-system, sans-serif';
@@ -259,10 +222,14 @@ function resolveTailwindGradient(
   fallbackEnd: string
 ): [string, string] {
   if (!className) return [fallbackStart, fallbackEnd];
+  const fromHex = className.match(/from-\[(#[0-9a-fA-F]{3,8})\]/);
+  const toHex = className.match(/to-\[(#[0-9a-fA-F]{3,8})\]/);
   const fromMatch = className.match(/from-([a-z]+-\d+)/);
   const toMatch = className.match(/to-([a-z]+-\d+)/);
-  const start = (fromMatch && TAILWIND_HEX[fromMatch[1]]) || fallbackStart;
-  const end = (toMatch && TAILWIND_HEX[toMatch[1]]) || fallbackEnd;
+  const start =
+    fromHex?.[1] || (fromMatch && TAILWIND_HEX[fromMatch[1]]) || fallbackStart;
+  const end =
+    toHex?.[1] || (toMatch && TAILWIND_HEX[toMatch[1]]) || fallbackEnd;
   return [start, end];
 }
 
@@ -272,12 +239,13 @@ export async function renderDaltoCardPng(
   const {
     kind,
     ratio,
-    variant,
     report,
     liveToday,
     fileName,
     imageSrc,
-    isStemScene = true,
+    luckyFrame = "aurora",
+    sajuFrame = "personalColor",
+    variantId = 1,
   } = params;
 
   if (typeof document !== "undefined" && document.fonts?.ready) {
@@ -299,307 +267,82 @@ export async function renderDaltoCardPng(
   }
 
   const fonts = resolveAppFonts();
-  const palette = TIER_PALETTE[variant.tier];
   const nature = buildNatureStory(report);
   const todayStory = buildTodayCardStory(report, liveToday);
-  const stemVisual = resolveStemVisual(report.dayMasterHanja, report.input.gender);
+  const safeVariantId = Math.max(1, Math.min(12, Math.round(variantId)));
+  const stemVisual = resolveStemVisual(
+    report.dayMasterHanja,
+    report.input.gender,
+    safeVariantId as StemBgVariant
+  );
   const todayRank = getLuckyRankByScore(todayStory.score);
   const cleanSajuHeadline = nature.cardHeadline.replace(/\s*팔자$/u, "");
 
-  // Rounded card frame with transparent corners (no outer colored margin)
-  const cardX = 0;
-  const cardY = 0;
-  const cardW = width;
-  const cardH = height;
-  const cardRadius = 92;
-
-  // Clip all card contents inside the rounded frame
+  const cardRadius = 88;
   ctx.save();
-  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, cardRadius);
+  drawRoundedRectPath(ctx, 0, 0, width, height, cardRadius);
   ctx.clip();
 
-  // Inner card background
-  const bgGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
-  bgGrad.addColorStop(0, palette.bgTop);
-  bgGrad.addColorStop(1, palette.bgBottom);
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(cardX, cardY, cardW, cardH);
-
-  const is916 = ratio === "9:16";
-  const imgHeight = is916 ? 1120 : 820;
-  const imgBottomY = cardY + imgHeight;
-
-  // Load and draw clean full-bleed hero illustration (NO top pills / overlay boxes)
   const heroSrc =
     imageSrc ||
     (kind === "today"
-      ? getLuckyRankImage(todayRank, 1, report.input.gender)
+      ? getLuckyRankImage(
+          todayRank,
+          safeVariantId as LuckyRankVariant,
+          report.input.gender
+        )
       : stemVisual.bgImage);
   const heroImg = await loadImageElement(heroSrc);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(cardX, cardY, cardW, imgHeight);
-  ctx.clip();
-  drawImageCoverAnchored(
-    ctx,
-    heroImg,
-    cardX,
-    cardY,
-    cardW,
-    imgHeight,
-    isStemScene ? 0.52 : 0.48
-  );
 
-  // Soft bottom fade blend into panel
-  const fadeGrad = ctx.createLinearGradient(0, imgBottomY - 135, 0, imgBottomY);
-  fadeGrad.addColorStop(0, "rgba(255,250,240,0)");
-  fadeGrad.addColorStop(1, palette.panelTop);
-  ctx.fillStyle = fadeGrad;
-  ctx.fillRect(cardX, imgBottomY - 135, cardW, 135);
-  ctx.restore();
-
-  // Lower minimalist typography panel
-  const panelH = cardH - imgHeight;
-  const panelGrad = ctx.createLinearGradient(0, imgBottomY, 0, cardY + cardH);
-  panelGrad.addColorStop(0, palette.panelTop);
-  panelGrad.addColorStop(1, palette.panelBottom);
-  ctx.fillStyle = panelGrad;
-  ctx.fillRect(cardX, imgBottomY, cardW, panelH);
-
-  ctx.fillStyle = "rgba(255,255,255,0.95)";
-  ctx.fillRect(cardX, imgBottomY, cardW, 4);
-
-  const padX = 56;
-  const contentW = cardW - padX * 2;
-  const headlineMaxW = contentW - 40;
-  const descMaxW = is916 ? contentW - 40 : contentW - 72;
-  const centerX = cardX + cardW / 2;
+  const is916 = ratio === "9:16";
+  const u = {
+    drawRoundedRectPath,
+    fillRoundedBox,
+    drawImageCoverAnchored,
+    truncateSingleLine,
+    drawFittedLines,
+    resolveTailwindGradient,
+  };
 
   if (kind === "today") {
-    // 1) Measure & balance all text blocks to vertically center them cleanly
-    const rankPillText = `${todayRank.emoji} ${todayRank.titleKo} · ${todayStory.score}점`;
-    const dateText = todayStory.todayDateShort;
-    const pillH = is916 ? 68 : 64;
-    const gapAfterPill = is916 ? 38 : 30;
-    const gapAfterHeadline = is916 ? 28 : 24;
-    const gapBeforeFooter = is916 ? 44 : 40;
-    const footerH = is916 ? 42 : 40;
-
-    const headlineFit = fitBalancedCanvasText(ctx, `“${todayRank.moodHeadline}”`, {
-      fontWeight: 900,
-      fontFamily: fonts.serif,
-      baseFontSize: is916 ? 52 : 48,
-      minFontSize: is916 ? 40 : 36,
-      lineHeightRatio: 1.35,
-      maxWidth: headlineMaxW,
-      maxLines: 2,
-      minOrphanChars: 2,
-      preferKoreanPhrasing: true,
-    });
-    const descFit = fitBalancedCanvasText(ctx, todayRank.moodDesc, {
-      fontWeight: 500,
-      fontFamily: fonts.sans,
-      baseFontSize: is916 ? 38 : 35,
-      minFontSize: is916 ? 32 : 29,
-      lineHeightRatio: 1.48,
-      maxWidth: descMaxW,
-      maxLines: 3,
-      minOrphanChars: 2,
-      preferKoreanPhrasing: true,
-    });
-
-    const totalBlockH =
-      pillH +
-      gapAfterPill +
-      headlineFit.totalHeight +
-      gapAfterHeadline +
-      descFit.totalHeight +
-      gapBeforeFooter +
-      footerH;
-    const startY =
-      imgBottomY + Math.max(is916 ? 36 : 24, Math.round((panelH - totalBlockH) / 2));
-
-    // Rank pill + date side-by-side (matching preview)
-    ctx.save();
-    ctx.font = `900 ${is916 ? 34 : 30}px ${fonts.sans}`;
-    const pillTextW = Math.ceil(ctx.measureText(rankPillText).width);
-    const pillW = pillTextW + 62;
-
-    ctx.font = `700 ${is916 ? 32 : 28}px ${fonts.sans}`;
-    const dateTextW = Math.ceil(ctx.measureText(dateText).width);
-    const rowGap = 24;
-    const totalRowW = pillW + rowGap + dateTextW;
-    const rowStartX = Math.round(centerX - totalRowW / 2);
-
-    const [pillStart, pillEnd] = resolveTailwindGradient(
-      todayRank.pillBg,
-      palette.pillGradStart,
-      palette.pillGradEnd
-    );
-    const rankPillGrad = ctx.createLinearGradient(
-      rowStartX,
-      startY,
-      rowStartX + pillW,
-      startY
-    );
-    rankPillGrad.addColorStop(0, pillStart);
-    rankPillGrad.addColorStop(1, pillEnd);
-
-    fillRoundedBox(ctx, rowStartX, startY, pillW, pillH, pillH / 2, rankPillGrad);
-    ctx.font = `900 ${is916 ? 34 : 30}px ${fonts.sans}`;
-    ctx.fillStyle = "#ffffff";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(rankPillText, rowStartX + pillW / 2, startY + pillH / 2 + 1);
-
-    ctx.font = `700 ${is916 ? 32 : 28}px ${fonts.sans}`;
-    ctx.fillStyle = "#64748b";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText(dateText, rowStartX + pillW + rowGap, startY + pillH / 2 + 1);
-    ctx.restore();
-
-    // 2) Core headline & concise atmosphere description (balanced, zero-orphan)
-    const headlineY = startY + pillH + gapAfterPill;
-    ctx.save();
-    ctx.fillStyle = "#261e3c";
-    const usedH = drawFittedLines(
+    drawLuckyCardFrame({
       ctx,
-      headlineFit,
-      900,
-      fonts.serif,
-      centerX,
-      headlineY,
-      "center"
-    );
-
-    const descY = headlineY + usedH + gapAfterHeadline;
-    ctx.fillStyle = "#475569";
-    const usedDescH = drawFittedLines(
-      ctx,
-      descFit,
-      500,
-      fonts.sans,
-      centerX,
-      descY,
-      "center"
-    );
-    ctx.restore();
-
-    // 3) Minimal brand footer + AI 기본법 제31조 생성형 AI 결과물 표시
-    ctx.save();
-    ctx.textBaseline = "top";
-    ctx.font = `900 ${is916 ? 32 : 30}px ${fonts.serif}`;
-    ctx.fillStyle = "#55447a";
-    ctx.textAlign = "center";
-    ctx.fillText(
-      "🐇 daltosaju.com · AI 생성 콘텐츠",
-      centerX,
-      descY + usedDescH + gapBeforeFooter
-    );
-    ctx.restore();
+      width,
+      height,
+      is916,
+      frame: luckyFrame,
+      fonts,
+      heroImg,
+      report,
+      liveToday,
+      todayStory,
+      todayRank,
+      variantId: safeVariantId as LuckyRankVariant,
+      u,
+    });
   } else {
-    // SAJU MODE (Minimalist 10-stem artwork + concise essence, vertically centered)
-    const subH = is916 ? 44 : 42;
-    const gapAfterSub = is916 ? 32 : 30;
-    const gapAfterHeadline = is916 ? 28 : 24;
-    const gapBeforeFooter = is916 ? 44 : 40;
-    const footerH = is916 ? 42 : 40;
-
-    const headlineFit = fitBalancedCanvasText(ctx, `“${cleanSajuHeadline}”`, {
-      fontWeight: 900,
-      fontFamily: fonts.serif,
-      baseFontSize: is916 ? 52 : 48,
-      minFontSize: is916 ? 40 : 36,
-      lineHeightRatio: 1.35,
-      maxWidth: headlineMaxW,
-      maxLines: 2,
-      minOrphanChars: 2,
-      preferKoreanPhrasing: true,
-    });
-    const descFit = fitBalancedCanvasText(ctx, nature.metaphorDesc, {
-      fontWeight: 500,
-      fontFamily: fonts.sans,
-      baseFontSize: is916 ? 38 : 35,
-      minFontSize: is916 ? 32 : 29,
-      lineHeightRatio: 1.48,
-      maxWidth: descMaxW,
-      maxLines: 3,
-      minOrphanChars: 2,
-      preferKoreanPhrasing: true,
-    });
-
-    const totalBlockH =
-      subH +
-      gapAfterSub +
-      headlineFit.totalHeight +
-      gapAfterHeadline +
-      descFit.totalHeight +
-      gapBeforeFooter +
-      footerH;
-    const subY =
-      imgBottomY + Math.max(is916 ? 36 : 24, Math.round((panelH - totalBlockH) / 2));
-
-    ctx.save();
-    ctx.font = `800 ${is916 ? 35 : 30}px ${fonts.sans}`;
-    ctx.fillStyle = palette.accentText;
-    ctx.textBaseline = "top";
-    ctx.textAlign = "center";
-    ctx.fillText(
-      truncateSingleLine(
-        ctx,
-        `${stemVisual.emoji} ${stemVisual.themeLabel}(${stemVisual.stemLabelKo})`,
-        contentW
-      ),
-      centerX,
-      subY
-    );
-    ctx.restore();
-
-    const headlineY = subY + subH + gapAfterSub;
-    ctx.save();
-    ctx.fillStyle = "#261e3c";
-    const usedH = drawFittedLines(
+    drawSajuCardFrame({
       ctx,
-      headlineFit,
-      900,
-      fonts.serif,
-      centerX,
-      headlineY,
-      "center"
-    );
-
-    const descY = headlineY + usedH + gapAfterHeadline;
-    ctx.fillStyle = "#475569";
-    const usedDescH = drawFittedLines(
-      ctx,
-      descFit,
-      500,
-      fonts.sans,
-      centerX,
-      descY,
-      "center"
-    );
-    ctx.restore();
-
-    ctx.save();
-    ctx.textBaseline = "top";
-    ctx.font = `900 ${is916 ? 32 : 30}px ${fonts.serif}`;
-    ctx.fillStyle = "#55447a";
-    ctx.textAlign = "center";
-    ctx.fillText(
-      "🐇 daltosaju.com · AI 생성 콘텐츠",
-      centerX,
-      descY + usedDescH + gapBeforeFooter
-    );
-    ctx.restore();
+      width,
+      height,
+      is916,
+      frame: sajuFrame,
+      fonts,
+      heroImg,
+      report,
+      nature,
+      stemVisual,
+      cleanHeadline: cleanSajuHeadline,
+      variantId: safeVariantId as StemBgVariant,
+      u,
+    });
   }
 
-  // Crisp inner white border before restoring clip so outer corners stay transparent
+  // Subtle clean outer rim inside clip so transparent corners stay crisp
   ctx.save();
-  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, cardRadius);
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
-  ctx.lineWidth = 8;
+  drawRoundedRectPath(ctx, 0, 0, width, height, cardRadius);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.lineWidth = 6;
   ctx.stroke();
   ctx.restore();
   ctx.restore();

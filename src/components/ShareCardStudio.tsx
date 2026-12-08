@@ -2,9 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { Camera, Check, Download, Lock, RefreshCw, Share2, Smartphone, X } from "lucide-react";
-import { OhaengSajuCard } from "@/components/OhaengSajuCard";
+import { Camera, Check, Download, Lock, RefreshCw, Share2, Smartphone, Sparkles, X } from "lucide-react";
+import { LuckyCardPreview, SajuCardPreview } from "@/components/CardFramePreviews";
 import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
+import {
+  LUCKY_FRAME_OPTIONS,
+  SAJU_FRAME_OPTIONS,
+  type LuckyFrameId,
+  type SajuFrameId,
+} from "@/lib/card-frames";
 import {
   STEM_BG_VARIANTS,
   STEM_BG_VARIANT_META,
@@ -125,6 +131,37 @@ export function resolveCardTier(tierBadge?: string): CardTierKey {
 }
 
 const CARD_VARIANT_STORAGE_KEY = "daltosaju_card_variants_v2";
+const CARD_FRAME_STORAGE_KEY = "daltosaju_card_frames_v1";
+
+function readPersistedFrame<T extends string>(
+  key: "today" | "saju",
+  allowed: readonly T[],
+  fallback: T
+): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(CARD_FRAME_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Record<string, string>;
+    const val = parsed?.[key] as T | undefined;
+    return val && allowed.includes(val) ? val : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writePersistedFrame(key: "today" | "saju", value: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = window.localStorage.getItem(CARD_FRAME_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    const next = parsed && typeof parsed === "object" ? parsed : {};
+    next[key] = value;
+    window.localStorage.setItem(CARD_FRAME_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 interface PersistedVariantSlot<T extends number> {
   active: T;
@@ -314,6 +351,8 @@ export function ShareCardStudio({
 }: ShareCardStudioProps) {
   const [cardKind, setCardKind] = useState<CardKind>("today");
   const [ratio, setRatio] = useState<CardRatio>("9:16");
+  const [luckyFrame, setLuckyFrame] = useState<LuckyFrameId>("aurora");
+  const [sajuFrame, setSajuFrame] = useState<SajuFrameId>("personalColor");
   const [showLockClock, setShowLockClock] = useState(false);
   const [downloading, setDownloading] = useState<CardRatio | null>(null);
   const [savedToast, setSavedToast] = useState<string | null>(null);
@@ -380,6 +419,48 @@ export function ShareCardStudio({
     });
   }, [todayStorageKey]);
 
+  useEffect(() => {
+    queueMicrotask(() => {
+      setLuckyFrame(
+        readPersistedFrame(
+          "today",
+          LUCKY_FRAME_OPTIONS.map((o) => o.id),
+          "aurora"
+        )
+      );
+      setSajuFrame(
+        readPersistedFrame(
+          "saju",
+          SAJU_FRAME_OPTIONS.map((o) => o.id),
+          "personalColor"
+        )
+      );
+    });
+  }, []);
+
+  const hasHiddenToday = collectedTodayVariants.some(
+    (v) => LUCKY_RANK_VARIANT_META[v]?.tier === "hidden"
+  );
+  const hasHiddenSaju = collectedSajuVariants.some(
+    (v) => STEM_BG_VARIANT_META[v]?.tier === "hidden"
+  );
+  const isLuckyFrameLocked = luckyFrame === "wishcore" && !hasHiddenToday;
+  const isSajuFrameLocked = sajuFrame === "opalHidden" && !hasHiddenSaju;
+
+  const selectLuckyFrame = (next: LuckyFrameId) => {
+    setLuckyFrame(next);
+    if (next !== "wishcore" || hasHiddenToday) {
+      writePersistedFrame("today", next);
+    }
+  };
+
+  const selectSajuFrame = (next: SajuFrameId) => {
+    setSajuFrame(next);
+    if (next !== "opalHidden" || hasHiddenSaju) {
+      writePersistedFrame("saju", next);
+    }
+  };
+
   const showToast = (msg: string) => {
     setSavedToast(msg);
     setTimeout(() => {
@@ -427,10 +508,14 @@ export function ShareCardStudio({
       : [...collectedSajuVariants, next];
     applySajuVariant(next, nextCollected);
     const meta = STEM_BG_VARIANT_META[next];
+    if (meta.tier === "hidden") {
+      setSajuFrame("opalHidden");
+      writePersistedFrame("saju", "opalHidden");
+    }
     showToast(
       unseen.length > 0
         ? meta.tier === "hidden"
-          ? `🌟 히든 일러스트 #${next} '${meta.label}' 소환 성공! (보유 ${nextCollected.length}/${STEM_BG_VARIANTS.length})`
+          ? `🌟 히든 #${next} '${meta.label}' 소환 성공! 히든 전용 '진주 오팔' 프레임이 자동 해금되었어요!`
           : `✨ 사주카드 새 일러스트 #${next} '${meta.label}' 적용! (보유 ${nextCollected.length}/${STEM_BG_VARIANTS.length})`
         : `✨ 보유 중인 사주카드 일러스트 #${next} '${meta.label}'로 전환했어요!`
     );
@@ -450,10 +535,14 @@ export function ShareCardStudio({
       : [...collectedTodayVariants, next];
     applyTodayVariant(next, nextCollected);
     const meta = LUCKY_RANK_VARIANT_META[next];
+    if (meta.tier === "hidden") {
+      setLuckyFrame("wishcore");
+      writePersistedFrame("today", "wishcore");
+    }
     showToast(
       unseen.length > 0
         ? meta.tier === "hidden"
-          ? `🌟 히든 행운카드 #${next} '${meta.label}' 소환 성공! (보유 ${nextCollected.length}/${LUCKY_RANK_VARIANTS.length})`
+          ? `🌟 히든 #${next} '${meta.label}' 소환 성공! 히든 전용 '진주 리본 포카' 프레임이 자동 해금되었어요!`
           : `✨ 행운카드 새 일러스트 #${next} '${meta.label}' 적용! (보유 ${nextCollected.length}/${LUCKY_RANK_VARIANTS.length})`
         : `✨ 보유 중인 행운카드 일러스트 #${next} '${meta.label}'로 전환했어요!`
     );
@@ -496,15 +585,10 @@ export function ShareCardStudio({
       moodLabel: meta.label,
     };
   });
-  const cleanSajuHeadline = nature.cardHeadline.replace(/\s*팔자$/u, "");
-
   const todayVariant: CardVariant =
     getVariantsByTier(todayStory.scoreTier)[0] ?? CARD_VARIANTS[0];
   const sajuVariant: CardVariant =
     getVariantsByTier(cardTier)[0] ?? CARD_VARIANTS[0];
-
-  const todayTierTheme = TIER_CARD_THEMES[todayVariant.tier];
-  const tierTheme = TIER_CARD_THEMES[sajuVariant.tier];
 
   const triggerFileDownload = (dataUrl: string, fileName: string) => {
     const link = document.createElement("a");
@@ -537,6 +621,10 @@ export function ShareCardStudio({
         fileName,
         imageSrc: chosenImageSrc,
         isStemScene: true,
+        luckyFrame: isLuckyFrameLocked ? "aurora" : luckyFrame,
+        sajuFrame: isSajuFrameLocked ? "personalColor" : sajuFrame,
+        variantId:
+          effectiveKind === "today" ? todayImageVariant : sajuImageVariant,
       });
 
       const isIosDevice =
@@ -809,98 +897,118 @@ export function ShareCardStudio({
           </div>
         ) : (
         <>
-          <div className="flex justify-center">
-            <div
-              className={`w-full ${
-                ratio === "9:16"
-                  ? "max-w-[300px] aspect-[9/16]"
-                  : "max-w-[340px] aspect-[4/5]"
-              } rounded-[28px] bg-gradient-to-br ${todayTierTheme.bg} text-[#261e3c] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
-            >
-              {/* 상단 풀블리드 오늘의 신분 등급 달토 일러스트 */}
-              <OhaengSajuCard
-                imageSrc={todayRankImage}
-                imageAlt={`${todayRank.titleKo} (${todayStory.score}점) 달토 일러스트`}
-                fallbackGradient={stemVisual.fallbackGradient}
-                fadeColorClass={todayTierTheme.fadeColor}
-                objectPositionClass="object-[50%_50%]"
-                heightClassName={ratio === "9:16" ? "h-[58%]" : "h-[61%]"}
-              />
-
-              {ratio === "9:16" && showLockClock && (
-                <div className="pointer-events-none absolute inset-x-0 top-5 z-20 text-center text-white drop-shadow-[0_2px_10px_rgba(27,19,52,0.55)]">
-                  <p className="text-[10px] font-bold tracking-wide opacity-90">
-                    {todayStory.todayDateShort}
-                  </p>
-                  <p className="font-serif text-[42px] font-black leading-none tracking-tight mt-0.5">
-                    09:00
-                  </p>
-                </div>
-              )}
-
-              {/* 하단 미니멀 핵심 분위기 설명 */}
-              <div
-                className={`flex-1 flex flex-col justify-center px-4 text-center border-t border-white/90 ${todayTierTheme.panelBg} ${
-                  ratio === "9:16" ? "py-3 space-y-2.5" : "py-2.5 space-y-2"
-                }`}
-              >
-                <div className="flex items-center justify-center gap-2 flex-wrap">
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-black shadow-2xs ${todayRank.pillBg}`}
+          {/* 3 + 1 카드 프레임 테마 선택 바 */}
+          <div className="space-y-1">
+            <div className="grid grid-cols-4 gap-1.5">
+              {LUCKY_FRAME_OPTIONS.map((opt) => {
+                const active = luckyFrame === opt.id;
+                const locked = Boolean(opt.isHiddenBonus && !hasHiddenToday);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => selectLuckyFrame(opt.id)}
+                    className={`py-1.5 px-1 rounded-xl text-[10.5px] font-extrabold border transition flex items-center justify-center gap-0.5 whitespace-nowrap ${
+                      active
+                        ? opt.isHiddenBonus
+                          ? "bg-gradient-to-r from-[#1b1334] via-[#4e3a8f] to-[#b54872] text-[#fef08a] border-[#f7d78c] shadow-sm"
+                          : "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white border-transparent shadow-sm"
+                        : opt.isHiddenBonus
+                          ? "bg-[#faf5ff] text-[#6d42c7] border-[#e4d4fc] hover:border-[#c4b5fd]"
+                          : "bg-white/90 text-[#4c435e] border-[#e9dff2] hover:bg-violet-50/70"
+                    }`}
                   >
-                    {todayRank.emoji} {todayRank.titleKo} · {todayStory.score}점
-                  </span>
-                  <span className="text-[10px] font-bold text-slate-500">
-                    {todayStory.todayDateShort}
-                  </span>
-                </div>
-
-                <h4
-                  className={`font-serif font-black leading-snug break-keep text-balance text-[#261e3c] ${
-                    ratio === "9:16" ? "text-[14.5px]" : "text-[13px]"
-                  }`}
-                >
-                  “{preventKoreanWidow(todayRank.moodHeadline)}”
-                </h4>
-
-                <p
-                  className={`text-slate-600 font-medium leading-relaxed break-keep text-balance ${
-                    ratio === "9:16" ? "text-[11px]" : "text-[10px]"
-                  }`}
-                >
-                  {preventKoreanWidow(todayRank.moodDesc)}
-                </p>
-
-                <div className="pt-1 flex justify-center">
-                  <span className="font-serif text-[10.5px] font-black tracking-[0.12em] text-[#55447a]">
-                    🐇 daltosaju.com
-                  </span>
-                </div>
-              </div>
+                    {opt.isHiddenBonus ? (
+                      locked ? (
+                        <Lock className="w-2.5 h-2.5 shrink-0 opacity-85" />
+                      ) : (
+                        <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                      )
+                    ) : null}
+                    <span className="truncate">{opt.shortLabel}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* 사진 저장 버튼 */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              disabled={downloading !== null}
-              onClick={() => void handleDownload("9:16")}
-              className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] to-[#b54872] hover:brightness-105 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60 whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5 shrink-0" />
-              {downloading === "9:16" ? "생성 중..." : "9:16 사진 저장"}
-            </button>
-            <button
-              type="button"
-              disabled={downloading !== null}
-              onClick={() => void handleDownload("4:5")}
-              className="py-3 px-3 rounded-2xl bg-white hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition disabled:opacity-60 whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5 shrink-0" />
-              {downloading === "4:5" ? "생성 중..." : "4:5 사진 저장"}
-            </button>
+          {isLuckyFrameLocked && (
+            <div className="flex justify-center">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#1b1334] border border-[#f7d78c]/75 px-3 py-1 text-[10px] font-extrabold text-[#fef08a] shadow-xs">
+                <Lock className="w-3 h-3 shrink-0" />
+                히든(#9~#12) 1종 뽑으면 진주 리본 포카로 저장 해금
+              </span>
+            </div>
+          )}
+
+          <div className="flex justify-center">
+            <LuckyCardPreview
+              frame={luckyFrame}
+              ratio={ratio}
+              showLockClock={showLockClock}
+              report={report}
+              todayData={todayData}
+              todayStory={todayStory}
+              todayRank={todayRank}
+              imageSrc={todayRankImage}
+              variantId={todayImageVariant}
+            />
           </div>
+
+          {/* 사진 저장 버튼 (히든 전용 프레임 미보유 시 해금 유도) */}
+          {isLuckyFrameLocked ? (
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (walletCoins < 1) {
+                    onOpenChargeModal?.();
+                    return;
+                  }
+                  const ok = onRedrawCard ? onRedrawCard("today", 1) : true;
+                  if (ok !== false) {
+                    pickNextTodayVariant();
+                  }
+                }}
+                className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#1b1334] via-[#4e3a8f] to-[#b54872] hover:brightness-105 text-[#fef08a] text-xs font-black flex items-center justify-center gap-1.5 shadow-md transition"
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {walletCoins >= 1
+                    ? "히든(#9~#12) 뽑고 진주 리본 포카 해금하기 · 🥕 1개"
+                    : "당근 충전하고 히든 진주 리본 포카 해금하기 · 🥕"}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => selectLuckyFrame("aurora")}
+                className="w-full py-2 rounded-xl text-[11px] font-bold text-[#6a5f7d] hover:text-[#4e3a8f] transition"
+              >
+                무료 기본 프레임(오로라 글래스)으로 바로 저장하기
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={downloading !== null}
+                onClick={() => void handleDownload("9:16")}
+                className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] to-[#b54872] hover:brightness-105 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60 whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                {downloading === "9:16" ? "생성 중..." : "9:16 사진 저장"}
+              </button>
+              <button
+                type="button"
+                disabled={downloading !== null}
+                onClick={() => void handleDownload("4:5")}
+                className="py-3 px-3 rounded-2xl bg-white hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition disabled:opacity-60 whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                {downloading === "4:5" ? "생성 중..." : "4:5 사진 저장"}
+              </button>
+            </div>
+          )}
 
           <button
             type="button"
@@ -1042,91 +1150,117 @@ export function ShareCardStudio({
         </div>
       ) : (
         <>
-          <div className="flex justify-center">
-            <div
-              className={`w-full ${
-                ratio === "9:16"
-                  ? "max-w-[300px] aspect-[9/16]"
-                  : "max-w-[340px] aspect-[4/5]"
-              } rounded-[28px] bg-gradient-to-br ${tierTheme.bg} text-[#261e3c] relative overflow-hidden shadow-[0_22px_55px_rgba(139,92,246,0.24)] border-2 border-white flex flex-col select-none transition-all duration-300`}
-            >
-              {/* 1) 상단 풀블리드 나의 오행 대표 일러스트 */}
-              <OhaengSajuCard
-                imageSrc={stemVisual.bgImage}
-                imageAlt={`${stemVisual.themeLabel}(${stemVisual.stemLabelKo}) 달토 일러스트`}
-                fallbackGradient={stemVisual.fallbackGradient}
-                fadeColorClass={tierTheme.fadeColor}
-                objectPositionClass="object-[50%_52%]"
-                heightClassName={ratio === "9:16" ? "h-[58%]" : "h-[61%]"}
-              />
-
-              {ratio === "9:16" && showLockClock && (
-                <div className="pointer-events-none absolute inset-x-0 top-5 z-20 text-center text-white drop-shadow-[0_2px_10px_rgba(27,19,52,0.55)]">
-                  <p className="text-[10px] font-bold tracking-wide opacity-90">
-                    {todayStory.todayDateShort}
-                  </p>
-                  <p className="font-serif text-[42px] font-black leading-none tracking-tight mt-0.5">
-                    09:00
-                  </p>
-                </div>
-              )}
-
-              {/* 2) 하단 미니멀 사주 핵심 분위기 설명 */}
-              <div
-                className={`flex-1 flex flex-col justify-center px-4 text-center border-t border-white/90 ${tierTheme.panelBg} ${
-                  ratio === "9:16" ? "py-3 space-y-2.5" : "py-2.5 space-y-2"
-                }`}
-              >
-                <p className={`text-[10.5px] font-extrabold ${tierTheme.accentText}`}>
-                  {stemVisual.emoji} {stemVisual.themeLabel}({stemVisual.stemLabelKo})
-                </p>
-
-                <h4
-                  className={`font-serif font-black leading-snug break-keep text-balance text-[#261e3c] ${
-                    ratio === "9:16" ? "text-[14.5px]" : "text-[13px]"
-                  }`}
-                >
-                  “{preventKoreanWidow(cleanSajuHeadline)}”
-                </h4>
-
-                <p
-                  className={`text-slate-600 font-medium leading-relaxed break-keep text-balance ${
-                    ratio === "9:16" ? "text-[11px]" : "text-[10px]"
-                  }`}
-                >
-                  {preventKoreanWidow(nature.metaphorDesc)}
-                </p>
-
-                <div className="pt-1 flex justify-center">
-                  <span className="font-serif text-[10.5px] font-black tracking-[0.12em] text-[#55447a]">
-                    🐇 daltosaju.com
-                  </span>
-                </div>
-              </div>
+          {/* 3 + 1 사주카드 프레임 테마 선택 바 */}
+          <div className="space-y-1">
+            <div className="grid grid-cols-4 gap-1.5">
+              {SAJU_FRAME_OPTIONS.map((opt) => {
+                const active = sajuFrame === opt.id;
+                const locked = Boolean(opt.isHiddenBonus && !hasHiddenSaju);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => selectSajuFrame(opt.id)}
+                    className={`py-1.5 px-1 rounded-xl text-[10.5px] font-extrabold border transition flex items-center justify-center gap-0.5 whitespace-nowrap ${
+                      active
+                        ? opt.isHiddenBonus
+                          ? "bg-gradient-to-r from-[#1b1334] via-[#4e3a8f] to-[#b54872] text-[#fef08a] border-[#f7d78c] shadow-sm"
+                          : "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white border-transparent shadow-sm"
+                        : opt.isHiddenBonus
+                          ? "bg-[#faf5ff] text-[#6d42c7] border-[#e4d4fc] hover:border-[#c4b5fd]"
+                          : "bg-white/90 text-[#4c435e] border-[#e9dff2] hover:bg-violet-50/70"
+                    }`}
+                  >
+                    {opt.isHiddenBonus ? (
+                      locked ? (
+                        <Lock className="w-2.5 h-2.5 shrink-0 opacity-85" />
+                      ) : (
+                        <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                      )
+                    ) : null}
+                    <span className="truncate">{opt.shortLabel}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* 사진 저장 버튼 */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              disabled={downloading !== null}
-              onClick={() => void handleDownload("9:16")}
-              className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] to-[#b54872] hover:brightness-105 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60 whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5 shrink-0" />
-              {downloading === "9:16" ? "생성 중..." : "9:16 사진 저장"}
-            </button>
-            <button
-              type="button"
-              disabled={downloading !== null}
-              onClick={() => void handleDownload("4:5")}
-              className="py-3 px-3 rounded-2xl bg-white hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition disabled:opacity-60 whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5 shrink-0" />
-              {downloading === "4:5" ? "생성 중..." : "4:5 사진 저장"}
-            </button>
+          {isSajuFrameLocked && (
+            <div className="flex justify-center">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#1b1334] border border-[#f7d78c]/75 px-3 py-1 text-[10px] font-extrabold text-[#fef08a] shadow-xs">
+                <Lock className="w-3 h-3 shrink-0" />
+                히든(#9~#12) 1종 뽑으면 진주 오팔 보석함으로 저장 해금
+              </span>
+            </div>
+          )}
+
+          <div className="flex justify-center">
+            <SajuCardPreview
+              frame={sajuFrame}
+              ratio={ratio}
+              showLockClock={showLockClock}
+              report={report}
+              nature={nature}
+              stemVisual={stemVisual}
+              todayDateShort={todayStory.todayDateShort}
+              variantId={sajuImageVariant}
+            />
           </div>
+
+          {/* 사진 저장 버튼 (히든 전용 프레임 미보유 시 해금 유도) */}
+          {isSajuFrameLocked ? (
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (walletCoins < 1) {
+                    onOpenChargeModal?.();
+                    return;
+                  }
+                  const ok = onRedrawCard ? onRedrawCard("saju", 1) : true;
+                  if (ok !== false) {
+                    pickNextVariant();
+                  }
+                }}
+                className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#1b1334] via-[#4e3a8f] to-[#b54872] hover:brightness-105 text-[#fef08a] text-xs font-black flex items-center justify-center gap-1.5 shadow-md transition"
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {walletCoins >= 1
+                    ? "히든(#9~#12) 뽑고 진주 오팔 보석함 해금하기 · 🥕 1개"
+                    : "당근 충전하고 히든 진주 오팔 보석함 해금하기 · 🥕"}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => selectSajuFrame("personalColor")}
+                className="w-full py-2 rounded-xl text-[11px] font-bold text-[#6a5f7d] hover:text-[#4e3a8f] transition"
+              >
+                무료 기본 프레임(퍼스널 컬러)으로 바로 저장하기
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={downloading !== null}
+                onClick={() => void handleDownload("9:16")}
+                className="py-3 px-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] to-[#b54872] hover:brightness-105 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60 whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                {downloading === "9:16" ? "생성 중..." : "9:16 사진 저장"}
+              </button>
+              <button
+                type="button"
+                disabled={downloading !== null}
+                onClick={() => void handleDownload("4:5")}
+                className="py-3 px-3 rounded-2xl bg-white hover:bg-violet-50 border border-violet-200 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition disabled:opacity-60 whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                {downloading === "4:5" ? "생성 중..." : "4:5 사진 저장"}
+              </button>
+            </div>
+          )}
 
           <button
             type="button"
