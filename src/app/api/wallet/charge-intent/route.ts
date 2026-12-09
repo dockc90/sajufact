@@ -10,12 +10,15 @@ import {
   shouldRefreshPhoneSession,
 } from "@/lib/phone-session";
 import {
+  buildSafeWalletProfilePatch,
   cleanupExpiredPendingChargeIntents,
   createChargeIntent,
   createPhoneWallet,
   findWalletById,
   findWalletByPhoneDigits,
+  isPlaceholderWalletProfile,
   sanitizeWalletRow,
+  updateWalletFields,
   type WalletDbRow,
 } from "@/lib/wallet-db";
 import { POLICY_VERSION } from "@/lib/legal";
@@ -146,6 +149,17 @@ export async function POST(req: NextRequest) {
         },
         { status: 401 }
       );
+    }
+
+    // 기존 지갑이 기본 임시 프로필("달토회원" / 1996-05-14)이면 결제 시점 실제 프로필로 자동 보정
+    if (isPlaceholderWalletProfile(walletRow)) {
+      const profilePatch = buildSafeWalletProfilePatch(body.profile);
+      if (profilePatch) {
+        const synced = await updateWalletFields(walletRow.wallet_id, profilePatch).catch(
+          () => null
+        );
+        if (synced) walletRow = synced;
+      }
     }
 
     const refCode = generateChargeRefCode();

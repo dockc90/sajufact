@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { scheduleAdminAuditLog } from "@/lib/admin-audit";
 import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
 import { fetchAiUsageLogs, type AiUsageLogRow } from "@/lib/ai-usage-db";
+import { getGeminiModelConfig } from "@/lib/ai-utils";
 import { getGrobleConfiguredPackageCount } from "@/lib/carrot-packages";
 import { getSolapiConfigStatus } from "@/lib/solapi";
 import { getDaltoPillarLabel, sanitizeUtmPayload } from "@/lib/utm";
@@ -1208,7 +1209,7 @@ export async function GET(req: NextRequest) {
     generatedAt: new Date().toISOString(),
     runtimeMeta: {
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-      geminiModel: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+      geminiModel: getGeminiModelConfig().standard,
       deepseekConfigured: Boolean(process.env.DEEPSEEK_API_KEY),
       deepseekModel: process.env.DEEPSEEK_MODEL || "deepseek-flash",
       grobleWebhookConfigured: Boolean(process.env.GROBLE_WEBHOOK_SECRET),

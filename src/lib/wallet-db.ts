@@ -165,6 +165,93 @@ export function sanitizeWalletRow(row: WalletDbRow): SanitizedWallet {
   };
 }
 
+export const DEFAULT_WALLET_PLACEHOLDER_NAME = "달토회원";
+export const DEFAULT_WALLET_PLACEHOLDER_BIRTH = "1996-05-14";
+
+const PLACEHOLDER_WALLET_NAMES = new Set([
+  DEFAULT_WALLET_PLACEHOLDER_NAME,
+  "회원",
+  "고객",
+  "익명",
+  "사용자",
+  "달토",
+  "이름 미입력",
+]);
+
+export interface WalletProfileInput {
+  name?: string;
+  birthDate?: string;
+  gender?: "female" | "male" | string;
+  calendarType?: "solar" | "lunar" | string;
+  birthHour?: string;
+}
+
+export interface WalletProfilePatch {
+  user_name: string;
+  birth_date: string;
+  gender: "female" | "male";
+  calendar_type: "solar" | "lunar";
+  birth_hour: string;
+}
+
+export function isValidBirthDateStr(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return false;
+  const year = Number(trimmed.slice(0, 4));
+  const month = Number(trimmed.slice(5, 7));
+  const day = Number(trimmed.slice(8, 10));
+  return year >= 1900 && year <= 2100 && month >= 1 && month <= 12 && day >= 1 && day <= 31;
+}
+
+/**
+ * 지갑 프로필이 OTP 최초 가입 시 자동 채워진 기본 임시값("달토회원" / "1996-05-14" 등)인지 판별합니다.
+ */
+export function isPlaceholderWalletProfile(
+  row: Pick<WalletDbRow, "user_name" | "birth_date">
+): boolean {
+  const name = (row.user_name || "").trim();
+  const birth = (row.birth_date || "").trim();
+  if (!name || PLACEHOLDER_WALLET_NAMES.has(name)) return true;
+  if (!isValidBirthDateStr(birth)) return true;
+  return false;
+}
+
+/**
+ * 클라이언트/리포트 프로필 입력을 안전하게 검증해 saju_wallets의 프로필 5개 컬럼 패치만 생성합니다.
+ * (coins / unlocked_themes 등 민감 컬럼은 절대 포함하지 않습니다.)
+ */
+export function buildSafeWalletProfilePatch(
+  profile?: WalletProfileInput | null
+): WalletProfilePatch | null {
+  if (!profile || typeof profile !== "object") return null;
+  const rawName = typeof profile.name === "string" ? profile.name.trim().slice(0, 20) : "";
+  if (!rawName || PLACEHOLDER_WALLET_NAMES.has(rawName)) return null;
+  if (!isValidBirthDateStr(profile.birthDate)) return null;
+  const gender: "female" | "male" | null =
+    profile.gender === "male"
+      ? "male"
+      : profile.gender === "female"
+        ? "female"
+        : null;
+  if (!gender) return null;
+
+  const calendarType: "solar" | "lunar" =
+    profile.calendarType === "lunar" ? "lunar" : "solar";
+  const birthHour =
+    typeof profile.birthHour === "string" && profile.birthHour.trim()
+      ? profile.birthHour.trim().slice(0, 32)
+      : "unknown";
+
+  return {
+    user_name: rawName,
+    birth_date: profile.birthDate.trim(),
+    gender,
+    calendar_type: calendarType,
+    birth_hour: birthHour,
+  };
+}
+
 function authHeaders(supabaseKey: string, extra?: Record<string, string>) {
   return {
     apikey: supabaseKey,
@@ -235,8 +322,13 @@ export async function createPhoneWallet(params: {
     phone_digits: cleanPhone,
     keeper_phone: formatPhoneNumber(cleanPhone),
     pin_hash: params.pinHash ?? null,
-    user_name: (params.profile?.name || "달토회원").trim().slice(0, 20) || "달토회원",
-    birth_date: params.profile?.birthDate || "1996-05-14",
+    user_name:
+      (params.profile?.name || DEFAULT_WALLET_PLACEHOLDER_NAME)
+        .trim()
+        .slice(0, 20) || DEFAULT_WALLET_PLACEHOLDER_NAME,
+    birth_date: isValidBirthDateStr(params.profile?.birthDate)
+      ? params.profile.birthDate.trim()
+      : DEFAULT_WALLET_PLACEHOLDER_BIRTH,
     gender: params.profile?.gender === "male" ? "male" : "female",
     calendar_type: params.profile?.calendarType === "lunar" ? "lunar" : "solar",
     birth_hour: params.profile?.birthHour || "unknown",

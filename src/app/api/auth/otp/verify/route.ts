@@ -9,9 +9,12 @@ import { findOrdersByPhoneDigits, sanitizeOrderRow } from "@/lib/order-db";
 import { verifyAndConsumeOtp } from "@/lib/otp-store";
 import { setPhoneSessionCookie } from "@/lib/phone-session";
 import {
+  buildSafeWalletProfilePatch,
   createPhoneWallet,
   findWalletByPhoneDigits,
+  isPlaceholderWalletProfile,
   sanitizeWalletRow,
+  updateWalletFields,
 } from "@/lib/wallet-db";
 import { createWalletAccessToken } from "@/lib/wallet-security";
 import { extractUtmFromRequest, type UtmAttribution } from "@/lib/utm";
@@ -96,6 +99,14 @@ export async function POST(req: NextRequest) {
         );
       }
       walletRow = created.row;
+    } else if (isPlaceholderWalletProfile(walletRow)) {
+      const profilePatch = buildSafeWalletProfilePatch(body.profile);
+      if (profilePatch) {
+        const synced = await updateWalletFields(walletRow.wallet_id, profilePatch).catch(
+          () => null
+        );
+        if (synced) walletRow = synced;
+      }
     }
 
     // 해당 휴대폰 번호의 모든 사주 주문 함께 복구

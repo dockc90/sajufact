@@ -37,6 +37,16 @@ import {
   type RefundPreReclaimRecord,
   type RefundStepId,
 } from "@/lib/refund-steps";
+import {
+  computeUnconfirmedInquiryCounts,
+  computeUnseenTimestampCount,
+  computeUnseenUtmPaidCount,
+  formatUnseenTabLabel,
+  getLatestIsoTimestamp,
+  readAdminTabSeenState,
+  writeAdminTabSeenState,
+  type AdminTabSeenState,
+} from "@/lib/admin-tab-badges";
 
 const AdminWalletsTab = dynamic(
   () =>
@@ -473,6 +483,10 @@ export default function AdminPage() {
   const inquiriesLoadedRef = useRef(false);
 
   const [activeTab, setActiveTab] = useState<AdminTab>("analytics");
+  const activeTabRef = useRef<AdminTab>("analytics");
+  const [tabSeenState, setTabSeenState] = useState<AdminTabSeenState>(() =>
+    readAdminTabSeenState()
+  );
   const [salesStatusFilter, setSalesStatusFilter] = useState<
     "all" | "paid" | "refunded"
   >("all");
@@ -492,6 +506,14 @@ export default function AdminPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [adminOrders, setAdminOrders] = useState<AdminOrderItem[]>([]);
+  const analyticsRef = useRef<AnalyticsData | null>(null);
+  const adminOrdersRef = useRef<AdminOrderItem[]>([]);
+  const periodDaysRef = useRef<PeriodDays>(periodDays);
+  useEffect(() => {
+    analyticsRef.current = analytics;
+    adminOrdersRef.current = adminOrders;
+    periodDaysRef.current = periodDays;
+  }, [analytics, adminOrders, periodDays]);
   const [orderSearchQuery, setOrderSearchQuery] = useState("");
   const [orderPinFilter, setOrderPinFilter] = useState<
     "all" | "pin" | "legacy" | "locked"
@@ -524,6 +546,76 @@ export default function AdminPage() {
     setTimeout(() => setToast(null), 2800);
   }, []);
 
+  const markTabSeen = useCallback(
+    (
+      tab: AdminTab,
+      overrides?: {
+        orders?: AdminOrderItem[];
+        analyticsData?: AnalyticsData | null;
+        days?: PeriodDays;
+      }
+    ) => {
+      if (tab !== "orders" && tab !== "insights" && tab !== "utm") return;
+      const nowIso = new Date().toISOString();
+      const targetOrders = overrides?.orders ?? adminOrdersRef.current;
+      const targetAna =
+        overrides?.analyticsData !== undefined
+          ? overrides.analyticsData
+          : analyticsRef.current;
+      const targetDays = overrides?.days ?? periodDaysRef.current;
+
+      setTabSeenState((prev) => {
+        let next: AdminTabSeenState = prev;
+        if (tab === "orders") {
+          const latest =
+            getLatestIsoTimestamp([
+              ...targetOrders.map((o) => o.createdAt),
+              nowIso,
+            ]) ?? nowIso;
+          if (prev.ordersLastSeenAt === latest) return prev;
+          next = { ...prev, ordersLastSeenAt: latest };
+        } else if (tab === "insights") {
+          const latest =
+            getLatestIsoTimestamp([
+              ...(targetAna?.recentWorries ?? []).map((w) => w.createdAt),
+              nowIso,
+            ]) ?? nowIso;
+          if (prev.insightsLastSeenAt === latest) return prev;
+          next = { ...prev, insightsLastSeenAt: latest };
+        } else if (tab === "utm") {
+          const paidOrders = targetAna?.utmAnalytics?.summary.paidOrders ?? 0;
+          const latest =
+            getLatestIsoTimestamp([
+              ...(targetAna?.utmAnalytics?.byContent ?? []).map(
+                (c) => c.lastSeenAt
+              ),
+              nowIso,
+            ]) ?? nowIso;
+          next = {
+            ...prev,
+            utmLastSeenAt: latest,
+            utmSeenPaidByPeriod: {
+              ...(prev.utmSeenPaidByPeriod ?? {}),
+              [targetDays]: paidOrders,
+            },
+          };
+        }
+        writeAdminTabSeenState(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleSelectTab = useCallback(
+    (tab: AdminTab) => {
+      activeTabRef.current = tab;
+      setActiveTab(tab);
+      markTabSeen(tab);
+    },
+    [markTabSeen]
+  );
+
   const handleUnauthorized = useCallback(() => {
     setIsAuthorized(false);
     inquiriesLoadedRef.current = false;
@@ -549,6 +641,15 @@ export default function AdminPage() {
         const anaData = (await anaRes.json()) as AnalyticsData;
         if (anaRes.ok && anaData.ok) {
           setAnalytics(anaData);
+          if (
+            activeTabRef.current === "insights" ||
+            activeTabRef.current === "utm"
+          ) {
+            markTabSeen(activeTabRef.current, {
+              analyticsData: anaData,
+              days,
+            });
+          }
         } else {
           setErrorMsg("분석 데이터를 불러오는 데 일부 실패했습니다.");
         }
@@ -558,7 +659,7 @@ export default function AdminPage() {
         setAnalyticsLoading(false);
       }
     },
-    [handleUnauthorized]
+    [handleUnauthorized, markTabSeen]
   );
 
   const loadAllData = useCallback(
@@ -600,8 +701,12 @@ export default function AdminPage() {
 
         setIsAuthorized(true);
         inquiriesLoadedRef.current = true;
-        if (ordRes.ok && ordData.ok && Array.isArray(ordData.orders)) {
-          setAdminOrders(ordData.orders);
+        const loadedOrders =
+          ordRes.ok && ordData.ok && Array.isArray(ordData.orders)
+            ? ordData.orders
+            : null;
+        if (loadedOrders) {
+          setAdminOrders(loadedOrders);
         }
         if (inqRes.ok && inqData.ok) {
           const list = inqData.inquiries || [];
@@ -618,10 +723,23 @@ export default function AdminPage() {
           setStatusDrafts(statuses);
         }
 
-        if (anaRes.ok && anaData.ok) {
-          setAnalytics(anaData);
+        const loadedAna = anaRes.ok && anaData.ok ? anaData : null;
+        if (loadedAna) {
+          setAnalytics(loadedAna);
         } else {
           setErrorMsg("분석 데이터를 불러오는 데 일부 실패했습니다.");
+        }
+
+        if (
+          activeTabRef.current === "orders" ||
+          activeTabRef.current === "insights" ||
+          activeTabRef.current === "utm"
+        ) {
+          markTabSeen(activeTabRef.current, {
+            orders: loadedOrders ?? undefined,
+            analyticsData: loadedAna ?? undefined,
+            days,
+          });
         }
       } catch {
         setErrorMsg("네트워크 오류가 발생했습니다.");
@@ -629,7 +747,7 @@ export default function AdminPage() {
         setLoading(false);
       }
     },
-    [handleUnauthorized]
+    [handleUnauthorized, markTabSeen]
   );
 
   useEffect(() => {
@@ -810,18 +928,14 @@ export default function AdminPage() {
   }, [analytics, marketingChannel]);
 
   const counts = useMemo(() => {
+    const unconfirmed = computeUnconfirmedInquiryCounts(inquiries);
     return {
       all: inquiries.filter((i) => i.type !== "refund").length,
       error: inquiries.filter((i) => i.type === "error").length,
-      unresolvedError: inquiries.filter(
-        (i) => i.type === "error" && i.status !== "답변 완료"
-      ).length,
-      feedback: inquiries.filter(
-        (i) => i.type === "feedback" && i.status !== "확인 완료"
-      ).length,
-      review: inquiries.filter(
-        (i) => i.type === "review" && i.status !== "확인 완료"
-      ).length,
+      unresolvedError: unconfirmed.unresolvedError,
+      feedback: unconfirmed.unconfirmedFeedback,
+      review: unconfirmed.unconfirmedReview,
+      unresolvedAll: unconfirmed.unresolvedAll,
       refund: inquiries.filter((i) => i.type === "refund").length,
       pendingRefund: inquiries.filter((i) => {
         if (i.type !== "refund") return false;
@@ -842,6 +956,25 @@ export default function AdminPage() {
       }).length,
     };
   }, [inquiries]);
+
+  const unseenTabCounts = useMemo(() => {
+    return {
+      orders: computeUnseenTimestampCount(
+        adminOrders,
+        tabSeenState.ordersLastSeenAt
+      ),
+      utm: computeUnseenUtmPaidCount({
+        paidOrders: analytics?.utmAnalytics?.summary.paidOrders ?? 0,
+        byContent: analytics?.utmAnalytics?.byContent ?? [],
+        periodKey: periodDays,
+        seenState: tabSeenState,
+      }),
+      insights: computeUnseenTimestampCount(
+        analytics?.recentWorries ?? [],
+        tabSeenState.insightsLastSeenAt
+      ),
+    };
+  }, [adminOrders, analytics, periodDays, tabSeenState]);
 
   const getRefundItemChecklist = (item: AdminInquiry) => {
     const storedSteps =
@@ -1330,7 +1463,10 @@ export default function AdminPage() {
               [
                 {
                   key: "orders",
-                  label: `주문 · PIN 관리 (${adminOrders.length})`,
+                  label: formatUnseenTabLabel(
+                    "주문 · PIN 관리",
+                    unseenTabCounts.orders
+                  ),
                   icon: KeyRound,
                   alertCount: adminOrders.filter((o) => o.isLocked).length,
                 },
@@ -1348,7 +1484,7 @@ export default function AdminPage() {
                 },
                 {
                   key: "utm",
-                  label: `SNS · UTM (${analytics?.utmAnalytics?.summary.paidOrders ?? 0})`,
+                  label: formatUnseenTabLabel("SNS · UTM", unseenTabCounts.utm),
                   icon: Megaphone,
                   alertCount: 0,
                 },
@@ -1360,21 +1496,30 @@ export default function AdminPage() {
                 },
                 {
                   key: "insights",
-                  label: `고객 고민 (${analytics?.recentWorries.length ?? 0})`,
+                  label: formatUnseenTabLabel(
+                    "고객 고민",
+                    unseenTabCounts.insights
+                  ),
                   icon: Lightbulb,
                   alertCount: 0,
                 },
                 {
                   key: "inquiries",
-                  label: `문의 · 리뷰 (${counts.all})`,
+                  label: formatUnseenTabLabel(
+                    "문의 · 리뷰",
+                    counts.unresolvedAll
+                  ),
                   icon: Inbox,
-                  alertCount: counts.unresolvedError,
+                  alertCount: 0,
                 },
                 {
                   key: "refunds",
-                  label: `환불 · 결제 (${counts.refund})`,
+                  label: formatUnseenTabLabel(
+                    "환불 · 결제",
+                    counts.pendingRefund
+                  ),
                   icon: Receipt,
-                  alertCount: counts.pendingRefund,
+                  alertCount: 0,
                 },
               ] as const
             ).map((t) => {
@@ -1384,7 +1529,7 @@ export default function AdminPage() {
                 <button
                   key={t.key}
                   type="button"
-                  onClick={() => setActiveTab(t.key)}
+                  onClick={() => handleSelectTab(t.key)}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                     isActive
                       ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white shadow-sm"
@@ -1477,19 +1622,22 @@ export default function AdminPage() {
                     [
                       {
                         key: "all",
-                        label: `전체 (${adminOrders.length})`,
+                        label: "전체",
                       },
                       {
                         key: "pin",
-                        label: `🔒 PIN 보호 (${adminOrders.filter((o) => o.hasPin).length})`,
+                        label: "🔒 PIN 보호",
                       },
                       {
                         key: "legacy",
-                        label: `🔓 PIN 미설정 (${adminOrders.filter((o) => !o.hasPin).length})`,
+                        label: "🔓 PIN 미설정",
                       },
                       {
                         key: "locked",
-                        label: `⛔ 입력 잠금 (${adminOrders.filter((o) => o.isLocked).length})`,
+                        label: formatUnseenTabLabel(
+                          "⛔ 입력 잠금",
+                          adminOrders.filter((o) => o.isLocked).length
+                        ),
                       },
                     ] as const
                   ).map((f) => (
@@ -2964,10 +3112,25 @@ export default function AdminPage() {
               <div className="flex flex-wrap gap-2">
                 {(
                   [
-                    { key: "all", label: `전체 (${counts.all})` },
-                    { key: "error", label: `오류 문의 (${counts.error})` },
-                    { key: "feedback", label: `피드백 (${counts.feedback})` },
-                    { key: "review", label: `리뷰 남기기 (${counts.review})` },
+                    {
+                      key: "all",
+                      label: formatUnseenTabLabel("전체", counts.unresolvedAll),
+                    },
+                    {
+                      key: "error",
+                      label: formatUnseenTabLabel(
+                        "오류 문의",
+                        counts.unresolvedError
+                      ),
+                    },
+                    {
+                      key: "feedback",
+                      label: formatUnseenTabLabel("피드백", counts.feedback),
+                    },
+                    {
+                      key: "review",
+                      label: formatUnseenTabLabel("리뷰 남기기", counts.review),
+                    },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -3334,19 +3497,22 @@ export default function AdminPage() {
                   [
                     {
                       key: "pending",
-                      label: `미완료 (${refundTabData.pendingCount})`,
+                      label: formatUnseenTabLabel(
+                        "미완료",
+                        refundTabData.pendingCount
+                      ),
                     },
                     {
                       key: "completed",
-                      label: `환불 완료 (${refundTabData.completedCount})`,
+                      label: "환불 완료",
                     },
                     {
                       key: "rejected",
-                      label: `환불 불가 (${refundTabData.rejectedCount})`,
+                      label: "환불 불가",
                     },
                     {
                       key: "all",
-                      label: `전체 (${refundTabData.totalCount})`,
+                      label: "전체",
                     },
                   ] as const
                 ).map((sub) => (

@@ -20,8 +20,10 @@ import { getPhoneSessionFromRequest } from "@/lib/phone-session";
 import { enhanceSajuReportWithAi } from "@/lib/saju-ai-report";
 import { generateSajuReport } from "@/lib/saju-engine";
 import {
+  buildSafeWalletProfilePatch,
   findWalletById,
   findWalletByPhoneDigits,
+  isPlaceholderWalletProfile,
   mutateWalletWithOptimisticLock,
   sanitizeWalletRow,
   updateWalletFields,
@@ -384,12 +386,22 @@ export async function POST(req: NextRequest) {
             ? latestFollowUp + 9
             : latestFollowUp;
 
+      // 지갑이 아직 임시 기본 프로필("달토회원" / 1996-05-14)인 경우 최초 리포트 해금 입력값으로 자동 보정
+      // (이미 본인 실제 프로필이 저장된 지갑은 친구/가족 리포트 해금 시 덮어쓰지 않음)
+      const backfillProfilePatch =
+        action === "unlock_report" &&
+        canonicalInput &&
+        isPlaceholderWalletProfile(latestWallet)
+          ? buildSafeWalletProfilePatch(canonicalInput)
+          : null;
+
       return {
         proceed: true,
         patch: {
           coins: nextCoins,
           unlocked_themes: nextUnlocked,
           chat_follow_up_credits: nextFollowUp,
+          ...(backfillProfilePatch ?? {}),
         },
         meta: { nextUnlocked },
       };

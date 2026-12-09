@@ -373,6 +373,8 @@ export default function HomePage() {
     paywallVersion: PAYWALL_SCHEMA_VERSION,
   });
   const walletRef = useRef<WalletState>(wallet);
+  const lastSyncedServerProfileKeyRef = useRef<string>("");
+  const serverProfileIsPlaceholderRef = useRef<boolean>(false);
   const [countdownLabel, setCountdownLabel] = useState("");
   const [homeTab, setHomeTab] = useState<"today" | "reports" | "faq">("today");
   const [heroPreview, setHeroPreview] = useState<HeroPreviewSelection | null>(null);
@@ -607,12 +609,84 @@ export default function HomePage() {
       ? dailyDraw
       : null;
 
+  const isPlaceholderClientProfile = (
+    p?: { name?: string; birthDate?: string } | null
+  ): boolean => {
+    const name = (p?.name || "").trim();
+    const birth = (p?.birthDate || "").trim();
+    if (
+      !name ||
+      name === "달토회원" ||
+      name === "회원" ||
+      name === "고객" ||
+      name === "익명" ||
+      name === "사용자" ||
+      name === "달토" ||
+      name === "이름 미입력"
+    ) {
+      return true;
+    }
+    return !/^\d{4}-\d{2}-\d{2}$/.test(birth);
+  };
+
+  const syncPhoneWalletProfile = (
+    prof: WalletProfile,
+    walletIdOverride?: string
+  ) => {
+    if (isPlaceholderClientProfile(prof)) return;
+    const effectiveWalletId = walletIdOverride || walletRef.current.walletId;
+    const isAuthed =
+      Boolean(authPhoneRef.current) ||
+      Boolean(loadWalletSession()) ||
+      isPhoneBackedWalletId(effectiveWalletId);
+    if (!isAuthed) return;
+
+    const syncKey = `${effectiveWalletId}|${prof.name.trim()}|${prof.birthDate}|${prof.gender}|${prof.calendarType}|${prof.birthHour}`;
+    if (lastSyncedServerProfileKeyRef.current === syncKey) return;
+    lastSyncedServerProfileKeyRef.current = syncKey;
+
+    void fetch("/api/wallet/me", {
+      method: "PATCH",
+      headers: buildWalletAuthHeaders({ "Content-Type": "application/json" }),
+      credentials: "include",
+      body: JSON.stringify({ profile: prof }),
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          lastSyncedServerProfileKeyRef.current = "";
+          return;
+        }
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          wallet?: SanitizedWallet;
+        };
+        if (data.ok && data.wallet) {
+          serverProfileIsPlaceholderRef.current = isPlaceholderClientProfile(
+            data.wallet.profile
+          );
+        }
+      })
+      .catch(() => {
+        lastSyncedServerProfileKeyRef.current = "";
+      });
+  };
+
   const applyServerWallet = (serverWallet: SanitizedWallet): WalletState => {
     const prev = walletRef.current;
     const isSameWallet = prev.walletId === serverWallet.walletId;
+    const serverIsPlaceholder = isPlaceholderClientProfile(serverWallet.profile);
+    serverProfileIsPlaceholderRef.current = serverIsPlaceholder;
+
+    const resolvedProfile: WalletProfile = !serverIsPlaceholder
+      ? isPlaceholderClientProfile(prev.profile) || !isSameWallet
+        ? serverWallet.profile
+        : prev.profile
+      : prev.profile;
+
     const next: WalletState = {
       ...prev,
       walletId: serverWallet.walletId,
+      profile: resolvedProfile,
       coins: serverWallet.coins,
       freeChatTickets: serverWallet.freeChatTickets,
       chatFollowUpCredits: serverWallet.chatFollowUpCredits,
@@ -632,6 +706,39 @@ export default function HomePage() {
     } catch {
       // ignore storage quota
     }
+
+    // 서버 지갑이 임시 기본값("달토회원" / 1996-05-14)이면 로컬에 저장된 실제 본인 프로필로 자동 동기화
+    if (serverIsPlaceholder && typeof window !== "undefined") {
+      let candidate: WalletProfile | null = null;
+      try {
+        const rawProfiles = localStorage.getItem(PROFILES_STORAGE_KEY);
+        if (rawProfiles) {
+          const parsed = JSON.parse(rawProfiles) as SavedSajuProfile[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const preferred =
+              parsed.find((p) => p.relation === "본인") ?? parsed[0];
+            if (preferred && !isPlaceholderClientProfile(preferred)) {
+              candidate = {
+                name: preferred.name,
+                gender: preferred.gender,
+                birthDate: preferred.birthDate,
+                calendarType: preferred.calendarType,
+                birthHour: preferred.birthHour,
+              };
+            }
+          }
+        }
+      } catch {
+        // ignore storage parse error
+      }
+      if (!candidate && !isPlaceholderClientProfile(prev.profile)) {
+        candidate = prev.profile;
+      }
+      if (candidate) {
+        syncPhoneWalletProfile(candidate, serverWallet.walletId);
+      }
+    }
+
     return next;
   };
 
@@ -1182,6 +1289,9 @@ export default function HomePage() {
       calendarType: prof.calendarType,
       birthHour: prof.birthHour,
     };
+    const prevProfileWasPlaceholder = isPlaceholderClientProfile(
+      walletRef.current.profile
+    );
     const cycleKey = getKst23ResetCycleKey();
     updateWallet((prev) => {
       const needsReset = prev.lastFreeResetKey !== cycleKey;
@@ -1197,6 +1307,14 @@ export default function HomePage() {
         lastFreeResetKey: cycleKey,
       };
     });
+
+    if (
+      prof.relation === "본인" ||
+      prevProfileWasPlaceholder ||
+      serverProfileIsPlaceholderRef.current
+    ) {
+      syncPhoneWalletProfile(walletProfile);
+    }
   };
 
   const runAnalysis = async (

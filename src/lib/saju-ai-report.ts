@@ -150,35 +150,22 @@ export async function enhanceSajuReportWithAi(
   );
 
   const geminiModels = getGeminiModelConfig();
-  const isLowCostMenu =
-    String(input.menu) === "today" || String(input.menu) === "lifetime";
   const isPremiumMenu = String(input.menu) !== "today";
 
-  // Ultra 월 크레딧 우선 활용: Gemini 3-Tier(lite ↔ standard) 주력, DeepSeek은 장애 비상 폴백
+  // 전 메뉴(990원 사주·오늘의 일진·프리미엄 리포트 모두) gemini-4-hydrogen 주력,
+  // 장애·지연 시 gemini-3.5-flash-lite → DeepSeek 순으로 자동 폴백
   type ModelCandidate = { provider: "deepseek" | "gemini"; model: string };
-  const rawCandidates: ModelCandidate[] = isLowCostMenu
-    ? [
-        ...(geminiApiKey
-          ? [
-              { provider: "gemini" as const, model: geminiModels.lite },
-              { provider: "gemini" as const, model: geminiModels.standard },
-            ]
-          : []),
-        ...(deepseekApiKey
-          ? [{ provider: "deepseek" as const, model: deepseekModel }]
-          : []),
-      ]
-    : [
-        ...(geminiApiKey
-          ? [
-              { provider: "gemini" as const, model: geminiModels.standard },
-              { provider: "gemini" as const, model: geminiModels.lite },
-            ]
-          : []),
-        ...(deepseekApiKey
-          ? [{ provider: "deepseek" as const, model: deepseekModel }]
-          : []),
-      ];
+  const rawCandidates: ModelCandidate[] = [
+    ...(geminiApiKey
+      ? [
+          { provider: "gemini" as const, model: geminiModels.standard },
+          { provider: "gemini" as const, model: geminiModels.lite },
+        ]
+      : []),
+    ...(deepseekApiKey
+      ? [{ provider: "deepseek" as const, model: deepseekModel }]
+      : []),
+  ];
 
   const seen = new Set<string>();
   const candidateModels = rawCandidates.filter((c) => {
@@ -229,7 +216,7 @@ export async function enhanceSajuReportWithAi(
   let cumulativeCostUsd = 0;
   let primaryRetried = false;
   const totalBudgetMs =
-    options?.totalBudgetMs ?? (isPremiumMenu ? 75_000 : 25_000);
+    options?.totalBudgetMs ?? (isPremiumMenu ? 75_000 : 35_000);
   const deadlineAt = Date.now() + totalBudgetMs;
   const MIN_REMAINING_MS = 4_000;
   let budgetExhausted = false;
@@ -263,7 +250,7 @@ export async function enhanceSajuReportWithAi(
           : providerPromptBase;
       const effectiveTemp = subTry === 1 ? 0.58 : 0.85;
       const perCallTimeoutMs = Math.min(
-        isPremiumMenu ? 25_000 : 10_000,
+        isPremiumMenu ? 25_000 : 18_000,
         remainingMs
       );
 
