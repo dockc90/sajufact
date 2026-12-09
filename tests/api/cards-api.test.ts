@@ -6,7 +6,11 @@ import {
   hasPotentialDaltoCardPii,
   resolveDaltoCardApiPayload,
 } from "@/lib/dalto-card-api-specs";
-import { renderDaltoCardJpeg } from "@/lib/dalto-card-server-renderer";
+import {
+  fitBalancedServerLines,
+  renderDaltoCardJpeg,
+} from "@/lib/dalto-card-server-renderer";
+import { LUCKY_RANKS } from "@/lib/luckyRanks";
 import { CANVAS_ARTWORK_SLOTS } from "@/lib/card-canvas-frames";
 import type { LuckyFrameId, SajuFrameId } from "@/lib/card-frames";
 
@@ -144,4 +148,143 @@ describe("DaltoSaju 8-frame server JPEG renderer", () => {
     },
     60000
   );
+});
+
+async function measureMaxBlankRowBand(
+  jpegBuf: Buffer,
+  crop: { left: number; top: number; width: number; height: number },
+  bgRgb: [number, number, number],
+  tolerance = 14
+): Promise<number> {
+  const { data, info } = await sharp(jpegBuf)
+    .extract(crop)
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  const [br, bg, bb] = bgRgb;
+  let maxRun = 0;
+  let currentRun = 0;
+
+  for (let y = 0; y < info.height; y++) {
+    let rowIsBlank = true;
+    const rowOffset = y * info.width * 3;
+    for (let x = 0; x < info.width; x++) {
+      const idx = rowOffset + x * 3;
+      if (
+        Math.abs(data[idx] - br) > tolerance ||
+        Math.abs(data[idx + 1] - bg) > tolerance ||
+        Math.abs(data[idx + 2] - bb) > tolerance
+      ) {
+        rowIsBlank = false;
+        break;
+      }
+    }
+    if (rowIsBlank) {
+      currentRun += 1;
+      if (currentRun > maxRun) maxRun = currentRun;
+    } else {
+      currentRun = 0;
+    }
+  }
+  return maxRun;
+}
+
+describe("DaltoSaju lucky card vertical rhythm parity (zero dead whitespace)", () => {
+  it(
+    "distributes receipt sections evenly without a large empty void above the barcode",
+    async () => {
+      for (const ratio of ["4:5", "9:16"] as const) {
+        const payload = resolveDaltoCardApiPayload({
+          kind: "today_card",
+          frame: "receipt",
+          ratio,
+          rankKey: "rank-15-peddler",
+          variant: 1,
+          dateKst: "2026-12-09",
+        });
+        const buf = await renderDaltoCardJpeg(payload, { quality: 90 });
+        const maxBlank = await measureMaxBlankRowBand(
+          buf,
+          ratio === "4:5"
+            ? { left: 130, top: 80, width: 820, height: 1180 }
+            : { left: 130, top: 96, width: 820, height: 1720 },
+          [255, 253, 249]
+        );
+        expect(maxBlank, `receipt ${ratio} maxBlankBand`).toBeLessThan(
+          ratio === "4:5" ? 130 : 170
+        );
+      }
+    },
+    60000
+  );
+
+  it(
+    "distributes letter sections evenly without a large empty void above the footer",
+    async () => {
+      for (const ratio of ["4:5", "9:16"] as const) {
+        const payload = resolveDaltoCardApiPayload({
+          kind: "today_card",
+          frame: "letter",
+          ratio,
+          rankKey: "rank-15-peddler",
+          variant: 1,
+          dateKst: "2026-12-09",
+        });
+        const buf = await renderDaltoCardJpeg(payload, { quality: 90 });
+        const maxBlank = await measureMaxBlankRowBand(
+          buf,
+          ratio === "4:5"
+            ? { left: 120, top: 80, width: 840, height: 1180 }
+            : { left: 120, top: 96, width: 840, height: 1720 },
+          [255, 252, 248]
+        );
+        expect(maxBlank, `letter ${ratio} maxBlankBand`).toBeLessThan(
+          ratio === "4:5" ? 130 : 170
+        );
+      }
+    },
+    60000
+  );
+
+  it(
+    "sizes aurora bottom glass sheet to content without a large empty void above chips",
+    async () => {
+      const payload = resolveDaltoCardApiPayload({
+        kind: "today_card",
+        frame: "aurora",
+        ratio: "4:5",
+        rankKey: "rank-15-peddler",
+        variant: 1,
+        dateKst: "2026-12-09",
+        headline: "짧은 한 줄 운세",
+        description: "오늘 하루 가볍게 출발해 보세요.",
+      });
+      const buf = await renderDaltoCardJpeg(payload, { quality: 90 });
+      // Bottom glass sheet interior (left: 110, width: 860, lower region 850..1280)
+      const maxBlank = await measureMaxBlankRowBand(
+        buf,
+        { left: 110, top: 920, width: 860, height: 350 },
+        [252, 249, 248],
+        22
+      );
+      expect(maxBlank, "aurora 4:5 glass sheet maxBlankBand").toBeLessThan(90);
+    },
+    60000
+  );
+
+  it("fits all 20 lucky rank moodDesc sentences cleanly in 2 lines without dropping endings", () => {
+    for (const rank of LUCKY_RANKS) {
+      for (const maxWidthPx of [820, 864, 888]) {
+        const fitted = fitBalancedServerLines(rank.moodDesc, {
+          maxWidthPx,
+          baseFontSize: 29,
+          minFontSize: 22,
+          maxLines: 2,
+        });
+        expect(fitted.lines.length, `${rank.id} (${maxWidthPx}px)`).toBeLessThanOrEqual(2);
+        expect(fitted.lines.join(" "), `${rank.id} (${maxWidthPx}px)`).toBe(rank.moodDesc);
+      }
+    }
+  });
 });
