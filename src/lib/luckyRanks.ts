@@ -134,7 +134,7 @@ export const LUCKY_RANKS: LuckyRankInfo[] = [
     maxScore: 64,
     titleKo: "양반 대감",
     subtitleKo: "풍류 귀족",
-    emoji: "🪭",
+    emoji: "🎐",
     defaultGender: "male",
     image: "/images/ranks/rank-08-noble.webp",
     pillBg: "bg-gradient-to-r from-[#6d28d9] to-[#9f2d5e] text-white",

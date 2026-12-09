@@ -17,13 +17,14 @@ import {
   findOrderByCode,
   sanitizeOrderRow,
 } from "@/lib/order-db";
+import { safeDecodeURIComponent } from "@/lib/utils";
 
 export async function POST(
   req: NextRequest,
   ctx: RouteContext<"/api/orders/[orderCode]/unlock">
 ) {
   const { orderCode: rawCode } = await ctx.params;
-  const orderCode = decodeURIComponent(rawCode || "").trim();
+  const orderCode = safeDecodeURIComponent(rawCode);
   if (!orderCode) {
     return NextResponse.json(
       { ok: false, error: "주문번호가 필요합니다." },

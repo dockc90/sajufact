@@ -24,6 +24,7 @@ import {
   type ChargeIntentDbRow,
   type WalletDbRow,
 } from "@/lib/wallet-db";
+import { safeDecodeURIComponent } from "@/lib/utils";
 
 function extractRefCode(text?: string | null): string | null {
   if (!text) return null;
@@ -119,7 +120,7 @@ export async function POST(
   }
 
   const { id: rawId } = await ctx.params;
-  const inquiryId = decodeURIComponent(rawId || "").trim();
+  const inquiryId = safeDecodeURIComponent(rawId);
   if (!inquiryId) {
     return NextResponse.json(
       { ok: false, error: "환불 문의 ID가 필요합니다." },

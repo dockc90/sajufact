@@ -1,5 +1,5 @@
 import { after, NextRequest, NextResponse } from "next/server";
-import type { SajuReport } from "@/lib/saju-types";
+import type { SajuInput, SajuReport } from "@/lib/saju-types";
 import {
   findOrdersByPhoneDigits,
   getSupabaseConfig,
@@ -12,10 +12,17 @@ import {
   generateOrderCode,
   normalizePhoneDigits,
 } from "@/lib/order-security";
+import {
+  getCanonicalReportUnlockKey,
+  getMenuCarrotCost,
+} from "@/lib/paywall-policy";
 import { getPhoneSessionFromRequest } from "@/lib/phone-session";
+import { enhanceSajuReportWithAi } from "@/lib/saju-ai-report";
+import { generateSajuReport } from "@/lib/saju-engine";
 import {
   findWalletById,
   findWalletByPhoneDigits,
+  mutateWalletWithOptimisticLock,
   sanitizeWalletRow,
   updateWalletFields,
   type WalletDbRow,
@@ -31,6 +38,8 @@ import {
   type UtmAttribution,
 } from "@/lib/utm";
 
+export const maxDuration = 90;
+
 type SpendAction =
   | "unlock_report"
   | "unlock_today_card"
@@ -44,8 +53,57 @@ interface SpendRequestBody {
   cost?: number;
   unlockKey?: string;
   exchangeQty?: number;
+  input?: Partial<SajuInput>;
   report?: SajuReport;
   utm?: Partial<UtmAttribution> | null;
+}
+
+function normalizeSajuInputFromSpend(
+  body: SpendRequestBody,
+  wallet: WalletDbRow
+): SajuInput | null {
+  const src = body.input ?? body.report?.input;
+  if (!src) return null;
+  return {
+    name: (src.name || wallet.user_name || "고객").trim().slice(0, 20) || "고객",
+    gender: src.gender === "male" ? "male" : "female",
+    birthDate: src.birthDate || wallet.birth_date || "1996-05-14",
+    calendarType: src.calendarType === "lunar" ? "lunar" : "solar",
+    birthHour: src.birthHour || wallet.birth_hour || "unknown",
+    birthRegion: src.birthRegion || "서울",
+    worry: src.worry || "wealth",
+    menu: src.menu || "lifetime",
+    partnerName: src.partnerName?.slice(0, 20),
+    partnerBirthDate: src.partnerBirthDate,
+    partnerBirthHour: src.partnerBirthHour || "unknown",
+    partnerGender: src.partnerGender,
+    partnerRelation: src.partnerRelation?.slice(0, 20),
+  };
+}
+
+function resolveServerSpendCost(
+  action: SpendAction,
+  body: SpendRequestBody,
+  canonicalInput: SajuInput | null
+): number {
+  switch (action) {
+    case "exchange_chat": {
+      const rawQty = Number(body.exchangeQty ?? 1);
+      return Number.isFinite(rawQty)
+        ? Math.max(1, Math.min(30, Math.trunc(rawQty)))
+        : 1;
+    }
+    case "unlock_report": {
+      const menu = canonicalInput?.menu ?? body.report?.input?.menu ?? "lifetime";
+      return Math.max(1, getMenuCarrotCost(menu));
+    }
+    case "unlock_today_card":
+    case "unlock_compat":
+    case "redraw_card":
+    case "spend_chat":
+    default:
+      return 1;
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -80,7 +138,7 @@ export async function POST(req: NextRequest) {
         {
           ok: false,
           requiresPhoneAuth: true,
-          error: "당근을 사용하려면 휴대폰 6자리 문자 인증이 필요합니다.",
+          error: "당근을 사용하려면 휴대폰 6자리 인증이 필요합니다.",
         },
         { status: 401 }
       );
@@ -99,10 +157,6 @@ export async function POST(req: NextRequest) {
     const currentUnlocked = Array.isArray(wallet.unlocked_themes)
       ? wallet.unlocked_themes
       : [];
-    const currentFollowUp = Math.max(
-      0,
-      Number(wallet.chat_follow_up_credits ?? 0)
-    );
     const isAdFreeSession = Boolean(phoneSession?.isAdAccount);
 
     const buildClientWallet = (row: WalletDbRow) =>
@@ -116,6 +170,39 @@ export async function POST(req: NextRequest) {
     const resolvedPhoneDigits = normalizePhoneDigits(
       wallet.phone_digits || wallet.keeper_phone || phoneSession?.phoneDigits
     );
+
+    // unlock_report는 서버에서 입력값으로 표준 report.id와 unlockKey를 재산출해
+    // 기존 unlockKey 재사용으로 타 리포트 무제한 생성 우회를 원천 차단합니다.
+    const canonicalInput =
+      action === "unlock_report"
+        ? normalizeSajuInputFromSpend(body, wallet)
+        : null;
+    const baseGeneratedReport = canonicalInput
+      ? generateSajuReport(canonicalInput)
+      : null;
+
+    const effectiveUnlockKey =
+      action === "unlock_report" && canonicalInput && baseGeneratedReport
+        ? getCanonicalReportUnlockKey(canonicalInput, baseGeneratedReport.id)
+        : body.unlockKey?.trim() || undefined;
+
+    const generateFinalReportForUnlock = async (): Promise<SajuReport | null> => {
+      if (!canonicalInput || !baseGeneratedReport) {
+        return body.report ?? null;
+      }
+      if (
+        canonicalInput.menu === "today" ||
+        canonicalInput.menu === "compatibility"
+      ) {
+        return baseGeneratedReport;
+      }
+      const { report } = await enhanceSajuReportWithAi(
+        canonicalInput,
+        baseGeneratedReport,
+        { operation: "analyze" }
+      );
+      return report;
+    };
 
     const createPersistedReportOrder = async (
       report: SajuReport,
@@ -240,32 +327,93 @@ export async function POST(req: NextRequest) {
       };
     };
 
-    const coinCost =
-      action === "exchange_chat"
-        ? Math.max(1, Math.min(30, Math.round(Number(body.exchangeQty ?? 1))))
-        : Math.max(1, Math.min(10, Math.round(Number(body.cost ?? 1))));
+    // 서버 고정 단가 테이블 강제 적용 (클라이언트 body.cost 무시)
+    const coinCost = resolveServerSpendCost(action, body, canonicalInput);
 
-    // 이미 해금된 리포트/카드/궁합은 중복 차감 방지 (단, 영구 사주 결과지 주문이 누락되어 있으면 보장 생성/반환)
-    if (
-      (action === "unlock_report" ||
-        action === "unlock_today_card" ||
-        action === "unlock_compat") &&
-      body.unlockKey &&
-      currentUnlocked.includes(body.unlockKey)
-    ) {
+    // 낙관적 락(WHERE wallet_id = ? AND coins = ?)으로 동시 차감(더블 스펜딩) 및 충전 경합 유실 방지
+    const spendAttempt = await mutateWalletWithOptimisticLock<{
+      alreadyUnlocked?: boolean;
+      coins?: number;
+      nextUnlocked?: string[];
+    }>(wallet.wallet_id, (latestWallet) => {
+      const latestCoins = Math.max(0, Math.trunc(Number(latestWallet.coins ?? 0)));
+      const latestUnlocked = Array.isArray(latestWallet.unlocked_themes)
+        ? latestWallet.unlocked_themes
+        : [];
+      const latestFollowUp = Math.max(
+        0,
+        Number(latestWallet.chat_follow_up_credits ?? 0)
+      );
+
+      if (
+        (action === "unlock_report" ||
+          action === "unlock_today_card" ||
+          action === "unlock_compat") &&
+        effectiveUnlockKey &&
+        latestUnlocked.includes(effectiveUnlockKey)
+      ) {
+        return {
+          proceed: false,
+          reason: "already_unlocked",
+          meta: { alreadyUnlocked: true, nextUnlocked: latestUnlocked },
+        };
+      }
+
+      if (!isAdFreeSession && latestCoins < coinCost) {
+        return {
+          proceed: false,
+          reason: "insufficient_coins",
+          meta: { coins: latestCoins },
+        };
+      }
+
+      const nextCoins = isAdFreeSession ? latestCoins : latestCoins - coinCost;
+      const nextUnlocked =
+        effectiveUnlockKey &&
+        (action === "unlock_report" ||
+          action === "unlock_today_card" ||
+          action === "unlock_compat")
+          ? Array.from(new Set([...latestUnlocked, effectiveUnlockKey]))
+          : latestUnlocked;
+
+      // exchange_chat 및 레거시 spend_chat 모두 서버 원장에 당근 1개당 9회 수다 크레딧을 정확히 적립
+      const nextFollowUp =
+        action === "exchange_chat"
+          ? latestFollowUp + coinCost * 9
+          : action === "spend_chat"
+            ? latestFollowUp + 9
+            : latestFollowUp;
+
+      return {
+        proceed: true,
+        patch: {
+          coins: nextCoins,
+          unlocked_themes: nextUnlocked,
+          chat_follow_up_credits: nextFollowUp,
+        },
+        meta: { nextUnlocked },
+      };
+    });
+
+    if (!spendAttempt.ok && spendAttempt.reason === "already_unlocked") {
+      const latestWallet = spendAttempt.wallet ?? wallet;
+      const latestUnlocked = Array.isArray(latestWallet.unlocked_themes)
+        ? latestWallet.unlocked_themes
+        : currentUnlocked;
       let existingOrCreatedOrder: {
         orderCode: string;
         accessToken: string;
         order: ReturnType<typeof sanitizeOrderRow>;
       } | null = null;
+      let resolvedReport: SajuReport | null = null;
 
-      if (action === "unlock_report" && body.report && resolvedPhoneDigits) {
+      if (action === "unlock_report" && canonicalInput && resolvedPhoneDigits) {
         const existingOrders = await findOrdersByPhoneDigits(
           resolvedPhoneDigits
         ).catch(() => []);
-        const targetMenu = body.report.input?.menu || "lifetime";
-        const targetName = (body.report.input?.name || "").slice(0, 20);
-        const targetBirth = body.report.input?.birthDate || "";
+        const targetMenu = canonicalInput.menu || "lifetime";
+        const targetName = canonicalInput.name.slice(0, 20);
+        const targetBirth = canonicalInput.birthDate || "";
         const matchedRow = existingOrders.find(
           (row) =>
             row.menu === targetMenu &&
@@ -274,6 +422,7 @@ export async function POST(req: NextRequest) {
         );
         if (matchedRow) {
           const sanitized = sanitizeOrderRow(matchedRow);
+          resolvedReport = sanitized.report;
           existingOrCreatedOrder = {
             orderCode: sanitized.orderCode,
             accessToken: createOrderAccessToken(
@@ -283,11 +432,15 @@ export async function POST(req: NextRequest) {
             order: sanitized,
           };
         } else {
-          existingOrCreatedOrder = await createPersistedReportOrder(
-            body.report,
-            coinCost,
-            currentUnlocked
-          );
+          const aiReport = await generateFinalReportForUnlock();
+          if (aiReport) {
+            resolvedReport = aiReport;
+            existingOrCreatedOrder = await createPersistedReportOrder(
+              aiReport,
+              coinCost,
+              latestUnlocked
+            );
+          }
         }
       }
 
@@ -295,62 +448,98 @@ export async function POST(req: NextRequest) {
         ok: true,
         alreadyUnlocked: true,
         isAdAccount: isAdFreeSession,
-        wallet: buildClientWallet(wallet),
+        wallet: buildClientWallet(latestWallet),
+        ...(resolvedReport ? { report: resolvedReport } : {}),
         ...(existingOrCreatedOrder ? { order: existingOrCreatedOrder } : {}),
       });
     }
 
-    if (!isAdFreeSession && currentCoins < coinCost) {
+    if (!spendAttempt.ok && spendAttempt.reason === "insufficient_coins") {
+      const latestCoins = spendAttempt.meta?.coins ?? currentCoins;
       return NextResponse.json(
         {
           ok: false,
           insufficientCoins: true,
-          coins: currentCoins,
+          coins: latestCoins,
           requiredCoins: coinCost,
-          error: `당근이 부족합니다. (보유 ${currentCoins}개 / 필요 ${coinCost}개)`,
+          error: `당근이 부족합니다. (보유 ${latestCoins}개 / 필요 ${coinCost}개)`,
         },
         { status: 402 }
       );
     }
 
-    const nextCoins = isAdFreeSession ? currentCoins : currentCoins - coinCost;
-    const nextUnlocked =
-      body.unlockKey &&
-      (action === "unlock_report" ||
-        action === "unlock_today_card" ||
-        action === "unlock_compat")
-        ? Array.from(new Set([...currentUnlocked, body.unlockKey]))
-        : currentUnlocked;
-
-    const nextFollowUp =
-      action === "exchange_chat"
-        ? currentFollowUp + coinCost * 9
-        : currentFollowUp;
-
-    const updated = await updateWalletFields(wallet.wallet_id, {
-      coins: nextCoins,
-      unlocked_themes: nextUnlocked,
-      chat_follow_up_credits: nextFollowUp,
-    });
-
-    if (!updated) {
+    if (!spendAttempt.ok) {
       return NextResponse.json(
-        { ok: false, error: "당근 차감 처리에 실패했습니다." },
-        { status: 500 }
+        {
+          ok: false,
+          error:
+            spendAttempt.reason === "conflict"
+              ? "동시 요청이 감지되어 잠시 보류되었습니다. 다시 한 번 눌러 주세요."
+              : "당근 차감 처리에 실패했습니다.",
+        },
+        { status: spendAttempt.reason === "conflict" ? 409 : 500 }
       );
     }
 
-    // 정밀 사주 리포트 해금 시 휴대폰 OTP 보호 영구 주문(saju_reports) 자동 생성
-    const createdOrder =
-      action === "unlock_report" && body.report
-        ? await createPersistedReportOrder(body.report, coinCost, nextUnlocked)
-        : null;
+    const updated = spendAttempt.wallet;
+    const nextUnlocked = spendAttempt.meta?.nextUnlocked ?? currentUnlocked;
+
+    // 정밀 사주 리포트 해금 시 서버에서 AI 정밀 해설을 생성해 영구 주문(saju_reports)에 저장
+    let finalReport: SajuReport | null = null;
+    let createdOrder: {
+      orderCode: string;
+      accessToken: string;
+      order: ReturnType<typeof sanitizeOrderRow>;
+    } | null = null;
+
+    if (action === "unlock_report" && (canonicalInput || body.report)) {
+      finalReport = await generateFinalReportForUnlock();
+      if (finalReport) {
+        const { supabaseUrl, supabaseKey } = getSupabaseConfig();
+        if (supabaseUrl && supabaseKey) {
+          createdOrder = await createPersistedReportOrder(
+            finalReport,
+            coinCost,
+            nextUnlocked
+          );
+          if (!createdOrder) {
+            // DB 주문 저장 실패 시 낙관적 락으로 차감 당근(+coinCost) 복구 및 해금 키 제거 (동시 충전분 보존)
+            if (!isAdFreeSession) {
+              await mutateWalletWithOptimisticLock(wallet.wallet_id, (cur) => {
+                const curCoins = Math.max(0, Math.trunc(Number(cur.coins ?? 0)));
+                const curThemes = Array.isArray(cur.unlocked_themes)
+                  ? cur.unlocked_themes
+                  : [];
+                return {
+                  proceed: true,
+                  patch: {
+                    coins: curCoins + coinCost,
+                    unlocked_themes: effectiveUnlockKey
+                      ? curThemes.filter((k) => k !== effectiveUnlockKey)
+                      : curThemes,
+                  },
+                };
+              }).catch(() => {});
+            }
+            return NextResponse.json(
+              {
+                ok: false,
+                error:
+                  "결과지 저장 중 오류가 발생해 차감된 당근을 자동으로 복구했습니다. 잠시 후 다시 시도해 주세요.",
+              },
+              { status: 500 }
+            );
+          }
+        }
+      }
+    }
 
     return NextResponse.json({
       ok: true,
       spentCoins: isAdFreeSession ? 0 : coinCost,
       isAdAccount: isAdFreeSession,
       wallet: buildClientWallet(updated),
+      ...(finalReport ? { report: finalReport } : {}),
       ...(createdOrder ? { order: createdOrder } : {}),
     });
   } catch (err) {

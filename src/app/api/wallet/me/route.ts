@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
       {
         ok: false,
         requiresPhoneAuth: true,
-        error: "휴대폰 6자리 문자 인증이 필요합니다.",
+        error: "휴대폰 6자리 인증이 필요합니다.",
       },
       { status: 401 }
     );

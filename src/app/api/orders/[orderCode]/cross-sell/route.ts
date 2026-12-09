@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getMenuCarrotCost } from "@/lib/paywall-policy";
+import { enhanceSajuReportWithAi } from "@/lib/saju-ai-report";
 import { generateSajuReport } from "@/lib/saju-engine";
 import type {
   MenuCategory,
@@ -22,10 +24,11 @@ import {
 } from "@/lib/order-db";
 import { getPhoneSessionFromRequest } from "@/lib/phone-session";
 import {
+  creditWalletCoins,
   findWalletById,
   findWalletByPhoneDigits,
+  mutateWalletWithOptimisticLock,
   sanitizeWalletRow,
-  updateWalletFields,
   type WalletDbRow,
 } from "@/lib/wallet-db";
 import {
@@ -33,10 +36,9 @@ import {
   verifyWalletAccessToken,
   WALLET_TOKEN_HEADER,
 } from "@/lib/wallet-security";
+import { safeDecodeURIComponent } from "@/lib/utils";
 
-function getMenuCarrotCost(menu: MenuCategory): number {
-  return menu === "daeun" ? 2 : 1;
-}
+export const maxDuration = 90;
 
 /**
  * 추가 주문(교차판매) 전용 엔드포인트:
@@ -57,7 +59,7 @@ export async function POST(
   }
 
   const { orderCode: rawParentCode } = await ctx.params;
-  const parentCodeParam = decodeURIComponent(rawParentCode || "").trim();
+  const parentCodeParam = safeDecodeURIComponent(rawParentCode);
   if (!parentCodeParam) {
     return NextResponse.json(
       { ok: false, error: "기준 주문번호가 필요합니다." },
@@ -121,7 +123,7 @@ export async function POST(
         ok: false,
         requiresWalletAuth: true,
         error:
-          "추가 테마를 열려면 당근 지갑 연동(휴대폰 6자리 문자 인증)이 필요합니다.",
+          "추가 테마를 열려면 당근 지갑 연동(휴대폰 6자리 인증)이 필요합니다.",
       },
       { status: 401 }
     );
@@ -175,32 +177,73 @@ export async function POST(
 
     const childOrderCode = generateOrderCode();
     const generated = generateSajuReport(childInput);
+    const enhancedChild =
+      menu === "today" || menu === "compatibility"
+        ? generated
+        : (
+            await enhanceSajuReportWithAi(childInput, generated, {
+              operation: "analyze",
+              orderCode: childOrderCode,
+            })
+          ).report;
     const childReport: SajuReport = {
-      ...generated,
+      ...enhancedChild,
       id: childOrderCode,
       createdAt: new Date().toISOString(),
     };
 
-    // 서버 원장에서 당근 선차감 + unlocked_themes 동기화
-    const nextUnlocked = Array.from(
-      new Set([
-        ...(Array.isArray(walletRow.unlocked_themes)
-          ? walletRow.unlocked_themes
-          : []),
-        generated.id,
-        childOrderCode,
-      ])
+    // 서버 원장에서 낙관적 락으로 당근 선차감 + unlocked_themes 동기화
+    const spendRes = await mutateWalletWithOptimisticLock<{ coins?: number }>(
+      walletRow.wallet_id,
+      (latest) => {
+        const latestCoins = Math.max(0, Math.trunc(Number(latest.coins ?? 0)));
+        if (latestCoins < requiredCoins) {
+          return {
+            proceed: false,
+            reason: "insufficient_coins",
+            meta: { coins: latestCoins },
+          };
+        }
+        const nextUnlocked = Array.from(
+          new Set([
+            ...(Array.isArray(latest.unlocked_themes)
+              ? latest.unlocked_themes
+              : []),
+            generated.id,
+            childOrderCode,
+          ])
+        );
+        return {
+          proceed: true,
+          patch: {
+            coins: latestCoins - requiredCoins,
+            unlocked_themes: nextUnlocked,
+          },
+        };
+      }
     );
-    const updatedWallet = await updateWalletFields(walletRow.wallet_id, {
-      coins: currentCoins - requiredCoins,
-      unlocked_themes: nextUnlocked,
-    });
-    if (!updatedWallet) {
+
+    if (!spendRes.ok && spendRes.reason === "insufficient_coins") {
+      const latestCoins = spendRes.meta?.coins ?? currentCoins;
       return NextResponse.json(
-        { ok: false, error: "당근 차감 처리에 실패했습니다. 다시 시도해 주세요." },
-        { status: 500 }
+        {
+          ok: false,
+          insufficientCoins: true,
+          requiredCoins,
+          coins: latestCoins,
+          error: `보유 당근이 부족해요 (필요: 🥕 ${requiredCoins}개 · 보유: 🥕 ${latestCoins}개). 당근 충전 후 바로 열 수 있어요.`,
+        },
+        { status: 402 }
       );
     }
+
+    if (!spendRes.ok) {
+      return NextResponse.json(
+        { ok: false, error: "당근 차감 처리에 실패했습니다. 다시 시도해 주세요." },
+        { status: spendRes.reason === "conflict" ? 409 : 500 }
+      );
+    }
+    const updatedWallet = spendRes.wallet;
 
     const inheritedDigits = normalizePhoneDigits(
       walletRow.phone_digits ||
@@ -250,10 +293,8 @@ export async function POST(
     });
 
     if (!insertRes.ok) {
-      // 결과지 저장 실패 시 차감한 당근 자동 환불
-      await updateWalletFields(walletRow.wallet_id, {
-        coins: currentCoins,
-      }).catch(() => {});
+      // 결과지 저장 실패 시 차감한 당근 낙관적 락으로 자동 환불 (동시 충전분 보존)
+      await creditWalletCoins(walletRow.wallet_id, requiredCoins).catch(() => {});
       return NextResponse.json(
         { ok: false, error: "추가 주문 생성에 실패해 당근을 자동 복구했습니다." },
         { status: 500 }

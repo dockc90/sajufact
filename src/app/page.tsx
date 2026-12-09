@@ -656,7 +656,7 @@ export default function HomePage() {
     }
   };
 
-  const syncServerWalletSpend = (payload: {
+  const syncServerWalletSpend = async (payload: {
     action:
       | "unlock_report"
       | "unlock_today_card"
@@ -667,70 +667,93 @@ export default function HomePage() {
     cost?: number;
     unlockKey?: string;
     exchangeQty?: number;
+    input?: SajuInput;
     report?: SajuReport;
-  }) => {
-    // HttpOnly 쿠키 세션을 우선 신뢰해 로그인 직후·보관함 로그인 등 모든 경로에서 서버 주문/차감 동기화 보장
-    void fetch("/api/wallet/spend", {
-      method: "POST",
-      headers: buildWalletAuthHeaders({ "Content-Type": "application/json" }),
-      credentials: "include",
-      body: JSON.stringify({
-        ...payload,
-        utm: getStoredUtm(),
-      }),
-    })
-      .then(async (res) => {
-        if (res.status === 401) {
-          clearWalletSession();
-          clearUnauthenticatedWalletCoins();
-          return;
-        }
-        const data = (await res.json()) as {
-          ok?: boolean;
-          coins?: number;
-          wallet?: SanitizedWallet;
-          order?: {
-            orderCode: string;
-            accessToken: string;
-            order: SanitizedOrder;
-          };
+  }): Promise<{
+    ok: boolean;
+    status: number;
+    wallet?: SanitizedWallet;
+    report?: SajuReport;
+    order?: {
+      orderCode: string;
+      accessToken: string;
+      order: SanitizedOrder;
+    };
+    error?: string;
+  }> => {
+    try {
+      // HttpOnly 쿠키 세션을 우선 신뢰해 로그인 직후·보관함 로그인 등 모든 경로에서 서버 주문/차감 동기화 보장
+      const res = await fetch("/api/wallet/spend", {
+        method: "POST",
+        headers: buildWalletAuthHeaders({ "Content-Type": "application/json" }),
+        credentials: "include",
+        body: JSON.stringify({
+          ...payload,
+          utm: getStoredUtm(),
+        }),
+      });
+      if (res.status === 401) {
+        clearWalletSession();
+        clearUnauthenticatedWalletCoins();
+        return { ok: false, status: 401 };
+      }
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        coins?: number;
+        wallet?: SanitizedWallet;
+        report?: SajuReport;
+        error?: string;
+        order?: {
+          orderCode: string;
+          accessToken: string;
+          order: SanitizedOrder;
         };
-        if (res.status === 402 && typeof data.coins === "number") {
-          const next: WalletState = {
-            ...walletRef.current,
-            coins: Math.max(0, data.coins),
-          };
-          walletRef.current = next;
-          setWallet(next);
-          try {
-            localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify(next));
-          } catch {}
-          return;
+      };
+      if (res.status === 402 && typeof data.coins === "number") {
+        const next: WalletState = {
+          ...walletRef.current,
+          coins: Math.max(0, data.coins),
+        };
+        walletRef.current = next;
+        setWallet(next);
+        try {
+          localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify(next));
+        } catch {}
+        return { ok: false, status: 402, error: data.error };
+      }
+      if (res.ok && data.ok) {
+        if (data.wallet) {
+          applyServerWallet(data.wallet);
         }
-        if (res.ok && data.ok) {
-          if (data.wallet) {
-            applyServerWallet(data.wallet);
-          }
-          if (data.order?.orderCode && data.order.accessToken) {
-            saveOrderAccessToken(data.order.orderCode, data.order.accessToken);
-            const o = data.order.order;
-            upsertRecentOrderBookmark({
-              orderCode: o.orderCode,
-              userName: o.userName,
-              birthDate: o.birthDate,
-              menu: o.menu,
-              dominantElement: o.dominantElement,
-              oneLineFact: o.report?.oneLineFact,
-              paidPlan: o.paidPlan,
-              hasPin: o.hasPin,
-              phoneMasked: o.phoneMasked,
-              createdAt: o.createdAt,
-              visitedAt: new Date().toISOString(),
-            });
-          }
+        if (data.order?.orderCode && data.order.accessToken) {
+          saveOrderAccessToken(data.order.orderCode, data.order.accessToken);
+          const o = data.order.order;
+          upsertRecentOrderBookmark({
+            orderCode: o.orderCode,
+            userName: o.userName,
+            birthDate: o.birthDate,
+            menu: o.menu,
+            dominantElement: o.dominantElement,
+            oneLineFact: o.report?.oneLineFact,
+            paidPlan: o.paidPlan,
+            hasPin: o.hasPin,
+            phoneMasked: o.phoneMasked,
+            createdAt: o.createdAt,
+            visitedAt: new Date().toISOString(),
+          });
         }
-      })
-      .catch(() => {});
+        return {
+          ok: true,
+          status: res.status,
+          wallet: data.wallet,
+          report: data.report ?? data.order?.order?.report,
+          order: data.order,
+        };
+      }
+      return { ok: false, status: res.status, error: data.error };
+    } catch {
+      return { ok: false, status: 0 };
+    }
   };
 
   const updateWallet = (
@@ -1261,26 +1284,12 @@ export default function HomePage() {
       isPaidMenu && currentWallet.unlockedReportIds.includes(previewReport.id)
     );
 
-    let forcedPaidUnlock = false;
-    if (isPaidMenu && !alreadyUnlocked && options?.autoUnlockWithCoins) {
-      if (currentWallet.coins < coinCost) {
-        setChargeOpen(true);
-        return;
-      }
-      updateWallet((prev) => ({
-        ...prev,
-        coins: prev.coins - coinCost,
-        unlockedReportIds: Array.from(
-          new Set([...prev.unlockedReportIds, previewReport.id])
-        ),
-      }));
-      syncServerWalletSpend({
-        action: "unlock_report",
-        cost: coinCost,
-        unlockKey: previewReport.id,
-        report: previewReport,
-      });
-      forcedPaidUnlock = true;
+    const shouldUnlockNow = Boolean(
+      isPaidMenu && !alreadyUnlocked && options?.autoUnlockWithCoins
+    );
+    if (shouldUnlockNow && currentWallet.coins < coinCost) {
+      setChargeOpen(true);
+      return;
     }
 
     setCompatSheetOpen(false);
@@ -1290,23 +1299,60 @@ export default function HomePage() {
 
     const minDelayMs = menu === "compatibility" ? 1350 : 2000;
     const minDelayPromise = new Promise((resolve) => setTimeout(resolve, minDelayMs));
-    const analyzeController = new AbortController();
-    const analyzeTimer = setTimeout(() => analyzeController.abort(), 6500);
-    const apiPromise = fetch("/api/analyze", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: analyzeController.signal,
-      body: JSON.stringify(payload),
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error("API error");
-        const data = (await res.json()) as { report: SajuReport };
-        return data.report;
-      })
-      .catch(() => previewReport)
-      .finally(() => clearTimeout(analyzeTimer));
 
-    const [, computedReport] = await Promise.all([minDelayPromise, apiPromise]);
+    let forcedPaidUnlock = false;
+    let computedReport: SajuReport = previewReport;
+
+    if (shouldUnlockNow) {
+      // 서버에서 당근 차감 + AI 정밀 해설 생성 + 영구 주문 저장을 단일 흐름으로 완료
+      const [, spendResult] = await Promise.all([
+        minDelayPromise,
+        syncServerWalletSpend({
+          action: "unlock_report",
+          cost: coinCost,
+          unlockKey: previewReport.id,
+          input: payload,
+          report: previewReport,
+        }),
+      ]);
+
+      if (spendResult.ok) {
+        forcedPaidUnlock = true;
+        computedReport = spendResult.report ?? previewReport;
+        // 서버 원장과 로컬 unlock 키 동기화 보장
+        updateWallet((prev) => ({
+          ...prev,
+          unlockedReportIds: Array.from(
+            new Set([...prev.unlockedReportIds, previewReport.id])
+          ),
+        }));
+      } else {
+        if (spendResult.status === 401 || spendResult.status === 402) {
+          setChargeOpen(true);
+        }
+        computedReport = previewReport;
+      }
+    } else {
+      const analyzeController = new AbortController();
+      const analyzeTimer = setTimeout(() => analyzeController.abort(), 45000);
+      const apiPromise = fetch("/api/analyze", {
+        method: "POST",
+        headers: buildWalletAuthHeaders({ "Content-Type": "application/json" }),
+        credentials: "include",
+        signal: analyzeController.signal,
+        body: JSON.stringify(payload),
+      })
+        .then(async (res) => {
+          if (!res.ok) throw new Error("API error");
+          const data = (await res.json()) as { report: SajuReport };
+          return data.report;
+        })
+        .catch(() => previewReport)
+        .finally(() => clearTimeout(analyzeTimer));
+
+      const [, analyzedReport] = await Promise.all([minDelayPromise, apiPromise]);
+      computedReport = analyzedReport;
+    }
 
     const existingLocal = loadLocalArchive().find(
       (x) => x.report.id === computedReport.id
@@ -1419,7 +1465,7 @@ export default function HomePage() {
         coins: Math.max(0, prev.coins - 1),
         chatFollowUpCredits: 8,
       }));
-      syncServerWalletSpend({ action: "spend_chat", cost: 1 });
+      // 서버 원장 당근 차감·8회 크레딧 적립·실패 시 자동 롤백은 POST /api/saju/chat에서 원자적으로 처리됩니다.
       appendPaymentHistory({
         id: `pay-${Date.now()}`,
         kind: "exchange",
@@ -1571,7 +1617,8 @@ export default function HomePage() {
     });
     const isTodayCard = reportId.startsWith("today_card_");
     const isCompat = reportId.startsWith("compat-");
-    syncServerWalletSpend({
+    const prevSnapshot = { ...cur };
+    void syncServerWalletSpend({
       action: isTodayCard
         ? "unlock_today_card"
         : isCompat
@@ -1579,7 +1626,29 @@ export default function HomePage() {
           : "unlock_report",
       cost: coinCost,
       unlockKey: reportId,
-      ...(targetReport ? { report: targetReport } : {}),
+      ...(targetReport ? { input: targetReport.input, report: targetReport } : {}),
+    }).then((result) => {
+      if (!result.ok) {
+        // 서버 차감 실패(401/402/500) 시 낙관적 UI 해금 상태를 안전하게 롤백
+        if (result.status === 401 || result.status === 402 || result.status >= 500) {
+          if (!isTodayCard && !isCompat) {
+            setPaidPlan(null);
+          }
+          updateWallet((prev) => ({
+            ...prev,
+            coins: result.status === 401 ? 0 : prevSnapshot.coins,
+            unlockedReportIds: prevSnapshot.unlockedReportIds,
+          }));
+          if (result.status === 401 || result.status === 402) {
+            setChargeOpen(true);
+          }
+        }
+        return;
+      }
+      if (!isTodayCard && !isCompat && result.report) {
+        setReport(result.report);
+        upsertLocalArchive(result.report, "allinone", keeperPhone || undefined);
+      }
     });
     appendPaymentHistory({
       id: `pay-${Date.now()}`,
@@ -2936,6 +3005,7 @@ export default function HomePage() {
           }}
           onConsumeForChat={handleConsumeForChat}
           onRefundForChat={handleRefundForChat}
+          onWalletSynced={applyServerWallet}
           onOpenChargeModal={() => setChargeOpen(true)}
         />
       )}

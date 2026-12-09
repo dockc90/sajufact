@@ -76,34 +76,11 @@ export function ChargeCompleteClient() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const checkStatus = useCallback(async (targetRef: string) => {
-    if (!targetRef) {
-      // ref 쿼리가 없어도 180일 HttpOnly 세션이 살아있으면 최신 지갑 잔액으로 바로 복구!
-      try {
-        const sessRes = await fetch("/api/auth/otp/session", {
-          credentials: "include",
-          cache: "no-store",
-        });
-        const sessData = (await sessRes.json()) as {
-          ok?: boolean;
-          authenticated?: boolean;
-          wallet?: SanitizedWallet | null;
-        };
-        if (sessRes.ok && sessData.authenticated && sessData.wallet) {
-          setWallet(sessData.wallet);
-          syncWalletToLocalStorage(sessData.wallet);
-          setPhase("completed");
-          return "completed" as const;
-        }
-      } catch {
-        // fallback to OTP recovery
-      }
-      setPhase("needs_auth");
-      return "needs_auth" as const;
-    }
+    const queryKey = targetRef || "latest";
 
     try {
       const res = await fetch(
-        `/api/wallet/charge-intent/${encodeURIComponent(targetRef)}`,
+        `/api/wallet/charge-intent/${encodeURIComponent(queryKey)}`,
         {
           headers: buildWalletAuthHeaders(),
           credentials: "include",
@@ -116,7 +93,7 @@ export function ChargeCompleteClient() {
         requiresPin?: boolean;
         requiresPhoneAuth?: boolean;
         error?: string;
-        intent?: ChargeIntentSummary;
+        intent?: ChargeIntentSummary | null;
         wallet?: SanitizedWallet;
       };
 
@@ -125,12 +102,23 @@ export function ChargeCompleteClient() {
         return "needs_auth" as const;
       }
 
+      // ref 유실 복귀(latest)인데 최근 30분 충전 건이 없는 경우: 지갑 동기화 완료 화면
+      if (!targetRef && res.ok && data.ok && !data.intent && data.wallet) {
+        setWallet(data.wallet);
+        syncWalletToLocalStorage(data.wallet);
+        setPhase("completed");
+        return "completed" as const;
+      }
+
       if (!res.ok || !data.ok || !data.intent) {
         setErrorMsg(data.error || "충전 상태를 확인하지 못했습니다.");
         setPhase("error");
         return "error" as const;
       }
 
+      if (!targetRef && data.intent.refCode) {
+        setRefCode(data.intent.refCode);
+      }
       setIntent(data.intent);
       if (data.wallet) {
         setWallet(data.wallet);

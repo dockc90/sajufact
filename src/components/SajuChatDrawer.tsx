@@ -27,6 +27,8 @@ import type {
   WalletProfile,
 } from "@/lib/saju-types";
 import { buildOrderAuthHeaders } from "@/lib/order-client";
+import { buildWalletAuthHeaders } from "@/lib/wallet-client";
+import type { SanitizedWallet } from "@/lib/wallet-db";
 import { withParticle } from "@/lib/korean";
 import { LEGAL_NOTICES } from "@/lib/legal";
 
@@ -55,6 +57,7 @@ interface SajuChatDrawerProps {
   onRefundForChat?: (receipt: ChatConsumptionReceipt) => void;
   onOpenChargeModal: () => void;
   onMessagesSynced?: (messages: ChatMessage[]) => void;
+  onWalletSynced?: (wallet: SanitizedWallet) => void;
   onUnauthorized?: () => void;
 }
 
@@ -324,6 +327,7 @@ export function SajuChatDrawer({
   onRefundForChat,
   onOpenChargeModal,
   onMessagesSynced,
+  onWalletSynced,
   onUnauthorized,
 }: SajuChatDrawerProps) {
   const [step, setStep] = useState<ChatStep>("select-model");
@@ -554,9 +558,11 @@ export function SajuChatDrawer({
         : "/api/saju/chat";
       const res = await fetch(endpoint, {
         method: "POST",
-        headers: buildOrderAuthHeaders(orderCode, {
-          "Content-Type": "application/json",
-        }),
+        headers: buildWalletAuthHeaders(
+          buildOrderAuthHeaders(orderCode, {
+            "Content-Type": "application/json",
+          })
+        ),
         credentials: "include",
         body: JSON.stringify({
           ...(orderCode ? { orderCode } : {}),
@@ -585,8 +591,15 @@ export function SajuChatDrawer({
         reply?: string;
         suggestions?: string[];
         quotaExceeded?: boolean;
+        insufficientCoins?: boolean;
+        wallet?: SanitizedWallet;
         error?: string;
       };
+      if (res.status === 402 || data.insufficientCoins) {
+        onRefundForChat?.(receipt);
+        setNoCarrotModalOpen(true);
+        return;
+      }
       if (res.status === 429 || data.quotaExceeded) {
         onRefundForChat?.(receipt);
         const limitMsg = createChatMessage(
@@ -602,6 +615,9 @@ export function SajuChatDrawer({
       }
       if (!res.ok || !data.reply) {
         throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      if (data.wallet) {
+        onWalletSynced?.(data.wallet);
       }
       const assistantMsg = createChatMessage(
         "assistant",

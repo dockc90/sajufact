@@ -5,6 +5,7 @@ import { findOrderByCode, getSupabaseConfig } from "@/lib/order-db";
 import { generateSajuReport } from "@/lib/saju-engine";
 import { enhanceSajuReportWithAi } from "@/lib/saju-ai-report";
 import type { MenuCategory, SajuInput, SajuReport } from "@/lib/saju-types";
+import { safeDecodeURIComponent } from "@/lib/utils";
 
 export const maxDuration = 90;
 
@@ -33,7 +34,7 @@ export async function POST(
   }
 
   const { orderCode: rawCode } = await ctx.params;
-  const orderCode = decodeURIComponent(rawCode || "").trim();
+  const orderCode = safeDecodeURIComponent(rawCode);
   if (!orderCode) {
     return NextResponse.json(
       { ok: false, error: "주문번호가 필요합니다." },

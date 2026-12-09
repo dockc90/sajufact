@@ -310,13 +310,22 @@ export async function updateWalletFields(
     gender: "female" | "male";
     calendar_type: "solar" | "lunar";
     birth_hour: string;
-  }>
+  }>,
+  options?: {
+    expectedCoins?: number;
+  }
 ): Promise<WalletDbRow | null> {
   const { supabaseUrl, supabaseKey } = getSupabaseConfig();
   if (!supabaseUrl || !supabaseKey) return null;
 
+  const expectedCoinsFilter =
+    typeof options?.expectedCoins === "number" &&
+    Number.isFinite(options.expectedCoins)
+      ? `&coins=eq.${Math.max(0, Math.trunc(options.expectedCoins))}`
+      : "";
+
   const res = await fetch(
-    `${supabaseUrl}/rest/v1/saju_wallets?wallet_id=eq.${encodeURIComponent(walletId)}`,
+    `${supabaseUrl}/rest/v1/saju_wallets?wallet_id=eq.${encodeURIComponent(walletId)}${expectedCoinsFilter}`,
     {
       method: "PATCH",
       headers: authHeaders(supabaseKey, {
@@ -335,29 +344,122 @@ export async function updateWalletFields(
   return rows[0] ?? null;
 }
 
+export type WalletOptimisticDecision<TMeta = Record<string, unknown>> =
+  | {
+      proceed: true;
+      patch: Parameters<typeof updateWalletFields>[1];
+      meta?: TMeta;
+    }
+  | {
+      proceed: false;
+      reason: string;
+      meta?: TMeta;
+    };
+
+export type WalletOptimisticResult<TMeta = Record<string, unknown>> =
+  | {
+      ok: true;
+      wallet: WalletDbRow;
+      prevWallet: WalletDbRow;
+      meta?: TMeta;
+    }
+  | {
+      ok: false;
+      reason: "not_found" | "conflict" | string;
+      wallet: WalletDbRow | null;
+      meta?: TMeta;
+    };
+
+/**
+ * 코드 기반 낙관적 락(Optimistic CAS: WHERE wallet_id = ? AND coins = ?):
+ * - 별도 DB RPC 마이그레이션 없이 동시 차감(더블 스펜딩)과 충전·차감 경합(당근 유실)을 방지
+ * - 충돌(0행 갱신) 시 최신 잔액을 재조회해 최대 maxAttempts회 재시도
+ */
+export async function mutateWalletWithOptimisticLock<
+  TMeta = Record<string, unknown>,
+>(
+  walletId: string,
+  decide: (current: WalletDbRow) => WalletOptimisticDecision<TMeta>,
+  maxAttempts = 5
+): Promise<WalletOptimisticResult<TMeta>> {
+  let latest: WalletDbRow | null = null;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const current = await findWalletById(walletId);
+    if (!current) {
+      return { ok: false, reason: "not_found", wallet: null };
+    }
+    latest = current;
+    const expectedCoins = Math.max(0, Math.trunc(Number(current.coins ?? 0)));
+    const decision = decide(current);
+    if (!decision.proceed) {
+      return {
+        ok: false,
+        reason: decision.reason,
+        wallet: current,
+        meta: decision.meta,
+      };
+    }
+
+    const updated = await updateWalletFields(walletId, decision.patch, {
+      expectedCoins,
+    });
+    if (updated) {
+      return {
+        ok: true,
+        wallet: updated,
+        prevWallet: current,
+        meta: decision.meta,
+      };
+    }
+  }
+  return { ok: false, reason: "conflict", wallet: latest };
+}
+
 export async function creditWalletCoins(
   walletId: string,
   deltaCoins: number
 ): Promise<WalletDbRow | null> {
-  if (deltaCoins <= 0) return findWalletById(walletId);
-  const current = await findWalletById(walletId);
-  if (!current) return null;
-  const nextCoins = Math.max(0, Number(current.coins ?? 0) + deltaCoins);
-  return updateWalletFields(walletId, { coins: nextCoins });
+  const safeDelta = Math.trunc(deltaCoins);
+  if (safeDelta <= 0) return findWalletById(walletId);
+  const res = await mutateWalletWithOptimisticLock(walletId, (current) => {
+    const prevCoins = Math.max(0, Math.trunc(Number(current.coins ?? 0)));
+    return {
+      proceed: true,
+      patch: { coins: prevCoins + safeDelta },
+    };
+  });
+  return res.ok ? res.wallet : null;
 }
 
 export async function deductWalletCoinsForRefund(
   walletId: string,
   refundCoins: number
 ): Promise<{ wallet: WalletDbRow | null; actualDeducted: number }> {
-  const current = await findWalletById(walletId);
-  if (!current) return { wallet: null, actualDeducted: 0 };
-  if (refundCoins <= 0) return { wallet: current, actualDeducted: 0 };
-  const prevCoins = Math.max(0, Number(current.coins ?? 0));
-  const nextCoins = Math.max(0, prevCoins - Math.trunc(refundCoins));
-  const actualDeducted = Math.max(0, prevCoins - nextCoins);
-  const updated = await updateWalletFields(walletId, { coins: nextCoins });
-  return { wallet: updated ?? current, actualDeducted };
+  const safeRefund = Math.trunc(refundCoins);
+  if (safeRefund <= 0) {
+    const current = await findWalletById(walletId);
+    return { wallet: current, actualDeducted: 0 };
+  }
+  const res = await mutateWalletWithOptimisticLock<{ actualDeducted: number }>(
+    walletId,
+    (current) => {
+      const prevCoins = Math.max(0, Math.trunc(Number(current.coins ?? 0)));
+      const nextCoins = Math.max(0, prevCoins - safeRefund);
+      const actualDeducted = Math.max(0, prevCoins - nextCoins);
+      return {
+        proceed: true,
+        patch: { coins: nextCoins },
+        meta: { actualDeducted },
+      };
+    }
+  );
+  if (!res.ok) {
+    return { wallet: res.wallet, actualDeducted: 0 };
+  }
+  return {
+    wallet: res.wallet,
+    actualDeducted: res.meta?.actualDeducted ?? 0,
+  };
 }
 
 export async function createChargeIntent(params: {
@@ -468,6 +570,25 @@ export async function findChargeIntentByGrobleOrderId(
 
   const res = await fetch(
     `${supabaseUrl}/rest/v1/carrot_charge_intents?groble_order_id=eq.${encodeURIComponent(grobleOrderId.trim())}&limit=1`,
+    { headers: authHeaders(supabaseKey), cache: "no-store" }
+  );
+  if (!res.ok) return null;
+  const rows = (await res.json()) as ChargeIntentDbRow[];
+  return rows[0] ?? null;
+}
+
+export async function findLatestRecentChargeIntentByWalletId(
+  walletId: string,
+  withinMinutes = 30
+): Promise<ChargeIntentDbRow | null> {
+  const { supabaseUrl, supabaseKey } = getSupabaseConfig();
+  if (!supabaseUrl || !supabaseKey || !walletId.trim()) return null;
+
+  const sinceIso = new Date(
+    Date.now() - Math.max(5, withinMinutes) * 60_000
+  ).toISOString();
+  const res = await fetch(
+    `${supabaseUrl}/rest/v1/carrot_charge_intents?wallet_id=eq.${encodeURIComponent(walletId.trim())}&created_at=gte.${encodeURIComponent(sinceIso)}&order=created_at.desc&limit=1`,
     { headers: authHeaders(supabaseKey), cache: "no-store" }
   );
   if (!res.ok) return null;
@@ -591,6 +712,92 @@ export async function hasProcessedGrobleEvent(
   return rows.length > 0;
 }
 
+const IN_FLIGHT_GROBLE_KEYS = new Set<string>();
+
+export function releaseGrobleInFlight(idempotencyKey: string): void {
+  if (idempotencyKey) {
+    IN_FLIGHT_GROBLE_KEYS.delete(idempotencyKey);
+  }
+}
+
+/**
+ * 그로블 웹훅 멱등성 선점 가드:
+ * 1) 동일 인스턴스 내 동시 진입 즉시 차단 (IN_FLIGHT_GROBLE_KEYS)
+ * 2) 멀티 인스턴스 환경에서는 groble_webhook_events PK(idempotency_key) INSERT 선점으로 409 중복 차단
+ */
+export async function claimGrobleWebhookEvent(params: {
+  idempotencyKey: string;
+  eventId?: string;
+  eventType: string;
+  refCode?: string;
+  grobleOrderId?: string;
+}): Promise<"claimed" | "duplicate" | "unconfigured"> {
+  const key = params.idempotencyKey.trim();
+  if (!key) return "unconfigured";
+
+  if (IN_FLIGHT_GROBLE_KEYS.has(key)) {
+    return "duplicate";
+  }
+  IN_FLIGHT_GROBLE_KEYS.add(key);
+
+  const { supabaseUrl, supabaseKey } = getSupabaseConfig();
+  if (!supabaseUrl || !supabaseKey) {
+    return "unconfigured";
+  }
+
+  try {
+    const res = await fetch(`${supabaseUrl}/rest/v1/groble_webhook_events`, {
+      method: "POST",
+      headers: authHeaders(supabaseKey, {
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      }),
+      body: JSON.stringify({
+        idempotency_key: key,
+        event_id: params.eventId || null,
+        event_type: params.eventType,
+        ref_code: params.refCode || null,
+        groble_order_id: params.grobleOrderId || null,
+        processed_at: new Date().toISOString(),
+        payload: { status: "processing" },
+      }),
+      cache: "no-store",
+    });
+
+    if (res.status === 409) {
+      IN_FLIGHT_GROBLE_KEYS.delete(key);
+      return "duplicate";
+    }
+    if (res.ok) {
+      return "claimed";
+    }
+    return "unconfigured";
+  } catch {
+    return "unconfigured";
+  }
+}
+
+/**
+ * 지갑 적립 등 핵심 처리가 실패(500)한 경우 선점 키를 회수해 그로블 재전송이 정상 재처리되도록 보장
+ */
+export async function releaseGrobleWebhookEventClaim(
+  idempotencyKey: string
+): Promise<void> {
+  const key = idempotencyKey.trim();
+  IN_FLIGHT_GROBLE_KEYS.delete(key);
+  const { supabaseUrl, supabaseKey } = getSupabaseConfig();
+  if (!supabaseUrl || !supabaseKey || !key) return;
+
+  await fetch(
+    `${supabaseUrl}/rest/v1/groble_webhook_events?idempotency_key=eq.${encodeURIComponent(key)}`,
+    {
+      method: "DELETE",
+      headers: authHeaders(supabaseKey, { Prefer: "return=minimal" }),
+      cache: "no-store",
+    }
+  ).catch(() => {});
+}
+
 export async function recordGrobleWebhookEvent(params: {
   idempotencyKey: string;
   eventId?: string;
@@ -606,7 +813,7 @@ export async function recordGrobleWebhookEvent(params: {
     method: "POST",
     headers: authHeaders(supabaseKey, {
       "Content-Type": "application/json",
-      Prefer: "return=minimal",
+      Prefer: "resolution=merge-duplicates,return=minimal",
     }),
     body: JSON.stringify({
       idempotency_key: params.idempotencyKey,

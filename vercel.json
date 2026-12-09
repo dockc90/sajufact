@@ -13,10 +13,19 @@
     "src/app/api/admin/orders/[orderCode]/regenerate/route.ts": {
       "maxDuration": 90
     },
+    "src/app/api/wallet/spend/route.ts": {
+      "maxDuration": 90
+    },
+    "src/app/api/orders/[orderCode]/cross-sell/route.ts": {
+      "maxDuration": 90
+    },
     "src/app/api/saju/chat/route.ts": {
       "maxDuration": 60
     },
     "src/app/api/orders/[orderCode]/chat/route.ts": {
+      "maxDuration": 60
+    },
+    "src/app/api/cards/render/route.ts": {
       "maxDuration": 60
     },
     "src/app/api/admin/analytics/route.ts": {
@@ -76,6 +85,15 @@
       ]
     },
     {
+      "source": "/api/(auth|wallet|orders|admin|inquiries|payments|reports)(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store, no-cache, must-revalidate"
+        }
+      ]
+    },
+    {
       "source": "/(.*)",
       "headers": [
         {
@@ -89,6 +107,10 @@
         {
           "key": "Referrer-Policy",
           "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
         }
       ]
     }

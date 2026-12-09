@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "관리자 | 달토사주 (DaltoSaju)",
+  title: "관리자",
   robots: { index: false, follow: false },
 };
 

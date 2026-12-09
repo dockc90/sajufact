@@ -64,7 +64,7 @@ export function buildHomeJsonLd() {
         inLanguage: "ko-KR",
         description:
           "전통 만세력 진태양시 보정과 자연 물상 스토리텔링으로 오늘 일진·행운카드·내 사주 카드를 무료로 확인하고, 990원 정밀 사주·2027 정미년 신년운세·오행 궁합·1:1 상담을 제공하는 웹 서비스입니다.",
-        image: `${SITE_ORIGIN}/og/dalto-og-v4.webp`,
+        image: `${SITE_ORIGIN}/og/dalto-og-v4.jpg`,
         publisher: { "@id": `${SITE_ORIGIN}/#organization` },
         offers: {
           "@type": "AggregateOffer",

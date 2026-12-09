@@ -13,6 +13,7 @@ import {
   phoneAttemptScope,
   resetPinAttempts,
 } from "@/lib/pin-attempts";
+import { safeDecodeURIComponent } from "@/lib/utils";
 
 /**
  * 어드민 PIN 재설정:
@@ -40,7 +41,7 @@ export async function POST(
   }
 
   const { orderCode: rawCode } = await ctx.params;
-  const orderCode = decodeURIComponent(rawCode || "").trim();
+  const orderCode = safeDecodeURIComponent(rawCode);
   if (!orderCode) {
     return NextResponse.json(
       { ok: false, error: "주문번호가 필요합니다." },

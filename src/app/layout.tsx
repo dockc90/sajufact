@@ -64,8 +64,11 @@ export const metadata: Metadata = {
     },
   },
   icons: {
-    icon: [{ url: "/logo/dalto-logo.png", type: "image/png" }],
-    shortcut: ["/logo/dalto-logo.png"],
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/logo/dalto-logo.png", type: "image/png", sizes: "512x512" },
+    ],
+    shortcut: ["/favicon.ico"],
     apple: [{ url: "/logo/dalto-logo.png", type: "image/png" }],
   },
   openGraph: {
@@ -77,9 +80,10 @@ export const metadata: Metadata = {
     description: SEO_DEFAULT_DESC,
     images: [
       {
-        url: "/og/dalto-og-v4.webp",
+        url: "/og/dalto-og-v4.jpg",
         width: 1200,
         height: 630,
+        type: "image/jpeg",
         alt: "달토사주 — 990원 정밀 사주 · 오늘 운세 무료 카드",
       },
     ],
@@ -88,7 +92,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: SEO_DEFAULT_TITLE,
     description: SEO_DEFAULT_DESC,
-    images: ["/og/dalto-og-v4.webp"],
+    images: ["/og/dalto-og-v4.jpg"],
   },
 };
 

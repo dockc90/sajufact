@@ -3,6 +3,7 @@ import type { PaymentPlan, SajuReport } from "@/lib/saju-types";
 import {
   authorizeOrderAccess,
   formatPhoneNumber,
+  isAdminSession,
   maskCustomerName,
   normalizePhoneDigits,
 } from "@/lib/order-security";
@@ -80,6 +81,19 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  // 보안 강화: 레거시 PATCH /api/reports는 관리자 세션 전용으로 제한해
+  // 무결제 paidPlan 변경 및 가짜 saju_payments 삽입을 원천 차단합니다.
+  if (!isAdminSession(req)) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          "결제·리포트 직접 수정은 허용되지 않습니다. 정상 결제 및 당근 사용 흐름을 이용해 주세요.",
+      },
+      { status: 403 }
+    );
+  }
+
   const { supabaseUrl, supabaseKey } = getSupabaseConfig();
   if (!supabaseUrl || !supabaseKey) {
     return NextResponse.json({ ok: false, skipped: true }, { status: 503 });

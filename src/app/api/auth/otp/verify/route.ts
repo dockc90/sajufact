@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
 
     if (!/^\d{6}$/.test(code)) {
       return NextResponse.json(
-        { ok: false, error: "문자로 받은 숫자 6자리 인증번호를 입력해 주세요." },
+        { ok: false, error: "수신한 숫자 6자리 인증번호를 입력해 주세요." },
         { status: 400 }
       );
     }

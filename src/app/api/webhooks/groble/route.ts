@@ -21,6 +21,7 @@ import {
   type RefundPreReclaimRecord,
 } from "@/lib/refund-steps";
 import {
+  claimGrobleWebhookEvent,
   creditWalletCoins,
   deductWalletCoinsForRefund,
   findChargeIntentByGrobleOrderId,
@@ -29,6 +30,8 @@ import {
   getEffectiveIntentRefundState,
   hasProcessedGrobleEvent,
   recordGrobleWebhookEvent,
+  releaseGrobleInFlight,
+  releaseGrobleWebhookEventClaim,
   updateChargeIntent,
   type ChargeIntentDbRow,
 } from "@/lib/wallet-db";
@@ -474,10 +477,23 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 3) 달토사주 주문 이벤트 멱등성 체크 (중복 당근 지급 원천 차단)
+    // 3) 달토사주 주문 이벤트 멱등성 체크 + 선점 가드 (동시 재전송 중복 당근 지급 원천 차단)
     if (await hasProcessedGrobleEvent(idempotencyKey)) {
       return NextResponse.json({ ok: true, duplicate: true });
     }
+
+    const claimState = await claimGrobleWebhookEvent({
+      idempotencyKey,
+      eventId: evt.eventId,
+      eventType: evt.eventType,
+      refCode: matchedIntent?.ref_code || evt.sellerReference || undefined,
+      grobleOrderId: evt.orderId || evt.merchantUid || undefined,
+    });
+    if (claimState === "duplicate") {
+      return NextResponse.json({ ok: true, duplicate: true });
+    }
+
+    try {
 
     if (evt.eventType === "payment.completed") {
       if (!matchedIntent) {
@@ -577,6 +593,7 @@ export async function POST(req: NextRequest) {
         matchedIntent.expected_coins
       );
       if (!updatedWallet) {
+        await releaseGrobleWebhookEventClaim(idempotencyKey);
         console.error(
           "[Groble Webhook] Failed to credit wallet coins for ref:",
           matchedIntent.ref_code
@@ -933,6 +950,9 @@ export async function POST(req: NextRequest) {
       ignored: true,
       eventType: evt.eventType,
     });
+    } finally {
+      releaseGrobleInFlight(idempotencyKey);
+    }
   } catch (err) {
     console.error("[Groble Webhook] Unhandled error:", err);
     return NextResponse.json(

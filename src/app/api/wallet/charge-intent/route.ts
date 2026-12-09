@@ -142,7 +142,7 @@ export async function POST(req: NextRequest) {
           ok: false,
           requiresPhoneAuth: true,
           error:
-            "당근을 안전하게 보관하려면 먼저 휴대폰 6자리 문자 인증을 완료해 주세요.",
+            "당근을 안전하게 보관하려면 먼저 휴대폰 6자리 인증을 완료해 주세요.",
         },
         { status: 401 }
       );

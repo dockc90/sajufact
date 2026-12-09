@@ -99,9 +99,20 @@ export function ResultView({
   onResetHome,
   onGoDeepTab,
 }: ResultViewProps) {
-  const [report, setReport] = useState<SajuReport>(initialReport);
+  const [compatOverride, setCompatOverride] = useState<
+    SajuReport["compatibility"] | undefined
+  >(undefined);
+  const report = useMemo<SajuReport>(
+    () =>
+      compatOverride
+        ? { ...initialReport, compatibility: compatOverride }
+        : initialReport,
+    [initialReport, compatOverride]
+  );
   const [localPaidPlan, setLocalPaidPlan] = useState<PaymentPlan | null>(null);
-  const paidPlan = localPaidPlan ?? initialPaidPlan;
+  const paidPlan = onPaidPlanChange
+    ? initialPaidPlan
+    : (localPaidPlan ?? initialPaidPlan);
   void _initialTodayCardUnlocked;
   const [keeperPhone] = useState<string>(initialPhone);
   const [collectionSyncKey, setCollectionSyncKey] = useState(0);
@@ -247,7 +258,7 @@ export function ResultView({
       extraPartnerBirthHour
     );
     const nextReport = { ...report, compatibility: compat };
-    setReport(nextReport);
+    setCompatOverride(compat);
     upsertLocalArchive(nextReport, paidPlan, keeperPhone || undefined);
     if (existingOrderCode) {
       void fetch(`/api/orders/${encodeURIComponent(existingOrderCode)}`, {
@@ -256,7 +267,7 @@ export function ResultView({
           "Content-Type": "application/json",
         }),
         credentials: "include",
-        body: JSON.stringify({ report: nextReport }),
+        body: JSON.stringify({ compatibility: compat }),
       }).catch(() => {});
     }
     setDeepSubTab("compat");

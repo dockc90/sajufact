@@ -12,13 +12,14 @@ import {
   sanitizeOrderRow,
   type OrderDbRow,
 } from "@/lib/order-db";
+import { safeDecodeURIComponent } from "@/lib/utils";
 
 export async function GET(
   req: NextRequest,
   ctx: RouteContext<"/api/orders/[orderCode]">
 ) {
   const { orderCode: rawCode } = await ctx.params;
-  const orderCode = decodeURIComponent(rawCode || "").trim();
+  const orderCode = safeDecodeURIComponent(rawCode);
   if (!orderCode) {
     return NextResponse.json(
       { ok: false, error: "주문번호가 필요합니다." },
@@ -49,7 +50,7 @@ export async function GET(
     return NextResponse.json(
       {
         ok: false,
-        error: "결과지를 열람하려면 휴대폰 6자리 문자 인증이 필요합니다.",
+        error: "결과지를 열람하려면 휴대폰 6자리 인증이 필요합니다.",
         requiresPhoneAuth: true,
         requiresPin: true,
         hasLegacyPin,
@@ -87,7 +88,7 @@ export async function PATCH(
   }
 
   const { orderCode: rawCode } = await ctx.params;
-  const orderCode = decodeURIComponent(rawCode || "").trim();
+  const orderCode = safeDecodeURIComponent(rawCode);
   if (!orderCode) {
     return NextResponse.json(
       { ok: false, error: "주문번호가 필요합니다." },
@@ -110,7 +111,7 @@ export async function PATCH(
     return NextResponse.json(
       {
         ok: false,
-        error: "결과지를 열람하려면 휴대폰 6자리 문자 인증이 필요합니다.",
+        error: "결과지를 열람하려면 휴대폰 6자리 인증이 필요합니다.",
         requiresPhoneAuth: true,
         requiresPin: true,
         hasLegacyPin,
@@ -125,6 +126,7 @@ export async function PATCH(
     const body = (await req.json()) as {
       paidPlan?: PaymentPlan;
       report?: SajuReport;
+      compatibility?: SajuReport["compatibility"];
       payment?: {
         plan: PaymentPlan;
         amount: number;
@@ -133,14 +135,48 @@ export async function PATCH(
       };
     };
 
+    const isAdmin = auth.via === "admin";
+    // 보안 강화: 일반 고객은 paidPlan 임의 업그레이드 및 saju_payments 직접 기록 원천 차단
+    if (!isAdmin && (body.paidPlan !== undefined || body.payment !== undefined)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "결제 상태 및 유료 플랜은 서버 당근 차감/결제 검증을 통해서만 변경할 수 있습니다.",
+        },
+        { status: 403 }
+      );
+    }
+
     const updatePayload: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
     };
-    if (body.paidPlan === "single" || body.paidPlan === "allinone") {
-      updatePayload.paid_plan = body.paidPlan;
-    }
-    if (body.report) {
-      updatePayload.report_json = { ...body.report, id: resolvedCode };
+    if (isAdmin) {
+      if (body.paidPlan === "single" || body.paidPlan === "allinone") {
+        updatePayload.paid_plan = body.paidPlan;
+      }
+      if (body.report) {
+        updatePayload.report_json = { ...body.report, id: resolvedCode };
+      }
+    } else {
+      // 일반 고객은 기존 주문 리포트에 추가 궁합(compatibility) 병합만 허용 (원본 본문 변조 차단)
+      const incomingCompat = body.compatibility ?? body.report?.compatibility;
+      if (
+        !incomingCompat ||
+        typeof incomingCompat !== "object" ||
+        typeof incomingCompat.partnerName !== "string" ||
+        !incomingCompat.partnerName.trim()
+      ) {
+        return NextResponse.json(
+          { ok: false, error: "허용된 수정 항목(궁합 정보)이 없습니다." },
+          { status: 400 }
+        );
+      }
+      updatePayload.report_json = {
+        ...row.report_json,
+        id: resolvedCode,
+        compatibility: incomingCompat,
+      };
     }
 
     const patchRes = await fetch(
@@ -168,7 +204,7 @@ export async function PATCH(
     const updatedRows = (await patchRes.json()) as OrderDbRow[];
     const updatedRow = updatedRows[0] ?? row;
 
-    if (body.payment) {
+    if (isAdmin && body.payment) {
       await fetch(`${supabaseUrl}/rest/v1/saju_payments`, {
         method: "POST",
         headers: {

@@ -7,6 +7,7 @@ import {
   insertOrderChatMessage,
 } from "@/lib/order-db";
 import { generateSajuChatReply } from "@/lib/saju-chat-service";
+import { safeDecodeURIComponent } from "@/lib/utils";
 
 export const maxDuration = 60;
 
@@ -17,7 +18,7 @@ export async function GET(
   ctx: RouteContext<"/api/orders/[orderCode]/chat">
 ) {
   const { orderCode: rawCode } = await ctx.params;
-  const orderCode = decodeURIComponent(rawCode || "").trim();
+  const orderCode = safeDecodeURIComponent(rawCode);
   if (!orderCode) {
     return NextResponse.json(
       { ok: false, error: "주문번호가 필요합니다." },
@@ -74,7 +75,7 @@ export async function POST(
   ctx: RouteContext<"/api/orders/[orderCode]/chat">
 ) {
   const { orderCode: rawCode } = await ctx.params;
-  const orderCode = decodeURIComponent(rawCode || "").trim();
+  const orderCode = safeDecodeURIComponent(rawCode);
   if (!orderCode) {
     return NextResponse.json(
       { ok: false, error: "주문번호가 필요합니다." },

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { OrderResultClient } from "@/components/OrderResultClient";
+import { safeDecodeURIComponent } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "사주 결과지",
@@ -13,7 +14,7 @@ async function ResultOrderContent({
   params: Promise<{ orderCode: string }>;
 }) {
   const { orderCode } = await params;
-  return <OrderResultClient orderCode={decodeURIComponent(orderCode)} />;
+  return <OrderResultClient orderCode={safeDecodeURIComponent(orderCode)} />;
 }
 
 export default function ResultOrderPage({

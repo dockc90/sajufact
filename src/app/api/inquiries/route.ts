@@ -10,6 +10,11 @@ import {
   normalizePhoneDigits,
 } from "@/lib/order-security";
 import { getPhoneSessionFromRequest } from "@/lib/phone-session";
+import {
+  sanitizeInquiryImages,
+  sanitizeInquiryLabels,
+} from "@/lib/paywall-policy";
+import { checkRateLimit, getClientIpFromRequest } from "@/lib/rate-limit";
 import { calculateRefundEstimate } from "@/lib/refund-policy";
 import {
   encodeRefundStepsForLabels,
@@ -502,6 +507,24 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIpFromRequest(req);
+  const rateCheck = checkRateLimit(`inquiries:${ip}`, {
+    max: 10,
+    windowMs: 60 * 60 * 1000,
+  });
+  if (!rateCheck.allowed) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "문의 접수가 너무 잦습니다. 잠시 후 다시 시도해 주세요.",
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rateCheck.retryAfterSeconds) },
+      }
+    );
+  }
+
   const { supabaseUrl, serviceKey } = getSupabaseConfig();
   if (!supabaseUrl || !serviceKey) {
     return NextResponse.json(
@@ -783,8 +806,8 @@ export async function POST(req: NextRequest) {
         : contactRefSuffix
           ? contactRefSuffix.slice(0, 200)
           : null,
-      selected_report_labels: body.selectedReportLabels ?? null,
-      images: Array.isArray(body.images) ? body.images.slice(0, 4) : null,
+      selected_report_labels: sanitizeInquiryLabels(body.selectedReportLabels),
+      images: sanitizeInquiryImages(body.images),
     };
 
     const res = await fetch(`${supabaseUrl}/rest/v1/saju_inquiries`, {

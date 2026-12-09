@@ -45,9 +45,19 @@ export async function POST(req: NextRequest) {
       partnerRelation: body.partnerRelation?.slice(0, 20),
     };
 
+    const forwardedHeaders = new Headers({
+      "Content-Type": "application/json",
+    });
+    const cookieHeader = req.headers.get("cookie");
+    if (cookieHeader) forwardedHeaders.set("cookie", cookieHeader);
+    const adIdHeader = req.headers.get("x-ad-id");
+    if (adIdHeader) forwardedHeaders.set("x-ad-id", adIdHeader);
+    const adPwHeader = req.headers.get("x-ad-password");
+    if (adPwHeader) forwardedHeaders.set("x-ad-password", adPwHeader);
+
     const internalReq = new NextRequest(new URL("/api/analyze", req.url), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: forwardedHeaders,
       body: JSON.stringify(input),
     });
 
@@ -71,6 +81,7 @@ export async function POST(req: NextRequest) {
       birthDate: input.birthDate,
       calendarType: input.calendarType,
       birthTime: input.birthHour,
+      birthRegion: input.birthRegion,
       partnerName: input.partnerName,
       partnerBirthDate: input.partnerBirthDate,
       partnerBirthTime: input.partnerBirthHour,
