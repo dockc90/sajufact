@@ -49,7 +49,7 @@ export function AuraBackground({ element = "default" }: { element?: ElementKey |
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-gradient-to-br ${palette.base} transition-colors duration-700`}
+      className={`pointer-events-none fixed inset-0 -z-10 overflow-hidden [contain:strict] bg-gradient-to-br ${palette.base} transition-colors duration-700`}
     >
       <div
         className={`absolute -top-24 -left-20 h-80 w-80 rounded-full blur-3xl transform-gpu will-change-transform animate-aura-slow ${palette.orb1}`}

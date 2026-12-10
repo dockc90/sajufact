@@ -137,7 +137,7 @@ export const CANVAS_ARTWORK_SLOTS = {
   },
 } as const;
 
-const FOOTER_BRAND = "✦ daltosaju.com";
+const FOOTER_BRAND = "daltosaju.com";
 
 const ELEMENT_CARD_THEME: Record<
   ElementKey,
@@ -265,11 +265,34 @@ function drawFullBleedArtworkStage(
   ctx.fillStyle = opts?.fallbackBg ?? "#1e1538";
   ctx.fillRect(0, 0, width, height);
 
-  // 1) Soft ambient painterly canvas underneath
-  ctx.save();
-  ctx.filter = `blur(44px) saturate(1.12) brightness(${opts?.brightness ?? 0.9})`;
-  u.drawImageCoverAnchored(ctx, heroImg, -48, -48, width + 96, height + 96, 0.85);
-  ctx.restore();
+  // 1) Soft ambient painterly canvas underneath (1/8-scale downsampled blur for fast mobile canvas paint)
+  if (typeof document !== "undefined") {
+    const blurW = Math.max(96, Math.round(width / 8));
+    const blurH = Math.max(120, Math.round(height / 8));
+    const blurCanvas = document.createElement("canvas");
+    blurCanvas.width = blurW;
+    blurCanvas.height = blurH;
+    const bctx = blurCanvas.getContext("2d");
+    if (bctx) {
+      bctx.filter = `blur(5.5px) saturate(1.12) brightness(${opts?.brightness ?? 0.9})`;
+      u.drawImageCoverAnchored(bctx, heroImg, -8, -8, blurW + 16, blurH + 16, 0.85);
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(blurCanvas, 0, 0, width, height);
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.filter = `blur(44px) saturate(1.12) brightness(${opts?.brightness ?? 0.9})`;
+      u.drawImageCoverAnchored(ctx, heroImg, -48, -48, width + 96, height + 96, 0.85);
+      ctx.restore();
+    }
+  } else {
+    ctx.save();
+    ctx.filter = `blur(44px) saturate(1.12) brightness(${opts?.brightness ?? 0.9})`;
+    u.drawImageCoverAnchored(ctx, heroImg, -48, -48, width + 96, height + 96, 0.85);
+    ctx.restore();
+  }
 
   // 2) Crisp hero artwork from y = 0 down to sharpH with smooth bottom cosine feather
   const sharpH = is916 ? FULL_BLEED_SLOT_916.h : FULL_BLEED_SLOT_45.h;
@@ -296,20 +319,6 @@ function drawFullBleedArtworkStage(
   } else {
     u.drawImageCoverAnchored(ctx, heroImg, 0, 0, width, sharpH, 0.44);
   }
-  ctx.restore();
-}
-
-function drawSparkle(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string) {
-  ctx.save();
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy - r);
-  ctx.quadraticCurveTo(cx + r * 0.16, cy - r * 0.16, cx + r, cy);
-  ctx.quadraticCurveTo(cx + r * 0.16, cy + r * 0.16, cx, cy + r);
-  ctx.quadraticCurveTo(cx - r * 0.16, cy + r * 0.16, cx - r, cy);
-  ctx.quadraticCurveTo(cx - r * 0.16, cy - r * 0.16, cx, cy - r);
-  ctx.closePath();
-  ctx.fill();
   ctx.restore();
 }
 
@@ -514,14 +523,13 @@ function drawLuckySticker({
   ctx.fillStyle = mist;
   ctx.fillRect(0, height - mistH, width, mistH);
 
-  // Corner sparkles
-  drawSparkle(ctx, 88, is916 ? 250 : 188, is916 ? 17 : 14, "#fff7cc");
+  // Corner deco
   drawHeart(ctx, width - 94, is916 ? 310 : 238, is916 ? 32 : 26, "#ffc2df");
 
   // TOP: Tilted die-cut date sticker + round pink score sticker
   const topY = is916 ? 50 : 34;
   const dateClean = todayStory.todayDateShort.replace(/\s*\([^)]*\)/, "");
-  const dateLabel = `✦ ${dateClean} · 오늘의 달토`;
+  const dateLabel = `${dateClean} · 오늘의 달토`;
   ctx.save();
   ctx.font = `400 ${is916 ? 30 : 25}px ${f.jua}`;
   const dW = Math.ceil(ctx.measureText(dateLabel).width) + 52;
@@ -633,7 +641,7 @@ function drawLuckySticker({
   ctx.fillRect(tailX - 18, bubY - 1, 36, 8);
 
   // Floating Die-cut Rank Pill (top-left above bubble)
-  const rankText = `✦ ${todayRank.rank}위 ${todayRank.titleKo} · ${todayRank.subtitleKo}`;
+  const rankText = `${todayRank.rank}위 ${todayRank.titleKo} · ${todayRank.subtitleKo}`;
   ctx.save();
   ctx.font = `400 ${is916 ? 31 : 26}px ${f.jua}`;
   const rW = Math.min(bubbleW - 220, Math.ceil(ctx.measureText(rankText).width) + 56);
@@ -808,7 +816,7 @@ function drawLuckyPoster({
   ctx.fillStyle = "#f7d78c";
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
-  ctx.fillText(`✦ 오늘의 신분 · ${todayRank.rank}위 · ${gradeShort} ✦`, centerX, eyeY);
+  ctx.fillText(`오늘의 신분 · ${todayRank.rank}위 · ${gradeShort}`, centerX, eyeY);
 
   // Big Poetic Title + Score
   ctx.shadowColor = "rgba(0,0,0,0.45)";
@@ -1042,7 +1050,7 @@ function drawLuckySealObi({
   ctx.font = `400 ${is916 ? 26 : 22}px ${f.yeonSung}`;
   ctx.fillStyle = "#4e3a8f";
   ctx.textAlign = "right";
-  ctx.fillText("✦ 달토사주", width - padX, y + footBarH * 0.62);
+  ctx.fillText("달토사주", width - padX, y + footBarH * 0.62);
   ctx.restore();
 }
 
@@ -1083,7 +1091,7 @@ function drawLuckyAcrylic({
   const pillY = (is916 ? 34 : 24) + (is916 ? 42 : 34) + (is916 ? 14 : 10);
   const pillH = is916 ? 50 : 42;
   const dateClean = todayStory.todayDateShort.replace(/\s*\([^)]*\)/, "");
-  const leftPill = `✦ ${dateClean} · #${variantId} ${variantMeta?.label ?? "히든"}`;
+  const leftPill = `${dateClean} · #${variantId} ${variantMeta?.label ?? "히든"}`;
   const rightPill = `NO.${String(todayRank.rank).padStart(2, "0")} ${todayRank.titleKo}`;
   ctx.save();
   ctx.font = `400 ${is916 ? 25 : 21}px ${f.jua}`;
@@ -1197,7 +1205,7 @@ function drawLuckyAcrylic({
   ctx.fillStyle = "rgba(255,255,255,0.88)";
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
-  ctx.fillText("✦ daltosaju.com · CLEAR ACRYLIC EDITION", centerX, footY);
+  ctx.fillText("daltosaju.com · CLEAR ACRYLIC EDITION", centerX, footY);
   ctx.restore();
 }
 
@@ -1243,7 +1251,7 @@ function drawSajuSticker({
 
   // TOP: Die-cut Stem Sticker + Gold Rarity Badge
   const topY = is916 ? 50 : 34;
-  const stemLabel = `✦ ${stemVisual.stemLabelKo}(${stemVisual.stemHanja}) · ${stemVisual.themeLabel}`;
+  const stemLabel = `${stemVisual.stemLabelKo}(${stemVisual.stemHanja}) · ${stemVisual.themeLabel}`;
   ctx.save();
   ctx.font = `400 ${is916 ? 32 : 27}px ${f.jua}`;
   const sW = Math.ceil(ctx.measureText(stemLabel).width) + 56;
@@ -1378,7 +1386,7 @@ function drawSajuSticker({
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
   ctx.fillText(
-    `✦ 개운 컬러 ${formatShortLuckyColor(nature.missingColorShort)} · 행운숫자 ${nature.missingNumbers} · daltosaju.com`,
+    `개운 컬러 ${formatShortLuckyColor(nature.missingColorShort)} · 행운숫자 ${nature.missingNumbers} · daltosaju.com`,
     centerX,
     footY
   );
@@ -1716,7 +1724,7 @@ function drawSajuSealObi({
   ctx.font = `400 ${is916 ? 26 : 22}px ${f.yeonSung}`;
   ctx.fillStyle = "#4e3a8f";
   ctx.textAlign = "right";
-  ctx.fillText("✦ 달토사주", width - padX, y + footBarH * 0.62);
+  ctx.fillText("달토사주", width - padX, y + footBarH * 0.62);
   ctx.restore();
 }
 
@@ -1755,7 +1763,7 @@ function drawSajuAcrylic({
   // TOP: Translucent Pills under keyring eyelet
   const pillY = (is916 ? 34 : 24) + (is916 ? 42 : 34) + (is916 ? 14 : 10);
   const pillH = is916 ? 50 : 42;
-  const leftPill = `✦ ${stemVisual.stemLabelKo}(${stemVisual.stemHanja}) · ${stemVisual.themeLabel}`;
+  const leftPill = `${stemVisual.stemLabelKo}(${stemVisual.stemHanja}) · ${stemVisual.themeLabel}`;
   const rightPill = `★ #${variantId} ${variantMeta?.label ?? "히든"}`;
   ctx.save();
   ctx.font = `400 ${is916 ? 25 : 21}px ${f.jua}`;
@@ -1863,7 +1871,7 @@ function drawSajuAcrylic({
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
   ctx.fillText(
-    `✦ 보완 ${nature.missingNameKo} · 개운 ${formatShortLuckyColor(nature.missingColorShort)} · ${nature.missingNumbers} · daltosaju.com`,
+    `보완 ${nature.missingNameKo} · 개운 ${formatShortLuckyColor(nature.missingColorShort)} · ${nature.missingNumbers} · daltosaju.com`,
     centerX,
     footY
   );

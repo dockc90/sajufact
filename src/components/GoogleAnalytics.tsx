@@ -61,9 +61,9 @@ export function GoogleAnalytics() {
     <>
       <Script
         src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`}
-        strategy="afterInteractive"
+        strategy="lazyOnload"
       />
-      <Script id="dalto-ga4-init" strategy="afterInteractive">
+      <Script id="dalto-ga4-init" strategy="lazyOnload">
         {`
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}

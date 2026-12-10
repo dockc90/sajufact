@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { withAssetVersion } from "@/lib/asset-version";
 import {
   getStemEditorialMeta,
   type LuckyFrameId,
@@ -70,20 +71,6 @@ const ELEMENT_HERO_PALETTE: Record<
   },
 };
 
-function SparkleMark({
-  className = "w-3 h-3",
-  color = "#fff8dc",
-}: {
-  className?: string;
-  color?: string;
-}) {
-  return (
-    <svg viewBox="0 0 24 24" fill={color} aria-hidden="true" className={className}>
-      <path d="M12 1.5L14.4 9.6L22.5 12L14.4 14.4L12 22.5L9.6 14.4L1.5 12L9.6 9.6L12 1.5Z" />
-    </svg>
-  );
-}
-
 /**
  * Full-bleed edge-to-edge storybook hero artwork layer (82% razor-sharp from y = 0).
  * Matches the server/canvas cosine feather dissolve with zero opaque bottom boxes.
@@ -103,16 +90,17 @@ function FullBleedHeroArtLayer({
   acrylic?: boolean;
   prismTint?: string;
 }) {
+  const versionedSrc = withAssetVersion(imageSrc);
   return (
     <>
-      {/* Color-matched ambient continuation behind the bottom dissolve */}
+      {/* Color-matched ambient continuation behind the bottom dissolve (reuses main image cache) */}
       <Image
-        src={imageSrc}
+        src={versionedSrc}
         alt=""
         fill
         aria-hidden="true"
-        sizes="(max-width: 640px) 180px, 260px"
-        quality={35}
+        sizes="(max-width: 640px) 46vw, 260px"
+        quality={80}
         className="object-cover scale-125 blur-[18px] saturate-125 brightness-[0.82] pointer-events-none"
       />
 
@@ -127,13 +115,13 @@ function FullBleedHeroArtLayer({
         }}
       >
         <Image
-          src={imageSrc}
+          src={versionedSrc}
           alt={alt}
           fill
           loading="eager"
           fetchPriority="high"
           sizes="(max-width: 640px) 46vw, 260px"
-          quality={85}
+          quality={80}
           className="block object-cover object-[50%_44%]"
         />
       </div>
@@ -263,7 +251,7 @@ export function HeroLuckyPreviewCard({
         {/* Pure floating movie subtitle typography (ZERO opaque boxes) */}
         <div className="relative z-20 flex flex-col items-center text-center gap-1 pb-0.5 px-1 shrink-0">
           <p className="text-[7.5px] sm:text-[9.5px] font-semibold tracking-wider text-[#f7d78c] drop-shadow-[0_1px_4px_rgba(12,8,28,0.85)]">
-            ✦ {rank.rank}위 {rank.titleKo} · {rank.subtitleKo}
+            {rank.rank}위 {rank.titleKo} · {rank.subtitleKo}
           </p>
           <p className="font-gowun-batang text-[11px] sm:text-[13.5px] font-bold leading-snug text-[#fffdf8] drop-shadow-[0_2px_8px_rgba(10,6,24,0.92)] break-keep text-balance line-clamp-2 min-h-[2.6em]">
             &ldquo;{preventKoreanWidow(rank.moodHeadline)}&rdquo;
@@ -348,7 +336,7 @@ export function HeroLuckyPreviewCard({
         {/* Top row flanking the keyring punch */}
         <div className="relative z-10 flex items-center justify-between gap-1 pt-0.5 shrink-0">
           <span className="inline-flex items-center gap-0.5 rounded-full bg-white/22 backdrop-blur-md border border-white/55 px-1.5 sm:px-2 py-0.5 text-[7px] sm:text-[8.5px] font-bold text-white whitespace-nowrap">
-            <SparkleMark className="w-2.5 h-2.5" /> 히든
+            히든
           </span>
           <span className="rounded-full bg-white/24 backdrop-blur-md border border-white/55 px-1.5 sm:px-2 py-0.5 font-gowun-dodum text-[8px] sm:text-[10px] font-bold text-[#fff5c4] tabular-nums shrink-0">
             {score}PT
@@ -358,7 +346,7 @@ export function HeroLuckyPreviewCard({
         {/* Frosted crystal acrylic strip */}
         <div className="relative z-20 rounded-[14px] sm:rounded-[16px] bg-white/20 backdrop-blur-md border border-white/55 shadow-[0_8px_22px_rgba(24,12,56,0.32)] px-2 sm:px-2.5 py-1.5 sm:py-2 flex flex-col gap-0.5 text-center shrink-0">
           <p className="text-[7.5px] sm:text-[9.5px] font-bold text-[#fde68a] truncate">
-            ✦ {rank.rank}위 {rank.titleKo} · {variantMeta.label}
+            {rank.rank}위 {rank.titleKo} · {variantMeta.label}
           </p>
           <p className="font-gowun-dodum text-[10px] sm:text-[12px] leading-snug text-white drop-shadow-[0_1px_4px_rgba(16,8,40,0.65)] break-keep text-balance line-clamp-2 min-h-[2.5em]">
             &ldquo;{preventKoreanWidow(rank.moodHeadline)}&rdquo;
@@ -508,7 +496,7 @@ export function HeroSajuPreviewCard({
             className="text-[7.5px] sm:text-[9px] font-semibold tracking-wider drop-shadow-[0_1px_4px_rgba(12,8,28,0.85)]"
             style={{ color: elPal.lightText }}
           >
-            ✦ {stemTheme.stemLabelKo}({stemTheme.stemHanja})
+            {stemTheme.stemLabelKo}({stemTheme.stemHanja})
           </p>
           <p className="font-gowun-batang text-[13px] sm:text-[16px] font-bold text-white leading-tight drop-shadow-[0_2px_8px_rgba(10,6,24,0.9)] truncate max-w-full">
             {stemTheme.themeLabel}
@@ -599,7 +587,7 @@ export function HeroSajuPreviewCard({
 
         <div className="relative z-10 flex items-center justify-between gap-1 pt-0.5 shrink-0">
           <span className="inline-flex items-center gap-0.5 rounded-full bg-white/22 backdrop-blur-md border border-white/55 px-1.5 sm:px-2 py-0.5 text-[7px] sm:text-[8.5px] font-bold text-white whitespace-nowrap">
-            <SparkleMark className="w-2.5 h-2.5" /> 오팔
+            오팔
           </span>
           <span className="rounded-full bg-white/24 backdrop-blur-md border border-white/55 px-1.5 sm:px-2 py-0.5 font-gowun-dodum text-[7.5px] sm:text-[9.5px] font-bold text-white shrink-0">
             {stemTheme.stemLabelKo}({stemTheme.stemHanja})

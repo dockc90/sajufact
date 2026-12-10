@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import Image from "next/image";
+import { withAssetVersion } from "@/lib/asset-version";
 
 export interface OhaengSajuCardProps {
   imageSrc: string;
@@ -32,7 +33,7 @@ export function OhaengSajuCard({
     >
       {/* 나의 오행 풀블리드 배경 일러스트 */}
       <Image
-        src={imageSrc}
+        src={withAssetVersion(imageSrc)}
         alt={imageAlt}
         fill
         sizes="(max-width: 640px) 300px, 340px"

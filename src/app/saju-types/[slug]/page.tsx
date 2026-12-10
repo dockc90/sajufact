@@ -10,6 +10,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { SeoPageShell } from "@/components/seo/SeoPageShell";
+import { withAssetVersion } from "@/lib/asset-version";
 import {
   TEN_STEM_GUIDES,
   TEN_STEM_GUIDE_BY_SLUG,
@@ -94,7 +95,7 @@ export default async function SajuStemDetailPage({
         <div className="grid gap-6 md:grid-cols-[240px_1fr] items-center">
           <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-white/20 shadow-lg">
             <Image
-              src={theme.bgImage}
+              src={withAssetVersion(theme.bgImage)}
               alt={`${guide.nameKo} ${guide.natureObject} 달토사주 자연물상 카드`}
               fill
               priority

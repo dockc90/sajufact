@@ -33,6 +33,7 @@ const juaFont = Jua({
   weight: "400",
   subsets: ["latin"],
   display: "swap",
+  preload: false,
 });
 
 const gaeguFont = Gaegu({
@@ -40,6 +41,7 @@ const gaeguFont = Gaegu({
   weight: ["400", "700"],
   subsets: ["latin"],
   display: "swap",
+  preload: false,
 });
 
 const gowunBatangFont = Gowun_Batang({
@@ -47,6 +49,7 @@ const gowunBatangFont = Gowun_Batang({
   weight: ["400", "700"],
   subsets: ["latin"],
   display: "swap",
+  preload: false,
 });
 
 const gowunDodumFont = Gowun_Dodum({
@@ -54,6 +57,7 @@ const gowunDodumFont = Gowun_Dodum({
   weight: "400",
   subsets: ["latin"],
   display: "swap",
+  preload: false,
 });
 
 const yeonSungFont = Yeon_Sung({
@@ -61,6 +65,7 @@ const yeonSungFont = Yeon_Sung({
   weight: "400",
   subsets: ["latin"],
   display: "swap",
+  preload: false,
 });
 
 const SEO_DEFAULT_TITLE = "990원 정밀 사주 · 오늘 운세 무료 카드 | 달토사주";

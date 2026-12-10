@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { SeoPageShell } from "@/components/seo/SeoPageShell";
+import { withAssetVersion } from "@/lib/asset-version";
 import {
   ELEMENT_BADGE_STYLES,
   TEN_STEM_BG_THEMES,
@@ -147,7 +148,7 @@ export default function GuideHubPage() {
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl">
                   <Image
-                    src={theme.bgImage}
+                    src={withAssetVersion(theme.bgImage)}
                     alt={`${stem.nameKo} ${theme.themeLabel} 달토사주 자연물상 카드`}
                     fill
                     sizes="(max-width: 640px) 45vw, 180px"

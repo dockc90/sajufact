@@ -3,6 +3,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { injectPngTextChunks } from "@/lib/card-canvas-renderer";
+import { DALTO_ASSET_VERSION, withAssetVersion } from "@/lib/asset-version";
 
 describe("card WYSIWYG preview parity & clean brand footer", () => {
   const cardSourceFiles = [
@@ -70,5 +71,36 @@ describe("card WYSIWYG preview parity & clean brand footer", () => {
     const ascii = Buffer.from(tagged).toString("latin1");
     expect(ascii).toContain("tEXtSoftware\0DaltoSaju");
     expect(ascii).toContain("tEXtComment\0AI-assisted content - daltosaju.com");
+  });
+
+  it("removes all 4-pointed Gemini-like star watermarks (✦ / drawSparkle / SparkleSvg / SparkleIcon / SparkleMark) across cards and previews", () => {
+    const filesToCheck = [
+      ...cardSourceFiles,
+      "src/components/HeroPreviewCards.tsx",
+      "src/components/FortuneCatcherDevice.tsx",
+    ];
+    for (const rel of filesToCheck) {
+      const content = readFileSync(path.join(process.cwd(), rel), "utf8");
+      expect(content, `${rel} should not contain ✦ or ✧`).not.toMatch(/[✦✧]/);
+      expect(content, `${rel} should not contain 4-pointed sparkle helpers`).not.toMatch(
+        /\b(drawSparkle|SparkleSvg|SparkleIcon|SparkleMark)\b/
+      );
+    }
+  });
+
+  it("versions static card/mascot/logo URLs consistently so main canvas and 12-card preview strip never drift across deploys", () => {
+    const ranked = withAssetVersion("/images/ranks/rank-03-prime.webp");
+    expect(ranked).toBe(`/images/ranks/rank-03-prime.webp?v=${DALTO_ASSET_VERSION}`);
+    // Idempotent when already versioned
+    expect(withAssetVersion(ranked)).toBe(ranked);
+    expect(withAssetVersion("/mascot/dalto-basic-v3.webp")).toBe(
+      `/mascot/dalto-basic-v3.webp?v=${DALTO_ASSET_VERSION}`
+    );
+    expect(withAssetVersion("/logo/dalto-logo.png")).toBe(
+      `/logo/dalto-logo.png?v=${DALTO_ASSET_VERSION}`
+    );
+    // Leaves data URLs and non-asset URLs untouched
+    expect(withAssetVersion("data:image/png;base64,abc")).toBe("data:image/png;base64,abc");
+    expect(withAssetVersion("https://example.com/a.webp")).toBe("https://example.com/a.webp");
   });
 });

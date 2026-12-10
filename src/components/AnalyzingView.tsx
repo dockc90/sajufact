@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { withAssetVersion } from "@/lib/asset-version";
 import { preventKoreanWidow } from "@/lib/text-balance";
 
 const DEFAULT_STAGES = [
@@ -92,13 +93,13 @@ export function AnalyzingView({
           className="relative z-10 isolate w-full max-w-xl sm:max-w-2xl aspect-video rounded-3xl overflow-hidden shadow-[0_22px_60px_rgba(92,72,155,0.22)] bg-[#291c4d]"
         >
           <video
-            src="/mascot/dalto-mortar-loop-v3.mp4"
-            poster="/mascot/dalto-mortar-v3.webp"
+            src={withAssetVersion("/mascot/dalto-mortar-loop-v3.mp4")}
+            poster={withAssetVersion("/mascot/dalto-mortar-v3.webp")}
             autoPlay
             loop
             muted
             playsInline
-            preload="auto"
+            preload="metadata"
             aria-label="달 위에서 절구 찧는 2D 수채화 달토끼 달토 애니메이션"
             className="block w-full h-full object-cover object-center scale-[1.03] transform-gpu"
           />

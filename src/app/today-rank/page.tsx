@@ -3,11 +3,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Crown, Sparkles } from "lucide-react";
 import { SeoPageShell } from "@/components/seo/SeoPageShell";
+import { withAssetVersion } from "@/lib/asset-version";
 import { LUCKY_RANKS } from "@/lib/luckyRanks";
 
 const PAGE_TITLE = "오늘의 운세 무료 · 조선 20계급 신분 도감 (1위 임금 ~ 20위 노비)";
 const PAGE_DESC =
-  "생년월일만 입력하면 10초 만에 확인하는 달토사주 오늘의 일진 & 조선 20계급 행운카드! 1위 임금·왕세자·영의정부터 20위 노비까지 전체 20계급 도감과 밤 11시 자시 리셋 무료 뽑기 방법을 확인하세요.";
+  "생년월일만 입력하면 10초 만에 확인하는 달토사주 오늘의 일진 & 조선 20계급 행운카드! 1위 임금·왕세자·영의정부터 20위 노비까지 전체 20계급 도감과 매일 자정(00:00) 무료 뽑기·밤 11시 무료 수다권 충전 방법을 확인하세요.";
 
 export const metadata: Metadata = {
   title: "오늘의 운세 무료 · 조선 20계급 신분 도감",
@@ -50,7 +51,7 @@ export default function TodayRankGuidePage() {
       <section className="moonlight-atelier-bg rounded-[32px] p-6 sm:p-10 text-white shadow-[0_20px_54px_rgba(27,19,52,0.22)] space-y-5">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 border border-white/20 px-3 py-1 text-xs font-extrabold text-[#f7d78c]">
           <Crown className="h-3.5 w-3.5" />
-          매일 밤 11시(자시) 리셋 · 로그인 없이 0원
+          매일 자정(00:00) 일진 리셋 · 로그인 없이 0원
         </span>
         <h1 className="font-serif text-2xl sm:text-4xl font-black leading-tight break-keep">
           오늘의 일진 무료 뽑기 &amp;
@@ -102,7 +103,7 @@ export default function TodayRankGuidePage() {
               <div className="space-y-2.5">
                 <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#fdf7f2]">
                   <Image
-                    src={item.image}
+                    src={withAssetVersion(item.image)}
                     alt={`달토사주 조선 신분 ${item.rank}위 ${item.titleKo} (${item.subtitleKo}) 행운카드`}
                     fill
                     sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 240px"
@@ -138,15 +139,16 @@ export default function TodayRankGuidePage() {
         </div>
       </section>
 
-      {/* 자시 리셋 & 무료 수다권 안내 */}
+      {/* 일진 자정 리셋 & 밤 11시 무료 수다권 안내 */}
       <section className="glass-card rounded-[32px] p-5 sm:p-7 grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <h2 className="font-serif text-lg font-black text-[#261e3c]">
-            🌙 왜 밤 11시(자시)에 오늘 운세가 바뀌나요?
+            🌙 오늘 운세와 무료 수다권은 언제 리셋되나요?
           </h2>
           <p className="text-xs sm:text-sm text-[#4c435e] leading-relaxed break-keep">
-            전통 명리학에서 하루의 시작인 자시(子時)는 밤 23:00부터 시작합니다. 달토사주는 매일 밤 11시에
-            새로운 내일의 일진과 조선 신분 뽑기, 그리고 <strong>1:1 AI 사주 상담 무료 수다권 3회</strong>를 자동으로 리셋해 드립니다.
+            오늘의 일진과 조선 신분 뽑기는 <strong>매일 자정(00:00 KST)</strong>에 새 날짜 기준으로 자동 갱신됩니다.
+            또한 <strong>1:1 AI 사주 상담 무료 수다권 3회</strong>는 하루의 시작인 자시(子時)에 맞춰{" "}
+            <strong>매일 밤 11시(23:00 KST)</strong>마다 자동 충전됩니다.
           </p>
         </div>
         <div className="space-y-1.5">

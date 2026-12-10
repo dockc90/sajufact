@@ -23,6 +23,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { withAssetVersion } from "@/lib/asset-version";
 import { CARROT_PACKAGES, type CarrotPackId } from "@/lib/carrot-packages";
 import {
   BIRTH_HOUR_OPTIONS,
@@ -1415,7 +1416,20 @@ export default function HomePage() {
     setPhase("analyzing");
     window.scrollTo({ top: 0, behavior: "auto" });
 
-    const minDelayMs = menu === "compatibility" ? 1350 : 2000;
+    // 분석 화면이 표시되는 동안 결과 화면과 카드 캔버스 렌더러 청크를 병렬 프리로드
+    void import("@/components/ResultView");
+    void import("@/lib/card-canvas-renderer");
+
+    const needsAiServerRun =
+      menu !== "today" &&
+      menu !== "compatibility" &&
+      (shouldUnlockNow || alreadyUnlocked);
+    const minDelayMs =
+      menu === "today"
+        ? 450
+        : !needsAiServerRun
+          ? 700
+          : 1200;
     const minDelayPromise = new Promise((resolve) => setTimeout(resolve, minDelayMs));
 
     let forcedPaidUnlock = false;
@@ -1450,6 +1464,10 @@ export default function HomePage() {
         }
         computedReport = previewReport;
       }
+    } else if (menu === "today") {
+      // 무료 오늘 일진은 로컬 만세력 엔진과 서버 응답이 100% 동일하므로 불필요한 왕복 생략
+      await minDelayPromise;
+      computedReport = previewReport;
     } else {
       const analyzeController = new AbortController();
       const analyzeTimer = setTimeout(() => analyzeController.abort(), 45000);
@@ -1859,7 +1877,7 @@ export default function HomePage() {
           >
             <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden border border-[#dcc8f2] bg-[#f8effd] shadow-[0_2px_10px_rgba(109,66,199,0.16)] flex items-center justify-center group-hover:scale-105 active:scale-95 transition shrink-0">
               <Image
-                src="/logo/dalto-logo.png"
+                src={withAssetVersion("/logo/dalto-logo.png")}
                 alt="달토사주 로고"
                 width={36}
                 height={36}
@@ -1982,7 +2000,9 @@ export default function HomePage() {
               ? partnerName.trim() || inviterBanner?.name || "상대방"
               : undefined
           }
-          fastMode={analyzingMenu === "compatibility"}
+          fastMode={
+            analyzingMenu === "today" || analyzingMenu === "compatibility"
+          }
         />
       )}
 
@@ -2316,7 +2336,7 @@ export default function HomePage() {
                 >
                   <div className="relative aspect-[3/4] w-full rounded-[20px] overflow-hidden bg-violet-50 border border-[#e9dff2]">
                     <Image
-                      src={item.image}
+                      src={withAssetVersion(item.image)}
                       alt={item.title}
                       fill
                       sizes="(max-width: 768px) 46vw, 280px"

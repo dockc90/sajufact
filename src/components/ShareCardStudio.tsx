@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { Camera, Check, Download, Lock, RefreshCw, Share2, Smartphone, Sparkles, X } from "lucide-react";
+import { Camera, Check, Crown, Download, Lock, RefreshCw, Share2, Smartphone, X } from "lucide-react";
+import { withAssetVersion } from "@/lib/asset-version";
 import { LuckyCardPreview, SajuCardPreview } from "@/components/CardFramePreviews";
 import { LiveCardCanvasPreview } from "@/components/LiveCardCanvasPreview";
 import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
@@ -298,11 +299,13 @@ function RabbitIllustrationStrip({
               }
             >
               <Image
-                src={item.src}
+                src={withAssetVersion(item.src)}
                 alt={item.label}
                 fill
-                sizes="(max-width: 640px) 42vw, 180px"
-                quality={70}
+                sizes="(max-width: 640px) 160px, 160px"
+                quality={60}
+                loading="lazy"
+                decoding="async"
                 draggable={false}
                 className="object-cover object-[50%_42%] pointer-events-none"
               />
@@ -857,7 +860,7 @@ export function ShareCardStudio({
           >
             <div className="relative h-56 overflow-hidden">
               <Image
-                src={todayRankImage}
+                src={withAssetVersion(todayRankImage)}
                 alt="오늘의 행운카드 잠금 미리보기"
                 fill
                 sizes="(max-width: 640px) 92vw, 480px"
@@ -923,7 +926,7 @@ export function ShareCardStudio({
                       locked ? (
                         <Lock className="w-2.5 h-2.5 shrink-0 opacity-85" />
                       ) : (
-                        <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                        <Crown className="w-2.5 h-2.5 shrink-0" />
                       )
                     ) : null}
                     <span className="truncate">{opt.shortLabel}</span>
@@ -989,7 +992,7 @@ export function ShareCardStudio({
                 }}
                 className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#1b1334] via-[#4e3a8f] to-[#b54872] hover:brightness-105 text-[#fef08a] text-xs font-black flex items-center justify-center gap-1.5 shadow-md transition"
               >
-                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <Crown className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {walletCoins >= 1
                     ? "히든(#9~#12) 뽑고 진주 리본 포카 해금하기 · 🥕 1개"
@@ -1128,7 +1131,7 @@ export function ShareCardStudio({
         >
           <div className="relative h-56 overflow-hidden">
             <Image
-              src={stemVisual.bgImage}
+              src={withAssetVersion(stemVisual.bgImage)}
               alt={`${stemVisual.themeLabel}(${stemVisual.stemLabelKo}) 달토 사주 카드`}
               fill
               sizes="(max-width: 640px) 92vw, 480px"
@@ -1192,7 +1195,7 @@ export function ShareCardStudio({
                       locked ? (
                         <Lock className="w-2.5 h-2.5 shrink-0 opacity-85" />
                       ) : (
-                        <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                        <Crown className="w-2.5 h-2.5 shrink-0" />
                       )
                     ) : null}
                     <span className="truncate">{opt.shortLabel}</span>
@@ -1257,7 +1260,7 @@ export function ShareCardStudio({
                 }}
                 className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#1b1334] via-[#4e3a8f] to-[#b54872] hover:brightness-105 text-[#fef08a] text-xs font-black flex items-center justify-center gap-1.5 shadow-md transition"
               >
-                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <Crown className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {walletCoins >= 1
                     ? "히든(#9~#12) 뽑고 진주 오팔 보석함 해금하기 · 🥕 1개"

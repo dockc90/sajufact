@@ -1,4 +1,5 @@
 import type { CardVariant } from "@/lib/card-collection";
+import { withAssetVersion } from "@/lib/asset-version";
 import {
   drawLuckyCardFrame,
   drawSajuCardFrame,
@@ -95,11 +96,8 @@ function resolveAppFonts(): ResolvedCardFonts {
 const IMAGE_CACHE = new Map<string, Promise<HTMLImageElement>>();
 const MAX_IMAGE_CACHE_SIZE = 48;
 
-function loadImageElement(src: string): Promise<HTMLImageElement> {
-  const cached = IMAGE_CACHE.get(src);
-  if (cached) return cached;
-
-  const promise = new Promise<HTMLImageElement>((resolve, reject) => {
+function loadRawImageElement(url: string): Promise<HTMLImageElement> {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = async () => {
@@ -112,18 +110,42 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
       }
       resolve(img);
     };
-    img.onerror = () => {
-      IMAGE_CACHE.delete(src);
-      reject(new Error(`Failed to load image: ${src}`));
-    };
-    img.src = src;
+    img.onerror = () => reject(new Error(`Failed to load image: ${url}`));
+    img.src = url;
+  });
+}
+
+function loadImageElement(src: string): Promise<HTMLImageElement> {
+  const versionedSrc = withAssetVersion(src);
+  const cached = IMAGE_CACHE.get(versionedSrc);
+  if (cached) return cached;
+
+  const canUseNextImageOptimizer =
+    typeof window !== "undefined" &&
+    (versionedSrc.startsWith("/images/") || versionedSrc.startsWith("/mascot/"));
+  const optimizedSrc = canUseNextImageOptimizer
+    ? `/_next/image?url=${encodeURIComponent(versionedSrc)}&w=1080&q=80`
+    : versionedSrc;
+
+  const promise = (async () => {
+    try {
+      return await loadRawImageElement(optimizedSrc);
+    } catch (err) {
+      if (optimizedSrc !== versionedSrc) {
+        return await loadRawImageElement(versionedSrc);
+      }
+      throw err;
+    }
+  })().catch((err) => {
+    IMAGE_CACHE.delete(versionedSrc);
+    throw err;
   });
 
   if (IMAGE_CACHE.size >= MAX_IMAGE_CACHE_SIZE) {
     const oldestKey = IMAGE_CACHE.keys().next().value;
     if (oldestKey) IMAGE_CACHE.delete(oldestKey);
   }
-  IMAGE_CACHE.set(src, promise);
+  IMAGE_CACHE.set(versionedSrc, promise);
   return promise;
 }
 
@@ -478,19 +500,52 @@ export async function renderDaltoCardToCanvas(
 
   const fonts = resolveAppFonts();
 
-  // Load fonts (including the 5 card display fonts) and hero image in parallel before clearing destination canvas
+  // Load ONLY the 1-3 fonts required by the active frame + hero image in parallel
+  const frameFontSpecs: Array<[string, string]> = (() => {
+    const activeFrame = kind === "today" ? luckyFrame : sajuFrame;
+    switch (activeFrame) {
+      case "letter":
+      case "dreamCover":
+        return [
+          [`700 44px ${fonts.gowunBatang}`, "영의정큰나무甲寅"],
+          [`400 30px ${fonts.gowunDodum}`, "달토사주오늘의운세"],
+        ];
+      case "receipt":
+      case "passport":
+        return [
+          [`400 44px ${fonts.yeonSung}`, "영의정대길달토사주"],
+          [`700 44px ${fonts.gowunBatang}`, "영의정큰나무甲寅"],
+          [`400 30px ${fonts.gowunDodum}`, "달토사주오늘의운세"],
+        ];
+      case "wishcore":
+      case "opalHidden":
+        return [
+          [`400 40px ${fonts.jua}`, "달토사주영의정큰나무"],
+          [`400 30px ${fonts.gowunDodum}`, "달토사주오늘의운세"],
+          ...(kind === "saju"
+            ? ([[`700 44px ${fonts.gowunBatang}`, "甲寅"]] as Array<[string, string]>)
+            : []),
+        ];
+      case "aurora":
+      case "personalColor":
+      default:
+        return [
+          [`400 40px ${fonts.jua}`, "달토사주영의정큰나무"],
+          [`700 36px ${fonts.gaegu}`, "달토사주오늘의행운"],
+          ...(kind === "saju"
+            ? ([[`700 44px ${fonts.gowunBatang}`, "甲寅"]] as Array<[string, string]>)
+            : []),
+        ];
+    }
+  })();
+
   const fontsReadyPromise =
     typeof document !== "undefined" && document.fonts
       ? Promise.race([
-          Promise.allSettled([
-            document.fonts.ready,
-            document.fonts.load(`400 40px ${fonts.jua}`, "달토사주영의정큰나무"),
-            document.fonts.load(`700 36px ${fonts.gaegu}`, "달토사주오늘의행운"),
-            document.fonts.load(`700 44px ${fonts.gowunBatang}`, "영의정큰나무甲寅"),
-            document.fonts.load(`400 30px ${fonts.gowunDodum}`, "달토사주오늘의운세"),
-            document.fonts.load(`400 44px ${fonts.yeonSung}`, "영의정대길달토사주"),
-          ]).then(() => undefined),
-          new Promise<void>((r) => setTimeout(r, 1500)),
+          Promise.allSettled(
+            frameFontSpecs.map(([spec, sample]) => document.fonts.load(spec, sample))
+          ).then(() => undefined),
+          new Promise<void>((r) => setTimeout(r, 1000)),
         ])
       : Promise.resolve();
 

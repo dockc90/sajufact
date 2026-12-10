@@ -453,14 +453,6 @@ const PILLAR_STICKER_STYLES: Record<ElementKey, { bg: string; ink: string; dot: 
 // =========================================================================
 // SHARED VECTOR DECORATORS
 // =========================================================================
-function SparkleSvg({ size = 20, color = "#ffffff" }: { size?: number; color?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
-      <path d="M12 1.5L14.6 9.4L22.5 12L14.6 14.6L12 22.5L9.4 14.6L1.5 12L9.4 9.4L12 1.5Z" fill={color} />
-    </svg>
-  );
-}
-
 function HeartSvg({ size = 24, color = "#ffc2df" }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
@@ -529,7 +521,6 @@ function FooterBrandRow({
 }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-      <SparkleSvg size={Math.round(fontSize * 0.72)} color={color} />
       <span style={{ fontFamily, fontSize: `${fontSize}px`, fontWeight: 400, color, letterSpacing: "0.5px" }}>
         {text}
       </span>
@@ -631,10 +622,7 @@ function renderLuckyStickerElement(p: ResolvedDaltoCardApiPayload, bgUri: string
         }}
       />
 
-      {/* Playful corner deco sparkles */}
-      <div style={{ position: "absolute", top: `${is916 ? 235 : 175}px`, left: "72px", display: "flex" }}>
-        <SparkleSvg size={is916 ? 34 : 28} color="#fff7cc" />
-      </div>
+      {/* Playful corner deco */}
       <div style={{ position: "absolute", top: `${is916 ? 295 : 225}px`, right: "80px", display: "flex" }}>
         <HeartSvg size={is916 ? 32 : 26} color="#ffc2df" />
       </div>
@@ -662,7 +650,6 @@ function renderLuckyStickerElement(p: ResolvedDaltoCardApiPayload, bgUri: string
             boxShadow: "0 10px 24px rgba(38,24,62,0.22)",
           }}
         >
-          <SparkleSvg size={is916 ? 22 : 18} color="#e879a8" />
           <span style={{ fontFamily: "Jua, sans-serif", fontSize: `${is916 ? 30 : 25}px`, fontWeight: 400, color: "#3b2458" }}>
             {`${dateClean} · 오늘의 달토`}
           </span>
@@ -732,7 +719,6 @@ function renderLuckyStickerElement(p: ResolvedDaltoCardApiPayload, bgUri: string
               marginBottom: "14px",
             }}
           >
-            <SparkleSvg size={is916 ? 20 : 17} color="#fde68a" />
             <span style={{ fontFamily: "Jua, sans-serif", fontSize: `${is916 ? 31 : 26}px`, fontWeight: 400, color: "#ffffff" }}>
               {`${p.todayRank.rank}위 ${p.todayRank.titleKo} · ${p.todayRank.subtitleKo}`}
             </span>
@@ -948,7 +934,6 @@ function renderLuckyPosterElement(p: ResolvedDaltoCardApiPayload, bgUri: string)
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-          <SparkleSvg size={is916 ? 20 : 17} color="#f7d78c" />
           <span
             style={{
               fontFamily: "GowunDodum, sans-serif",
@@ -960,7 +945,6 @@ function renderLuckyPosterElement(p: ResolvedDaltoCardApiPayload, bgUri: string)
           >
             {`오늘의 신분 · ${p.todayRank.rank}위 · ${gradeShort}`}
           </span>
-          <SparkleSvg size={is916 ? 20 : 17} color="#f7d78c" />
         </div>
 
         <div style={{ display: "flex", alignItems: "baseline", gap: "18px" }}>
@@ -1431,7 +1415,6 @@ function renderLuckyAcrylicElement(p: ResolvedDaltoCardApiPayload, bgUri: string
               fontFamily: "Jua, sans-serif",
             }}
           >
-            <SparkleSvg size={18} color="#fde68a" />
             <span>{`${dateClean} · #${p.variant} ${variantMeta?.label ?? "히든"}`}</span>
           </div>
 
@@ -1663,7 +1646,6 @@ function renderSajuStickerElement(p: ResolvedDaltoCardApiPayload, bgUri: string)
             boxShadow: "0 10px 24px rgba(16,32,26,0.26)",
           }}
         >
-          <SparkleSvg size={is916 ? 22 : 18} color={theme.accentHex} />
           <span style={{ fontFamily: "Jua, sans-serif", fontSize: `${is916 ? 32 : 27}px`, fontWeight: 400, color: theme.deepInk }}>
             {`${p.stemTheme.stemLabelKo}(${p.stemTheme.stemHanja}) · ${p.stemTheme.themeLabel}`}
           </span>
@@ -2401,7 +2383,6 @@ function renderSajuAcrylicElement(p: ResolvedDaltoCardApiPayload, bgUri: string)
               fontFamily: "Jua, sans-serif",
             }}
           >
-            <SparkleSvg size={18} color={theme.dotHex} />
             <span>{`${p.stemTheme.stemLabelKo}(${p.stemTheme.stemHanja}) · ${p.stemTheme.themeLabel}`}</span>
           </div>
 

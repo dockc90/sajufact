@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { withAssetVersion } from "@/lib/asset-version";
 
 interface FortuneCatcherDeviceProps {
   mode: "off" | "idle" | "loading" | "result";
@@ -46,7 +47,7 @@ export function FortuneCatcherDevice({
           }`}
         >
           <Image
-            src="/mascot/mystic-moon-v3.webp"
+            src={withAssetVersion("/mascot/mystic-moon-v3.webp")}
             alt="영험한 달"
             fill
             sizes={isSmall ? "126px" : "248px"}
@@ -128,7 +129,7 @@ export function FortuneCatcherDevice({
                     isSmall ? "text-[9px] text-amber-700" : "text-xs text-amber-600 font-bold"
                   }
                 >
-                  ✦
+                  ···
                 </span>
               </div>
             )}
@@ -174,7 +175,7 @@ export function FortuneCatcherDevice({
             : "mt-2 inline-flex items-center gap-1 rounded-full bg-white/95 border border-amber-300/80 px-3.5 py-0.5 text-[10px] font-black tracking-[0.1em] text-[#5c3e88] shadow-xs"
         }
       >
-        ✦ 영험한 달 · DALTO MOON ✦
+        영험한 달 · DALTO MOON
       </span>
     </button>
   );

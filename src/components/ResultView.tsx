@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   Activity,
   AlertTriangle,
@@ -31,13 +32,23 @@ import { preventKoreanWidow } from "@/lib/text-balance";
 import { upsertLocalArchive } from "@/lib/client-storage";
 import { ShareCardStudio } from "./ShareCardStudio";
 import { FiveElementRadarSvg, TalismanSealSvg } from "./OrientalArtSvg";
-import { MonthlyWaveChart } from "./MonthlyWaveChart";
-import { DestinyMatchCard } from "./DestinyMatchCard";
-import { LuckyWallpaperCard } from "./LuckyWallpaperCard";
 import { InteractiveReflectionCut } from "./InteractiveReflectionCut";
 import { buildOrderAuthHeaders } from "@/lib/order-client";
 import { withParticle } from "@/lib/korean";
 import { LEGAL_NOTICES } from "@/lib/legal";
+
+const MonthlyWaveChart = dynamic(
+  () => import("./MonthlyWaveChart").then((m) => m.MonthlyWaveChart),
+  { ssr: false }
+);
+const DestinyMatchCard = dynamic(
+  () => import("./DestinyMatchCard").then((m) => m.DestinyMatchCard),
+  { ssr: false }
+);
+const LuckyWallpaperCard = dynamic(
+  () => import("./LuckyWallpaperCard").then((m) => m.LuckyWallpaperCard),
+  { ssr: false }
+);
 
 interface ResultViewProps {
   initialReport: SajuReport;

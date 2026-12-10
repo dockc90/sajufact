@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { getNext23KstCountdown } from "@/lib/saju-constants";
+import { withAssetVersion } from "@/lib/asset-version";
 import {
   CHAT_PERSONAS,
   CHAT_TOPIC_CATEGORIES,
@@ -940,7 +941,7 @@ export function SajuChatDrawer({
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2.5">
                           <Image
-                            src={persona.avatar}
+                            src={withAssetVersion(persona.avatar)}
                             alt={persona.name}
                             width={48}
                             height={48}
@@ -1000,7 +1001,7 @@ export function SajuChatDrawer({
               <div className="rounded-2xl bg-white/95 border border-violet-100 p-3 flex items-center justify-between gap-2 shadow-2xs">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Image
-                    src={activePersona.avatar}
+                    src={withAssetVersion(activePersona.avatar)}
                     alt={activePersona.name}
                     width={36}
                     height={36}
@@ -1368,7 +1369,7 @@ export function SajuChatDrawer({
                     >
                       {!isUser && (
                         <Image
-                          src={activePersona.avatar}
+                          src={withAssetVersion(activePersona.avatar)}
                           alt={activePersona.shortName}
                           width={28}
                           height={28}
@@ -1410,7 +1411,7 @@ export function SajuChatDrawer({
               {isSending && (
                 <div className="flex items-center gap-2 text-xs text-violet-700 font-semibold pl-1">
                   <Image
-                    src={activePersona.avatar}
+                    src={withAssetVersion(activePersona.avatar)}
                     alt={activePersona.shortName}
                     width={28}
                     height={28}
@@ -1469,7 +1470,7 @@ export function SajuChatDrawer({
             >
               <div className="absolute -top-10 left-5 flex items-end gap-2">
                 <Image
-                  src="/mascot/dalto-rabbit-v3.webp"
+                  src={withAssetVersion("/mascot/dalto-rabbit-v3.webp")}
                   alt="달토 마스코트"
                   width={64}
                   height={64}

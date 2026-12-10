@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { SeoPageShell } from "@/components/seo/SeoPageShell";
+import { withAssetVersion } from "@/lib/asset-version";
 import {
   ELEMENT_BADGE_STYLES,
   TEN_STEM_BG_THEMES,
@@ -79,7 +80,7 @@ export default function SajuTypesHubPage() {
             >
               <div className="relative h-28 w-28 sm:h-32 sm:w-32 shrink-0 overflow-hidden rounded-2xl bg-[#fdf7f2]">
                 <Image
-                  src={theme.bgImage}
+                  src={withAssetVersion(theme.bgImage)}
                   alt={`${stem.nameKo} ${theme.themeLabel} 달토사주 카드`}
                   fill
                   sizes="128px"

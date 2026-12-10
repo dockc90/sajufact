@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { withAssetVersion } from "@/lib/asset-version";
 import {
   formatShortLuckyColor,
   formatShortLuckyTime,
@@ -83,20 +84,6 @@ const ELEMENT_PREVIEW_PALETTE: Record<
   },
 };
 
-function SparkleIcon({
-  className = "w-3 h-3",
-  color = "#fff8dc",
-}: {
-  className?: string;
-  color?: string;
-}) {
-  return (
-    <svg viewBox="0 0 24 24" fill={color} aria-hidden="true" className={className}>
-      <path d="M12 1.5L14.4 9.6L22.5 12L14.4 14.4L12 22.5L9.6 14.4L1.5 12L9.6 9.6L12 1.5Z" />
-    </svg>
-  );
-}
-
 function FullBleedPreviewBackdrop({
   imageSrc,
   alt,
@@ -114,15 +101,16 @@ function FullBleedPreviewBackdrop({
   acrylic?: boolean;
   prismTint?: string;
 }) {
+  const versionedSrc = withAssetVersion(imageSrc);
   return (
     <>
       <Image
-        src={imageSrc}
+        src={versionedSrc}
         alt=""
         fill
         aria-hidden="true"
         sizes="340px"
-        quality={35}
+        quality={80}
         className="object-cover scale-125 blur-[20px] saturate-125 brightness-[0.82] pointer-events-none"
       />
       <div
@@ -137,11 +125,11 @@ function FullBleedPreviewBackdrop({
         }}
       >
         <Image
-          src={imageSrc}
+          src={versionedSrc}
           alt={alt}
           fill
           sizes="340px"
-          quality={85}
+          quality={80}
           className="object-cover object-[50%_44%]"
         />
       </div>
@@ -268,7 +256,7 @@ export function LuckyCardPreview({
 
         <div className="relative z-20 flex flex-col items-center text-center space-y-1.5 pb-1 shrink-0">
           <p className="text-[9.5px] font-semibold tracking-wider text-[#f7d78c] drop-shadow-[0_1px_4px_rgba(12,8,28,0.85)]">
-            ✦ {todayRank.rank}위 {todayRank.titleKo} · {todayRank.subtitleKo}
+            {todayRank.rank}위 {todayRank.titleKo} · {todayRank.subtitleKo}
           </p>
           <p className="font-gowun-batang text-[15px] font-bold text-[#fffdf8] leading-snug drop-shadow-[0_2px_8px_rgba(10,6,24,0.9)] break-keep">
             &ldquo;{preventKoreanWidow(todayRank.moodHeadline)}&rdquo;
@@ -279,7 +267,7 @@ export function LuckyCardPreview({
           <p className="text-[8.5px] font-semibold text-[#ffe8b6]/90">
             {shortTime} · {shortColor} · {todayData.luckyDirection}
           </p>
-          <p className="text-[8.5px] font-bold text-white/70">✦ daltosaju.com</p>
+          <p className="text-[8.5px] font-bold text-white/70">daltosaju.com</p>
         </div>
       </div>
     );
@@ -330,7 +318,7 @@ export function LuckyCardPreview({
               <span className="truncate">
                 {shortTime} · {shortColor}
               </span>
-              <span className="font-bold text-[#9a2323] shrink-0">✦ daltosaju.com</span>
+              <span className="font-bold text-[#9a2323] shrink-0">daltosaju.com</span>
             </div>
           </div>
         </div>
@@ -362,7 +350,7 @@ export function LuckyCardPreview({
 
         <div className="relative z-10 flex items-center justify-between gap-2 pt-1">
           <span className="inline-flex items-center gap-1 rounded-full bg-white/22 backdrop-blur-md border border-white/55 px-2.5 py-0.5 text-[9px] font-bold text-white">
-            <SparkleIcon className="w-2.5 h-2.5" /> {variantMeta?.label ?? "히든"}
+            {variantMeta?.label ?? "히든"}
           </span>
           <span className="rounded-full bg-white/24 backdrop-blur-md border border-white/55 px-2.5 py-0.5 font-gowun-dodum text-[11px] font-bold text-[#fff5c4] tabular-nums">
             {todayStory.score}PT
@@ -371,7 +359,7 @@ export function LuckyCardPreview({
 
         <div className="relative z-20 rounded-[20px] bg-white/20 backdrop-blur-md border border-white/55 px-3.5 py-3 text-center space-y-1.5 shadow-[0_10px_28px_rgba(24,12,56,0.34)] shrink-0">
           <p className="text-[9.5px] font-bold text-[#fde68a]">
-            ✦ {todayRank.rank}위 {todayRank.titleKo} · {todayRank.subtitleKo}
+            {todayRank.rank}위 {todayRank.titleKo} · {todayRank.subtitleKo}
           </p>
           <p className="font-gowun-dodum text-[13.5px] font-bold text-white leading-snug break-keep">
             &ldquo;{preventKoreanWidow(todayRank.moodHeadline)}&rdquo;
@@ -380,7 +368,7 @@ export function LuckyCardPreview({
             {todayRank.moodDesc}
           </p>
           <p className="text-[8.5px] font-semibold text-white/80">
-            {shortTime} · {shortColor} · ✦ daltosaju.com
+            {shortTime} · {shortColor} · daltosaju.com
           </p>
         </div>
       </div>
@@ -438,7 +426,7 @@ export function LuckyCardPreview({
                 {shortColor}
               </span>
             </div>
-            <span className="font-jua text-[9px] text-[#6d42c7]">✦ daltosaju.com</span>
+            <span className="font-jua text-[9px] text-[#6d42c7]">daltosaju.com</span>
           </div>
         </div>
       </div>
@@ -516,7 +504,7 @@ export function SajuCardPreview({
 
         <div className="relative z-20 flex flex-col items-center text-center space-y-1.5 pb-1 shrink-0">
           <p className="text-[9px] font-semibold tracking-wider" style={{ color: elPal.lightText }}>
-            ✦ {stemVisual.stemLabelKo}({stemVisual.stemHanja}) · {nature.dominantSummary}
+            {stemVisual.stemLabelKo}({stemVisual.stemHanja}) · {nature.dominantSummary}
           </p>
           <p className="font-gowun-batang text-[22px] font-bold leading-none text-white drop-shadow-[0_2px_8px_rgba(10,6,24,0.9)]">
             {stemVisual.themeLabel}
@@ -527,7 +515,7 @@ export function SajuCardPreview({
           <p className="font-gowun-batang text-[9.5px] text-white/82 leading-relaxed break-keep line-clamp-2">
             {nature.metaphorDesc}
           </p>
-          <p className="text-[8.5px] font-bold text-white/70">✦ daltosaju.com</p>
+          <p className="text-[8.5px] font-bold text-white/70">daltosaju.com</p>
         </div>
       </div>
     );
@@ -576,7 +564,7 @@ export function SajuCardPreview({
             </p>
             <div className="flex items-center justify-between text-[8.5px] pt-0.5 text-[#7a5a42]">
               <span className="truncate">{nature.dominantSummary}</span>
-              <span className="font-bold text-[#9a2323] shrink-0">✦ daltosaju.com</span>
+              <span className="font-bold text-[#9a2323] shrink-0">daltosaju.com</span>
             </div>
           </div>
         </div>
@@ -610,7 +598,7 @@ export function SajuCardPreview({
 
         <div className="relative z-10 flex items-center justify-between gap-2 pt-1">
           <span className="inline-flex items-center gap-1 rounded-full bg-white/22 backdrop-blur-md border border-white/55 px-2.5 py-0.5 text-[9px] font-bold text-white">
-            <SparkleIcon className="w-2.5 h-2.5" /> {variantMeta?.label ?? "오팔"}
+            {variantMeta?.label ?? "오팔"}
           </span>
           <span className="rounded-full bg-white/24 backdrop-blur-md border border-white/55 px-2.5 py-0.5 font-gowun-dodum text-[10px] font-bold text-white">
             {stemVisual.stemLabelKo}({stemVisual.stemHanja})
@@ -628,7 +616,7 @@ export function SajuCardPreview({
             {nature.metaphorDesc}
           </p>
           <p className="text-[8.5px] font-semibold text-white/80">
-            {nature.dominantSummary} · ✦ daltosaju.com
+            {nature.dominantSummary} · daltosaju.com
           </p>
         </div>
       </div>
@@ -690,7 +678,7 @@ export function SajuCardPreview({
               {nature.dominantSummary}
             </span>
             <span className="font-jua text-[9px] shrink-0" style={{ color: elPal.accentHex }}>
-              ✦ daltosaju.com
+              daltosaju.com
             </span>
           </div>
         </div>
