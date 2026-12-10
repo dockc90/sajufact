@@ -1,0 +1,115 @@
+{
+  "version": "1.0.0",
+  "brand": "daltosaju",
+  "platform": "youtube_shorts",
+  "updatedAt": "2026-12-10",
+  "policy": {
+    "displayDomain": "daltosaju.com",
+    "hideUtmQueryInPublicText": true,
+    "youtubeApi": {
+      "autoPostFirstComment": true,
+      "endpoint": "POST https://www.googleapis.com/youtube/v3/commentThreads?part=snippet",
+      "requiredOAuthScope": "https://www.googleapis.com/auth/youtube.force-ssl",
+      "delayAfterUploadSeconds": 15,
+      "idempotencyField": "youtube_comment_id",
+      "manualPinRequired": true,
+      "manualPinNote": "YouTube Data API v3는 댓글 고정(Pin)을 미지원하므로, 첫 댓글 자동 등록 후 YouTube Studio에서 고정 1탭 필요"
+    },
+    "forbiddenPhrases": [
+      "모든 사주 990원",
+      "100% 적중",
+      "무조건 대박",
+      "로또",
+      "수익 보장",
+      "질병 치료",
+      "완치"
+    ]
+  },
+  "defaultDescription": "🐇 오늘 내 사주 · 조선 신분 무료로 뽑아보기\n👉 프로필 상단 링크 또는 daltosaju.com 에서 10초 만에 확인!\n\n📌 무료 체험 바로가기\n• 오늘 내 조선 신분 행운카드 #1 무료 · 내 자연물상 카드 #1 무료\n• 매일 밤 11시(자시) 무료 1:1 수다권 3회 자동 리셋\n• 정밀 사주 990원부터 (인생 10년 대운 1,980원)\n\n🔗 https://daltosaju.com\n\n#달토사주 #오늘의운세 #사주쇼츠 #오늘일진 #무료사주 #990원사주 #2027신년운세 #오행궁합 #사주팔자",
+  "pillars": [
+    {
+      "weekday": 1,
+      "dayKo": "월",
+      "pillarId": "mon_990_unboxing",
+      "slot": "morning_08_09_kst",
+      "defaultStart": "newyear2027",
+      "primaryComment": "🥕 2027 정미년 12개월 파동 그래프 + 캘린더 저장까지 990원(1당근)!\n앞부분 30%는 무료 미리보기 가능해요 → 프로필 상단 링크 (daltosaju.com) 🌕",
+      "variants": [
+        "🥕 사주 앱 2~3만 원 내기 아까워서 만든 990원 정밀 사주! 2027년 12개월 흐름 미리보기는 무료예요 → 프로필 상단 링크 (daltosaju.com) ✨",
+        "🌕 이번 주 월요병 극복 팁! 내 2027 정미년 대박 달과 조심할 달, 앞부분 30% 무료 확인 → 프로필 상단 링크 (daltosaju.com) 🐇"
+      ]
+    },
+    {
+      "weekday": 2,
+      "dayKo": "화",
+      "pillarId": "tue_10stems_card",
+      "slot": "night_2215_2305_kst",
+      "defaultStart": "lifetime",
+      "primaryComment": "🌿 큰 소나무(갑목)부터 맑은 봄비(계수)까지 — 내 사주 자연물상 카드는 뭘까요?\n기본 카드 #1 무료 저장은 프로필 상단 링크 (daltosaju.com)에서! ✨",
+      "variants": [
+        "✨ 내 일간 자연물상 카드 뽑고 9:16 개운 잠금화면까지 무료로 저장해 보세요! 댓글로 무슨 물상 떴는지 알려주세요 🐇 👉 프로필 상단 링크 (daltosaju.com)",
+        "🌕 나는 큰 바위(경금)일까, 따뜻한 촛불(정화)일까? 로그인 없이 10초 무료 사주카드 확인 → 프로필 상단 링크 (daltosaju.com)"
+      ]
+    },
+    {
+      "weekday": 3,
+      "dayKo": "수",
+      "pillarId": "wed_joseon_rank",
+      "slot": "morning_08_09_kst",
+      "defaultStart": "today",
+      "primaryComment": "🐇 오늘 여러분의 조선 신분은 뭐가 떴나요? 임금 1위부터 노비 20위까지 댓글로 자랑해 주세요!\n👉 프로필 상단 링크 (daltosaju.com)에서 로그인 없이 10초 무료 뽑기 ✨",
+      "variants": [
+        "👑 오늘 임금·세자 뜬 분 계신가요? 아니면 저처럼 노비 20위 떴나요ㅋㅋ 댓글로 오늘 신분 남겨주세요!\n👉 10초 무료 뽑기: 프로필 상단 링크 (daltosaju.com) 🐇",
+        "🌕 오늘 하루 기운을 조선 20계급 행운카드로 확인해 보세요! 기본 카드 #1 무료 저장 → 프로필 상단 링크 (daltosaju.com)"
+      ]
+    },
+    {
+      "weekday": 4,
+      "dayKo": "목",
+      "pillarId": "thu_4persona_vs",
+      "slot": "night_2215_2305_kst",
+      "defaultStart": "chat",
+      "primaryComment": "⚖️ 뼈때리는 팩트 달토 vs 달빛 힐러 달토, 여러분 취향은 어느 쪽인가요? 댓글로 투표해 주세요!\n👉 오늘 밤 11시 무료 수다권 3회 리셋! 프로필 상단 링크 (daltosaju.com) 🐇",
+      "variants": [
+        "🥕 같은 고민도 팩트 달토·35년 달도사·힐러 달토·전략가 달토 답변이 완전 달라요! 매일 밤 11시 무료 수다권 3회 → 프로필 상단 링크 (daltosaju.com) ✨",
+        "🌕 지금 머릿속 고민 하나, 밤 11시 무료 수다권으로 달토에게 바로 물어보세요! 👉 프로필 상단 링크 (daltosaju.com)"
+      ]
+    },
+    {
+      "weekday": 5,
+      "dayKo": "금",
+      "pillarId": "fri_compat_destiny",
+      "slot": "night_2215_2305_kst",
+      "defaultStart": "compat",
+      "primaryComment": "💘 썸남·연인·찐친이랑 오행 궁합 점수 몇 점 나올까요?\n👉 프로필 상단 링크 (daltosaju.com)에서 지금 바로 확인해 보세요!",
+      "variants": [
+        "💘 내 배우자궁 운명의 상대는 8가지 유형 중 누구일까요? 친구·연인이랑 같이 뽑아보세요 → 프로필 상단 링크 (daltosaju.com) ✨",
+        "🐇 불금엔 역시 궁합 체크! 서로 채워주는 오행과 주의 포인트까지 990원부터 확인 → 프로필 상단 링크 (daltosaju.com)"
+      ]
+    },
+    {
+      "weekday": 6,
+      "dayKo": "토",
+      "pillarId": "sat_hidden_collection",
+      "slot": "morning_08_09_kst",
+      "defaultStart": "exam",
+      "primaryComment": "✨ 초승달 그네·은하수 오로라·만월 히든 카드까지 — 내 사주 카드는 어떤 그림이 나올까요?\n기본 카드 #1 무료 저장은 프로필 상단 링크 (daltosaju.com)에서 바로 확인!",
+      "variants": [
+        "🌕 중요한 시험·면접·계약 앞두고 있다면? 내 사주 맞춤 길일(택일)과 합격운을 990원부터 확인해 보세요 → 프로필 상단 링크 (daltosaju.com) 🐇",
+        "✨ 360종 달토 카드 도감 중 내 첫 번째 무료 카드는 무엇일까요? 👉 프로필 상단 링크 (daltosaju.com)"
+      ]
+    },
+    {
+      "weekday": 0,
+      "dayKo": "일",
+      "pillarId": "sun_23kst_healer",
+      "slot": "night_2215_2305_kst",
+      "defaultStart": "today",
+      "primaryComment": "🌕 이번 주도 정말 고생 많으셨어요. 오늘 밤 11시(자시) 무료 1:1 수다권 3회와 내일 조선 신분이 리셋돼요!\n👉 힐러 달토에게 고민 털어놓기 → 프로필 상단 링크 (daltosaju.com) 🐇",
+      "variants": [
+        "🐇 일요일 밤 11시(자시) 카운트다운! 내일 출근길 내 조선 신분 미리 뽑고 힐러 달토의 위로도 받아보세요 → 프로필 상단 링크 (daltosaju.com) 🌕",
+        "✨ 새 한 주 시작하기 전에 부족한 오행 채우는 힐링 처방전 받아가세요! 밤 11시 무료 수다권 3회 → 프로필 상단 링크 (daltosaju.com)"
+      ]
+    }
+  ]
+}
