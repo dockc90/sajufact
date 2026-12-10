@@ -4,29 +4,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
-  ArrowLeft,
   ArrowUpRight,
-  BarChart3,
   Check,
   Coins,
   Cpu,
   Download,
   ExternalLink,
   Image as ImageIcon,
-  Inbox,
-  KeyRound,
-  Lightbulb,
   Loader2,
-  LogOut,
-  Megaphone,
-  Receipt,
-  RefreshCw,
   Search,
   Sparkles,
-  TrendingUp,
   Users,
-  Wallet,
 } from "lucide-react";
+import { AdminHeader } from "@/components/admin/AdminHeader";
 import { AdminLoginView } from "@/components/admin/AdminLoginView";
 import type { UtmAnalyticsData } from "@/components/admin/AdminUtmTab";
 import {
@@ -1352,222 +1342,21 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] text-[#261e3c] pb-16">
-      <header className="moonlight-atelier-bg sticky top-0 z-30 border-b border-white/15 text-white shadow-[0_10px_32px_rgba(27,19,52,0.22)]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="font-serif text-lg font-black tracking-tight text-white">
-                달토사주 운영 어드민 🌕
-              </h1>
-              {analytics?.generatedAt && (
-                <span className="hidden sm:inline-block rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-purple-100/85">
-                  갱신{" "}
-                  {new Date(analytics.generatedAt).toLocaleTimeString("ko-KR", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    second: "2-digit",
-                  })}
-                </span>
-              )}
-            </div>
-            {meta ? (
-              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-purple-100/80">
-                <span className="inline-flex items-center gap-1">
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      meta.geminiConfigured ? "bg-emerald-400" : "bg-rose-400"
-                    }`}
-                  />
-                  Gemini:{" "}
-                  <strong className="text-amber-200">{meta.geminiModel}</strong>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      meta.deepseekConfigured ? "bg-emerald-400" : "bg-amber-300"
-                    }`}
-                  />
-                  DeepSeek:{" "}
-                  <strong className="text-pink-200">
-                    {meta.deepseekConfigured ? meta.deepseekModel : "미설정"}
-                  </strong>
-                </span>
-                <span>
-                  결제:{" "}
-                  <strong className="text-white">
-                    {meta.grobleWebhookConfigured
-                      ? `그로블 Pro (웹훅 ON · 상품 ${meta.groblePackagesConfiguredCount}/5)`
-                      : meta.groblePackagesConfiguredCount > 0
-                        ? `그로블 (상품 ${meta.groblePackagesConfiguredCount}/5 · 웹훅 미설정)`
-                        : "그로블 URL 대기"}
-                  </strong>
-                </span>
-                <span>
-                  GA4:{" "}
-                  <strong className={meta.ga4Configured ? "text-emerald-300" : "text-amber-200"}>
-                    {meta.ga4Configured ? "ON" : "미설정"}
-                  </strong>
-                </span>
-                <span>
-                  방문추적:{" "}
-                  <strong className={meta.visitsSchemaReady ? "text-emerald-300" : "text-amber-200"}>
-                    {meta.visitsSchemaReady ? "DB ON" : "SQL 대기"}
-                  </strong>
-                </span>
-                <span>
-                  OTP 인증:{" "}
-                  <strong className="text-white">
-                    {meta.solapiOtpMode === "alimtalk_and_sms"
-                      ? "솔라피(알림톡+SMS)"
-                      : meta.solapiOtpMode === "alimtalk_only"
-                        ? "솔라피(카카오 알림톡)"
-                        : meta.solapiOtpMode === "sms_only"
-                          ? "솔라피(SMS)"
-                          : "알림톡 설정 대기"}
-                  </strong>
-                </span>
-                <span>
-                  DB:{" "}
-                  <strong className="text-white">
-                    {meta.supabaseMode === "service_role"
-                      ? "ServiceRole"
-                      : "Anon"}
-                  </strong>{" "}
-                  ({meta.region})
-                </span>
-              </div>
-            ) : (
-              <p className="mt-0.5 text-xs text-purple-100/75">
-                기간별 통계 · 매출/AI원가 · 당근 지갑 · 고객 고민 · 문의/환불 통합 관리
-              </p>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void loadAllData(periodDays, true)}
-              disabled={loading || analyticsLoading}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20 disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${
-                  loading || analyticsLoading ? "animate-spin" : ""
-                }`}
-              />
-              새로고침
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300/35 bg-rose-500/25 px-3 py-1.5 text-xs font-bold text-rose-100 transition hover:bg-rose-500/40"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              로그아웃
-            </button>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1 rounded-xl bg-white/95 px-3 py-1.5 text-xs font-extrabold text-[#261e3c] transition hover:bg-white"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              홈으로
-            </Link>
-          </div>
-        </div>
-
-        {/* Navigation Tabs (full width, never collides with period selector) */}
-        <div className="mx-auto max-w-6xl border-t border-white/10 px-4 py-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                {
-                  key: "orders",
-                  label: formatUnseenTabLabel(
-                    "주문 · PIN 관리",
-                    unseenTabCounts.orders
-                  ),
-                  icon: KeyRound,
-                  alertCount: adminOrders.filter((o) => o.isLocked).length,
-                },
-                {
-                  key: "analytics",
-                  label: "분석 · 통계",
-                  icon: BarChart3,
-                  alertCount: 0,
-                },
-                {
-                  key: "sales",
-                  label: "매출 · AI원가",
-                  icon: TrendingUp,
-                  alertCount: 0,
-                },
-                {
-                  key: "utm",
-                  label: formatUnseenTabLabel("SNS · UTM", unseenTabCounts.utm),
-                  icon: Megaphone,
-                  alertCount: 0,
-                },
-                {
-                  key: "wallets",
-                  label: "유저 · 당근",
-                  icon: Wallet,
-                  alertCount: 0,
-                },
-                {
-                  key: "insights",
-                  label: formatUnseenTabLabel(
-                    "고객 고민",
-                    unseenTabCounts.insights
-                  ),
-                  icon: Lightbulb,
-                  alertCount: 0,
-                },
-                {
-                  key: "inquiries",
-                  label: formatUnseenTabLabel(
-                    "문의 · 리뷰",
-                    counts.unresolvedAll
-                  ),
-                  icon: Inbox,
-                  alertCount: 0,
-                },
-                {
-                  key: "refunds",
-                  label: formatUnseenTabLabel(
-                    "환불 · 결제",
-                    counts.pendingRefund
-                  ),
-                  icon: Receipt,
-                  alertCount: 0,
-                },
-              ] as const
-            ).map((t) => {
-              const Icon = t.icon;
-              const isActive = activeTab === t.key;
-              return (
-                <button
-                  key={t.key}
-                  type="button"
-                  onClick={() => handleSelectTab(t.key)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-                    isActive
-                      ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white shadow-sm"
-                      : "text-purple-100/80 hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{t.label}</span>
-                  {t.alertCount > 0 && (
-                    <span className="ml-0.5 rounded-full bg-rose-500 px-1.5 py-0.2 text-[10px] font-black text-white">
-                      {t.alertCount}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </header>
+      <AdminHeader
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+        generatedAt={analytics?.generatedAt}
+        meta={meta}
+        isRefreshing={loading || analyticsLoading}
+        onRefresh={() => void loadAllData(periodDays, true)}
+        onLogout={() => void handleLogout()}
+        unseenOrdersCount={unseenTabCounts.orders}
+        lockedOrdersCount={adminOrders.filter((o) => o.isLocked).length}
+        unseenUtmCount={unseenTabCounts.utm}
+        unseenInsightsCount={unseenTabCounts.insights}
+        unresolvedInquiriesCount={counts.unresolvedAll}
+        pendingRefundCount={counts.pendingRefund}
+      />
 
       <main className="mx-auto max-w-6xl px-4 py-6">
         {(activeTab === "analytics" ||
