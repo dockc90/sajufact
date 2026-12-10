@@ -1,7 +1,17 @@
 {
-  "version": "v3-dalto-brand-9",
-  "style_rabbit": "Exquisite 2D Korean romantic webtoon and luminous watercolor/gouache storybook illustration, strictly matching the delicate dark-plum ink linework, translucent pastel watercolor washes, and the EXACT adorable cream-white baby moon-rabbit character design (plump soft cheeks, glossy dark-brown eyes, tiny pink nose, tall soft upright ears with subtle pastel glowing tips, cute compact chubby bunny proportions — ZERO human hair wigs, ZERO beards, ZERO 3D CGI, ZERO photorealistic fur texture, ZERO clay texture) shown in the attached face-only reference. CRITICAL: Use the attached cropped face reference ONLY to keep the rabbit species, face proportions, and 2D watercolor-ink art style consistent. STRICT FULL-BLEED edge-to-edge painted artwork filling 100% of the entire canvas — ZERO white margins, ZERO white top strips, ZERO borders, ZERO badges. STRICTLY NO text, NO numbers, NO English/Korean/Chinese letters, NO watermarks, NO Gemini sparkles.",
+  "version": "v4-dalto-brand-10-nb3",
+  "style_rabbit": "Masterpiece 2D Korean luxury storybook and romantic webtoon watercolor-and-gouache illustration painted on fine cold-press cotton watercolor paper. Use the attached cropped face reference strictly to lock the exact adorable cream-white baby moon-rabbit species, chubby plush proportions, soft rosy cheeks, glossy soulful dark-brown eyes, tiny pink nose, and tall upright ears whose tips shimmer gently with ethereal pastel moonlight stardust. IMPORTANT FOR EXPRESSIONS: Adapt the rabbit's eye curvature, eyebrows, mouth shape, and body pose naturally to match the EXACT emotion described below (do NOT freeze the neutral mouth from the reference when the scene calls for a joyful smile, cheerful laugh, or beaming warmth). Elevate the artistry to museum-grade painterly craft: delicate organic variable-weight warm dark-plum ink linework (#322347), translucent layered watercolor washes with soft pigment granulation and wet-on-wet atmospheric light blooms, shimmering antique gold-leaf embroidery (#f7d78c) that genuinely catches directional light, translucent sheer silk organza fabric with subtle subsurface rim-glow, and rich foreground-to-background depth. Keep pure 2D hand-painted watercolor-and-ink charm (NO 3D CGI, NO clay/plastic sheen, NO photorealistic fur, NO human hair wigs, NO beards, NO human hands). STRICT FULL-BLEED edge-to-edge painted artwork filling 100% of the entire canvas — ZERO white margins, ZERO white top strips, ZERO borders, ZERO badges. STRICTLY NO text, NO numbers, NO English/Korean/Chinese letters, NO watermarks, NO Gemini sparkles.",
   "items": [
+    {
+      "id": "dalto-logo",
+      "kind": "logo",
+      "aspectRatio": "1:1",
+      "width": 512,
+      "height": 512,
+      "useRabbitRef": true,
+      "destRel": "public/logo/dalto-logo.png",
+      "prompt": "1:1 square iconic Korean luxury brand app-icon emblem illustration of DaltoSaju's baby moon-rabbit! COMPOSITION & READABILITY CRITICAL: Bold, clean, unmistakable icon silhouette that reads crystal-clear both at 16px browser favicon size AND at 512px app icon size! Centered charming close-up head and two adorable fluffy little paws of our cream-white baby moon-rabbit peeking happily over the inner curve of a luminous warm butter-gold watercolor crescent moon (#f7d78c to #f3c46b) curving gracefully beneath its chin like a cozy cradle. A dainty hand-painted pastel lavender-violet silk ribbon bow is tucked neatly beside one tall glowing upright ear. EXPRESSION: Irresistibly warm, cheerful, welcoming bright smile with big glossy dark-brown starry eyes and soft rosy-peach blush cheeks. BACKGROUND: Clean, luminous, uncluttered soft pastel lavender-to-warm-cream-peach watercolor sky gradient (#e8dcf9 blending smoothly into #fdf2e8) with delicate cotton-paper texture and just 3 crisp minimal antique-gold four-point star sparkles framing the rabbit cleanly. NO busy clutter, NO drawn box/circle border inside the canvas, strictly FULL-BLEED edge-to-edge pastel watercolor background, ZERO text or letters."
+    },
     {
       "id": "dalto-rabbit-v3",
       "kind": "mascot",
@@ -10,7 +20,7 @@
       "height": 1024,
       "useRabbitRef": true,
       "destRel": "public/mascot/dalto-rabbit-v3.webp",
-      "prompt": "1:1 square adorable mascot portrait of our baby moon-rabbit! OUTFIT: Wearing a cozy hand-knitted pastel lavender-and-peach striped scarf wrapped snugly around its neck. EXPRESSION: Irresistibly cute, pleadingly sweet starry-eyed gentle smile with big glossy dark eyes and soft rosy cheeks ('hungry for a carrot!' charm). POSE: Seated snugly facing forward hugging a single plump glowing fresh orange carrot with leafy green sprout close to its chest with both tiny paws! BACKGROUND & LIGHTING: Dreamy pastel lilac-lavender twilight sky filled with soft glowing cream clouds, twinkling tiny gold stars, and ONE luminous pale-gold crescent moon curving gracefully right behind the rabbit."
+      "prompt": "1:1 square signature brand mascot portrait of our baby moon-rabbit! OUTFIT: Wearing a cozy hand-knitted pastel lavender-and-peach ribbed scarf with tiny golden thread flecks wrapped snugly around its neck. EXPRESSION: Irresistibly cute, pleadingly sweet starry-eyed gentle smile with big glossy dark eyes and soft rosy cheeks. POSE: Seated snugly facing three-quarters forward on billowy warm moonlight-cream clouds hugging a single plump glowing fresh orange carrot with dewy emerald leafy sprouts close to its chest with both tiny paws! BACKGROUND & LIGHTING: Dreamy wet-on-wet pastel lilac-indigo twilight sky filled with soft glowing cream clouds, twinkling hand-painted golden stars, and ONE grand luminous pale-gold crescent moon curving gracefully right behind the rabbit."
     },
     {
       "id": "mystic-moon-v3",
@@ -20,7 +30,7 @@
       "height": 1024,
       "useRabbitRef": false,
       "destRel": "public/mascot/mystic-moon-v3.webp",
-      "prompt": "Exquisite 1:1 square 2D Korean watercolor and gouache storybook celestial illustration (ZERO photorealistic NASA moon photography, ZERO 3D CGI, ZERO text, ZERO watermarks, ZERO borders). SUBJECT: One grand, perfectly centered, radiantly luminous pale-champagne-gold watercolor FULL MOON glowing warmly against a deep velvety midnight-indigo twilight starry sky (#1b1334 to #291c4d). Delicate translucent watercolor washes and subtle dreamy pearlescent craters paint the moon surface softly, surrounded by fine ornate hand-drawn antique-gold concentric celestial halo rings, tiny twinkling four-point golden stars, and wispy pastel lavender-and-cream storybook watercolor clouds curling gently beneath the bottom edge of the moon. Strictly FULL-BLEED edge-to-edge art."
+      "prompt": "Masterpiece 1:1 square 2D Korean watercolor-and-gouache celestial storybook illustration painted on fine cold-press cotton watercolor paper (ZERO photorealistic NASA photography, ZERO 3D CGI, ZERO text, ZERO watermarks, ZERO borders). SUBJECT: One grand, perfectly centered, radiantly luminous pale-champagne-gold watercolor FULL MOON (#fff4d2 to #f7d78c) glowing warmly with translucent wet-on-wet pigment granulation and soft pearlescent storybook lunar craters against a deep velvety midnight-indigo twilight starry sky (#1b1334 to #2e1f58). Encircling the moon are delicate hand-gilded antique-gold concentric astronomical filigree halo rings with tiny four-point golden stars, fine drifting golden stardust, and billowy backlit pastel lavender-and-cream watercolor clouds curling gently beneath the lower rim of the moon. Strictly FULL-BLEED edge-to-edge art."
     },
     {
       "id": "dalto-mortar-v3",
@@ -30,7 +40,7 @@
       "height": 720,
       "useRabbitRef": true,
       "destRel": "public/mascot/dalto-mortar-v3.webp",
-      "prompt": "16:9 wide cinematic storybook loading scene! OUTFIT: Cute dainty pastel sky-lavender silk ribbon bow tucked cleanly beside one upright ear and a sheer moonlight-cream tiny collar capelet. EXPRESSION: Pure ecstatic joyful concentration — bright sparkling eyes, rosy cheeks, cheerful happy open smile! POSE & ACTION: Seated happily atop the curved glowing golden-cream surface of the moon in the lower foreground, energetically pounding a charming traditional carved wooden Korean moon-mortar (절구) with a wooden pestle held in both tiny paws! Magical sparkling golden stardust, tiny glowing pastel stars, luminous floating mini orange carrots, and five-element pastel sparkles burst cheerfully upward out of the mortar into the sky! BACKGROUND & LIGHTING: Expansive velvety pastel lavender-indigo starry night sky filled with dreamy watercolor twilight clouds, twinkling golden constellations, and soft luminous aura — STRICTLY NO second moon or round planet anywhere in the night sky behind (the rabbit is ALREADY sitting on the moon!)."
+      "prompt": "16:9 wide cinematic storybook illustration of our baby moon-rabbit pounding destiny magic on the glowing surface of the moon! OUTFIT: Sheer translucent ivory-lavender organza hanbok collar capelet embroidered with tiny gold moons and a fluttering pastel-violet silk ribbon tucked beside one upright ear. EXPRESSION & ACTION: Joyful open beaming smile with sparkling eyes, energetically pounding a beautifully carved traditional Korean wooden moon-mortar (절구) with a smooth oak pestle held in both tiny paws atop the curved pale-gold lunar surface! Magical airy painterly golden stardust plumes, five-element pastel sparkles, and delicate translucent luminous golden-orange carrot-shaped light wisps rise organically from the mortar into an expansive starry midnight-indigo and pastel-lavender sky framed by backlit moonlight clouds — STRICTLY NO second moon or round planet anywhere in the sky behind."
     },
     {
       "id": "og-art-v4",
@@ -39,7 +49,7 @@
       "width": 1200,
       "height": 630,
       "useRabbitRef": true,
-      "prompt": "16:9 wide horizontal promotional banner background illustration! COMPOSITION CRITICAL: Place the adorable baby moon-rabbit hero cleanly on the RIGHT 42% of the frame, leaving the ENTIRE LEFT 55% of the frame open, spacious, clean deep velvety twilight midnight-indigo starry sky (#1b1334 to #2a1d52) with soft subtle distant stardust and NO cluttered objects on the left so overlay typography reads effortlessly! RIGHT SIDE HERO: Wearing an exquisite warm royal-gold and dusty-plum silk hanbok capelet embroidered with delicate gold clouds, seated joyfully with a radiant welcoming big smile and sparkling eyes atop an embroidered silk cushion surrounded by stacked gleaming antique gold coins, rolled pastel silk scrolls, and a tiny open mother-of-pearl treasure box brimming with golden glow; ONE luminous pale-gold crescent moon floats gracefully near upper-center-right (strictly NO text, NO speech bubbles, NO words anywhere!)."
+      "prompt": "16:9 wide horizontal luxury promotional banner background illustration painted in luminous Korean watercolor and gouache! COMPOSITION CRITICAL: Place our adorable baby moon-rabbit hero cleanly inside the RIGHT 42% of the frame, keeping the ENTIRE LEFT 56% of the frame calm, open, spacious deep velvety midnight-indigo watercolor starry sky (#181030 blending smoothly to #2c1d56) sprinkled only with subtle distant fine stardust and ZERO cluttered objects on the left so overlay Korean headline typography reads with maximum clarity! RIGHT SIDE HERO: Wearing an opulent warm royal-gold and dusty-plum sheer silk hanbok capelet richly embroidered with gleaming antique-gold clouds and tied with a silk bow, seated joyfully with a radiant welcoming big smile and sparkling starry eyes atop a plush embroidered lavender-velvet cushion surrounded by neatly stacked antique bronze-gold Yeopjeon coins, tied pastel silk destiny scrolls, and a tiny open Korean mother-of-pearl (나전칠기) treasure box radiating warm golden glow; ONE graceful luminous champagne-gold crescent moon floats cleanly in the upper-center-right sky with generous clearance around the rabbit's ears (strictly NO text, NO speech bubbles, NO words anywhere!)."
     },
     {
       "id": "groble-raw-1",
@@ -48,7 +58,7 @@
       "width": 1200,
       "height": 896,
       "useRabbitRef": true,
-      "prompt": "4:3 horizontal storybook illustration! COMPOSITION CRITICAL: Position our baby moon-rabbit hero cleanly on the LEFT 46% of the frame, while the RIGHT 54% is calm, open, dreamy pastel lavender-and-peach watercolor twilight clouds with subtle stars (clean uncluttered right half!). LEFT SIDE HERO: Wearing a dainty pale-lavender ribbon bow, sitting happily on fluffy pastel clouds inside a delicate translucent pearlescent crescent moon, gently hugging ONE single plump glowing fresh orange carrot with a bright leafy green top, looking warmly toward the right with sparkling dark eyes and a sweet happy smile."
+      "prompt": "4:3 horizontal luxury Korean watercolor storybook product illustration! COMPOSITION CRITICAL: Position our baby moon-rabbit hero cleanly within the LEFT 46% of the frame, while the ENTIRE RIGHT 54% is calm, open, dreamy luminous pastel lavender-and-warm-peach watercolor twilight clouds with subtle fine golden starlight (uncluttered serene right half for a glass price card!). LEFT SIDE HERO: Wearing a dainty pastel-lavender silk ribbon bow beside one upright ear and a sheer pearl-cream collar capelet, sitting happily on fluffy warm backlit pastel clouds nestled inside a luminous champagne-gold watercolor crescent moon, gently hugging ONE single plump glowing fresh orange carrot with dewy bright emerald leaves in both tiny paws, looking warmly toward the right with sparkling soulful dark eyes and a sweet welcoming smile."
     },
     {
       "id": "groble-raw-3",
@@ -57,7 +67,7 @@
       "width": 1200,
       "height": 896,
       "useRabbitRef": true,
-      "prompt": "4:3 horizontal storybook illustration! COMPOSITION CRITICAL: Position our baby moon-rabbit hero cleanly on the LEFT 46% of the frame, while the RIGHT 54% is calm, open, dreamy pastel peach-lavender watercolor moonlight clouds with delicate golden constellations (clean uncluttered right half!). LEFT SIDE HERO: Wearing a soft pastel-violet silk capelet, seated cheerfully on fluffy twilight clouds framed by a delicate luminous crescent moon, beaming with bright sparkling eyes beside a cute tied bouquet of THREE fresh plump orange carrots wrapped neatly with a shimmering lavender satin ribbon bow."
+      "prompt": "4:3 horizontal luxury Korean watercolor storybook product illustration! COMPOSITION CRITICAL: Position our baby moon-rabbit hero cleanly within the LEFT 46% of the frame, while the ENTIRE RIGHT 54% is calm, open, dreamy luminous pastel peach-lavender watercolor moonlight clouds with delicate golden constellations (uncluttered serene right half for a glass price card!). LEFT SIDE HERO: Wearing a translucent soft pastel-violet silk hanbok capelet delicately embroidered with gold stars and tied with a satin bow, seated cheerfully on fluffy twilight clouds framed by a glowing champagne-gold crescent moon, beaming happily with bright sparkling eyes and rosy cheeks while proudly holding a charming ribbon-tied bouquet of EXACTLY THREE plump fresh bright-orange carrots with dewy green tops wrapped neatly in a shimmering lavender satin ribbon bow."
     },
     {
       "id": "groble-raw-5",
@@ -66,7 +76,7 @@
       "width": 1200,
       "height": 896,
       "useRabbitRef": true,
-      "prompt": "4:3 horizontal storybook illustration! COMPOSITION CRITICAL: Position our baby moon-rabbit hero cleanly on the LEFT 46% of the frame, while the RIGHT 54% is calm, open, dreamy pastel lilac-indigo watercolor moonlight clouds with soft golden stardust (clean uncluttered right half!). LEFT SIDE HERO: Wearing a dainty dusty-rose and cream silk capelet, sitting excitedly on fluffy pastel clouds framed by a glowing translucent crescent moon, lifting its little paws joyfully beside a cozy round woven wicker basket brimming with FIVE plump bright orange carrots glowing softly with golden sparkles."
+      "prompt": "4:3 horizontal luxury Korean watercolor storybook product illustration! COMPOSITION CRITICAL: Position our baby moon-rabbit hero cleanly within the LEFT 46% of the frame, while the ENTIRE RIGHT 54% is calm, open, dreamy pastel lilac-indigo and soft peach watercolor moonlight clouds with fine golden stardust (uncluttered serene right half for a glass price card!). LEFT SIDE HERO: Wearing a dainty dusty-rose and cream gold-embroidered sheer silk hanbok capelet, sitting excitedly on fluffy pastel clouds framed by a glowing luminous crescent moon, smiling cheerfully with sparkling eyes and rosy cheeks beside a charming round handcrafted woven wicker basket brimming neatly with FIVE plump fresh bright-orange carrots glowing softly with warm golden stardust sparkles."
     },
     {
       "id": "groble-raw-10",
@@ -75,7 +85,7 @@
       "width": 1200,
       "height": 896,
       "useRabbitRef": true,
-      "prompt": "4:3 horizontal storybook illustration! COMPOSITION CRITICAL: Position our baby moon-rabbit hero cleanly on the LEFT 46% of the frame, while the RIGHT 54% is calm, open, dreamy pastel plum-lavender and warm-gold watercolor moonlight clouds with twinkling stars (clean uncluttered right half!). LEFT SIDE HERO: Wearing a festive pastel-lavender and gold-trimmed silk capelet, grinning ecstatically with sparkling starry eyes beside a generous white woven gift basket tied with a big lilac silk bow overflowing with a joyful abundance of bright orange carrots plus radiant glittering GOLDEN bonus carrots glowing warmly!"
+      "prompt": "4:3 horizontal luxury Korean watercolor storybook product illustration! COMPOSITION CRITICAL: Position our baby moon-rabbit hero cleanly within the LEFT 46% of the frame, while the ENTIRE RIGHT 54% is calm, open, dreamy pastel plum-lavender and warm-gold watercolor moonlight clouds with twinkling fine stars (uncluttered serene right half for a glass price card!). LEFT SIDE HERO: Wearing a festive pastel-lavender and shimmering gold-trimmed sheer silk hanbok capelet, grinning with pure delighted excitement and sparkling starry eyes beside a generous ivory-white woven gift basket tied with a big lustrous lilac satin ribbon bow, overflowing with a joyful abundance of fresh plump orange carrots PLUS one radiant, gleaming GOLDEN crystal bonus carrot glowing brightly in the center with warm amber stardust!"
     },
     {
       "id": "groble-raw-30",
@@ -84,7 +94,7 @@
       "width": 1200,
       "height": 896,
       "useRabbitRef": true,
-      "prompt": "4:3 horizontal storybook illustration! COMPOSITION CRITICAL: Position our baby moon-rabbit hero cleanly on the LEFT 46% of the frame, while the RIGHT 54% is calm, open, majestic pastel indigo-violet and rose-gold watercolor moonlight clouds with golden constellations (clean uncluttered right half!). LEFT SIDE HERO: Wearing an exquisite miniature sparkling golden crescent-moon tiara perched neatly between its upright ears and a regal gold-embroidered lavender silk capelet, beaming proudly with radiant sparkling eyes beside an open ornate pearl-and-gold treasure chest overflowing with luminous glowing golden crystal carrots and swirling golden stardust!"
+      "prompt": "4:3 horizontal luxury Korean watercolor storybook product illustration! COMPOSITION CRITICAL: Position our baby moon-rabbit hero cleanly within the LEFT 46% of the frame, while the ENTIRE RIGHT 54% is calm, open, majestic pastel indigo-violet and rose-gold watercolor moonlight clouds with fine antique-gold constellations (uncluttered serene right half for a glass price card!). LEFT SIDE HERO: Wearing an exquisite miniature shimmering gold crescent-moon royal tiara perched cleanly between its glowing upright ears and a regal gold-embroidered deep-lavender ceremonial sheer silk capelet, beaming proudly with radiant sparkling eyes beside an open ornate mother-of-pearl and antique-gold treasure chest overflowing with luminous glowing golden crystal carrots, fresh carrots, and spiraling golden stardust aura!"
     }
   ]
 }

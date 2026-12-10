@@ -23,32 +23,12 @@ export interface LiveCardCanvasPreviewProps {
 }
 
 function resolveClockOverlayStyle(
-  kind: "today" | "saju",
-  luckyFrame: LuckyFrameId,
-  sajuFrame: SajuFrameId
+  _kind: "today" | "saju",
+  _luckyFrame: LuckyFrameId,
+  _sajuFrame: SajuFrameId
 ): { topClass: string; tone: "light" | "dark" } {
-  if (kind === "today") {
-    switch (luckyFrame) {
-      case "letter":
-        return { topClass: "top-[56px]", tone: "dark" };
-      case "receipt":
-        return { topClass: "top-[68px]", tone: "dark" };
-      case "wishcore":
-        return { topClass: "top-[48px]", tone: "dark" };
-      default:
-        return { topClass: "top-[44px]", tone: "light" };
-    }
-  }
-  switch (sajuFrame) {
-    case "dreamCover":
-      return { topClass: "top-[44px]", tone: "light" };
-    case "passport":
-      return { topClass: "top-[62px]", tone: "dark" };
-    case "opalHidden":
-      return { topClass: "top-[48px]", tone: "dark" };
-    default:
-      return { topClass: "top-[58px]", tone: "dark" };
-  }
+  // All 8 frames now render full-bleed edge-to-edge artwork from y = 0 with a soft top scrim
+  return { topClass: "top-[44px]", tone: "light" };
 }
 
 /**

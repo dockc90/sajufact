@@ -13,7 +13,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 const ENV_LOCAL_PATH = path.join(REPO_ROOT, ".env.local");
 const HEAD_REF_PATH = path.join(REPO_ROOT, "scripts", "dalto-v3-refs", "master-rabbit-head.jpg");
-const ARTIFACT_DIR = "C:\\Users\\user\\.gemini\\antigravity\\brain\\2c76f922-e4c9-412d-9c37-9f5205bb5b51";
+const ARTIFACT_DIR = "C:\\Users\\user\\.gemini\\antigravity\\brain\\5f464ea7-1e3e-44fc-b4c9-851609185961";
 const OUT_DIR = path.join(ARTIFACT_DIR, "logo_concepts");
 const CHROME_PATH = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 
@@ -54,7 +54,7 @@ const CONCEPTS = [
 ];
 
 async function generateOne(apiKey, concept, refB64) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${encodeURIComponent(
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent?key=${encodeURIComponent(
     apiKey
   )}`;
   const parts = [{ text: concept.prompt }];
@@ -66,7 +66,7 @@ async function generateOne(apiKey, concept, refB64) {
       contents: [{ role: "user", parts }],
       generationConfig: {
         responseModalities: ["IMAGE"],
-        imageConfig: { aspectRatio: "1:1" },
+        imageConfig: { aspectRatio: "1:1", imageSize: "2K" },
       },
     }),
   });

@@ -17,7 +17,7 @@ import sharp from "sharp";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 const EXPORT_DIR = path.join(REPO_ROOT, "exports", "overview");
-const ARTIFACT_DIR = "C:\\Users\\user\\.gemini\\antigravity\\brain\\2c76f922-e4c9-412d-9c37-9f5205bb5b51";
+const ARTIFACT_DIR = "C:\\Users\\user\\.gemini\\antigravity\\brain\\5f464ea7-1e3e-44fc-b4c9-851609185961";
 const ARTIFACT_OVERVIEW_DIR = path.join(ARTIFACT_DIR, "overview_boards");
 const SCRATCH_DIR = path.join(ARTIFACT_DIR, "scratch", "overview_html");
 const CHROME_PATH = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";

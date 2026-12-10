@@ -22,9 +22,9 @@ const HEAD_REF_PATH = path.join(REPO_ROOT, "scripts", "dalto-v3-refs", "master-r
 const CATALOG_PATH = path.join(REPO_ROOT, "scripts", "rank-prompts-v5-dalto.json");
 const ENV_LOCAL_PATH = path.join(REPO_ROOT, ".env.local");
 const QA_DIR = path.join(
-  "C:\\Users\\user\\.gemini\\antigravity\\brain\\2c76f922-e4c9-412d-9c37-9f5205bb5b51",
-  "scratch",
-  "v5_rank_qa_sheets"
+  "C:\\Users\\user\\.gemini\\antigravity\\brain\\5f464ea7-1e3e-44fc-b4c9-851609185961",
+  "qa_sheets",
+  "ranks"
 );
 
 function loadApiKey() {
@@ -45,7 +45,8 @@ function parseArgs(argv) {
     only: "",
     filter: "",
     force: false,
-    models: ["gemini-3.1-flash-image", "gemini-nano-banana-2.1"],
+    afterTs: 0,
+    models: ["gemini-nano-banana-3"],
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -54,6 +55,7 @@ function parseArgs(argv) {
     else if (a === "--delayMs") opts.delayMs = Math.max(0, Number(argv[++i]) || 0);
     else if (a === "--only") opts.only = argv[++i] || "";
     else if (a === "--filter") opts.filter = argv[++i] || "";
+    else if (a === "--after-ts") opts.afterTs = Number(argv[++i]) || 0;
     else if (a === "--force") opts.force = true;
   }
   return opts;
@@ -132,7 +134,7 @@ async function callGeminiImage(apiKey, model, prompt, refB64) {
       ],
       generationConfig: {
         responseModalities: ["IMAGE"],
-        imageConfig: { aspectRatio: "4:3" },
+        imageConfig: { aspectRatio: "4:3", imageSize: "2K" },
       },
     }),
   });
@@ -168,6 +170,9 @@ async function generateOne(apiKey, models, job, refB64, maxAttempts = 5) {
       return { ok: true, jobId: job.jobId, model, kb, sec };
     } catch (e) {
       lastErr = e;
+      if (e.status === 402 || String(e.message).includes("HTTP 402")) {
+        return { ok: false, jobId: job.jobId, error: e.message, fatal402: true };
+      }
       const is429 = e.status === 429 || String(e.message).includes("HTTP 429");
       const waitMs = is429
         ? Math.min(60000, 12000 * attempt + Math.floor(Math.random() * 3000))
@@ -286,7 +291,12 @@ async function main() {
     jobs = jobs.filter((j) => j.jobId.startsWith(opts.filter));
   }
 
-  if (!opts.force) {
+  if (opts.afterTs > 0) {
+    jobs = jobs.filter((j) => {
+      if (!fs.existsSync(j.destPath)) return true;
+      return fs.statSync(j.destPath).mtimeMs < opts.afterTs;
+    });
+  } else if (!opts.force) {
     jobs = jobs.filter((j) => !fs.existsSync(j.destPath));
   }
 

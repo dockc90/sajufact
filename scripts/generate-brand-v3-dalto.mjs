@@ -25,8 +25,9 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 const HEAD_REF_PATH = path.join(REPO_ROOT, "scripts", "dalto-v3-refs", "master-rabbit-head.jpg");
 const CATALOG_PATH = path.join(REPO_ROOT, "scripts", "brand-prompts-v3-dalto.json");
 const ENV_LOCAL_PATH = path.join(REPO_ROOT, ".env.local");
-const ARTIFACT_DIR = "C:\\Users\\user\\.gemini\\antigravity\\brain\\2c76f922-e4c9-412d-9c37-9f5205bb5b51";
-const SCRATCH_DIR = path.join(ARTIFACT_DIR, "scratch", "v3_brand_raw");
+const ARTIFACT_DIR = "C:\\Users\\user\\.gemini\\antigravity\\brain\\5f464ea7-1e3e-44fc-b4c9-851609185961";
+const SCRATCH_DIR = path.join(ARTIFACT_DIR, "scratch", "nb3_brand_raw");
+const QA_DIR = path.join(ARTIFACT_DIR, "qa_sheets");
 const CHROME_PATH = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 
 const GROBLE_SPECS = [
@@ -34,7 +35,7 @@ const GROBLE_SPECS = [
     rawId: "groble-raw-1",
     destRel: "public/groble/pack-1-matbogi.jpg",
     badge: "달토사주",
-    badgeBg: "linear-gradient(90deg, #9f93cf, #b4a7df)",
+    badgeBg: "linear-gradient(90deg, #6b5aa6, #8f7dc7)",
     title: "맛보기 달토",
     highlight: "당근 1개",
     sub: "990원",
@@ -42,8 +43,8 @@ const GROBLE_SPECS = [
   {
     rawId: "groble-raw-3",
     destRel: "public/groble/pack-3-chobo.jpg",
-    badge: "BEST!",
-    badgeBg: "linear-gradient(90deg, #6d42c7, #c25182)",
+    badge: "입문 인기",
+    badgeBg: "linear-gradient(90deg, #4e3a8f, #6d42c7, #b54872)",
     title: "초보 달토",
     highlight: "당근 3개",
     sub: "2,970원",
@@ -52,7 +53,7 @@ const GROBLE_SPECS = [
     rawId: "groble-raw-5",
     destRel: "public/groble/pack-5-dangol.jpg",
     badge: "달토사주",
-    badgeBg: "linear-gradient(90deg, #9f93cf, #b4a7df)",
+    badgeBg: "linear-gradient(90deg, #6b5aa6, #8f7dc7)",
     title: "단골 달토",
     highlight: "당근 5개",
     sub: "4,950원",
@@ -60,7 +61,7 @@ const GROBLE_SPECS = [
   {
     rawId: "groble-raw-10",
     destRel: "public/groble/pack-10-aechak.jpg",
-    badge: "인기혜택",
+    badge: "추천 혜택",
     badgeBg: "linear-gradient(90deg, #d97706, #ea580c)",
     title: "애착 달토",
     highlight: "10+1 당근",
@@ -69,8 +70,8 @@ const GROBLE_SPECS = [
   {
     rawId: "groble-raw-30",
     destRel: "public/groble/pack-30-master.jpg",
-    badge: "최고혜택",
-    badgeBg: "linear-gradient(90deg, #291c4d, #b48636)",
+    badge: "최대 12% 절약",
+    badgeBg: "linear-gradient(90deg, #1b1334, #4e3a8f, #b48636)",
     title: "마스터 달토",
     highlight: "30+4 당근",
     sub: "총 34개 · 29,700원",
@@ -93,7 +94,8 @@ function parseArgs(argv) {
     concurrency: 4,
     only: "",
     force: false,
-    models: ["gemini-3.1-flash-image", "gemini-nano-banana-2.1"],
+    models: ["gemini-nano-banana-3"],
+    imageSize: "2K",
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -124,7 +126,7 @@ async function callGeminiImage(apiKey, model, prompt, aspectRatio, refB64) {
       contents: [{ role: "user", parts }],
       generationConfig: {
         responseModalities: ["IMAGE"],
-        imageConfig: { aspectRatio },
+        imageConfig: { aspectRatio, imageSize: "2K" },
       },
     }),
   });
@@ -168,7 +170,10 @@ async function generateOne(apiKey, models, item, styleRabbit, refB64, maxAttempt
       if (destPath.endsWith(".webp")) {
         await pipe.webp({ quality: 90, effort: 6 }).toFile(destPath);
       } else {
-        await pipe.png().toFile(destPath);
+        await pipe.png({ compressionLevel: 6 }).toFile(destPath);
+      }
+      if (item.id === "dalto-logo") {
+        await buildFaviconIco(rawBuf, path.join(REPO_ROOT, "public", "favicon.ico"));
       }
       const kb = Math.round(fs.statSync(destPath).size / 1024);
       const sec = ((Date.now() - t0) / 1000).toFixed(1);
@@ -182,6 +187,37 @@ async function generateOne(apiKey, models, item, styleRabbit, refB64, maxAttempt
     }
   }
   return { ok: false, id: item.id, error: lastErr?.message || "unknown" };
+}
+
+async function buildFaviconIco(srcBuf, outIcoPath) {
+  const sizes = [16, 32, 48];
+  const pngs = await Promise.all(
+    sizes.map((s) => sharp(srcBuf).resize(s, s, { fit: "cover" }).png().toBuffer())
+  );
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0); // reserved
+  header.writeUInt16LE(1, 2); // ICO type
+  header.writeUInt16LE(pngs.length, 4);
+
+  const dirEntries = [];
+  let offset = 6 + pngs.length * 16;
+  for (let i = 0; i < pngs.length; i++) {
+    const entry = Buffer.alloc(16);
+    const sz = sizes[i];
+    entry.writeUInt8(sz === 256 ? 0 : sz, 0);
+    entry.writeUInt8(sz === 256 ? 0 : sz, 1);
+    entry.writeUInt8(0, 2);
+    entry.writeUInt8(0, 3);
+    entry.writeUInt16LE(1, 4); // color planes
+    entry.writeUInt16LE(32, 6); // bits per pixel
+    entry.writeUInt32LE(pngs[i].length, 8);
+    entry.writeUInt32LE(offset, 12);
+    dirEntries.push(entry);
+    offset += pngs[i].length;
+  }
+  const ico = Buffer.concat([header, ...dirEntries, ...pngs]);
+  fs.writeFileSync(outIcoPath, ico);
+  console.log(`Built multi-res favicon -> ${outIcoPath} (${Math.round(ico.length / 1024)} KB)`);
 }
 
 function renderHtmlToPng(htmlContent, width, height, outPngPath) {
@@ -314,9 +350,13 @@ async function compositeAll(onlySet = null) {
 </div></body></html>`;
   const ogTmpPng = path.join(SCRATCH_DIR, "og-composite-v4.png");
   renderHtmlToPng(ogHtml, 1200, 630, ogTmpPng);
-  const ogDest = path.join(REPO_ROOT, "public", "og", "dalto-og-v4.webp");
-  await sharp(ogTmpPng).resize(1200, 630).webp({ quality: 92, effort: 6 }).toFile(ogDest);
-  console.log(`Composited OG -> ${ogDest} (${Math.round(fs.statSync(ogDest).size / 1024)} KB)`);
+  const ogDestWebp = path.join(REPO_ROOT, "public", "og", "dalto-og-v4.webp");
+  const ogDestJpg = path.join(REPO_ROOT, "public", "og", "dalto-og-v4.jpg");
+  await sharp(ogTmpPng).resize(1200, 630).webp({ quality: 92, effort: 6 }).toFile(ogDestWebp);
+  await sharp(ogTmpPng).resize(1200, 630).jpeg({ quality: 93, mozjpeg: true }).toFile(ogDestJpg);
+  console.log(
+    `Composited OG -> ${ogDestWebp} (${Math.round(fs.statSync(ogDestWebp).size / 1024)} KB) + ${ogDestJpg} (${Math.round(fs.statSync(ogDestJpg).size / 1024)} KB)`
+  );
   }
 
   // 2) Composite Groble Pack Cards (1200x896 -> public/groble/pack-*.jpg)
@@ -385,24 +425,26 @@ async function compositeAll(onlySet = null) {
     console.log(`Composited Groble -> ${dest} (${Math.round(fs.statSync(dest).size / 1024)} KB)`);
   }
 
-  // 3) Build unified 3x3 QA showcase board (daltosaju-brand-all-v3.jpg)
+  // 3) Build unified 5x2 QA showcase board (daltosaju-brand-all-nb3.jpg)
+  fs.mkdirSync(QA_DIR, { recursive: true });
   const boardItems = [
-    { label: "1. Chat Mascot (dalto-rabbit-v3)", p: path.join(REPO_ROOT, "public/mascot/dalto-rabbit-v3.webp") },
-    { label: "2. Mystic Moon (mystic-moon-v3)", p: path.join(REPO_ROOT, "public/mascot/mystic-moon-v3.webp") },
-    { label: "3. Loading Mortar (dalto-mortar-v3)", p: path.join(REPO_ROOT, "public/mascot/dalto-mortar-v3.webp") },
-    { label: "4. OG Social Banner (dalto-og-v4)", p: path.join(REPO_ROOT, "public/og/dalto-og-v4.webp") },
-    { label: "5. Groble Pack 1 (990)", p: path.join(REPO_ROOT, "public/groble/pack-1-matbogi.jpg") },
-    { label: "6. Groble Pack 3 (BEST)", p: path.join(REPO_ROOT, "public/groble/pack-3-chobo.jpg") },
-    { label: "7. Groble Pack 5", p: path.join(REPO_ROOT, "public/groble/pack-5-dangol.jpg") },
-    { label: "8. Groble Pack 10+1", p: path.join(REPO_ROOT, "public/groble/pack-10-aechak.jpg") },
-    { label: "9. Groble Pack 30+4", p: path.join(REPO_ROOT, "public/groble/pack-30-master.jpg") },
+    { label: "1. Brand Logo (dalto-logo.png)", p: path.join(REPO_ROOT, "public/logo/dalto-logo.png") },
+    { label: "2. Chat Mascot (dalto-rabbit-v3)", p: path.join(REPO_ROOT, "public/mascot/dalto-rabbit-v3.webp") },
+    { label: "3. Mystic Moon (mystic-moon-v3)", p: path.join(REPO_ROOT, "public/mascot/mystic-moon-v3.webp") },
+    { label: "4. Loading Mortar (dalto-mortar-v3)", p: path.join(REPO_ROOT, "public/mascot/dalto-mortar-v3.webp") },
+    { label: "5. OG Social Banner (dalto-og-v4)", p: path.join(REPO_ROOT, "public/og/dalto-og-v4.jpg") },
+    { label: "6. Groble Pack 1 (990)", p: path.join(REPO_ROOT, "public/groble/pack-1-matbogi.jpg") },
+    { label: "7. Groble Pack 3 (입문 인기)", p: path.join(REPO_ROOT, "public/groble/pack-3-chobo.jpg") },
+    { label: "8. Groble Pack 5 (단골)", p: path.join(REPO_ROOT, "public/groble/pack-5-dangol.jpg") },
+    { label: "9. Groble Pack 10+1 (추천 혜택)", p: path.join(REPO_ROOT, "public/groble/pack-10-aechak.jpg") },
+    { label: "10. Groble Pack 30+4 (최대 12%)", p: path.join(REPO_ROOT, "public/groble/pack-30-master.jpg") },
   ];
-  const tw = 480;
-  const th = 320;
+  const tw = 440;
+  const th = 310;
   const pad = 16;
   const labelH = 30;
-  const cols = 3;
-  const rows = 3;
+  const cols = 5;
+  const rows = 2;
   const cellW = tw + pad;
   const cellH = th + labelH + pad;
   const W = cols * cellW + pad;
@@ -422,12 +464,12 @@ async function compositeAll(onlySet = null) {
     const svg = Buffer.from(
       `<svg width="${tw}" height="${labelH}" xmlns="http://www.w3.org/2000/svg">
         <rect width="${tw}" height="${labelH}" fill="#291c4d"/>
-        <text x="10" y="20" fill="#f7d78c" font-family="Arial, sans-serif" font-size="15" font-weight="bold">${it.label}</text>
+        <text x="10" y="20" fill="#f7d78c" font-family="Arial, sans-serif" font-size="14" font-weight="bold">${it.label}</text>
       </svg>`
     );
     composites.push({ input: svg, left, top: top + th });
   }
-  const boardOut = path.join(ARTIFACT_DIR, "daltosaju-brand-all-v3.jpg");
+  const boardOut = path.join(QA_DIR, "daltosaju-brand-all-nb3.jpg");
   await sharp({
     create: { width: W, height: H, channels: 3, background: { r: 18, g: 14, b: 34 } },
   })

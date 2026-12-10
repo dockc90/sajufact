@@ -40,7 +40,7 @@ function BrandMoonMark({ className = "w-2.5 h-2.5" }: { className?: string }) {
   );
 }
 
-function PearlBowSvg({ className = "w-16 h-7" }: { className?: string }) {
+function PearlBowSvg({ className = "w-14 h-6" }: { className?: string }) {
   return (
     <svg viewBox="0 0 96 42" fill="none" aria-hidden="true" className={className}>
       <path
@@ -90,7 +90,7 @@ function ReceiptSawtooth({ flip = false }: { flip?: boolean }) {
       aria-hidden="true"
       className="block w-full h-[6px] shrink-0"
     >
-      <polygon points={pts.join(" ")} fill="#fffdf9" />
+      <polygon points={pts.join(" ")} fill="rgba(255,253,249,0.92)" />
     </svg>
   );
 }
@@ -105,7 +105,7 @@ function PastelBarcode() {
       viewBox="0 0 160 20"
       fill="none"
       aria-hidden="true"
-      className="w-[116px] h-[15px]"
+      className="w-[116px] h-[14px]"
     >
       {bars.map((x, i) => (
         <rect
@@ -122,9 +122,89 @@ function PastelBarcode() {
   );
 }
 
+function FullBleedPreviewBackdrop({
+  imageSrc,
+  alt,
+  is916,
+  bottomTint = "rgba(42,24,78,0.28)",
+  iridescent = false,
+  darkScrim = false,
+}: {
+  imageSrc: string;
+  alt: string;
+  is916: boolean;
+  bottomTint?: string;
+  iridescent?: boolean;
+  darkScrim?: boolean;
+}) {
+  return (
+    <>
+      <Image
+        src={imageSrc}
+        alt=""
+        fill
+        aria-hidden="true"
+        sizes="340px"
+        quality={35}
+        className={`object-cover scale-125 blur-[20px] saturate-125 pointer-events-none ${
+          darkScrim ? "brightness-[0.78]" : ""
+        }`}
+      />
+      <div
+        className={`pointer-events-none absolute inset-x-0 top-0 w-full z-[1] ${
+          is916 ? "h-[67%]" : "h-[71%]"
+        }`}
+        style={{
+          WebkitMaskImage:
+            "linear-gradient(to bottom, black 0%, black 84%, transparent 100%)",
+          maskImage:
+            "linear-gradient(to bottom, black 0%, black 84%, transparent 100%)",
+        }}
+      >
+        <Image
+          src={imageSrc}
+          alt={alt}
+          fill
+          sizes="340px"
+          quality={85}
+          className="object-cover object-[50%_42%]"
+        />
+      </div>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[15%] z-[2]"
+        style={{
+          background: darkScrim
+            ? "linear-gradient(180deg, rgba(24,15,44,0.38) 0%, transparent 100%)"
+            : "linear-gradient(180deg, rgba(27,19,52,0.22) 0%, transparent 100%)",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[50%] z-[2]"
+        style={{
+          background: darkScrim
+            ? "linear-gradient(180deg, transparent 0%, rgba(33,21,62,0.74) 34%, rgba(33,21,62,0.96) 86%)"
+            : `linear-gradient(180deg, transparent 0%, ${bottomTint} 100%)`,
+        }}
+      />
+      {iridescent && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[3] rounded-[inherit] ring-[2px] ring-inset ring-white/60"
+          style={{
+            background:
+              "linear-gradient(125deg, transparent 16%, rgba(255,255,255,0.22) 26%, rgba(216,180,254,0.10) 34%, transparent 44%, rgba(251,207,232,0.12) 70%, transparent 80%)",
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 export function LockClockOverlay({
   dateText,
-  topClass = "top-[46px]",
+  topClass = "top-[44px]",
   tone = "light",
 }: {
   dateText: string;
@@ -178,7 +258,6 @@ export function LuckyCardPreview({
   const shellSize = is916
     ? "w-full max-w-[300px] aspect-[9/16]"
     : "w-full max-w-[340px] aspect-[4/5]";
-
   const shortTime = formatShortLuckyTime(todayData.luckyTime);
   const shortColor = formatShortLuckyColor(report.talisman.luckyColor);
   const variantMeta = LUCKY_RANK_VARIANT_META[variantId];
@@ -187,103 +266,59 @@ export function LuckyCardPreview({
   if (frame === "letter") {
     return (
       <div
-        className={`${shellSize} rounded-[26px] relative overflow-hidden select-none shadow-[0_22px_50px_rgba(159,45,94,0.18)] bg-gradient-to-br from-[#f9edf2] via-[#f5eefb] to-[#fdf3eb] p-2.5 flex transition-all duration-300`}
+        className={`${shellSize} relative rounded-[28px] overflow-hidden shadow-[0_20px_48px_rgba(116,26,67,0.22)] border-2 border-[#f3dce7] bg-[#f8effa] p-3 flex flex-col justify-between select-none`}
       >
-        {is916 && showLockClock && (
-          <LockClockOverlay
-            dateText={todayStory.todayDateShort}
-            topClass="top-[56px]"
-            tone="dark"
-          />
-        )}
-        <div className="flex-1 rounded-[19px] bg-[#fffcf8] border border-[#f0dbe4] px-3.5 py-3 flex flex-col justify-between shadow-[inset_0_0_0_3px_rgba(181,72,114,0.05)]">
-          {/* Header */}
-          <div className="flex items-center justify-between pb-1.5 border-b border-[#efe1e8]">
-            <span className="font-serif text-[11px] font-black text-[#261e3c] truncate">
-              TO. {report.input.name || "오늘의 나"}님에게
-            </span>
-            <span className="text-[9px] font-extrabold tracking-wider text-[#9f2d5e] shrink-0">
-              {todayStory.todayDateShort}
-            </span>
-          </div>
+        <FullBleedPreviewBackdrop
+          imageSrc={imageSrc}
+          alt={`${todayRank.titleKo} 로즈 러브레터`}
+          is916={is916}
+          bottomTint="rgba(148,56,98,0.28)"
+        />
+        {is916 && showLockClock && <LockClockOverlay dateText={todayStory.todayDateShort} />}
 
-          {/* Photo + Wax Seal */}
-          <div className="relative pb-3">
-            <div
-              className={`relative ${
-                is916
-                  ? "w-full h-[188px]"
-                  : "w-full max-w-[240px] mx-auto h-[164px]"
-              } rounded-[12px] overflow-hidden border-2 border-white shadow-[0_8px_20px_rgba(159,45,94,0.14)]`}
-            >
-              <Image
-                src={imageSrc}
-                alt={`${todayRank.titleKo} 달토 일러스트`}
-                fill
-                sizes="(max-width: 640px) 280px, 320px"
-                quality={82}
-                className="object-cover object-[50%_42%]"
-              />
-            </div>
-            {/* Dusty Rose Wax Seal */}
-            <div
-              className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-[46px] h-[46px] rounded-full flex items-center justify-center shadow-[0_6px_14px_rgba(116,26,67,0.34)]"
-              style={{
-                background:
-                  "radial-gradient(circle at 32% 28%, #d46992 0%, #9f2d5e 62%, #741a43 100%)",
-              }}
-            >
-              <div className="w-[36px] h-[36px] rounded-full border border-[#ffe8f0]/55 flex flex-col items-center justify-center text-[#fff7fa]">
-                <span className="font-serif text-[14px] font-black leading-none">
-                  {todayStory.score}
-                </span>
-                <span className="text-[6px] font-black tracking-widest opacity-85">
-                  LUCKY
-                </span>
-              </div>
+        <div className="relative z-10 flex items-center justify-between gap-1.5">
+          <span className="rounded-full bg-[#fffaf8]/90 backdrop-blur-md border border-[#f0dbe4] px-2.5 py-1 font-serif text-[10px] font-black text-[#261e3c] truncate">
+            ♥ TO. {report.input.name || "오늘의 나"}님에게
+          </span>
+          <span className="rounded-full bg-[#9f2d5e]/88 text-[#fff7fa] px-2.5 py-1 text-[9px] font-extrabold shrink-0">
+            {todayStory.todayDateShort}
+          </span>
+        </div>
+
+        <div className="relative z-20 pt-5 shrink-0">
+          <div
+            aria-hidden="true"
+            className="absolute top-0 left-1/2 -translate-x-1/2 w-10 h-10 rounded-full flex items-center justify-center shadow-[0_6px_16px_rgba(116,26,67,0.36)] z-30"
+            style={{
+              background:
+                "radial-gradient(circle at 32% 28%, #d46992 0%, #9f2d5e 62%, #741a43 100%)",
+            }}
+          >
+            <div className="w-8 h-8 rounded-full border border-[#ffe8f0]/65 flex flex-col items-center justify-center text-[#fff7fa]">
+              <span className="font-serif text-[12px] font-black leading-none">{todayStory.score}</span>
+              <span className="text-[5.5px] font-black tracking-wider">LUCKY</span>
             </div>
           </div>
 
-          {/* Copy */}
-          <div className="text-center space-y-1 px-0.5">
+          <div className="rounded-[20px] bg-[#fffbf9]/90 backdrop-blur-md border border-[#f2d0de] px-3.5 pt-6 pb-3 text-center space-y-1.5 shadow-[0_14px_30px_rgba(116,26,67,0.2)]">
             <p className="text-[9.5px] font-black text-[#9f2d5e]">
               ✦ {todayRank.rank}위 {todayRank.titleKo} · {todayRank.subtitleKo}
             </p>
-            <h4
-              className={`font-serif font-black text-[#261e3c] leading-snug break-keep text-balance ${
-                is916 ? "text-[13.5px]" : "text-[12.5px]"
-              }`}
-            >
-              “{preventKoreanWidow(todayRank.moodHeadline)}”
-            </h4>
-            <p
-              className={`text-[#4c435e] font-medium leading-relaxed break-keep line-clamp-2 ${
-                is916 ? "text-[9.5px]" : "text-[9px]"
-              }`}
-            >
-              {preventKoreanWidow(todayRank.moodDesc)}
+            <p className="font-serif text-[13px] font-black text-[#261e3c] leading-snug break-keep">
+              &ldquo;{preventKoreanWidow(todayRank.moodHeadline)}&rdquo;
             </p>
-          </div>
-
-          {/* P.S. Tip box (9:16 full / 4:5 compact) */}
-          {is916 && (
-            <div className="rounded-xl bg-[#fdf5f8] border border-[#f4d9e4] px-2.5 py-2 text-center space-y-0.5">
-              <p className="text-[8.5px] font-black text-[#9f2d5e]">
-                P.S. 오늘의 작은 행운 팁
-              </p>
-              <p className="text-[9.2px] font-bold text-[#3d3452] leading-snug break-keep line-clamp-2">
-                {shortTime} · {shortColor} 포인트 · {todayData.luckyDirection}
-              </p>
+            <p className="text-[9.5px] text-[#4c435e] leading-relaxed break-keep line-clamp-2">
+              {todayRank.moodDesc}
+            </p>
+            <div className="rounded-full bg-[#fdf4f8] border border-[#f3d6e3] px-2.5 py-1 text-[9px] font-bold text-[#83224e] truncate">
+              P.S. {shortTime} · {shortColor} · {todayData.luckyDirection}
             </div>
-          )}
-
-          {/* Footer */}
-          <div className="flex items-center justify-between pt-1.5 border-t border-dashed border-[#e9d7e0] text-[8.5px] font-extrabold text-[#6a5f7d]">
-            <span>FROM. 달토 아틀리에</span>
-            <span className="font-serif text-[9.5px] font-black text-[#4e3a8f] tracking-wider">
-              <BrandMoonMark />
-              daltosaju.com
-            </span>
+            <div className="flex items-center justify-between pt-1.5 border-t border-dashed border-[#e8d2de] text-[8.5px]">
+              <span className="font-bold text-[#6a5f7d]">FROM. 달토 아틀리에</span>
+              <span className="font-serif font-black text-[#4e3a8f]">
+                <BrandMoonMark /> daltosaju.com
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -293,100 +328,54 @@ export function LuckyCardPreview({
   if (frame === "receipt") {
     return (
       <div
-        className={`${shellSize} rounded-[26px] relative overflow-hidden select-none shadow-[0_22px_50px_rgba(109,66,199,0.18)] bg-gradient-to-br from-[#eee4fc] via-[#fcebf4] to-[#fff1e8] ${
-          is916 ? "px-4 py-3.5" : "px-4 py-2.5"
-        } flex transition-all duration-300`}
+        className={`${shellSize} relative rounded-[28px] overflow-hidden shadow-[0_20px_48px_rgba(62,34,114,0.22)] border-2 border-white/90 bg-[#f4ebfc] p-3 flex flex-col justify-between select-none`}
       >
-        {is916 && showLockClock && (
-          <LockClockOverlay
-            dateText={todayStory.todayDateShort}
-            topClass="top-[68px]"
-            tone="dark"
-          />
-        )}
-        <div className="flex-1 flex flex-col drop-shadow-[0_12px_18px_rgba(109,66,199,0.15)]">
+        <FullBleedPreviewBackdrop
+          imageSrc={imageSrc}
+          alt={`${todayRank.titleKo} 파스텔 영수증`}
+          is916={is916}
+          bottomTint="rgba(92,56,152,0.28)"
+        />
+        {is916 && showLockClock && <LockClockOverlay dateText={todayStory.todayDateShort} />}
+
+        <div className="relative z-10 flex items-start justify-between gap-1.5">
+          <span className="rounded-full bg-[#fffdf9]/90 backdrop-blur-md border border-[#dfd3f2] px-2.5 py-1 font-mono text-[8.5px] font-extrabold text-[#4e3a8f] truncate">
+            ✦ DALTO LUCKY LAB
+          </span>
+          <span className="rotate-3 rounded-xl bg-[#fffdf9]/92 border-2 border-[#b54872] px-2 py-0.5 text-center shadow-sm shrink-0">
+            <span className="block text-[7px] font-black text-[#b54872]">
+              RANK {String(todayRank.rank).padStart(2, "0")}
+            </span>
+            <span className="block font-serif text-[12px] font-black text-[#b54872] leading-tight">
+              {todayStory.score}점
+            </span>
+          </span>
+        </div>
+
+        <div className="relative z-20 flex flex-col shrink-0 drop-shadow-[0_12px_24px_rgba(62,34,114,0.22)]">
           <ReceiptSawtooth />
-          <div className="flex-1 bg-[#fffdf9] px-3.5 py-2.5 flex flex-col justify-between text-left">
-            <div className="text-center space-y-0.5">
-              <p className="text-[9.5px] font-black tracking-[0.14em] text-[#6d42c7]">
-                ✦ DALTO LUCKY ATELIER ✦
-              </p>
-              <p className="font-mono text-[8px] font-bold text-[#6a5f7d]">
-                {todayStory.todayDateShort} ({todayStory.todayGanZhiLabel}) · LUCKY RECEIPT
-              </p>
-            </div>
-
-            <div className="border-t border-dashed border-[#dfd3f2]" />
-
-            <div
-              className={`relative ${
-                is916
-                  ? "w-full h-[164px]"
-                  : "w-full max-w-[214px] mx-auto h-[146px]"
-              } rounded-[10px] overflow-hidden border border-[#efe5f8]`}
-            >
-              <Image
-                src={imageSrc}
-                alt={`${todayRank.titleKo} 달토 일러스트`}
-                fill
-                sizes="(max-width: 640px) 260px, 300px"
-                quality={82}
-                className="object-cover object-[50%_42%]"
-              />
-              <div className="absolute top-1.5 right-1.5 rounded-lg bg-[#fffdf9]/92 border-[1.5px] border-[#b54872] px-1.5 py-0.5 text-center text-[#b54872] rotate-[4deg]">
-                <p className="text-[7px] font-black leading-none">
-                  RANK {String(todayRank.rank).padStart(2, "0")}
-                </p>
-                <p className="font-serif text-[11px] font-black leading-tight">
-                  {todayStory.score}점
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-1 text-[9px]">
-              <div className="flex items-center justify-between border-b border-dotted border-[#e7dcf6] pb-0.5">
-                <span className="font-bold text-[#6a5f7d]">오늘의 캐릭터</span>
-                <strong className="font-black text-[#261e3c]">
+          <div className="bg-[#fffdf9]/92 backdrop-blur-md px-3.5 py-2.5 space-y-1.5">
+            <div className="space-y-1 text-[9.5px] pb-1.5 border-b-2 border-[#b54872]">
+              <div className="flex justify-between">
+                <span className="text-[#6a5f7d] font-bold">오늘의 캐릭터</span>
+                <span className="text-[#261e3c] font-black">
                   ✦ {todayRank.rank}위 {todayRank.titleKo}
-                </strong>
+                </span>
               </div>
-              <div className="flex items-center justify-between border-b border-dotted border-[#e7dcf6] pb-0.5">
-                <span className="font-bold text-[#6a5f7d]">행운 골든타임</span>
-                <strong className="font-black text-[#261e3c]">{shortTime}</strong>
+              <div className="flex justify-between">
+                <span className="text-[#6a5f7d] font-bold">골든타임 · 컬러</span>
+                <span className="text-[#261e3c] font-black truncate max-w-[60%]">
+                  {shortTime} · {shortColor}
+                </span>
               </div>
-              {is916 && (
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-[#6a5f7d]">럭키 컬러</span>
-                  <strong className="font-black text-[#261e3c]">{shortColor}</strong>
-                </div>
-              )}
             </div>
-
-            <div className="border-t-[1.5px] border-[#b54872]" />
-
-            <div className="text-center space-y-0.5">
-              <p className="text-[7.5px] font-black tracking-[0.12em] text-[#b54872]">
-                TODAY&apos;S FORTUNE MESSAGE
-              </p>
-              <h4
-                className={`font-serif font-black text-[#261e3c] leading-snug break-keep text-balance ${
-                  is916 ? "text-[12.5px]" : "text-[11.5px]"
-                }`}
-              >
-                “{preventKoreanWidow(todayRank.moodHeadline)}”
-              </h4>
-              {is916 && (
-                <p className="text-[8.8px] font-medium text-[#4c435e] leading-snug break-keep line-clamp-2">
-                  {preventKoreanWidow(todayRank.moodDesc)}
-                </p>
-              )}
-            </div>
-
+            <p className="font-serif text-[12.5px] font-black text-[#261e3c] text-center leading-snug break-keep">
+              &ldquo;{preventKoreanWidow(todayRank.moodHeadline)}&rdquo;
+            </p>
             <div className="flex flex-col items-center gap-1 pt-0.5">
               <PastelBarcode />
-              <span className="text-[8px] font-extrabold text-[#4e3a8f] tracking-wider">
-                <BrandMoonMark className="w-2 h-2" />
-                daltosaju.com · HAVE A LUCKY DAY ♥
+              <span className="font-mono text-[8px] font-extrabold text-[#6d42c7]">
+                ✦ daltosaju.com · HAVE A LUCKY DAY ♥
               </span>
             </div>
           </div>
@@ -399,253 +388,125 @@ export function LuckyCardPreview({
   if (frame === "wishcore") {
     return (
       <div
-        className={`${shellSize} rounded-[26px] relative overflow-hidden select-none shadow-[0_22px_52px_rgba(109,66,199,0.22)] p-[6px] flex transition-all duration-300`}
-        style={{
-          background:
-            "linear-gradient(135deg, #fde6f3 0%, #ddd6fe 28%, #bae6fd 56%, #fef3c7 82%, #fbcfe8 100%)",
-        }}
+        className={`${shellSize} relative rounded-[28px] overflow-hidden shadow-[0_20px_48px_rgba(109,66,199,0.25)] border-2 border-[#e4d4fc] bg-[#f8effa] p-3 flex flex-col justify-between select-none`}
       >
-        {is916 && showLockClock && (
-          <LockClockOverlay
-            dateText={todayStory.todayDateShort}
-            topClass="top-[48px]"
-            tone="dark"
-          />
-        )}
-        <div
-          className="flex-1 rounded-[20px] px-3 py-2.5 relative overflow-hidden flex flex-col justify-between border border-white"
-          style={{
-            background:
-              "radial-gradient(circle at 20% 16%, rgba(255,255,255,0.92), transparent 46%), radial-gradient(circle at 84% 78%, rgba(244,182,226,0.34), transparent 46%), linear-gradient(168deg, #fcf8ff 0%, #fff4f9 52%, #f4f7ff 100%)",
-          }}
-        >
-          {/* Shimmer overlay */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                "linear-gradient(125deg, transparent 22%, rgba(255,255,255,0.58) 34%, transparent 45%, rgba(216,180,254,0.16) 66%, transparent 78%)",
-            }}
-          />
+        <FullBleedPreviewBackdrop
+          imageSrc={imageSrc}
+          alt={`${todayRank.titleKo} 히든 포카`}
+          is916={is916}
+          bottomTint="rgba(98,56,168,0.30)"
+          iridescent
+        />
+        {is916 && showLockClock && <LockClockOverlay dateText={todayStory.todayDateShort} />}
 
-          {/* Top Bar */}
-          <div className="relative z-10 flex items-center justify-between">
-            <span className="rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white text-[8.5px] font-black tracking-wider px-2.5 py-0.5">
+        <div className="relative z-10 flex flex-col items-center gap-1">
+          <div className="w-full flex items-center justify-between gap-1.5">
+            <span className="rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] border border-white/70 text-white px-2.5 py-1 text-[9px] font-black">
               ✦ {isHiddenArt ? "HIDDEN" : "WISHCORE"} · {todayStory.scoreTier}
             </span>
-            <span className="inline-flex items-baseline gap-0.5 rounded-lg bg-white/90 border border-[#e4d4fc] px-2 py-0.5">
-              <strong className="font-serif text-[14px] font-black text-[#4e3a8f] leading-none">
-                {todayStory.score}
-              </strong>
-              <span className="text-[7.5px] font-black text-[#b54872]">PT</span>
+            <span className="rounded-xl bg-white/90 border border-[#e4d4fc] px-2 py-0.5 font-serif text-[12px] font-black text-[#4e3a8f]">
+              {todayStory.score}
+              <span className="font-sans text-[8px] text-[#b54872] ml-0.5">PT</span>
             </span>
           </div>
+          <PearlBowSvg />
+        </div>
 
-          {/* Ribbon + Arch Frame */}
-          <div className="relative z-10 flex flex-col items-center">
-            <PearlBowSvg className="w-[62px] h-[26px] -mb-2.5 z-20" />
-            <div
-              className={`w-full ${
-                is916
-                  ? "max-w-[260px] aspect-[4/3] rounded-t-[54px]"
-                  : "max-w-[240px] h-[164px] rounded-t-[42px]"
-              } rounded-b-[18px] p-[4px] shadow-[0_10px_22px_rgba(109,66,199,0.18)]`}
-              style={{
-                background:
-                  "linear-gradient(135deg, #fff 0%, #ddd6fe 36%, #fbcfe8 70%, #bae6fd 100%)",
-              }}
-            >
-              <div
-                className={`relative w-full h-full ${
-                  is916 ? "rounded-t-[50px]" : "rounded-t-[38px]"
-                } rounded-b-[14px] overflow-hidden border-[1.5px] border-white`}
-              >
-                <Image
-                  src={imageSrc}
-                  alt={`${todayRank.titleKo} 히든 포카`}
-                  fill
-                  sizes="(max-width: 640px) 260px, 300px"
-                  quality={82}
-                  className="object-cover object-[50%_42%]"
-                />
-                <span className="absolute bottom-3.5 right-2 rounded-full bg-[#26184a]/75 text-[#fef08a] border border-white/50 px-2 py-0.5 text-[7.5px] font-extrabold">
-                  ★ #{variantId} {variantMeta?.label}
-                </span>
-              </div>
-            </div>
-            <div
-              className={`-mt-3 z-20 rounded-full border-[1.5px] border-white px-3 py-1 text-[9.5px] font-black text-white shadow-md ${todayRank.pillBg}`}
+        <div className="relative z-20 pt-3.5 shrink-0">
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 z-30">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full ${todayRank.pillBg} border-2 border-white shadow-md px-3 py-0.5 text-[9.5px] font-black whitespace-nowrap`}
             >
               ✦ {todayRank.rank}위 {todayRank.titleKo} · {todayRank.subtitleKo}
-            </div>
-          </div>
-
-          {/* Quote Plate */}
-          <div className="relative z-10 rounded-[16px] bg-white/88 border border-white px-3 py-2 text-center space-y-1 shadow-2xs">
-            <h4
-              className={`font-serif font-black text-[#261e3c] leading-snug break-keep text-balance ${
-                is916 ? "text-[13px]" : "text-[12px]"
-              }`}
-            >
-              “{preventKoreanWidow(todayRank.moodHeadline)}”
-            </h4>
-            <p
-              className={`text-[#4c435e] font-medium leading-snug break-keep line-clamp-2 ${
-                is916 ? "text-[9px]" : "text-[8.5px]"
-              }`}
-            >
-              {preventKoreanWidow(todayRank.moodDesc)}
-            </p>
-            {is916 && (
-              <div className="flex items-center justify-center gap-1 flex-wrap pt-0.5">
-                <span className="rounded-full bg-[#f8f0ff] border border-[#e9d8fc] text-[#5b379c] text-[8px] font-extrabold px-2 py-0.5">
-                  ♥ {shortTime}
-                </span>
-                <span className="rounded-full bg-[#f8f0ff] border border-[#e9d8fc] text-[#5b379c] text-[8px] font-extrabold px-2 py-0.5">
-                  ✦ {shortColor}
-                </span>
-                <span className="rounded-full bg-[#f8f0ff] border border-[#e9d8fc] text-[#5b379c] text-[8px] font-extrabold px-2 py-0.5">
-                  ☾ #{variantId}/12
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Footer */}
-          <div className="relative z-10 flex items-center justify-between text-[8px] font-extrabold text-[#6a5f7d]">
-            <span>WISHCORE PHOTOCARD</span>
-            <span className="font-serif text-[9px] font-black text-[#4e3a8f] tracking-wider">
-              <BrandMoonMark className="w-2 h-2" />
-              daltosaju.com
             </span>
+          </div>
+          <div className="rounded-[20px] bg-[#fffcff]/88 backdrop-blur-md border border-[#ebdaff] px-3.5 pt-5 pb-3 text-center space-y-1.5 shadow-[0_14px_30px_rgba(109,66,199,0.22)]">
+            <p className="font-serif text-[13px] font-black text-[#261e3c] leading-snug break-keep">
+              &ldquo;{preventKoreanWidow(todayRank.moodHeadline)}&rdquo;
+            </p>
+            <p className="text-[9.5px] text-[#4c435e] leading-relaxed break-keep line-clamp-2">
+              {todayRank.moodDesc}
+            </p>
+            <div className="flex flex-wrap justify-center gap-1">
+              <span className="rounded-full bg-[#f8f0ff] border border-[#e4d4fc] text-[#4e3a8f] px-2 py-0.5 text-[8.5px] font-extrabold">
+                길시 {shortTime}
+              </span>
+              <span className="rounded-full bg-[#f8f0ff] border border-[#e4d4fc] text-[#4e3a8f] px-2 py-0.5 text-[8.5px] font-extrabold">
+                {shortColor}
+              </span>
+            </div>
+            <p className="font-serif text-[9px] font-black text-[#4e3a8f]">
+              <BrandMoonMark /> daltosaju.com
+            </p>
           </div>
         </div>
       </div>
     );
   }
 
-  // DEFAULT: "aurora" (FL1 문라이트 오로라 글래스)
+  // DEFAULT: "aurora" (FL1 문라이트 오로라 글래스 — 100% full-bleed from y = 0)
   return (
     <div
-      className={`${shellSize} rounded-[26px] relative overflow-hidden select-none shadow-[0_22px_52px_rgba(78,58,143,0.22)] bg-[#f8effa] p-3 flex flex-col justify-between transition-all duration-300`}
+      className={`${shellSize} relative rounded-[28px] overflow-hidden shadow-[0_20px_48px_rgba(78,58,143,0.24)] border-2 border-white/95 bg-[#f8effa] p-3 flex flex-col justify-between select-none`}
     >
-      {/* Ambient blurred aura */}
-      <Image
-        src={imageSrc}
-        alt=""
-        fill
-        aria-hidden="true"
-        sizes="340px"
-        quality={35}
-        className="object-cover scale-125 blur-[24px] saturate-125 brightness-105 pointer-events-none"
+      <FullBleedPreviewBackdrop
+        imageSrc={imageSrc}
+        alt={`${todayRank.titleKo} 오로라 글래스`}
+        is916={is916}
+        bottomTint="rgba(42,24,78,0.28)"
       />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#40266c]/25 via-transparent to-[#2a184e]/25"
-      />
+      {is916 && showLockClock && <LockClockOverlay dateText={todayStory.todayDateShort} />}
 
-      {/* Feathered Hero Illustration (4:3 ratio prevents left/right rabbit clipping) */}
-      <div
-        className={`pointer-events-none absolute inset-x-0 ${
-          is916 ? "top-[62px] aspect-[4/3]" : "top-[16px] h-[234px]"
-        }`}
-        style={{
-          WebkitMaskImage:
-            "linear-gradient(to bottom, transparent 0%, black 12%, black 82%, transparent 100%)",
-          maskImage:
-            "linear-gradient(to bottom, transparent 0%, black 12%, black 82%, transparent 100%)",
-        }}
-      >
-        <Image
-          src={imageSrc}
-          alt={`${todayRank.titleKo} (${todayStory.score}점) 달토 일러스트`}
-          fill
-          sizes="(max-width: 640px) 300px, 340px"
-          quality={85}
-          className="object-cover object-[50%_42%]"
-        />
-      </div>
-
-      {is916 && showLockClock && (
-        <LockClockOverlay
-          dateText={todayStory.todayDateShort}
-          topClass="top-[44px]"
-        />
-      )}
-
-      {/* Top Translucent Pill */}
-      <div className="relative z-10 flex justify-center pt-0.5">
-        <span className="rounded-full bg-[#26184a]/45 backdrop-blur-md border border-white/45 text-white text-[8.5px] font-extrabold tracking-wider px-3 py-1">
+      <div className="relative z-10 flex justify-center">
+        <span className="rounded-full bg-[#20143e]/58 backdrop-blur-md border border-white/50 text-white px-3 py-1 text-[9px] font-extrabold">
           ✦ {todayStory.todayDateShort} · {todayStory.todayGanZhiLabel} · DALTO
         </span>
       </div>
 
-      {/* Bottom Liquid Frosted Glass Sheet */}
-      <div
-        className={`relative z-20 rounded-[20px] bg-[#fffcfa]/88 backdrop-blur-xl border border-white/95 shadow-[0_14px_34px_rgba(48,26,84,0.2)] text-left ${
-          is916 ? "px-3.5 py-3 space-y-2" : "px-3.5 py-2.5 space-y-1.5"
-        }`}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-baseline gap-0.5">
-            <span
-              className={`font-serif font-black leading-none tracking-tight text-[#261e3c] ${
-                is916 ? "text-[30px]" : "text-[25px]"
-              }`}
-            >
+      <div className="relative z-20 rounded-[22px] bg-[#fffcfa]/88 backdrop-blur-md border-2 border-white/95 shadow-[0_14px_30px_rgba(48,26,84,0.22)] px-3.5 py-3 space-y-2 shrink-0">
+        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#9f2d5e]/15">
+          <div className="flex items-baseline gap-1">
+            <span className="font-serif text-[28px] font-black leading-none text-[#261e3c] tabular-nums">
               {todayStory.score}
             </span>
-            <span className="text-[9.5px] font-extrabold text-[#6a5f7d]">/100</span>
+            <span className="text-[10px] font-extrabold text-[#6a5f7d]">/100</span>
           </div>
-          <div className="flex flex-col items-end gap-0.5">
+          <div className="text-right">
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[9.5px] font-black shadow-2xs ${todayRank.pillBg}`}
+              className={`inline-flex items-center gap-0.5 rounded-full ${todayRank.pillBg} px-2.5 py-0.5 text-[9.5px] font-black whitespace-nowrap`}
             >
               ✦ {todayRank.rank}위 {todayRank.titleKo}
             </span>
-            <span className="text-[8.5px] font-bold text-[#6a5f7d]">
+            <p className="text-[8.5px] font-bold text-[#6a5f7d] mt-0.5">
               {todayRank.subtitleKo} · {todayStory.scoreGradeLabel.split("·")[0].trim()}
-            </span>
+            </p>
           </div>
         </div>
 
-        <div className="h-px bg-[#9f2d5e]/12" />
+        <div className="space-y-1">
+          <p className="font-serif text-[13px] font-black text-[#261e3c] leading-snug break-keep">
+            &ldquo;{preventKoreanWidow(todayRank.moodHeadline)}&rdquo;
+          </p>
+          <p className="text-[9.5px] text-[#4c435e] leading-relaxed break-keep line-clamp-2">
+            {todayRank.moodDesc}
+          </p>
+        </div>
 
-        <h4
-          className={`font-serif font-black text-[#261e3c] leading-snug break-keep text-balance ${
-            is916 ? "text-[13px]" : "text-[12px]"
-          }`}
-        >
-          “{preventKoreanWidow(todayRank.moodHeadline)}”
-        </h4>
-
-        <p
-          className={`text-[#4c435e] font-medium leading-relaxed break-keep line-clamp-2 ${
-            is916 ? "text-[9.5px]" : "text-[9px]"
-          }`}
-        >
-          {preventKoreanWidow(todayRank.moodDesc)}
-        </p>
-
-        <div className="flex items-center gap-1 flex-wrap">
-          <span className="rounded-full bg-[#fdf2f7] border border-[#f5d0e3] text-[#83224e] text-[8px] font-extrabold px-2 py-0.5">
+        <div className="flex flex-wrap gap-1">
+          <span className="rounded-full bg-[#fdf2f7] border border-[#f5d0e3] text-[#83224e] px-2 py-0.5 text-[8.5px] font-extrabold">
             길시 {shortTime}
           </span>
-          <span className="rounded-full bg-[#fdf2f7] border border-[#f5d0e3] text-[#83224e] text-[8px] font-extrabold px-2 py-0.5">
+          <span className="rounded-full bg-[#fdf2f7] border border-[#f5d0e3] text-[#83224e] px-2 py-0.5 text-[8.5px] font-extrabold">
             방위 {todayData.luckyDirection}
           </span>
-          <span className="rounded-full bg-[#fdf2f7] border border-[#f5d0e3] text-[#83224e] text-[8px] font-extrabold px-2 py-0.5">
+          <span className="rounded-full bg-[#fdf2f7] border border-[#f5d0e3] text-[#83224e] px-2 py-0.5 text-[8.5px] font-extrabold">
             {shortColor}
           </span>
         </div>
 
-        <div className="text-right">
-          <span className="font-serif text-[9px] font-black tracking-wider text-[#4e3a8f]">
-            <BrandMoonMark className="w-2 h-2" />
-            daltosaju.com
-          </span>
-        </div>
+        <p className="text-right font-serif text-[9px] font-black text-[#4e3a8f]">
+          <BrandMoonMark /> daltosaju.com
+        </p>
       </div>
     </div>
   );
@@ -684,284 +545,116 @@ export function SajuCardPreview({
   const cleanHeadline = nature.cardHeadline.replace(/\s*팔자$/u, "");
   const stemMeta = getStemEditorialMeta(report.dayMasterHanja);
   const elStyle = ELEMENT_BADGE_STYLES[stemVisual.element];
-  const missStyle = ELEMENT_BADGE_STYLES[nature.missingKey];
   const swatches = buildPersonalColorSwatches(report);
   const mrzCode = buildPassportMrz(report);
   const variantMeta = STEM_BG_VARIANT_META[variantId];
-  const displayPillars = report.pillars.slice(0, 4);
   const tierShort = report.tierBadge.replace(/^TIER:\s*/i, "").trim() || "SSR";
+  const imageSrc =
+    variantId === 1
+      ? `/images/bg/${stemVisual.themeKey}.webp`
+      : `/images/bg/${stemVisual.themeKey}-${variantId}.webp`;
 
   if (frame === "dreamCover") {
     return (
       <div
-        className={`${shellSize} rounded-[26px] relative overflow-hidden select-none shadow-[0_22px_52px_rgba(30,20,56,0.34)] bg-[#1e1538] text-white flex flex-col justify-between transition-all duration-300 ${
-          is916 ? "px-4 pt-3.5 pb-3" : "px-4 pt-3 pb-2.5"
-        }`}
+        className={`${shellSize} relative rounded-[28px] overflow-hidden shadow-[0_20px_48px_rgba(33,21,62,0.34)] border-2 border-white/85 bg-[#1e1538] text-white p-3.5 flex flex-col justify-between select-none`}
       >
-        {/* Ambient blurred full-bleed aura */}
-        <Image
-          src={stemVisual.bgImage}
-          alt=""
-          fill
-          aria-hidden="true"
-          sizes="340px"
-          quality={35}
-          className="object-cover scale-125 blur-[24px] saturate-125 brightness-[0.8] pointer-events-none"
+        <FullBleedPreviewBackdrop
+          imageSrc={imageSrc}
+          alt={`${stemVisual.themeLabel} 드림 커버`}
+          is916={is916}
+          darkScrim
         />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-[1]"
-          style={{
-            background:
-              "linear-gradient(180deg, rgba(30,20,56,0.48) 0%, transparent 25%, transparent 48%, #21153e 92%)",
-          }}
-        />
+        {is916 && showLockClock && <LockClockOverlay dateText={todayDateShort} />}
 
-        {/* Feathered Hero Illustration (4:3 ratio prevents left/right rabbit clipping) */}
-        <div
-          className={`pointer-events-none absolute inset-x-0 z-[2] ${
-            is916 ? "top-[58px] aspect-[4/3]" : "top-[16px] h-[234px]"
-          }`}
-          style={{
-            WebkitMaskImage:
-              "linear-gradient(to bottom, transparent 0%, black 14%, black 78%, transparent 100%)",
-            maskImage:
-              "linear-gradient(to bottom, transparent 0%, black 14%, black 78%, transparent 100%)",
-          }}
-        >
-          <Image
-            src={stemVisual.bgImage}
-            alt={`${stemVisual.themeLabel} 달토 일러스트`}
-            fill
-            sizes="(max-width: 640px) 300px, 340px"
-            quality={85}
-            className="object-cover object-[50%_42%]"
-          />
-        </div>
-
-        {/* Rich bottom plum editorial scrim */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[52%] z-[3]"
-          style={{
-            background:
-              "linear-gradient(180deg, transparent 0%, rgba(33,21,62,0.74) 34%, rgba(33,21,62,0.96) 86%)",
-          }}
-        />
-
-        {is916 && showLockClock && (
-          <LockClockOverlay
-            dateText={todayDateShort}
-            topClass="top-[44px]"
-          />
-        )}
-
-        {/* Top Editorial Masthead */}
-        <div className="relative z-20 flex items-center justify-between gap-2">
-          <span className="font-serif text-[10px] font-black tracking-[0.18em] text-white/92">
+        <div className="relative z-10 flex items-center justify-between gap-2">
+          <span className="font-serif text-[10px] font-black tracking-[0.12em] text-white/95">
             DALTO ATELIER
           </span>
-          <span className="rounded-full bg-white/92 text-[#261e3c] px-2.5 py-0.5 text-[9.5px] font-black shadow-2xs whitespace-nowrap">
+          <span className="rounded-full bg-white/92 text-[#261e3c] px-2.5 py-0.5 text-[9.5px] font-black">
             ✦ {stemVisual.stemLabelKo}({stemVisual.stemHanja})
           </span>
         </div>
 
-        {/* Bottom Magazine Cover Editorial Zone */}
-        <div
-          className={`relative z-20 flex flex-col text-left ${
-            is916 ? "gap-2" : "gap-1.5"
-          }`}
-        >
-          <span
-            aria-hidden="true"
-            className={`pointer-events-none absolute -right-1 bottom-7 font-serif font-black leading-none text-[#f9a8d4] opacity-[0.14] select-none ${
-              is916 ? "text-[112px]" : "text-[88px]"
-            }`}
-          >
-            {stemVisual.stemHanja}
-          </span>
-
-          <div className="relative z-10 flex flex-col gap-1">
-            <span className="text-[8px] font-extrabold tracking-[0.14em] text-[#f9a8d4] uppercase truncate">
-              {stemMeta.editorialTitle} · {tierShort}
-            </span>
-            <h3
-              className={`font-serif font-black text-white leading-[1.12] tracking-tight ${
-                is916 ? "text-[24px]" : "text-[20px]"
-              }`}
-            >
-              {stemVisual.themeLabel}
-            </h3>
-            <p
-              className={`font-serif font-bold text-[#fde2d2] leading-snug break-keep text-balance ${
-                is916 ? "text-[12px]" : "text-[11px]"
-              }`}
-            >
-              “{preventKoreanWidow(cleanHeadline)}”
-            </p>
-            <p
-              className={`text-[#f6eeff]/88 font-medium leading-relaxed break-keep line-clamp-2 ${
-                is916 ? "text-[9.5px]" : "text-[8.5px]"
-              }`}
-            >
-              {preventKoreanWidow(nature.metaphorDesc)}
-            </p>
-          </div>
-
-          <div className="relative z-10 flex flex-wrap gap-1">
-            <span className="rounded-full bg-white/14 border border-white/28 text-white px-2 py-0.5 text-[8.5px] font-extrabold backdrop-blur-xs">
+        <div className="relative z-20 space-y-1.5 shrink-0">
+          <p className="text-[8.5px] font-extrabold tracking-[0.1em] text-[#f9a8d4]">
+            {stemMeta.editorialTitle} · {tierShort}
+          </p>
+          <p className="font-serif text-[24px] font-black leading-none text-white">
+            {stemVisual.themeLabel}
+          </p>
+          <p className="font-serif text-[12.5px] font-bold text-[#fde2d2] leading-snug break-keep">
+            &ldquo;{preventKoreanWidow(cleanHeadline)}&rdquo;
+          </p>
+          <p className="text-[9.5px] text-[#f6eeff]/90 leading-relaxed break-keep line-clamp-2">
+            {nature.metaphorDesc}
+          </p>
+          <div className="flex flex-wrap gap-1 pt-0.5">
+            <span className="rounded-full bg-white/16 border border-white/30 px-2 py-0.5 text-[8.5px] font-extrabold">
               {nature.dominantSummary}
             </span>
-            <span className="rounded-full bg-white/14 border border-white/28 text-white px-2 py-0.5 text-[8.5px] font-extrabold backdrop-blur-xs">
+            <span className="rounded-full bg-white/16 border border-white/30 px-2 py-0.5 text-[8.5px] font-extrabold">
               {nature.missingNameKo} {nature.missingPct}% 보완
             </span>
-            <span className="rounded-full bg-white/14 border border-white/28 text-white px-2 py-0.5 text-[8.5px] font-extrabold backdrop-blur-xs">
-              행운 {nature.missingNumbers}
-            </span>
           </div>
-
-          <div className="relative z-10 text-right font-serif text-[9px] font-black tracking-[0.1em] text-[#f5c6aa]">
-            <BrandMoonMark className="w-2 h-2" />
-            daltosaju.com
-          </div>
+          <p className="text-right font-serif text-[9px] font-black text-[#f7d78c]">
+            <BrandMoonMark /> daltosaju.com
+          </p>
         </div>
       </div>
     );
   }
 
   if (frame === "passport") {
-    const tags = (report.hashtags || []).slice(0, 3);
     return (
       <div
-        className={`${shellSize} rounded-[26px] relative overflow-hidden select-none shadow-[0_22px_50px_rgba(109,66,199,0.2)] border-2 border-white bg-gradient-to-b from-[#fdf7f8] via-[#f6effd] to-[#fff9f2] flex flex-col transition-all duration-300`}
+        className={`${shellSize} relative rounded-[28px] overflow-hidden shadow-[0_20px_48px_rgba(42,24,78,0.24)] border-2 border-white/90 bg-[#f6effd] p-3 flex flex-col justify-between select-none`}
       >
-        {is916 && showLockClock && (
-          <LockClockOverlay
-            dateText={todayDateShort}
-            topClass="top-[62px]"
-            tone="dark"
-          />
-        )}
-        {/* Gradient Top Banner */}
-        <div className="bg-gradient-to-r from-[#4e3a8f] via-[#7c47c9] to-[#c1507e] text-white px-4 py-2.5 flex items-center justify-between shrink-0">
-          <div className="text-left">
-            <p className="text-[7.5px] font-extrabold tracking-[0.16em] opacity-85">
-              DALTO DESTINY ID
-            </p>
-            <p className="font-serif text-[12px] font-black leading-tight">
-              나의 천명 신분증
-            </p>
-          </div>
-          <span className="rounded-full bg-white/20 border border-white/45 px-2.5 py-0.5 text-[9px] font-black">
-            {stemVisual.stemHanja}
-            {stemMeta.elementHanja} · ID
+        <FullBleedPreviewBackdrop
+          imageSrc={imageSrc}
+          alt={`${stemVisual.themeLabel} 사주 여권`}
+          is916={is916}
+          bottomTint="rgba(44,28,86,0.30)"
+        />
+        {is916 && showLockClock && <LockClockOverlay dateText={todayDateShort} />}
+
+        <div className="relative z-10 flex items-start justify-between gap-2">
+          <span className="rounded-full bg-gradient-to-r from-[#291c4d]/90 to-[#6d42c7]/90 border border-[#f7d78c]/65 text-[#fff9ec] px-2.5 py-1 text-[8.5px] font-black">
+            ✦ PASSPORT · 사주 여권
           </span>
+          <div className="rotate-6 w-12 h-12 rounded-full bg-[#fffcfa]/90 border-2 border-dashed border-[#6d42c7] flex flex-col items-center justify-center text-[#4e3a8f] shadow-sm shrink-0">
+            <span className="text-[6px] font-black">DALTO</span>
+            <span className="font-serif text-[12px] font-black leading-none">
+              {stemVisual.stemHanja}
+              {stemMeta.elementHanja}
+            </span>
+          </div>
         </div>
 
-        <div className="flex-1 px-3.5 py-2.5 flex flex-col justify-between text-left">
-          {/* Portrait + Stamp */}
-          <div
-            className={`relative ${
-              is916 ? "w-full" : "w-full max-w-[218px] mx-auto"
-            }`}
-          >
-            <div
-              className={`relative w-full ${
-                is916 ? "h-[178px]" : "h-[148px]"
-              } rounded-[14px] overflow-hidden border-2 border-white shadow-[0_8px_18px_rgba(109,66,199,0.14)]`}
-            >
-              <Image
-                src={stemVisual.bgImage}
-                alt={`${stemVisual.themeLabel} 달토 일러스트`}
-                fill
-                sizes="(max-width: 640px) 270px, 310px"
-                quality={82}
-                className="object-cover object-[50%_42%]"
-              />
-            </div>
-            <div
-              className="absolute top-2 right-2 w-[48px] h-[48px] rounded-full border-[1.5px] border-dashed bg-[#fffcfa]/92 flex flex-col items-center justify-center rotate-[10deg] shadow-xs"
-              style={{ borderColor: elStyle.accentHex, color: elStyle.inkHex }}
-            >
-              <span className="text-[6px] font-black tracking-widest opacity-75">
-                DALTO
-              </span>
-              <strong className="font-serif text-[11.5px] font-black leading-none">
-                {stemVisual.stemHanja}
-                {stemMeta.elementHanja}
-              </strong>
-              <span className="text-[6.5px] font-extrabold">
-                {stemVisual.themeLabel}
-              </span>
-            </div>
-          </div>
-
-          {/* 2x2 Spec Grid */}
+        <div className="relative z-20 rounded-[20px] bg-[#fffcf9]/90 backdrop-blur-md border border-[#ebe0f6] px-3 py-2.5 space-y-2 shadow-[0_14px_30px_rgba(42,24,78,0.22)] shrink-0">
           <div className="grid grid-cols-2 gap-1.5">
-            <div className="rounded-[10px] bg-white/92 border border-[#ede2f4] px-2.5 py-1.5">
+            <div className="rounded-xl bg-white/92 border border-[#ede2f4] px-2 py-1">
               <p className="text-[7.5px] font-bold text-[#6a5f7d]">타고난 물상</p>
               <p className="text-[9.5px] font-black text-[#261e3c] truncate">
                 {stemVisual.stemLabelKo} · {stemVisual.themeLabel}
               </p>
             </div>
-            <div className="rounded-[10px] bg-white/92 border border-[#ede2f4] px-2.5 py-1.5">
-              <p className="text-[7.5px] font-bold text-[#6a5f7d]">핵심 매력</p>
-              <p
-                className="text-[9.5px] font-black truncate"
-                style={{ color: elStyle.inkHex }}
-              >
-                {nature.dominantSummary}
-              </p>
-            </div>
-            <div className="rounded-[10px] bg-white/92 border border-[#ede2f4] px-2.5 py-1.5">
+            <div className="rounded-xl bg-white/92 border border-[#ede2f4] px-2 py-1">
               <p className="text-[7.5px] font-bold text-[#6a5f7d]">채워줄 오행</p>
-              <p
-                className="text-[9.5px] font-black truncate"
-                style={{ color: missStyle.inkHex }}
-              >
+              <p className="text-[9.5px] font-black text-[#9f2d5e] truncate">
                 {nature.missingNameKo} {nature.missingPct}% 보완
               </p>
             </div>
-            <div className="rounded-[10px] bg-white/92 border border-[#ede2f4] px-2.5 py-1.5">
-              <p className="text-[7.5px] font-bold text-[#6a5f7d]">개운 컬러·숫자</p>
-              <p className="text-[9.5px] font-black text-[#261e3c] truncate">
-                {formatShortLuckyColor(nature.missingColorShort)} ·{" "}
-                {nature.missingNumbers}
-              </p>
-            </div>
           </div>
-
-          {/* Quote + Tags */}
-          <div className="rounded-[12px] bg-white/86 border border-[#ede2f4] px-2.5 py-2 text-center space-y-1.5">
-            <h4
-              className={`font-serif font-black text-[#261e3c] leading-snug break-keep text-balance ${
-                is916 ? "text-[12.5px]" : "text-[11.5px]"
-              }`}
-            >
-              “{preventKoreanWidow(cleanHeadline)}”
-            </h4>
-            {tags.length > 0 && (
-              <div className="flex items-center justify-center gap-1 flex-wrap">
-                {tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full bg-[#fdf2f7] text-[#9f2d5e] text-[8px] font-extrabold px-2 py-0.5"
-                  >
-                    {tag.startsWith("#") ? tag : `#${tag}`}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* MRZ Footer */}
-          <div className="flex items-center justify-between pt-1.5 border-t border-dashed border-[#e2d1ea]">
-            <span className="font-mono text-[7.5px] font-bold text-[#6a5f7d] truncate max-w-[60%]">
+          <p className="font-serif text-[12.5px] font-black text-[#261e3c] text-center leading-snug break-keep">
+            &ldquo;{preventKoreanWidow(cleanHeadline)}&rdquo;
+          </p>
+          <div className="flex items-center justify-between pt-1.5 border-t border-dashed border-[#e2d1ea] text-[8px]">
+            <span className="font-mono font-bold text-[#6a5f7d] truncate max-w-[62%]">
               {mrzCode}
             </span>
-            <span className="font-serif text-[8.8px] font-black text-[#4e3a8f] shrink-0">
-              <BrandMoonMark className="w-2 h-2" />
-              daltosaju.com
+            <span className="font-serif font-black text-[#4e3a8f]">
+              <BrandMoonMark /> daltosaju.com
             </span>
           </div>
         </div>
@@ -972,192 +665,103 @@ export function SajuCardPreview({
   if (frame === "opalHidden") {
     return (
       <div
-        className={`${shellSize} rounded-[26px] relative overflow-hidden select-none shadow-[0_22px_52px_rgba(109,66,199,0.22)] p-[6px] flex transition-all duration-300`}
-        style={{
-          background:
-            "linear-gradient(135deg, #bae6fd 0%, #ddd6fe 28%, #fbcfe8 56%, #fef3c7 84%, #a7f3d0 100%)",
-        }}
+        className={`${shellSize} relative rounded-[28px] overflow-hidden shadow-[0_20px_48px_rgba(88,52,168,0.26)] border-2 border-[#e4d4fc] bg-[#f8effa] p-3 flex flex-col justify-between select-none`}
       >
-        {is916 && showLockClock && (
-          <LockClockOverlay
-            dateText={todayDateShort}
-            topClass="top-[48px]"
-            tone="dark"
-          />
-        )}
-        <div
-          className="flex-1 rounded-[20px] px-3 py-2.5 relative overflow-hidden flex flex-col justify-between border border-white"
-          style={{
-            background:
-              "radial-gradient(circle at 18% 14%, rgba(255,255,255,0.92), transparent 45%), radial-gradient(circle at 86% 84%, rgba(196,181,253,0.34), transparent 46%), linear-gradient(166deg, #faf6ff 0%, #fff4fa 50%, #f1f7ff 100%)",
-          }}
-        >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                "linear-gradient(125deg, transparent 22%, rgba(255,255,255,0.58) 34%, transparent 45%, rgba(186,230,253,0.18) 66%, transparent 78%)",
-            }}
-          />
+        <FullBleedPreviewBackdrop
+          imageSrc={imageSrc}
+          alt={`${stemVisual.themeLabel} 히든 오팔`}
+          is916={is916}
+          bottomTint="rgba(72,46,134,0.30)"
+          iridescent
+        />
+        {is916 && showLockClock && <LockClockOverlay dateText={todayDateShort} />}
 
-          <div className="relative z-10 flex items-center justify-between gap-2">
-            <span className="rounded-full bg-gradient-to-r from-[#1b1334] to-[#5b3cc4] text-[#fde68a] border border-[#f7d78c]/80 text-[8px] font-black tracking-wider px-2.5 py-0.5">
-              ✦ HIDDEN OPAL EDITION
+        <div className="relative z-10 flex flex-col items-center gap-1">
+          <div className="w-full flex items-center justify-between gap-1.5">
+            <span className="rounded-full bg-gradient-to-r from-[#1b1334] to-[#5b3cc4] border border-[#f7d78c]/80 text-[#fde68a] px-2.5 py-1 text-[8.5px] font-black">
+              ✦ HIDDEN OPAL
             </span>
-            <span className="text-[9.5px] font-black text-[#4e3a8f]">
-              {stemVisual.stemLabelKo}({stemVisual.stemHanja}) · #{variantId}
+            <span className="rounded-full bg-white/90 border border-[#d8b4fe] text-[#4e3a8f] px-2 py-0.5 text-[8.5px] font-black">
+              ★ #{variantId} {variantMeta?.label ?? "히든"}
             </span>
           </div>
+          <PearlBowSvg />
+        </div>
 
-          {/* Opal-beveled Artwork */}
-          <div
-            className={`relative z-10 ${
-              is916
-                ? "w-full h-[186px]"
-                : "w-full max-w-[218px] mx-auto h-[148px]"
-            } p-[2.5px] rounded-[15px] shadow-[0_10px_22px_rgba(109,66,199,0.16)]`}
-            style={{
-              background:
-                "linear-gradient(135deg, #a7f3d0, #c4b5fd, #f9a8d4, #fde68a)",
-            }}
-          >
-            <div className="relative w-full h-full rounded-[12.5px] overflow-hidden border border-white">
-              <Image
-                src={stemVisual.bgImage}
-                alt={`${stemVisual.themeLabel} 히든 오팔 카드`}
-                fill
-                sizes="(max-width: 640px) 270px, 310px"
-                quality={82}
-                className="object-cover object-[50%_42%]"
-              />
-              <span className="absolute bottom-2 right-2 rounded-full bg-[#1b1334]/75 text-[#fef08a] border border-[#f7d78c]/60 px-2 py-0.5 text-[7.5px] font-extrabold">
-                ★ #{variantId} {variantMeta?.label}
-              </span>
+        <div className="relative z-20 pt-3 shrink-0">
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 z-30">
+            <span className="inline-flex items-center rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] border-2 border-white text-white shadow-md px-3 py-0.5 text-[9.5px] font-black whitespace-nowrap">
+              ✦ {stemVisual.stemLabelKo}({stemVisual.stemHanja}) · {stemVisual.themeLabel}
+            </span>
+          </div>
+          <div className="rounded-[20px] bg-[#fffcff]/89 backdrop-blur-md border border-[#e4d4fc] px-3 pt-5 pb-2.5 text-center space-y-1.5 shadow-[0_14px_30px_rgba(88,52,168,0.22)]">
+            <div className="grid grid-cols-4 gap-1">
+              {report.pillars.slice(0, 4).map((p) => {
+                const isMe = p.label === "일주";
+                return (
+                  <div
+                    key={p.label}
+                    className={`rounded-xl border py-1 px-0.5 ${
+                      isMe
+                        ? "bg-gradient-to-b from-[#f3e8ff] to-[#fdf2f8] border-[#b54872]"
+                        : "bg-white/92 border-[#e4d4fc]"
+                    }`}
+                  >
+                    <p className="text-[7px] font-extrabold text-[#6a5f7d]">
+                      {p.label}
+                      {isMe ? " ★" : ""}
+                    </p>
+                    <p className="font-serif text-[12px] font-black text-[#261e3c]">
+                      {p.hanja}
+                    </p>
+                  </div>
+                );
+              })}
             </div>
-          </div>
-
-          {/* 4 Pillars Pearl Chips */}
-          <div className="relative z-10 grid grid-cols-4 gap-1.5">
-            {displayPillars.map((p) => {
-              const isMe = p.label === "일주";
-              return (
-                <div
-                  key={p.label}
-                  className={`rounded-[10px] border px-1 py-1 text-center ${
-                    isMe
-                      ? "bg-gradient-to-b from-[#f3e8ff] to-[#fdf2f8] border-[#b54872]"
-                      : "bg-white/88 border-[#e4d4fc]"
-                  }`}
-                >
-                  <p className="text-[7px] font-extrabold text-[#6a5f7d]">
-                    {p.label}
-                    {isMe ? " ★" : ""}
-                  </p>
-                  <p className="font-serif text-[12px] font-black text-[#261e3c] leading-tight">
-                    {p.hanja}
-                  </p>
-                  <p className="text-[7.5px] font-bold text-[#6d42c7]">
-                    {p.hangul}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Copy */}
-          <div className="relative z-10 text-center space-y-1 px-0.5">
-            <h4
-              className={`font-serif font-black text-[#261e3c] leading-snug break-keep text-balance ${
-                is916 ? "text-[13px]" : "text-[12px]"
-              }`}
-            >
-              “{preventKoreanWidow(cleanHeadline)}”
-            </h4>
-            <p
-              className={`text-[#4c435e] font-medium leading-snug break-keep line-clamp-2 ${
-                is916 ? "text-[9px]" : "text-[8.5px]"
-              }`}
-            >
-              {preventKoreanWidow(nature.metaphorDesc)}
+            <p className="font-serif text-[12.5px] font-black text-[#261e3c] leading-snug break-keep">
+              &ldquo;{preventKoreanWidow(cleanHeadline)}&rdquo;
             </p>
-          </div>
-
-          {is916 && (
-            <div className="relative z-10 rounded-xl bg-white/86 border border-[#e4d4fc] px-2.5 py-1.5 text-center text-[8.5px] font-extrabold text-[#4e3a8f] truncate">
-              ✦ 개운 · {nature.missingNameKo} · {nature.missingColorShort} ·{" "}
-              {nature.missingNumbers}
-            </div>
-          )}
-
-          <div className="relative z-10 text-center font-serif text-[9px] font-black text-[#4e3a8f] tracking-wider">
-            <BrandMoonMark className="w-2 h-2" />
-            daltosaju.com
+            <p className="font-serif text-[9px] font-black text-[#4e3a8f]">
+              <BrandMoonMark /> daltosaju.com
+            </p>
           </div>
         </div>
       </div>
     );
   }
 
-  // DEFAULT: "personalColor" (FS1 오행 퍼스널 컬러 진단 카드)
+  // DEFAULT: "personalColor" (FS1 오행 퍼스널 컬러 — 100% full-bleed from y = 0)
   return (
     <div
-      className={`${shellSize} rounded-[26px] relative overflow-hidden select-none shadow-[0_22px_50px_rgba(78,58,143,0.18)] bg-gradient-to-br from-[#fdf8f5] via-[#f7effc] to-[#fffaf4] p-2.5 flex transition-all duration-300`}
+      className={`${shellSize} relative rounded-[28px] overflow-hidden shadow-[0_20px_48px_rgba(48,26,84,0.24)] border-2 border-white/95 bg-[#f7effc] p-3 flex flex-col justify-between select-none`}
     >
-      {is916 && showLockClock && (
-        <LockClockOverlay
-          dateText={todayDateShort}
-          topClass="top-[58px]"
-          tone="dark"
-        />
-      )}
-      <div className="flex-1 rounded-[19px] bg-white/86 border border-white px-3 py-2.5 flex flex-col justify-between shadow-[0_6px_18px_rgba(78,58,143,0.06)]">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-left min-w-0">
-            <p className="text-[7.5px] font-black tracking-[0.14em] text-[#9f2d5e]">
-              PERSONAL OHAENG COLOR
-            </p>
-            <p className="font-serif text-[12px] font-black text-[#261e3c] truncate">
-              {stemVisual.stemLabelKo}({stemVisual.stemHanja}) ·{" "}
-              {stemVisual.themeLabel}
-            </p>
-          </div>
-          <span
-            className={`rounded-full px-2 py-0.5 text-[8.5px] font-black shrink-0 ${elStyle.soft}`}
-          >
-            {tierShort}
-          </span>
-        </div>
+      <FullBleedPreviewBackdrop
+        imageSrc={imageSrc}
+        alt={`${stemVisual.themeLabel} 퍼스널 컬러`}
+        is916={is916}
+        bottomTint="rgba(56,36,98,0.28)"
+      />
+      {is916 && showLockClock && <LockClockOverlay dateText={todayDateShort} />}
 
-        {/* Artwork */}
-        <div
-          className={`relative ${
-            is916
-              ? "w-full h-[172px]"
-              : "w-full max-w-[210px] mx-auto h-[144px]"
-          } rounded-[13px] overflow-hidden border-2 border-white shadow-[0_8px_18px_rgba(78,58,143,0.11)]`}
-        >
-          <Image
-            src={stemVisual.bgImage}
-            alt={`${stemVisual.themeLabel}(${stemVisual.stemLabelKo}) 달토 일러스트`}
-            fill
-            sizes="(max-width: 640px) 270px, 310px"
-            quality={82}
-            className="object-cover object-[50%_42%]"
-          />
-        </div>
+      <div className="relative z-10 flex items-center justify-between gap-2">
+        <span className="rounded-full bg-[#fffcfa]/90 backdrop-blur-md border border-white text-[#261e3c] px-2.5 py-1 font-serif text-[10px] font-black">
+          ✦ {stemVisual.stemLabelKo}({stemVisual.stemHanja}) · {stemVisual.themeLabel}
+        </span>
+        <span className={`rounded-full px-2.5 py-1 text-[9px] font-black ${elStyle.soft}`}>
+          {tierShort}
+        </span>
+      </div>
 
-        {/* 5 Personal Color Swatches */}
-        <div className="grid grid-cols-5 gap-1 rounded-[12px] bg-white border border-[#ede4f5] px-1.5 py-1.5">
+      <div className="relative z-20 rounded-[20px] bg-[#fffcfa]/90 backdrop-blur-md border-2 border-white/95 px-3 py-2.5 space-y-2 shadow-[0_14px_30px_rgba(48,26,84,0.22)] shrink-0">
+        <div className="flex items-center justify-between rounded-xl bg-white/92 border border-[#ede4f5] px-2 py-1.5">
           {swatches.map((sw) => (
-            <div key={sw.key} className="flex flex-col items-center gap-0.5">
+            <div key={sw.label} className="flex flex-col items-center gap-0.5">
               <span
-                className="w-5 h-5 rounded-full border-2 border-white shadow-xs"
+                className="w-4 h-4 rounded-full border-2 border-white shadow-xs"
                 style={{ backgroundColor: sw.hex }}
               />
               <span
-                className={`text-[7.5px] font-extrabold whitespace-nowrap ${
+                className={`text-[7.5px] font-extrabold ${
                   sw.isMissing ? "text-[#9f2d5e]" : "text-[#4c435e]"
                 }`}
               >
@@ -1167,15 +771,14 @@ export function SajuCardPreview({
           ))}
         </div>
 
-        {/* 4 Pillars Chips */}
-        <div className="grid grid-cols-4 gap-1.5">
-          {displayPillars.map((p) => {
+        <div className="grid grid-cols-4 gap-1">
+          {report.pillars.slice(0, 4).map((p) => {
             const pStyle = ELEMENT_BADGE_STYLES[p.stemElement];
             const isMe = p.label === "일주";
             return (
               <div
                 key={p.label}
-                className="rounded-[9px] border px-1 py-1 text-center"
+                className="rounded-xl py-1 px-0.5 text-center border"
                 style={{
                   backgroundColor: pStyle.softBgHex,
                   borderColor: isMe ? pStyle.accentHex : "#e9dff2",
@@ -1186,44 +789,26 @@ export function SajuCardPreview({
                   {isMe ? " ★" : ""}
                 </p>
                 <p
-                  className="font-serif text-[11.5px] font-black leading-tight"
+                  className="font-serif text-[12px] font-black leading-tight"
                   style={{ color: pStyle.inkHex }}
                 >
                   {p.hanja}
-                </p>
-                <p className="text-[7px] font-bold text-[#6a5f7d]">
-                  {p.hangul}
                 </p>
               </div>
             );
           })}
         </div>
 
-        {/* Copy */}
-        <div className="text-center space-y-0.5 px-0.5">
-          <h4
-            className={`font-serif font-black text-[#261e3c] leading-snug break-keep text-balance ${
-              is916 ? "text-[13px]" : "text-[11.5px]"
-            }`}
-          >
-            “{preventKoreanWidow(cleanHeadline)}”
-          </h4>
-          {is916 && (
-            <p className="text-[9px] font-medium text-[#4c435e] leading-snug break-keep line-clamp-2">
-              {preventKoreanWidow(nature.metaphorDesc)}
-            </p>
-          )}
-        </div>
+        <p className="font-serif text-[12.5px] font-black text-[#261e3c] text-center leading-snug break-keep">
+          &ldquo;{preventKoreanWidow(cleanHeadline)}&rdquo;
+        </p>
 
-        {/* Footer */}
-        <div className="flex items-center justify-between pt-1.5 border-t border-[#efe5f7] text-[8px] font-extrabold text-[#9f2d5e]">
-          <span className="truncate max-w-[60%]">
-            개운 · {formatShortLuckyColor(nature.missingColorShort)} ·{" "}
-            {nature.missingNumbers}
+        <div className="flex items-center justify-between pt-1.5 border-t border-[#ede2f6] text-[8.5px]">
+          <span className="font-extrabold text-[#9f2d5e] truncate max-w-[60%]">
+            개운 · {formatShortLuckyColor(nature.missingColorShort)} · {nature.missingNumbers}
           </span>
-          <span className="font-serif text-[9px] font-black text-[#4e3a8f] tracking-wider shrink-0">
-            <BrandMoonMark className="w-2 h-2" />
-            daltosaju.com
+          <span className="font-serif font-black text-[#4e3a8f]">
+            <BrandMoonMark /> daltosaju.com
           </span>
         </div>
       </div>

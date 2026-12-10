@@ -20,8 +20,8 @@ const MASCOT_DIR = path.join(REPO_ROOT, "public", "mascot");
 const HEAD_REF_PATH = path.join(REPO_ROOT, "scripts", "dalto-v3-refs", "master-rabbit-head.jpg");
 const CATALOG_PATH = path.join(REPO_ROOT, "scripts", "catalog-prompts-v3-dalto.json");
 const ENV_LOCAL_PATH = path.join(REPO_ROOT, ".env.local");
-const ARTIFACT_DIR = "C:\\Users\\user\\.gemini\\antigravity\\brain\\2c76f922-e4c9-412d-9c37-9f5205bb5b51";
-const SHEET_OUT = path.join(ARTIFACT_DIR, "daltosaju-catalog-8-v3.jpg");
+const ARTIFACT_DIR = "C:\\Users\\user\\.gemini\\antigravity\\brain\\5f464ea7-1e3e-44fc-b4c9-851609185961";
+const SHEET_OUT = path.join(ARTIFACT_DIR, "qa_sheets", "daltosaju-catalog-8-nb3.jpg");
 
 function loadApiKey() {
   if (process.env.GEMINI_API_KEY?.trim()) return process.env.GEMINI_API_KEY.trim();
@@ -39,7 +39,8 @@ function parseArgs(argv) {
     concurrency: 4,
     only: "",
     force: false,
-    models: ["gemini-3.1-flash-image", "gemini-nano-banana-2.1"],
+    models: ["gemini-nano-banana-3"],
+    imageSize: "2K",
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -74,7 +75,7 @@ async function callGeminiImage(apiKey, model, prompt, refB64) {
       ],
       generationConfig: {
         responseModalities: ["IMAGE"],
-        imageConfig: { aspectRatio: "3:4" },
+        imageConfig: { aspectRatio: "3:4", imageSize: "2K" },
       },
     }),
   });
@@ -154,6 +155,7 @@ async function buildSheet(catalog) {
     composites.push({ input: svg, left, top: top + th });
   }
 
+  fs.mkdirSync(path.dirname(SHEET_OUT), { recursive: true });
   await sharp({
     create: { width: W, height: H, channels: 3, background: { r: 24, g: 19, b: 42 } },
   })

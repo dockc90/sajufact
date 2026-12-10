@@ -5,13 +5,13 @@ import { CANVAS_ARTWORK_SLOTS } from "@/lib/card-canvas-frames";
 
 const SOURCE_WIDTH = 1200;
 const SOURCE_HEIGHT = 896;
-const SOURCE_RATIO = SOURCE_WIDTH / SOURCE_HEIGHT; // ~1.3393 (4:3)
+const CARD_WIDTH = 1080;
 
-// Off-center rabbit artworks (e.g., #7 소원 연등제, #3 노을/창가) occupy up to ~x=88% or ~x=15%,
-// and ears/paws occupy ~y=12%~93%. Keeping every card artwork slot inside [1.24, 1.54] caps
-// horizontal crop to <= 3.7% per side and vertical crop to <= 13% total (<= 5.5% top with anchorY=0.42).
-const MIN_SAFE_ARTWORK_RATIO = 1.24;
-const MAX_SAFE_ARTWORK_RATIO = 1.54;
+// All 8 frames now render full-bleed edge-to-edge artwork (w = 1080, starting at y = 0)
+// without picture-frame margins or top blur bands, while preserving the full central bunny
+// and props (9:16 slot = 1080x1280 -> ratio 0.844; 4:5 slot = 1080x960 -> ratio 1.125).
+const MIN_FULL_BLEED_RATIO = 0.8;
+const MAX_FULL_BLEED_RATIO = 1.2;
 
 function readWebpDimensions(filePath: string): [number, number] {
   const buf = readFileSync(filePath);
@@ -29,7 +29,7 @@ function readWebpDimensions(filePath: string): [number, number] {
   throw new Error(`Unsupported WebP chunk '${tag}' in ${filePath}`);
 }
 
-describe("card artwork framing & zero-clip geometry", () => {
+describe("card artwork framing & full-bleed geometry", () => {
   it("verifies all 240 lucky rank and 120 saju background artworks share the 1200x896 (4:3) canvas", () => {
     const publicDir = path.join(process.cwd(), "public", "images");
     const rankFiles = readdirSync(path.join(publicDir, "ranks")).filter((f) =>
@@ -53,30 +53,27 @@ describe("card artwork framing & zero-clip geometry", () => {
     }
   });
 
-  it("keeps every PNG generator artwork slot (all 8 frames x 9:16 and 4:5) within the safe zero-clip ratio envelope", () => {
+  it("renders every frame (all 8 frames x 9:16 and 4:5) full-bleed edge-to-edge without boxed framing", () => {
     for (const [kind, frames] of Object.entries(CANVAS_ARTWORK_SLOTS)) {
       for (const [frameId, ratios] of Object.entries(frames)) {
         for (const [ratioKey, box] of Object.entries(
           ratios as Record<string, { w: number; h: number }>
         )) {
+          expect(
+            box.w,
+            `${kind}.${frameId} (${ratioKey}) must span full 1080px card width edge-to-edge`
+          ).toBe(CARD_WIDTH);
+
           const dstRatio = box.w / box.h;
-          const horizCropPerSide =
-            dstRatio < SOURCE_RATIO ? (1 - dstRatio / SOURCE_RATIO) / 2 : 0;
-          const vertCropTotal =
-            dstRatio > SOURCE_RATIO ? 1 - SOURCE_RATIO / dstRatio : 0;
+          expect(
+            dstRatio,
+            `${kind}.${frameId} (${ratioKey}) ratio ${dstRatio.toFixed(3)} too narrow — over-zooms 4:3 art`
+          ).toBeGreaterThanOrEqual(MIN_FULL_BLEED_RATIO);
 
           expect(
             dstRatio,
-            `${kind}.${frameId} (${ratioKey}) ratio ${dstRatio.toFixed(3)} too narrow — clips left/right rabbits`
-          ).toBeGreaterThanOrEqual(MIN_SAFE_ARTWORK_RATIO);
-
-          expect(
-            dstRatio,
-            `${kind}.${frameId} (${ratioKey}) ratio ${dstRatio.toFixed(3)} too flat — clips ears/paws`
-          ).toBeLessThanOrEqual(MAX_SAFE_ARTWORK_RATIO);
-
-          expect(horizCropPerSide).toBeLessThanOrEqual(0.04);
-          expect(vertCropTotal).toBeLessThanOrEqual(0.13);
+            `${kind}.${frameId} (${ratioKey}) ratio ${dstRatio.toFixed(3)} too flat`
+          ).toBeLessThanOrEqual(MAX_FULL_BLEED_RATIO);
         }
       }
     }
