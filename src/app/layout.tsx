@@ -1,5 +1,13 @@
 import type { Metadata } from "next";
-import { Noto_Sans_KR, Noto_Serif_KR } from "next/font/google";
+import {
+  Gaegu,
+  Gowun_Batang,
+  Gowun_Dodum,
+  Jua,
+  Noto_Sans_KR,
+  Noto_Serif_KR,
+  Yeon_Sung,
+} from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { ContentProtection } from "@/components/ContentProtection";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
@@ -16,6 +24,41 @@ const notoSansKr = Noto_Sans_KR({
 
 const notoSerifKr = Noto_Serif_KR({
   variable: "--font-noto-serif",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const juaFont = Jua({
+  variable: "--font-dalto-jua",
+  weight: "400",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const gaeguFont = Gaegu({
+  variable: "--font-dalto-gaegu",
+  weight: ["400", "700"],
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const gowunBatangFont = Gowun_Batang({
+  variable: "--font-dalto-gowun-batang",
+  weight: ["400", "700"],
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const gowunDodumFont = Gowun_Dodum({
+  variable: "--font-dalto-gowun-dodum",
+  weight: "400",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const yeonSungFont = Yeon_Sung({
+  variable: "--font-dalto-yeon-sung",
+  weight: "400",
   subsets: ["latin"],
   display: "swap",
 });
@@ -111,7 +154,7 @@ export default function RootLayout({
   return (
     <html
       lang="ko"
-      className={`${notoSansKr.variable} ${notoSerifKr.variable} h-full antialiased`}
+      className={`${notoSansKr.variable} ${notoSerifKr.variable} ${juaFont.variable} ${gaeguFont.variable} ${gowunBatangFont.variable} ${gowunDodumFont.variable} ${yeonSungFont.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#fdf7f2] text-[#261e3c] font-sans selection:bg-violet-200/70 selection:text-[#261e3c]">
         <script

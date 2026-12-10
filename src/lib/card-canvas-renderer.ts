@@ -41,24 +41,54 @@ export interface RenderedCardResult {
   height: number;
 }
 
+export interface ResolvedCardFonts {
+  sans: string;
+  serif: string;
+  jua: string;
+  gaegu: string;
+  gowunBatang: string;
+  gowunDodum: string;
+  yeonSung: string;
+}
+
 const SANS_FONT =
   '"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", -apple-system, sans-serif';
 const SERIF_FONT =
   '"Noto Serif KR", "AppleMyungjo", Georgia, "Malgun Gothic", serif';
 
-function resolveAppFonts(): { sans: string; serif: string } {
+function resolveAppFonts(): ResolvedCardFonts {
   if (typeof window === "undefined" || typeof document === "undefined") {
-    return { sans: SANS_FONT, serif: SERIF_FONT };
+    return {
+      sans: SANS_FONT,
+      serif: SERIF_FONT,
+      jua: `"Jua", ${SANS_FONT}`,
+      gaegu: `"Gaegu", ${SANS_FONT}`,
+      gowunBatang: `"Gowun Batang", ${SERIF_FONT}`,
+      gowunDodum: `"Gowun Dodum", ${SANS_FONT}`,
+      yeonSung: `"Yeon Sung", ${SERIF_FONT}`,
+    };
   }
   const rootStyle = getComputedStyle(document.documentElement);
   const bodyStyle = getComputedStyle(document.body);
-  const notoSansVar = rootStyle.getPropertyValue("--font-noto-sans").trim();
-  const notoSerifVar = rootStyle.getPropertyValue("--font-noto-serif").trim();
+  const readVar = (name: string) => rootStyle.getPropertyValue(name).trim();
+  const sans = readVar("--font-noto-sans")
+    ? `${readVar("--font-noto-sans")}, ${SANS_FONT}`
+    : bodyStyle.fontFamily || SANS_FONT;
+  const serif = readVar("--font-noto-serif")
+    ? `${readVar("--font-noto-serif")}, ${SERIF_FONT}`
+    : SERIF_FONT;
+  const withFallback = (varName: string, name: string, fallback: string) => {
+    const v = readVar(varName);
+    return v ? `${v}, "${name}", ${fallback}` : `"${name}", ${fallback}`;
+  };
   return {
-    sans: notoSansVar
-      ? `${notoSansVar}, ${SANS_FONT}`
-      : bodyStyle.fontFamily || SANS_FONT,
-    serif: notoSerifVar ? `${notoSerifVar}, ${SERIF_FONT}` : SERIF_FONT,
+    sans,
+    serif,
+    jua: withFallback("--font-dalto-jua", "Jua", sans),
+    gaegu: withFallback("--font-dalto-gaegu", "Gaegu", sans),
+    gowunBatang: withFallback("--font-dalto-gowun-batang", "Gowun Batang", serif),
+    gowunDodum: withFallback("--font-dalto-gowun-dodum", "Gowun Dodum", sans),
+    yeonSung: withFallback("--font-dalto-yeon-sung", "Yeon Sung", serif),
   };
 }
 
@@ -446,12 +476,21 @@ export async function renderDaltoCardToCanvas(
         )
       : stemVisual.bgImage);
 
-  // Load fonts and hero image in parallel before clearing destination canvas (prevents flicker)
+  const fonts = resolveAppFonts();
+
+  // Load fonts (including the 5 card display fonts) and hero image in parallel before clearing destination canvas
   const fontsReadyPromise =
-    typeof document !== "undefined" && document.fonts?.ready
+    typeof document !== "undefined" && document.fonts
       ? Promise.race([
-          document.fonts.ready,
-          new Promise<void>((r) => setTimeout(r, 1200)),
+          Promise.allSettled([
+            document.fonts.ready,
+            document.fonts.load(`400 40px ${fonts.jua}`, "달토사주영의정큰나무"),
+            document.fonts.load(`700 36px ${fonts.gaegu}`, "달토사주오늘의행운"),
+            document.fonts.load(`700 44px ${fonts.gowunBatang}`, "영의정큰나무甲寅"),
+            document.fonts.load(`400 30px ${fonts.gowunDodum}`, "달토사주오늘의운세"),
+            document.fonts.load(`400 44px ${fonts.yeonSung}`, "영의정대길달토사주"),
+          ]).then(() => undefined),
+          new Promise<void>((r) => setTimeout(r, 1500)),
         ])
       : Promise.resolve();
 
@@ -469,7 +508,6 @@ export async function renderDaltoCardToCanvas(
   }
   ctx.clearRect(0, 0, width, height);
 
-  const fonts = resolveAppFonts();
   const cardRadius = 88;
   ctx.save();
   drawRoundedRectPath(ctx, 0, 0, width, height, cardRadius);

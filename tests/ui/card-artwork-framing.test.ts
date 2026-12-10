@@ -7,11 +7,11 @@ const SOURCE_WIDTH = 1200;
 const SOURCE_HEIGHT = 896;
 const CARD_WIDTH = 1080;
 
-// All 8 frames now render full-bleed edge-to-edge artwork (w = 1080, starting at y = 0)
-// without picture-frame margins or top blur bands, while preserving the full central bunny
-// and props (9:16 slot = 1080x1280 -> ratio 0.844; 4:5 slot = 1080x960 -> ratio 1.125).
-const MIN_FULL_BLEED_RATIO = 0.8;
-const MAX_FULL_BLEED_RATIO = 1.2;
+// All 8 frames render full-bleed edge-to-edge artwork (w = 1080, starting at y = 0)
+// without picture-frame margins or top blur bands, spanning 82% of 9:16 (1080x1580 -> 0.684)
+// and 90% of 4:5 (1080x1220 -> 0.885) so the bunny artwork dominates the card cleanly.
+const MIN_FULL_BLEED_RATIO = 0.65;
+const MAX_FULL_BLEED_RATIO = 1.0;
 
 function readWebpDimensions(filePath: string): [number, number] {
   const buf = readFileSync(filePath);

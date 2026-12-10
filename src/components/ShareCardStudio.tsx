@@ -1001,7 +1001,7 @@ export function ShareCardStudio({
                 onClick={() => selectLuckyFrame("aurora")}
                 className="w-full py-2 rounded-xl text-[11px] font-bold text-[#6a5f7d] hover:text-[#4e3a8f] transition"
               >
-                무료 기본 프레임(오로라 글래스)으로 바로 저장하기
+                무료 기본 프레임(다꾸 스티커)으로 바로 저장하기
               </button>
             </div>
           ) : (
@@ -1269,7 +1269,7 @@ export function ShareCardStudio({
                 onClick={() => selectSajuFrame("personalColor")}
                 className="w-full py-2 rounded-xl text-[11px] font-bold text-[#6a5f7d] hover:text-[#4e3a8f] transition"
               >
-                무료 기본 프레임(퍼스널 컬러)으로 바로 저장하기
+                무료 기본 프레임(다꾸 스티커)으로 바로 저장하기
               </button>
             </div>
           ) : (

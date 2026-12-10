@@ -14,15 +14,24 @@ import {
   sanitizeDaltoCardText,
   type ResolvedDaltoCardApiPayload,
 } from "./dalto-card-api-specs";
+import type { ElementKey } from "./saju-types";
 
 const FOOTER_BRAND_TEXT = "daltosaju.com";
-const RECEIPT_FOOTER_BRAND_TEXT = "daltosaju.com · HAVE A LUCKY DAY ♥";
 const GOOGLE_FONTS_TTF_UA =
   "Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_6_8; de-at) AppleWebKit/533.21.1 (KHTML, like Gecko) Version/5.0.5 Safari/533.21.1";
 
 const rawArtworkCache = new Map<string, Buffer>();
 const fontBufferCache = new Map<string, ArrayBuffer>();
 const fontInflightCache = new Map<string, Promise<ArrayBuffer | null>>();
+
+type SupportedGoogleFont =
+  | "Jua"
+  | "Gaegu"
+  | "Gowun+Batang"
+  | "Gowun+Dodum"
+  | "Yeon+Sung"
+  | "Noto+Serif+KR"
+  | "Noto+Sans+KR";
 
 function setLru<K, V>(map: Map<K, V>, key: K, value: V, maxSize: number) {
   if (map.has(key)) {
@@ -45,7 +54,6 @@ export async function loadDaltoStaticAssetBytes(
     return cached;
   }
 
-  // 1) Local disk (dev, tests, or traced bundles)
   try {
     const publicRoot = path.resolve(process.cwd(), "public");
     const resolved = path.resolve(publicRoot, safePath.replace(/^\/+/, ""));
@@ -58,7 +66,6 @@ export async function loadDaltoStaticAssetBytes(
     // Fallback to HTTP CDN fetch on Vercel
   }
 
-  // 2) Same-origin or production domain HTTP fetch
   const origin = (() => {
     if (requestUrl) {
       try {
@@ -100,8 +107,8 @@ export async function loadDaltoStaticAssetBytes(
 }
 
 async function loadGoogleFontSubset(
-  family: "Noto+Serif+KR" | "Noto+Sans+KR",
-  weight: 500 | 700,
+  family: SupportedGoogleFont,
+  weight: 400 | 500 | 700,
   text: string
 ): Promise<ArrayBuffer | null> {
   const baseChars =
@@ -113,7 +120,7 @@ async function loadGoogleFontSubset(
 
   const cached = fontBufferCache.get(cacheKey);
   if (cached) {
-    setLru(fontBufferCache, cacheKey, cached, 48);
+    setLru(fontBufferCache, cacheKey, cached, 64);
     return cached;
   }
 
@@ -142,7 +149,7 @@ async function loadGoogleFontSubset(
       if (!fontRes.ok) return null;
       const ab = await fontRes.arrayBuffer();
       if (ab.byteLength > 0) {
-        setLru(fontBufferCache, cacheKey, ab, 48);
+        setLru(fontBufferCache, cacheKey, ab, 64);
       }
       return ab;
     } catch {
@@ -193,10 +200,9 @@ async function extractAnchoredArtworkBuffer(
 }
 
 /**
- * Pre-composites the 100% full-bleed edge-to-edge card background:
- * - Soft color-matched ambient continuation fills the lower area behind the floating reading sheet.
- * - Razor-sharp hero artwork starts right at y = 0 (ZERO top blur band, ZERO picture-frame border),
- *   and feathers smoothly only in its bottom 16% strictly behind the floating overlay card.
+ * Seamless 82%–90% full-bleed storybook backdrop:
+ * - Upper 82% (9:16) / 90% (4:5): razor-sharp edge-to-edge illustration from y = 0.
+ * - Bottom tail: smooth cosine-curved feather dissolve into painterly ambient canvas (zero seam).
  */
 async function prepareFullBleedCardBackdropUri(
   rawBuf: Buffer,
@@ -211,16 +217,16 @@ async function prepareFullBleedCardBackdropUri(
 
   const [blurredBg, heroPng] = await Promise.all([
     sharp(rawBuf)
-      .resize(smallW, smallH, { fit: "cover", position: "centre" })
-      .blur(16)
+      .resize(smallW, smallH, { fit: "cover", position: "bottom" })
+      .blur(18)
       .modulate({
-        saturation: 1.22,
-        brightness: opts?.brightness ?? 1.0,
+        saturation: 1.12,
+        brightness: opts?.brightness ?? 0.9,
       })
       .resize(width, height, { fit: "fill" })
       .png()
       .toBuffer(),
-    extractAnchoredArtworkBuffer(rawBuf, slotW, slotH, 0.42),
+    extractAnchoredArtworkBuffer(rawBuf, slotW, slotH, 0.44),
   ]);
 
   const maskSvg = Buffer.from(
@@ -228,7 +234,9 @@ async function prepareFullBleedCardBackdropUri(
       <defs>
         <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="white" stop-opacity="1"/>
-          <stop offset="84%" stop-color="white" stop-opacity="1"/>
+          <stop offset="74%" stop-color="white" stop-opacity="1"/>
+          <stop offset="82%" stop-color="white" stop-opacity="0.82"/>
+          <stop offset="91%" stop-color="white" stop-opacity="0.34"/>
           <stop offset="100%" stop-color="white" stop-opacity="0"/>
         </linearGradient>
       </defs>
@@ -307,7 +315,7 @@ function splitBalancedLines(raw: string, maxUnitsPerLine: number, maxLines: numb
 
 /**
  * Steps font size down from baseFontSize to minFontSize so complete Korean sentences
- * fit within maxLines without cutting off mid-sentence.
+ * fit within maxLines without cutting off mid-sentence or leaving tiny orphans.
  */
 export function fitBalancedServerLines(
   raw: string,
@@ -360,551 +368,407 @@ export function fitBalancedServerLines(
   return { fontSize: chosenSize, lines: chosenLines };
 }
 
-function DashedLineSvg({
-  width,
-  color = "#e2d1ea",
-  strokeWidth = 2.5,
-}: {
-  width: number;
-  color?: string;
-  strokeWidth?: number;
-}) {
-  return (
-    <svg width={width} height={strokeWidth + 2} viewBox={`0 0 ${width} ${strokeWidth + 2}`}>
-      <line
-        x1={0}
-        y1={(strokeWidth + 2) / 2}
-        x2={width}
-        y2={(strokeWidth + 2) / 2}
-        stroke={color}
-        strokeWidth={strokeWidth}
-        strokeDasharray="10 8"
-      />
-    </svg>
-  );
-}
-
-function ReceiptSawtoothSvg({
-  width,
-  height = 18,
-  flip = false,
-  fill = "rgba(255,253,249,0.92)",
-}: {
-  width: number;
-  height?: number;
-  flip?: boolean;
-  fill?: string;
-}) {
-  const count = 24;
-  const step = width / count;
-  const pts: string[] = [];
-  if (!flip) {
-    for (let i = 0; i < count; i++) {
-      pts.push(`${(i * step).toFixed(1)},${height}`, `${((i + 0.5) * step).toFixed(1)},0`);
-    }
-    pts.push(`${width},${height}`);
-  } else {
-    pts.push(`0,0`, `${width},0`);
-    for (let i = count; i > 0; i--) {
-      pts.push(`${(i * step).toFixed(1)},0`, `${((i - 0.5) * step).toFixed(1)},${height}`);
-    }
-    pts.push(`0,0`);
+// =========================================================================
+// ELEMENT PALETTES FOR A / B / C / D SAJU CARDS
+// =========================================================================
+const ELEMENT_CARD_THEME: Record<
+  ElementKey,
+  {
+    darkBg: string;
+    duskRgb: string;
+    softChipBg: string;
+    accentHex: string;
+    deepInk: string;
+    lightText: string;
+    lightBorder: string;
+    prismTint: string;
+    dotHex: string;
   }
+> = {
+  wood: {
+    darkBg: "#12211c",
+    duskRgb: "16, 30, 26",
+    softChipBg: "#e6faee",
+    accentHex: "#15803d",
+    deepInk: "#14532d",
+    lightText: "#dcfce7",
+    lightBorder: "rgba(187, 247, 208, 0.52)",
+    prismTint: "rgba(167, 243, 208, 0.16)",
+    dotHex: "#4ade80",
+  },
+  fire: {
+    darkBg: "#271422",
+    duskRgb: "38, 16, 32",
+    softChipBg: "#ffe8ee",
+    accentHex: "#be185d",
+    deepInk: "#881337",
+    lightText: "#ffe4e6",
+    lightBorder: "rgba(253, 164, 175, 0.55)",
+    prismTint: "rgba(251, 207, 232, 0.18)",
+    dotHex: "#fb7185",
+  },
+  earth: {
+    darkBg: "#241b12",
+    duskRgb: "36, 26, 16",
+    softChipBg: "#fef5df",
+    accentHex: "#b45309",
+    deepInk: "#78350f",
+    lightText: "#fef3c7",
+    lightBorder: "rgba(253, 230, 138, 0.55)",
+    prismTint: "rgba(253, 230, 138, 0.16)",
+    dotHex: "#f59e0b",
+  },
+  metal: {
+    darkBg: "#1a182b",
+    duskRgb: "26, 24, 46",
+    softChipBg: "#eef2ff",
+    accentHex: "#4f46e5",
+    deepInk: "#312e81",
+    lightText: "#e0e7ff",
+    lightBorder: "rgba(199, 210, 254, 0.55)",
+    prismTint: "rgba(199, 210, 254, 0.18)",
+    dotHex: "#a5b4fc",
+  },
+  water: {
+    darkBg: "#111b2e",
+    duskRgb: "16, 26, 48",
+    softChipBg: "#e0efff",
+    accentHex: "#1d4ed8",
+    deepInk: "#1e3a8a",
+    lightText: "#dbeafe",
+    lightBorder: "rgba(147, 197, 253, 0.55)",
+    prismTint: "rgba(186, 230, 253, 0.18)",
+    dotHex: "#60a5fa",
+  },
+};
+
+const PILLAR_STICKER_STYLES: Record<ElementKey, { bg: string; ink: string; dot: string }> = {
+  wood: { bg: "#dcfce7", ink: "#14532d", dot: "#4ade80" },
+  fire: { bg: "#ffe4e6", ink: "#9f1239", dot: "#fb7185" },
+  earth: { bg: "#fef3c7", ink: "#78350f", dot: "#f59e0b" },
+  metal: { bg: "#eef2ff", ink: "#312e81", dot: "#a5b4fc" },
+  water: { bg: "#e0eaff", ink: "#1e3a8a", dot: "#60a5fa" },
+};
+
+// =========================================================================
+// SHARED VECTOR DECORATORS
+// =========================================================================
+function SparkleSvg({ size = 20, color = "#ffffff" }: { size?: number; color?: string }) {
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-      <polygon points={pts.join(" ")} fill={fill} />
+    <svg width={size} height={size} viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
+      <path d="M12 1.5L14.6 9.4L22.5 12L14.6 14.6L12 22.5L9.4 14.6L1.5 12L9.4 9.4L12 1.5Z" fill={color} />
     </svg>
   );
 }
 
-function PastelBarcodeSvg({ width = 320, height = 36 }: { width?: number; height?: number }) {
-  const bars = [
-    0, 5, 9, 15, 19, 25, 30, 36, 41, 45, 51, 57, 62, 67, 73, 78, 84, 89, 94,
-    100, 105, 111, 116, 121, 127, 132, 138, 143, 149, 155,
-  ];
-  return (
-    <svg width={width} height={height} viewBox="0 0 160 20">
-      {bars.map((x, i) => (
-        <rect
-          key={x}
-          x={x}
-          y={0}
-          width={i % 3 === 0 ? 3.2 : i % 2 === 0 ? 1.8 : 1.2}
-          height={20}
-          fill="#6d42c7"
-          opacity={i % 4 === 0 ? 0.72 : 0.46}
-        />
-      ))}
-    </svg>
-  );
-}
-
-function SparkleSvg({ size = 20, color = "currentColor" }: { size?: number; color?: string }) {
+function HeartSvg({ size = 24, color = "#ffc2df" }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
       <path
-        d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"
+        d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
         fill={color}
       />
     </svg>
   );
 }
 
-function AiFooterMark({
-  color = "#4e3a8f",
+function SpeechTailSvg({
+  color = "#fffdf7",
+  borderColor = "#4e3a8f",
+  width = 44,
+  height = 26,
+}: {
+  color?: string;
+  borderColor?: string;
+  width?: number;
+  height?: number;
+}) {
+  return (
+    <svg width={width} height={height} viewBox="0 0 44 26">
+      <path d="M6 26 L22 2 L38 26 Z" fill={color} />
+      <path d="M6 26 L22 4 L38 26" fill="none" stroke={borderColor} strokeWidth="4.5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function CornerBracketSvg({
+  flipX = false,
+  flipY = false,
+  color = "rgba(255,234,185,0.88)",
+  size = 54,
+}: {
+  flipX?: boolean;
+  flipY?: boolean;
+  color?: string;
+  size?: number;
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 56 56"
+      style={{ transform: `scale(${flipX ? -1 : 1}, ${flipY ? -1 : 1})` }}
+    >
+      <path d="M4 52 L4 14 Q4 4 14 4 L52 4" fill="none" stroke={color} strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M14 40 L14 14 L40 14" fill="none" stroke={color} strokeWidth="1.8" strokeOpacity="0.65" />
+      <circle cx="14" cy="14" r="3" fill={color} />
+    </svg>
+  );
+}
+
+function FooterBrandRow({
+  color = "rgba(255,255,255,0.9)",
   fontSize = 24,
+  fontFamily = "Jua, sans-serif",
   text = FOOTER_BRAND_TEXT,
 }: {
   color?: string;
   fontSize?: number;
+  fontFamily?: string;
   text?: string;
 }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-      <SparkleSvg size={Math.round(fontSize * 0.78)} color={color} />
-      <span
-        style={{
-          fontFamily: "DaltoSerif, serif",
-          fontSize: `${fontSize}px`,
-          fontWeight: 700,
-          color,
-        }}
-      >
+      <SparkleSvg size={Math.round(fontSize * 0.72)} color={color} />
+      <span style={{ fontFamily, fontSize: `${fontSize}px`, fontWeight: 400, color, letterSpacing: "0.5px" }}>
         {text}
       </span>
     </div>
   );
 }
 
-function PearlBowSvg({ width = 160, height = 70 }: { width?: number; height?: number }) {
-  return (
-    <svg width={width} height={height} viewBox="0 0 96 42">
-      <path
-        d="M48 21 C35 7, 10 8, 14 21 C18 33, 38 27, 48 22 Z"
-        fill="rgba(255,255,255,0.95)"
-        stroke="#d8b4fe"
-        strokeWidth="1.8"
-      />
-      <path
-        d="M48 21 C61 7, 86 8, 82 21 C78 33, 58 27, 48 22 Z"
-        fill="rgba(255,255,255,0.95)"
-        stroke="#f9a8d4"
-        strokeWidth="1.8"
-      />
-      <path
-        d="M46 23 C42 30, 36 35, 31 39 M50 23 C54 30, 60 35, 65 39"
-        stroke="#d8b4fe"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        fill="none"
-      />
-      <circle cx="48" cy="21" r="5.8" fill="#ffffff" stroke="#c084fc" strokeWidth="1.8" />
-      <circle cx="48" cy="21" r="2.4" fill="#f472b6" />
-    </svg>
-  );
+function parseKoreanDateParts(todayDateShort: string, todayGanZhiLabel: string): {
+  monthText: string;
+  dayText: string;
+  hanjaGanZhi: string;
+} {
+  const mMatch = todayDateShort.match(/(\d{1,2}월)/);
+  const dMatch = todayDateShort.match(/(\d{1,2}일)/);
+  const hMatch = todayGanZhiLabel.match(/\(([^)]+)\)/);
+  return {
+    monthText: mMatch?.[1] || "오늘",
+    dayText: dMatch?.[1] || "운세",
+    hanjaGanZhi: hMatch?.[1] || "吉日",
+  };
 }
 
-function FullBleedShell({
-  width,
-  height,
-  bgUri,
-  bottomTint = "rgba(42, 24, 78, 0.28)",
-  topScrimAlpha = 0.22,
-  iridescent = false,
-  darkEditorial = false,
-  padding,
-  children,
-}: {
-  width: number;
-  height: number;
-  bgUri: string;
-  bottomTint?: string;
-  topScrimAlpha?: number;
-  iridescent?: boolean;
-  darkEditorial?: boolean;
-  padding: string;
-  children: React.ReactNode;
-}) {
+function resolveLuckSealText(score: number): string {
+  if (score >= 85) return "대길(大吉)";
+  if (score >= 70) return "길운(吉運)";
+  if (score >= 55) return "평온(平穩)";
+  return "충전(充電)";
+}
+
+// =========================================================================
+// 4 LUCKY FRAMES:
+//   aurora   -> A. 다꾸 스티커 & 말풍선 포카
+//   letter   -> B. 지브리 감성 포스터 (박스 0개)
+//   receipt  -> C. 동양화 낙관 & 한지 띠지
+//   wishcore -> D. 투명 아크릴 키링 포카 (히든 전용)
+// =========================================================================
+
+// A. LUCKY — 다꾸 스티커 & 말풍선 포카
+function renderLuckyStickerElement(p: ResolvedDaltoCardApiPayload, bgUri: string) {
+  const is916 = p.ratio === "9:16";
+  const padX = is916 ? 44 : 38;
+  const bubbleInnerW = p.width - padX * 2 - 76;
+  const [gStart, gEnd] = p.pillGradient;
+  const gradeShort = p.todayStory.scoreGradeLabel.split("·")[0].trim();
+
+  const hlFit = fitBalancedServerLines(`“${p.headline}”`, {
+    maxWidthPx: bubbleInnerW,
+    baseFontSize: is916 ? 44 : 38,
+    minFontSize: 28,
+    maxLines: 2,
+  });
+  const descFit = fitBalancedServerLines(p.description, {
+    maxWidthPx: bubbleInnerW,
+    baseFontSize: is916 ? 35 : 30,
+    minFontSize: 23,
+    maxLines: 2,
+  });
+
+  const dateClean = p.todayStory.todayDateShort.replace(/\s*\([^)]*\)/, "");
+  const chips = [
+    { label: `길시 ${p.shortLuckyTime}`, bg: "#fff0f6", rot: "-2deg", ink: "#9f2d5e" },
+    { label: `방위 ${p.liveToday.luckyDirection}`, bg: "#f3ecff", rot: "1.5deg", ink: "#4e3a8f" },
+    { label: p.shortLuckyColor, bg: "#fff8e6", rot: "-1.5deg", ink: "#925b0c" },
+  ];
+  const scoreSize = is916 ? 178 : 146;
+
   return (
     <div
       style={{
-        width: `${width}px`,
-        height: `${height}px`,
+        width: `${p.width}px`,
+        height: `${p.height}px`,
+        position: "relative",
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
-        position: "relative",
         overflow: "hidden",
-        background: "#1e1538",
-        fontFamily: "DaltoSans, sans-serif",
-        padding,
+        background: "#2a1e44",
+        fontFamily: "GowunDodum, sans-serif",
       }}
     >
-      {/* Full-bleed edge-to-edge sharp hero + ambient lower continuation */}
       <img
         src={bgUri}
-        width={width}
-        height={height}
+        width={p.width}
+        height={p.height}
         alt=""
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          width: `${width}px`,
-          height: `${height}px`,
-          objectFit: "cover",
-        }}
+        style={{ position: "absolute", top: 0, left: 0, width: `${p.width}px`, height: `${p.height}px`, objectFit: "cover" }}
       />
 
-      {/* Subtle top contrast whisper */}
-      <div
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          width: `${width}px`,
-          height: `${Math.round(height * 0.16)}px`,
-          background: `linear-gradient(180deg, rgba(27,19,52,${topScrimAlpha}) 0%, rgba(27,19,52,0) 100%)`,
-          display: "flex",
-        }}
-      />
-
-      {/* Bottom mood wash / editorial scrim */}
+      {/* Soft warm mist strictly behind lower stickers */}
       <div
         style={{
           position: "absolute",
           bottom: 0,
           left: 0,
-          width: `${width}px`,
-          height: `${Math.round(height * (darkEditorial ? 0.52 : 0.48))}px`,
-          background: darkEditorial
-            ? "linear-gradient(180deg, rgba(33,21,62,0) 0%, rgba(33,21,62,0.74) 32%, rgba(33,21,62,0.95) 84%, rgba(33,21,62,0.98) 100%)"
-            : `linear-gradient(180deg, rgba(0,0,0,0) 0%, ${bottomTint} 100%)`,
+          width: `${p.width}px`,
+          height: `${is916 ? 640 : 450}px`,
+          background: "linear-gradient(180deg, rgba(42,26,64,0) 0%, rgba(42,26,64,0.34) 55%, rgba(42,26,64,0.58) 100%)",
           display: "flex",
         }}
       />
 
-      {/* Optional iridescent holographic shimmer & hairline border */}
-      {iridescent && (
-        <div
-          style={{
-            position: "absolute",
-            top: "14px",
-            left: "14px",
-            width: `${width - 28}px`,
-            height: `${height - 28}px`,
-            borderRadius: "38px",
-            border: "4px solid rgba(255,255,255,0.65)",
-            background:
-              "linear-gradient(125deg, rgba(255,255,255,0) 16%, rgba(255,255,255,0.20) 26%, rgba(216,180,254,0.10) 34%, rgba(255,255,255,0) 44%, rgba(251,207,232,0.10) 70%, rgba(255,255,255,0) 80%)",
-            display: "flex",
-          }}
-        />
-      )}
+      {/* Playful corner deco sparkles */}
+      <div style={{ position: "absolute", top: `${is916 ? 235 : 175}px`, left: "72px", display: "flex" }}>
+        <SparkleSvg size={is916 ? 34 : 28} color="#fff7cc" />
+      </div>
+      <div style={{ position: "absolute", top: `${is916 ? 295 : 225}px`, right: "80px", display: "flex" }}>
+        <HeartSvg size={is916 ? 32 : 26} color="#ffc2df" />
+      </div>
 
-      {children}
-    </div>
-  );
-}
-
-// =========================================================================
-// 4 LUCKY FRAMES (aurora | letter | receipt | wishcore)
-// =========================================================================
-
-function renderLuckyAuroraElement(p: ResolvedDaltoCardApiPayload, bgUri: string) {
-  const is916 = p.ratio === "9:16";
-  const pad = is916 ? 40 : 34;
-  const innerW = p.width - pad * 2 - 96;
-  const [gStart, gEnd] = p.pillGradient;
-
-  const hlFit = fitBalancedServerLines(`“${p.headline}”`, {
-    maxWidthPx: innerW,
-    baseFontSize: is916 ? 46 : 38,
-    minFontSize: is916 ? 36 : 31,
-    maxLines: 2,
-  });
-  const descFit = fitBalancedServerLines(p.description, {
-    maxWidthPx: innerW,
-    baseFontSize: is916 ? 30 : 25,
-    minFontSize: is916 ? 24 : 21,
-    maxLines: 2,
-  });
-  const chips = [
-    `길시 ${p.shortLuckyTime}`,
-    `방위 ${p.liveToday.luckyDirection}`,
-    p.shortLuckyColor,
-  ];
-
-  return (
-    <FullBleedShell
-      width={p.width}
-      height={p.height}
-      bgUri={bgUri}
-      bottomTint="rgba(42, 24, 78, 0.30)"
-      topScrimAlpha={0.24}
-      padding={`${is916 ? 48 : 34}px ${pad}px ${pad}px ${pad}px`}
-    >
-      {/* Top translucent twilight pill */}
-      <div style={{ display: "flex", justifyContent: "center", width: "100%", position: "relative" }}>
+      {/* TOP: Tilted Die-Cut Date Tag + Round Score Sticker */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          padding: `${is916 ? 50 : 34}px ${padX}px 0 ${padX}px`,
+          position: "relative",
+        }}
+      >
         <div
           style={{
             display: "flex",
             alignItems: "center",
             gap: "10px",
-            height: `${is916 ? 60 : 52}px`,
-            padding: "0 34px",
-            borderRadius: "999px",
-            background: "rgba(32, 20, 62, 0.56)",
-            border: "2.5px solid rgba(255, 255, 255, 0.52)",
-            color: "#ffffff",
-            fontSize: `${is916 ? 27 : 24}px`,
-            fontWeight: 700,
+            background: "rgba(255, 251, 240, 0.95)",
+            border: `${is916 ? 6 : 5}px solid #ffffff`,
+            borderRadius: "24px",
+            padding: is916 ? "12px 26px" : "9px 22px",
+            transform: "rotate(-3deg)",
+            boxShadow: "0 10px 24px rgba(38,24,62,0.22)",
           }}
         >
-          <SparkleSvg size={is916 ? 22 : 19} color="#ffffff" />
-          <span>{`${p.todayStory.todayDateShort} · ${p.todayStory.todayGanZhiLabel} · DALTO`}</span>
+          <SparkleSvg size={is916 ? 22 : 18} color="#e879a8" />
+          <span style={{ fontFamily: "Jua, sans-serif", fontSize: `${is916 ? 30 : 25}px`, fontWeight: 400, color: "#3b2458" }}>
+            {`${dateClean} · 오늘의 달토`}
+          </span>
         </div>
-      </div>
 
-      {/* Bottom Liquid Frosted Glass Sheet */}
-      <div
-        style={{
-          width: "100%",
-          borderRadius: "56px",
-          background: "rgba(255, 252, 250, 0.89)",
-          border: "4px solid rgba(255, 255, 255, 0.96)",
-          padding: is916 ? "40px 48px 32px 48px" : "28px 44px 24px 44px",
-          display: "flex",
-          flexDirection: "column",
-          gap: is916 ? "20px" : "14px",
-          position: "relative",
-        }}
-      >
-        {/* Header: Score + Rank Pill */}
         <div
           style={{
             display: "flex",
+            flexDirection: "column",
             alignItems: "center",
-            justifyContent: "space-between",
-            paddingBottom: is916 ? "18px" : "12px",
-            borderBottom: "2.5px solid rgba(159, 45, 94, 0.14)",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "baseline", gap: "8px" }}>
-            <span
-              style={{
-                fontFamily: "DaltoSerif, serif",
-                fontSize: `${is916 ? 102 : 82}px`,
-                fontWeight: 700,
-                color: "#261e3c",
-                lineHeight: 1,
-              }}
-            >
-              {String(p.todayStory.score)}
-            </span>
-            <span style={{ fontSize: `${is916 ? 30 : 25}px`, fontWeight: 700, color: "#6a5f7d" }}>
-              /100
-            </span>
-          </div>
-
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "8px" }}>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                padding: is916 ? "11px 28px" : "9px 24px",
-                borderRadius: "999px",
-                background: `linear-gradient(90deg, ${gStart}, ${gEnd})`,
-                color: "#ffffff",
-                fontSize: `${is916 ? 29 : 25}px`,
-                fontWeight: 700,
-              }}
-            >
-              <SparkleSvg size={is916 ? 20 : 18} color="#ffffff" />
-              <span>{`${p.todayRank.rank}위 ${p.todayRank.titleKo}`}</span>
-            </div>
-            <span style={{ fontSize: `${is916 ? 25 : 22}px`, fontWeight: 700, color: "#6a5f7d" }}>
-              {`${p.todayRank.subtitleKo} · ${p.todayStory.scoreGradeLabel.split("·")[0].trim()}`}
-            </span>
-          </div>
-        </div>
-
-        {/* Headline + Desc */}
-        <div style={{ display: "flex", flexDirection: "column", gap: is916 ? "14px" : "10px" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-            {hlFit.lines.map((line, i) => (
-              <span
-                key={i}
-                style={{
-                  fontFamily: "DaltoSerif, serif",
-                  fontSize: `${hlFit.fontSize}px`,
-                  fontWeight: 700,
-                  color: "#261e3c",
-                  lineHeight: 1.32,
-                }}
-              >
-                {line}
-              </span>
-            ))}
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-            {descFit.lines.map((line, i) => (
-              <span
-                key={i}
-                style={{
-                  fontSize: `${descFit.fontSize}px`,
-                  fontWeight: 500,
-                  color: "#4c435e",
-                  lineHeight: 1.44,
-                }}
-              >
-                {line}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        {/* 3 Blush Lucky Chips */}
-        <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "nowrap" }}>
-          {chips.map((c) => (
-            <div
-              key={c}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                height: `${is916 ? 50 : 42}px`,
-                padding: "0 22px",
-                borderRadius: "999px",
-                background: "#fdf2f7",
-                border: "2.5px solid #f5d0e3",
-                color: "#83224e",
-                fontSize: `${is916 ? 25 : 22}px`,
-                fontWeight: 700,
-              }}
-            >
-              {c}
-            </div>
-          ))}
-        </div>
-
-        {/* Footer */}
-        <div style={{ display: "flex", justifyContent: "flex-end", width: "100%" }}>
-          <AiFooterMark color="#4e3a8f" fontSize={is916 ? 26 : 23} />
-        </div>
-      </div>
-    </FullBleedShell>
-  );
-}
-
-function renderLuckyLetterElement(p: ResolvedDaltoCardApiPayload, bgUri: string) {
-  const is916 = p.ratio === "9:16";
-  const pad = is916 ? 40 : 34;
-  const innerW = p.width - pad * 2 - 104;
-  const sealD = is916 ? 136 : 112;
-
-  const hlFit = fitBalancedServerLines(`“${p.headline}”`, {
-    maxWidthPx: innerW,
-    baseFontSize: is916 ? 45 : 37,
-    minFontSize: 30,
-    maxLines: 2,
-  });
-  const descFit = fitBalancedServerLines(p.description, {
-    maxWidthPx: innerW - 16,
-    baseFontSize: is916 ? 30 : 25,
-    minFontSize: 21,
-    maxLines: 2,
-  });
-  const tipText = `${p.shortLuckyTime} · ${p.shortLuckyColor} · ${p.liveToday.luckyDirection}`;
-
-  return (
-    <FullBleedShell
-      width={p.width}
-      height={p.height}
-      bgUri={bgUri}
-      bottomTint="rgba(148, 56, 98, 0.28)"
-      topScrimAlpha={0.2}
-      padding={`${is916 ? 48 : 34}px ${pad}px ${pad}px ${pad}px`}
-    >
-      {/* Top floating rose airmail greeting pills */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", position: "relative" }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            height: `${is916 ? 58 : 50}px`,
-            padding: "0 28px",
+            justifyContent: "center",
+            width: `${scoreSize}px`,
+            height: `${scoreSize}px`,
             borderRadius: "999px",
-            background: "rgba(255, 250, 248, 0.90)",
-            border: "2.5px solid rgba(240, 200, 218, 0.96)",
-            fontFamily: "DaltoSerif, serif",
-            fontSize: `${is916 ? 27 : 24}px`,
-            fontWeight: 700,
-            color: "#261e3c",
+            background: "linear-gradient(145deg, #ff7eb3 0%, #c0488e 100%)",
+            border: `${is916 ? 10 : 8}px solid #ffffff`,
+            transform: "rotate(7deg)",
+            boxShadow: "0 14px 30px rgba(82, 24, 68, 0.34)",
           }}
         >
-          {`♥ TO. ${p.recipientName}님에게`}
-        </div>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            height: `${is916 ? 58 : 50}px`,
-            padding: "0 26px",
-            borderRadius: "999px",
-            background: "rgba(159, 45, 94, 0.88)",
-            border: "2.5px solid rgba(255, 232, 240, 0.65)",
-            fontSize: `${is916 ? 24 : 21}px`,
-            fontWeight: 700,
-            color: "#fff7fa",
-          }}
-        >
-          {p.todayStory.todayDateShort}
+          <span style={{ fontFamily: "Jua, sans-serif", fontSize: `${is916 ? 22 : 18}px`, fontWeight: 400, color: "#fff0f7", lineHeight: 1 }}>
+            LUCKY!
+          </span>
+          <span style={{ fontFamily: "Jua, sans-serif", fontSize: `${is916 ? 72 : 58}px`, fontWeight: 400, color: "#ffffff", lineHeight: 1.02 }}>
+            {String(p.todayStory.score)}
+          </span>
+          <span style={{ fontFamily: "Jua, sans-serif", fontSize: `${is916 ? 21 : 18}px`, fontWeight: 400, color: "#ffe4f0", lineHeight: 1 }}>
+            {`${gradeShort} ★`}
+          </span>
         </div>
       </div>
 
-      {/* Bottom Floating Rose-Vellum Love-Letter Card with perched 3D Wax Seal */}
+      {/* BOTTOM: Rank Sticker (left) + Speech Bubble with Tail (right-center, zero overlap!) + Mini Sticker Chips */}
       <div
         style={{
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          width: "100%",
+          padding: `0 ${padX}px ${is916 ? 42 : 30}px ${padX}px`,
+          gap: `${is916 ? 18 : 12}px`,
           position: "relative",
-          paddingTop: `${Math.round(sealD / 2)}px`,
         }}
       >
-        {/* Rose-Vellum Sheet */}
+        {/* Row above bubble: left tilted rank pill + right speech tail pointing up toward rabbit */}
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "flex-end",
+            width: "100%",
+            paddingLeft: "14px",
+            paddingRight: "130px",
+            marginBottom: `${is916 ? -22 : -16}px`,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "10px",
+              background: `linear-gradient(90deg, ${gStart}, ${gEnd})`,
+              border: `${is916 ? 7 : 6}px solid #ffffff`,
+              borderRadius: "999px",
+              padding: is916 ? "10px 28px" : "8px 22px",
+              transform: "rotate(-2.5deg)",
+              boxShadow: "0 10px 24px rgba(42,20,76,0.28)",
+              marginBottom: "14px",
+            }}
+          >
+            <SparkleSvg size={is916 ? 20 : 17} color="#fde68a" />
+            <span style={{ fontFamily: "Jua, sans-serif", fontSize: `${is916 ? 31 : 26}px`, fontWeight: 400, color: "#ffffff" }}>
+              {`${p.todayRank.rank}위 ${p.todayRank.titleKo} · ${p.todayRank.subtitleKo}`}
+            </span>
+          </div>
+
+          <div style={{ display: "flex", marginBottom: "-2px" }}>
+            <SpeechTailSvg color="#fffdf7" borderColor="#4e3a8f" width={is916 ? 46 : 38} height={is916 ? 28 : 22} />
+          </div>
+        </div>
+
+        {/* Cute Comic Speech Bubble */}
         <div
           style={{
             width: "100%",
-            borderRadius: "50px",
-            background: "rgba(255, 251, 249, 0.90)",
-            border: "4px solid rgba(242, 208, 222, 0.96)",
-            padding: `${Math.round(sealD / 2) + (is916 ? 22 : 16)}px 52px ${is916 ? 28 : 20}px 52px`,
+            background: "rgba(255, 253, 247, 0.96)",
+            border: "5px solid #4e3a8f",
+            borderRadius: `${is916 ? 42 : 34}px`,
+            padding: is916 ? "30px 38px 26px 38px" : "22px 32px 18px 32px",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
-            gap: is916 ? "16px" : "12px",
+            gap: is916 ? "10px" : "6px",
+            boxShadow: "8px 10px 0px rgba(78, 58, 143, 0.28)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#9f2d5e", fontSize: `${is916 ? 28 : 24}px`, fontWeight: 700 }}>
-            <SparkleSvg size={is916 ? 20 : 17} color="#9f2d5e" />
-            <span>{`${p.todayRank.rank}위 ${p.todayRank.titleKo} · ${p.todayRank.subtitleKo}`}</span>
-          </div>
-
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px" }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
             {hlFit.lines.map((line, i) => (
               <span
                 key={i}
                 style={{
-                  fontFamily: "DaltoSerif, serif",
+                  fontFamily: "Jua, sans-serif",
                   fontSize: `${hlFit.fontSize}px`,
-                  fontWeight: 700,
+                  fontWeight: 400,
                   color: "#261e3c",
-                  lineHeight: 1.32,
                   textAlign: "center",
+                  lineHeight: 1.24,
                 }}
               >
                 {line}
@@ -912,237 +776,486 @@ function renderLuckyLetterElement(p: ResolvedDaltoCardApiPayload, bgUri: string)
             ))}
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px" }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
             {descFit.lines.map((line, i) => (
               <span
                 key={i}
                 style={{
+                  fontFamily: "Gaegu, sans-serif",
                   fontSize: `${descFit.fontSize}px`,
-                  fontWeight: 500,
-                  color: "#4c435e",
-                  lineHeight: 1.44,
+                  fontWeight: 700,
+                  color: "#5b4875",
                   textAlign: "center",
+                  lineHeight: 1.28,
                 }}
               >
                 {line}
               </span>
             ))}
           </div>
-
-          {/* P.S. Lucky Tip Pill */}
-          <div
-            style={{
-              width: "100%",
-              borderRadius: "26px",
-              background: "#fdf4f8",
-              border: "2.5px solid #f3d6e3",
-              padding: is916 ? "16px 24px" : "12px 20px",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: "4px",
-            }}
-          >
-            {is916 && (
-              <span style={{ fontSize: "23px", fontWeight: 700, color: "#9f2d5e" }}>
-                P.S. 오늘의 작은 행운 팁
-              </span>
-            )}
-            <span style={{ fontSize: `${is916 ? 27 : 22}px`, fontWeight: 700, color: is916 ? "#3d3452" : "#83224e" }}>
-              {is916 ? tipText : `P.S. ${tipText}`}
-            </span>
-          </div>
-
-          {/* Dashed Footer */}
-          <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: "12px", marginTop: "4px" }}>
-            <DashedLineSvg width={innerW} color="#e8d2de" />
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
-              <span style={{ fontSize: `${is916 ? 24 : 21}px`, fontWeight: 700, color: "#6a5f7d" }}>
-                FROM. 달토 아틀리에
-              </span>
-              <AiFooterMark color="#4e3a8f" fontSize={is916 ? 26 : 23} />
-            </div>
-          </div>
         </div>
 
-        {/* 3D Dusty-Rose Wax Seal (rendered last so Satori paints it cleanly on top of the card rim) */}
+        {/* 3 Playful Tilted Mini Sticker Chips */}
+        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "12px", width: "100%" }}>
+          {chips.map((c) => (
+            <div
+              key={c.label}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                background: c.bg,
+                border: `${is916 ? 5 : 4}px solid #ffffff`,
+                borderRadius: "999px",
+                padding: is916 ? "10px 22px" : "8px 18px",
+                transform: `rotate(${c.rot})`,
+                boxShadow: "0 8px 18px rgba(34,20,58,0.22)",
+                fontFamily: "Jua, sans-serif",
+                fontSize: `${is916 ? 25 : 21}px`,
+                fontWeight: 400,
+                color: c.ink,
+              }}
+            >
+              {c.label}
+            </div>
+          ))}
+        </div>
+
+        <FooterBrandRow color="rgba(255,255,255,0.92)" fontSize={is916 ? 23 : 20} fontFamily="Jua, sans-serif" />
+      </div>
+    </div>
+  );
+}
+
+// B. LUCKY — 지브리 감성 포스터 (박스 0개!)
+function renderLuckyPosterElement(p: ResolvedDaltoCardApiPayload, bgUri: string) {
+  const is916 = p.ratio === "9:16";
+  const contentW = p.width - (is916 ? 128 : 112);
+  const gradeShort = p.todayStory.scoreGradeLabel.split("·")[0].trim();
+
+  const hlFit = fitBalancedServerLines(`“${p.headline}”`, {
+    maxWidthPx: contentW,
+    baseFontSize: is916 ? 42 : 34,
+    minFontSize: 26,
+    maxLines: 2,
+  });
+  const descFit = fitBalancedServerLines(p.description, {
+    maxWidthPx: contentW,
+    baseFontSize: is916 ? 29 : 24,
+    minFontSize: 20,
+    maxLines: 2,
+  });
+
+  const dateClean = p.todayStory.todayDateShort.replace(/\s*\([^)]*\)/, "");
+  const chips = [`길시 ${p.shortLuckyTime}`, `방위 ${p.liveToday.luckyDirection}`, p.shortLuckyColor];
+
+  return (
+    <div
+      style={{
+        width: `${p.width}px`,
+        height: `${p.height}px`,
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        overflow: "hidden",
+        background: "#1c132c",
+        fontFamily: "GowunBatang, serif",
+      }}
+    >
+      <img
+        src={bgUri}
+        width={p.width}
+        height={p.height}
+        alt=""
+        style={{ position: "absolute", top: 0, left: 0, width: `${p.width}px`, height: `${p.height}px`, objectFit: "cover" }}
+      />
+
+      {/* Top delicate editorial scrim */}
+      <div
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          width: `${p.width}px`,
+          height: `${is916 ? 260 : 200}px`,
+          background: "linear-gradient(180deg, rgba(24,14,42,0.54) 0%, rgba(24,14,42,0) 100%)",
+          display: "flex",
+        }}
+      />
+
+      {/* Bottom smooth cinematic dusk gradient (ZERO box borders!) */}
+      <div
+        style={{
+          position: "absolute",
+          bottom: 0,
+          left: 0,
+          width: `${p.width}px`,
+          height: `${is916 ? 820 : 560}px`,
+          background:
+            "linear-gradient(180deg, rgba(26,16,44,0) 0%, rgba(26,16,44,0.46) 36%, rgba(26,16,44,0.88) 76%, rgba(22,13,38,0.97) 100%)",
+          display: "flex",
+        }}
+      />
+
+      {/* Minimal delicate poster header */}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          paddingTop: `${is916 ? 58 : 38}px`,
+          gap: "10px",
+          position: "relative",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "18px" }}>
+          <div style={{ width: "74px", height: "1.5px", background: "rgba(255,243,214,0.65)", display: "flex" }} />
+          <span
+            style={{
+              fontFamily: "GowunDodum, sans-serif",
+              fontSize: `${is916 ? 25 : 22}px`,
+              fontWeight: 400,
+              color: "#fff3d6",
+              letterSpacing: "3px",
+            }}
+          >
+            {`${dateClean} · ${p.todayStory.todayGanZhiLabel}`}
+          </span>
+          <div style={{ width: "74px", height: "1.5px", background: "rgba(255,243,214,0.65)", display: "flex" }} />
+        </div>
+        <span
+          style={{
+            fontFamily: "GowunBatang, serif",
+            fontSize: `${is916 ? 21 : 18}px`,
+            fontWeight: 700,
+            color: "rgba(255,255,255,0.78)",
+            letterSpacing: "5px",
+          }}
+        >
+          DALTO MOONLIGHT TALE
+        </span>
+      </div>
+
+      {/* Bottom Pure Cinematic Typography — ZERO boxes! */}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          padding: `0 ${is916 ? 64 : 56}px ${is916 ? 58 : 38}px ${is916 ? 64 : 56}px`,
+          gap: `${is916 ? 20 : 12}px`,
+          position: "relative",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+          <SparkleSvg size={is916 ? 20 : 17} color="#f7d78c" />
+          <span
+            style={{
+              fontFamily: "GowunDodum, sans-serif",
+              fontSize: `${is916 ? 27 : 23}px`,
+              fontWeight: 400,
+              color: "#f7d78c",
+              letterSpacing: "2.5px",
+            }}
+          >
+            {`오늘의 신분 · ${p.todayRank.rank}위 · ${gradeShort}`}
+          </span>
+          <SparkleSvg size={is916 ? 20 : 17} color="#f7d78c" />
+        </div>
+
+        <div style={{ display: "flex", alignItems: "baseline", gap: "18px" }}>
+          <span
+            style={{
+              fontFamily: "GowunBatang, serif",
+              fontSize: `${is916 ? 90 : 72}px`,
+              fontWeight: 700,
+              color: "#ffffff",
+              lineHeight: 1.05,
+              textShadow: "0 6px 28px rgba(0,0,0,0.45)",
+            }}
+          >
+            {p.todayRank.titleKo}
+          </span>
+          <span
+            style={{
+              fontFamily: "GowunBatang, serif",
+              fontSize: `${is916 ? 50 : 40}px`,
+              fontWeight: 700,
+              color: "#fde68a",
+              lineHeight: 1,
+            }}
+          >
+            {`${p.todayStory.score}점`}
+          </span>
+        </div>
+
         <div
           style={{
-            position: "absolute",
-            top: 0,
-            left: `${Math.round((p.width - pad * 2 - sealD) / 2)}px`,
-            width: `${sealD}px`,
-            height: `${sealD}px`,
-            borderRadius: "999px",
-            background: "radial-gradient(circle at 32% 28%, #d46992 0%, #9f2d5e 62%, #741a43 100%)",
+            width: "120px",
+            height: "2px",
+            background: "linear-gradient(90deg, rgba(247,215,140,0), rgba(247,215,140,0.85), rgba(247,215,140,0))",
             display: "flex",
+          }}
+        />
+
+        {/* Cinema Subtitle style Saju reading */}
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: is916 ? "10px" : "6px" }}>
+          {hlFit.lines.map((line, i) => (
+            <span
+              key={i}
+              style={{
+                fontFamily: "GowunBatang, serif",
+                fontSize: `${hlFit.fontSize}px`,
+                fontWeight: 700,
+                color: "#fff6db",
+                textAlign: "center",
+                lineHeight: 1.34,
+                textShadow: "0 4px 16px rgba(0,0,0,0.65)",
+              }}
+            >
+              {line}
+            </span>
+          ))}
+          {descFit.lines.map((line, i) => (
+            <span
+              key={i}
+              style={{
+                fontFamily: "GowunDodum, sans-serif",
+                fontSize: `${descFit.fontSize}px`,
+                fontWeight: 400,
+                color: "rgba(255,250,242,0.88)",
+                textAlign: "center",
+                lineHeight: 1.48,
+              }}
+            >
+              {line}
+            </span>
+          ))}
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: "14px", marginTop: "4px" }}>
+          {chips.map((t) => (
+            <div
+              key={t}
+              style={{
+                display: "flex",
+                padding: is916 ? "10px 22px" : "8px 18px",
+                borderRadius: "999px",
+                background: "rgba(255,255,255,0.11)",
+                border: "1.5px solid rgba(247,215,140,0.42)",
+                color: "#fff5dc",
+                fontFamily: "GowunDodum, sans-serif",
+                fontSize: `${is916 ? 23 : 20}px`,
+                fontWeight: 400,
+              }}
+            >
+              {t}
+            </div>
+          ))}
+        </div>
+
+        <FooterBrandRow color="rgba(255,243,214,0.68)" fontSize={is916 ? 23 : 20} fontFamily="GowunBatang, serif" />
+      </div>
+    </div>
+  );
+}
+
+// C. LUCKY — 동양화 낙관 & 한지 띠지 (book-obi)
+function renderLuckySealObiElement(p: ResolvedDaltoCardApiPayload, bgUri: string) {
+  const is916 = p.ratio === "9:16";
+  const padX = is916 ? 62 : 52;
+  const contentW = p.width - padX * 2;
+  const { monthText, dayText, hanjaGanZhi } = parseKoreanDateParts(
+    p.todayStory.todayDateShort,
+    p.todayStory.todayGanZhiLabel
+  );
+  const sealLabel = resolveLuckSealText(p.todayStory.score);
+  const gradeShort = p.todayStory.scoreGradeLabel.split("·")[0].trim();
+
+  const hlFit = fitBalancedServerLines(`“${p.headline}”`, {
+    maxWidthPx: contentW,
+    baseFontSize: is916 ? 39 : 33,
+    minFontSize: 25,
+    maxLines: 2,
+  });
+  const descFit = fitBalancedServerLines(p.description, {
+    maxWidthPx: contentW,
+    baseFontSize: is916 ? 27 : 23,
+    minFontSize: 20,
+    maxLines: 2,
+  });
+  const stampSize = is916 ? 138 : 114;
+
+  return (
+    <div
+      style={{
+        width: `${p.width}px`,
+        height: `${p.height}px`,
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        overflow: "hidden",
+        background: "#261b30",
+        fontFamily: "GowunBatang, serif",
+      }}
+    >
+      <img
+        src={bgUri}
+        width={p.width}
+        height={p.height}
+        alt=""
+        style={{ position: "absolute", top: 0, left: 0, width: `${p.width}px`, height: `${p.height}px`, objectFit: "cover" }}
+      />
+
+      {/* Delicate 4-corner oriental gold hairlines */}
+      <div style={{ position: "absolute", top: "26px", left: "26px", display: "flex" }}>
+        <CornerBracketSvg size={is916 ? 54 : 44} color="rgba(255,234,185,0.88)" />
+      </div>
+      <div style={{ position: "absolute", top: "26px", right: "26px", display: "flex" }}>
+        <CornerBracketSvg flipX size={is916 ? 54 : 44} color="rgba(255,234,185,0.88)" />
+      </div>
+      <div style={{ position: "absolute", bottom: "26px", left: "26px", display: "flex" }}>
+        <CornerBracketSvg flipY size={is916 ? 54 : 44} color="rgba(255,234,185,0.88)" />
+      </div>
+      <div style={{ position: "absolute", bottom: "26px", right: "26px", display: "flex" }}>
+        <CornerBracketSvg flipX flipY size={is916 ? 54 : 44} color="rgba(255,234,185,0.88)" />
+      </div>
+
+      {/* TOP: Vertical Cream Hanji Bookmark + Vermilion Artist Stamp */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          padding: `${is916 ? 62 : 42}px ${padX}px 0 ${padX}px`,
+          position: "relative",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            background: "rgba(255, 250, 240, 0.90)",
+            border: "2.5px solid #d4a359",
+            borderRadius: "14px",
+            padding: is916 ? "18px 18px" : "12px 14px",
+            gap: is916 ? "6px" : "4px",
+            boxShadow: "0 10px 24px rgba(32,18,12,0.22)",
+          }}
+        >
+          <span style={{ fontFamily: "YeonSung, serif", fontSize: `${is916 ? 26 : 22}px`, fontWeight: 400, color: "#9f2d5e" }}>
+            달토
+          </span>
+          <div style={{ width: "24px", height: "1.5px", background: "#d4a359", display: "flex" }} />
+          <span style={{ fontFamily: "GowunBatang, serif", fontSize: `${is916 ? 24 : 20}px`, fontWeight: 700, color: "#2b2038" }}>
+            {monthText}
+          </span>
+          <span style={{ fontFamily: "GowunBatang, serif", fontSize: `${is916 ? 24 : 20}px`, fontWeight: 700, color: "#2b2038" }}>
+            {dayText}
+          </span>
+          <span style={{ fontFamily: "GowunBatang, serif", fontSize: `${is916 ? 22 : 19}px`, fontWeight: 700, color: "#78583c" }}>
+            {hanjaGanZhi}
+          </span>
+        </div>
+
+        {/* Vermilion Oriental Stamp (낙관) */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
             alignItems: "center",
             justifyContent: "center",
-            boxShadow: "0 12px 28px rgba(116, 26, 67, 0.36)",
+            width: `${stampSize}px`,
+            height: `${stampSize}px`,
+            borderRadius: "24px",
+            background: "rgba(186, 46, 62, 0.92)",
+            border: "4px solid #ffd9de",
+            transform: "rotate(4deg)",
+            boxShadow: "0 12px 26px rgba(120, 20, 32, 0.34)",
+            padding: "8px",
           }}
         >
           <div
             style={{
-              width: `${sealD - 22}px`,
-              height: `${sealD - 22}px`,
-              borderRadius: "999px",
-              border: "3px solid rgba(255, 232, 240, 0.62)",
+              width: "100%",
+              height: "100%",
+              borderRadius: "16px",
+              border: "2.5px solid rgba(255,232,236,0.75)",
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
-              color: "#fff7fa",
             }}
           >
-            <span style={{ fontFamily: "DaltoSerif, serif", fontSize: `${is916 ? 42 : 34}px`, fontWeight: 700, lineHeight: 1 }}>
+            <span style={{ fontFamily: "YeonSung, serif", fontSize: `${is916 ? 24 : 20}px`, fontWeight: 400, color: "#ffe8ec", lineHeight: 1 }}>
+              {`길운·${p.todayRank.rank}위`}
+            </span>
+            <span style={{ fontFamily: "YeonSung, serif", fontSize: `${is916 ? 56 : 44}px`, fontWeight: 400, color: "#ffffff", lineHeight: 1.05 }}>
               {String(p.todayStory.score)}
             </span>
-            <span style={{ fontSize: `${is916 ? 15 : 13}px`, fontWeight: 700, opacity: 0.9, marginTop: "3px" }}>
-              LUCKY
-            </span>
           </div>
         </div>
       </div>
-    </FullBleedShell>
-  );
-}
 
-function renderLuckyReceiptElement(p: ResolvedDaltoCardApiPayload, bgUri: string) {
-  const is916 = p.ratio === "9:16";
-  const pad = is916 ? 40 : 34;
-  const stubX = is916 ? 48 : 40;
-  const stubW = p.width - stubX * 2;
-  const innerW = stubW - 96;
-
-  const rows: Array<[string, string]> = is916
-    ? [
-        ["오늘의 캐릭터", `${p.todayRank.rank}위 ${p.todayRank.titleKo}`],
-        ["행운 골든타임", p.shortLuckyTime],
-        ["럭키 컬러 · 방위", `${p.shortLuckyColor} · ${p.liveToday.luckyDirection}`],
-      ]
-    : [
-        ["오늘의 캐릭터", `${p.todayRank.rank}위 ${p.todayRank.titleKo}`],
-        ["골든타임 · 컬러", `${p.shortLuckyTime} · ${p.shortLuckyColor}`],
-      ];
-
-  const hlFit = fitBalancedServerLines(`“${p.headline}”`, {
-    maxWidthPx: innerW,
-    baseFontSize: is916 ? 42 : 35,
-    minFontSize: 28,
-    maxLines: 2,
-  });
-  const descFit = is916
-    ? fitBalancedServerLines(p.description, {
-        maxWidthPx: innerW - 16,
-        baseFontSize: 27,
-        minFontSize: 22,
-        maxLines: 2,
-      })
-    : null;
-
-  return (
-    <FullBleedShell
-      width={p.width}
-      height={p.height}
-      bgUri={bgUri}
-      bottomTint="rgba(92, 56, 152, 0.28)"
-      topScrimAlpha={0.22}
-      padding={`${is916 ? 48 : 34}px ${pad}px ${is916 ? 36 : 28}px ${pad}px`}
-    >
-      {/* Top floating lab pill + tilted score stamp */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", width: "100%", position: "relative" }}>
+      {/* BOTTOM: Slim Full-Width Translucent Hanji Book-Obi (띠지) floating above bottom edge */}
+      <div style={{ display: "flex", flexDirection: "column", width: "100%", paddingBottom: `${is916 ? 72 : 48}px`, position: "relative" }}>
         <div
           style={{
+            width: "100%",
+            height: "4px",
+            background: "linear-gradient(90deg, rgba(212,163,89,0.25), #e5be75, rgba(212,163,89,0.25))",
             display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            height: `${is916 ? 54 : 48}px`,
-            padding: "0 26px",
-            borderRadius: "999px",
-            background: "rgba(255, 253, 249, 0.90)",
-            border: "2.5px solid rgba(223, 211, 242, 0.95)",
-            fontSize: `${is916 ? 24 : 21}px`,
-            fontWeight: 700,
-            color: "#4e3a8f",
           }}
-        >
-          <SparkleSvg size={18} color="#6d42c7" />
-          <span>{`DALTO LUCKY LAB · ${p.todayStory.todayDateShort}`}</span>
-        </div>
-
+        />
         <div
           style={{
+            width: "100%",
+            background: "rgba(255, 250, 241, 0.87)",
+            padding: is916 ? `30px ${padX}px 28px ${padX}px` : `22px ${padX}px 20px ${padX}px`,
             display: "flex",
             flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "152px",
-            height: "92px",
-            borderRadius: "20px",
-            background: "rgba(255, 253, 249, 0.92)",
-            border: "4px solid #b54872",
-            transform: "rotate(4deg)",
-            color: "#b54872",
+            gap: is916 ? "14px" : "10px",
           }}
         >
-          <span style={{ fontSize: "19px", fontWeight: 700 }}>{`RANK ${String(p.todayRank.rank).padStart(2, "0")}`}</span>
-          <span style={{ fontFamily: "DaltoSerif, serif", fontSize: "34px", fontWeight: 700, lineHeight: 1.1 }}>
-            {`${p.todayStory.score}점`}
-          </span>
-        </div>
-      </div>
-
-      {/* Floating Serrated-Edge Pastel Receipt Stub */}
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%", position: "relative" }}>
-        <ReceiptSawtoothSvg width={stubW} height={18} />
-        <div
-          style={{
-            width: `${stubW}px`,
-            background: "rgba(255, 253, 249, 0.92)",
-            padding: is916 ? "28px 48px 24px 48px" : "20px 44px 16px 44px",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: is916 ? "16px" : "12px",
-          }}
-        >
-          {/* Itemized Ledger Rows */}
-          <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: is916 ? "12px" : "8px" }}>
-            {rows.map(([k, v], idx) => (
-              <div
-                key={k}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  paddingBottom: idx < rows.length - 1 ? (is916 ? "12px" : "8px") : "0px",
-                  borderBottom: idx < rows.length - 1 ? "2px dashed #e6daf5" : "none",
-                  fontSize: `${is916 ? 26 : 22}px`,
-                }}
-              >
-                <span style={{ color: "#6a5f7d", fontWeight: 700 }}>{k}</span>
-                <span style={{ color: "#261e3c", fontWeight: 700 }}>{v}</span>
-              </div>
-            ))}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: "14px" }}>
+              <span style={{ fontFamily: "YeonSung, serif", fontSize: `${is916 ? 60 : 48}px`, fontWeight: 400, color: "#261e3c", lineHeight: 1 }}>
+                {p.todayRank.titleKo}
+              </span>
+              <span style={{ fontFamily: "GowunBatang, serif", fontSize: `${is916 ? 26 : 22}px`, fontWeight: 700, color: "#925b0c" }}>
+                {`${p.todayRank.subtitleKo} · ${gradeShort}`}
+              </span>
+            </div>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: is916 ? "6px 18px" : "5px 14px",
+                borderRadius: "10px",
+                border: "2.5px solid #b5384a",
+                color: "#b5384a",
+                fontFamily: "GowunBatang, serif",
+                fontSize: `${is916 ? 24 : 20}px`,
+                fontWeight: 700,
+              }}
+            >
+              {sealLabel}
+            </div>
           </div>
 
-          <div style={{ width: "100%", height: "3.5px", background: "#b54872", display: "flex" }} />
-
-          <span style={{ fontSize: `${is916 ? 21 : 18}px`, fontWeight: 700, color: "#b54872" }}>
-            TODAY&apos;S FORTUNE MESSAGE
-          </span>
-
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
             {hlFit.lines.map((line, i) => (
               <span
                 key={i}
                 style={{
-                  fontFamily: "DaltoSerif, serif",
+                  fontFamily: "GowunBatang, serif",
                   fontSize: `${hlFit.fontSize}px`,
                   fontWeight: 700,
                   color: "#261e3c",
                   lineHeight: 1.32,
-                  textAlign: "center",
                 }}
               >
                 {line}
@@ -1150,381 +1263,1236 @@ function renderLuckyReceiptElement(p: ResolvedDaltoCardApiPayload, bgUri: string
             ))}
           </div>
 
-          {descFit && (
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px" }}>
-              {descFit.lines.map((line, i) => (
-                <span
-                  key={i}
-                  style={{
-                    fontSize: `${descFit.fontSize}px`,
-                    fontWeight: 500,
-                    color: "#4c435e",
-                    lineHeight: 1.44,
-                    textAlign: "center",
-                  }}
-                >
-                  {line}
-                </span>
-              ))}
-            </div>
-          )}
+          <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+            {descFit.lines.map((line, i) => (
+              <span
+                key={i}
+                style={{
+                  fontFamily: "GowunDodum, sans-serif",
+                  fontSize: `${descFit.fontSize}px`,
+                  fontWeight: 400,
+                  color: "#4c435e",
+                  lineHeight: 1.46,
+                }}
+              >
+                {line}
+              </span>
+            ))}
+          </div>
 
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "10px", marginTop: "4px" }}>
-            <PastelBarcodeSvg width={is916 ? 340 : 280} height={is916 ? 40 : 32} />
-            <AiFooterMark color="#6d42c7" fontSize={is916 ? 22 : 19} text={RECEIPT_FOOTER_BRAND_TEXT} />
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              paddingTop: "10px",
+              borderTop: "1.5px solid rgba(180,140,86,0.38)",
+            }}
+          >
+            <span style={{ fontFamily: "GowunDodum, sans-serif", fontSize: `${is916 ? 23 : 20}px`, fontWeight: 400, color: "#78583c" }}>
+              {`길시 ${p.shortLuckyTime} · 방위 ${p.liveToday.luckyDirection} · ${p.shortLuckyColor}`}
+            </span>
+            <FooterBrandRow color="#4e3a8f" fontSize={is916 ? 26 : 22} fontFamily="YeonSung, serif" text="달토사주" />
           </div>
         </div>
-        <ReceiptSawtoothSvg width={stubW} height={18} flip />
+        <div
+          style={{
+            width: "100%",
+            height: "4px",
+            background: "linear-gradient(90deg, rgba(212,163,89,0.25), #e5be75, rgba(212,163,89,0.25))",
+            display: "flex",
+          }}
+        />
       </div>
-    </FullBleedShell>
+    </div>
   );
 }
 
-function renderLuckyWishcoreElement(p: ResolvedDaltoCardApiPayload, bgUri: string) {
+// D. LUCKY — 투명 아크릴 키링 포카 (히든 전용)
+function renderLuckyAcrylicElement(p: ResolvedDaltoCardApiPayload, bgUri: string) {
   const is916 = p.ratio === "9:16";
-  const pad = is916 ? 40 : 34;
-  const innerW = p.width - pad * 2 - 84;
+  const padX = is916 ? 46 : 38;
+  const orbSize = is916 ? 158 : 132;
+  const bubbleW = p.width - padX * 2 - orbSize - 18 - 60;
   const variantMeta = LUCKY_RANK_VARIANT_META[p.variant as keyof typeof LUCKY_RANK_VARIANT_META];
-  const isHiddenArt = variantMeta?.tier === "hidden";
-  const [pS, pE] = p.pillGradient;
+  const gradeShort = p.todayStory.scoreGradeLabel.split("·")[0].trim();
 
   const hlFit = fitBalancedServerLines(`“${p.headline}”`, {
-    maxWidthPx: innerW,
-    baseFontSize: is916 ? 45 : 37,
-    minFontSize: 30,
+    maxWidthPx: bubbleW,
+    baseFontSize: is916 ? 37 : 31,
+    minFontSize: 24,
     maxLines: 2,
   });
   const descFit = fitBalancedServerLines(p.description, {
-    maxWidthPx: innerW - 12,
-    baseFontSize: is916 ? 29 : 24,
-    minFontSize: 21,
+    maxWidthPx: bubbleW,
+    baseFontSize: is916 ? 25 : 21,
+    minFontSize: 19,
     maxLines: 2,
   });
-  const chips = [
-    `길시 ${p.shortLuckyTime}`,
-    `방위 ${p.liveToday.luckyDirection}`,
-    p.shortLuckyColor,
-  ];
+
+  const dateClean = p.todayStory.todayDateShort.replace(/\s*\([^)]*\)/, "");
 
   return (
-    <FullBleedShell
-      width={p.width}
-      height={p.height}
-      bgUri={bgUri}
-      bottomTint="rgba(98, 56, 168, 0.30)"
-      topScrimAlpha={0.22}
-      iridescent
-      padding={`${is916 ? 48 : 34}px ${pad}px ${pad}px ${pad}px`}
+    <div
+      style={{
+        width: `${p.width}px`,
+        height: `${p.height}px`,
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        overflow: "hidden",
+        background: "#1f1538",
+        fontFamily: "GowunDodum, sans-serif",
+      }}
     >
-      {/* Top Floating Holographic Tier + Score + Pearl Bow */}
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%", gap: "10px", position: "relative" }}>
+      <img
+        src={bgUri}
+        width={p.width}
+        height={p.height}
+        alt=""
+        style={{ position: "absolute", top: 0, left: 0, width: `${p.width}px`, height: `${p.height}px`, objectFit: "cover" }}
+      />
+
+      {/* Sheer Holographic Prism Overlay */}
+      <div
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          width: `${p.width}px`,
+          height: `${p.height}px`,
+          background:
+            "linear-gradient(128deg, rgba(255,255,255,0) 14%, rgba(255,255,255,0.20) 22%, rgba(216,180,254,0.12) 28%, rgba(255,255,255,0) 36%, rgba(251,207,232,0.12) 72%, rgba(165,243,252,0.12) 82%, rgba(255,255,255,0) 90%)",
+          display: "flex",
+        }}
+      />
+
+      {/* Thin iridescent acrylic rim */}
+      <div
+        style={{
+          position: "absolute",
+          top: "16px",
+          left: "16px",
+          width: `${p.width - 32}px`,
+          height: `${p.height - 32}px`,
+          borderRadius: "46px",
+          border: "3px solid rgba(255,255,255,0.60)",
+          display: "flex",
+        }}
+      />
+
+      {/* Soft violet prism depth behind sheer widgets */}
+      <div
+        style={{
+          position: "absolute",
+          bottom: 0,
+          left: 0,
+          width: `${p.width}px`,
+          height: `${is916 ? 680 : 470}px`,
+          background: "linear-gradient(180deg, rgba(35,20,66,0) 0%, rgba(35,20,66,0.52) 58%, rgba(35,20,66,0.80) 100%)",
+          display: "flex",
+        }}
+      />
+
+      {/* TOP: Cute Keyring Eyelet Hole + Translucent Pills */}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          padding: `${is916 ? 34 : 24}px ${padX}px 0 ${padX}px`,
+          gap: `${is916 ? 14 : 10}px`,
+          position: "relative",
+        }}
+      >
+        <div
+          style={{
+            width: `${is916 ? 42 : 34}px`,
+            height: `${is916 ? 42 : 34}px`,
+            borderRadius: "999px",
+            background: "rgba(255,255,255,0.26)",
+            border: "4px solid rgba(255,255,255,0.86)",
+            display: "flex",
+          }}
+        />
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
           <div
             style={{
               display: "flex",
               alignItems: "center",
               gap: "8px",
-              height: `${is916 ? 56 : 48}px`,
-              padding: "0 28px",
+              padding: is916 ? "10px 24px" : "8px 20px",
               borderRadius: "999px",
-              background: "linear-gradient(90deg, #4e3a8f 0%, #6d42c7 52%, #b54872 100%)",
-              border: "2.5px solid rgba(255,255,255,0.72)",
+              background: "rgba(28, 18, 52, 0.46)",
+              border: "2px solid rgba(255,255,255,0.58)",
               color: "#ffffff",
-              fontSize: `${is916 ? 25 : 22}px`,
-              fontWeight: 700,
+              fontSize: `${is916 ? 25 : 21}px`,
+              fontFamily: "Jua, sans-serif",
             }}
           >
-            <SparkleSvg size={18} color="#ffffff" />
-            <span>{`${isHiddenArt ? "HIDDEN" : "WISHCORE"} · ${p.todayStory.scoreTier}`}</span>
+            <SparkleSvg size={18} color="#fde68a" />
+            <span>{`${dateClean} · #${p.variant} ${variantMeta?.label ?? "히든"}`}</span>
           </div>
 
-          <div
-            style={{
-              display: "flex",
-              alignItems: "baseline",
-              justifyContent: "center",
-              gap: "4px",
-              width: `${is916 ? 144 : 128}px`,
-              height: `${is916 ? 58 : 50}px`,
-              borderRadius: "22px",
-              background: "rgba(255,255,255,0.92)",
-              border: "3.5px solid #e4d4fc",
-              paddingTop: "6px",
-            }}
-          >
-            <span style={{ fontFamily: "DaltoSerif, serif", fontSize: `${is916 ? 42 : 36}px`, fontWeight: 700, color: "#4e3a8f", lineHeight: 1 }}>
-              {String(p.todayStory.score)}
-            </span>
-            <span style={{ fontSize: "19px", fontWeight: 700, color: "#b54872" }}>PT</span>
-          </div>
-        </div>
-
-        <PearlBowSvg width={is916 ? 164 : 136} height={is916 ? 70 : 58} />
-      </div>
-
-      {/* Bottom Floating Opalescent Collector Plate */}
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%", position: "relative" }}>
-        {/* Edition chip floating right above collector plate */}
-        <div style={{ width: "100%", display: "flex", justifyContent: "flex-end", paddingRight: "14px", marginBottom: "14px" }}>
           <div
             style={{
               display: "flex",
               alignItems: "center",
-              height: `${is916 ? 42 : 36}px`,
-              padding: "0 20px",
+              padding: is916 ? "10px 24px" : "8px 20px",
               borderRadius: "999px",
-              background: "rgba(32, 20, 62, 0.78)",
-              border: "2px solid rgba(247, 215, 140, 0.65)",
-              color: "#fef08a",
-              fontSize: `${is916 ? 22 : 19}px`,
-              fontWeight: 700,
+              background: "rgba(255, 255, 255, 0.26)",
+              border: "2px solid rgba(255,255,255,0.75)",
+              color: "#ffffff",
+              fontSize: `${is916 ? 25 : 21}px`,
+              fontFamily: "Jua, sans-serif",
             }}
           >
-            {`★ #${p.variant} ${variantMeta?.label ?? "스페셜"}`}
+            {`NO.${String(p.todayRank.rank).padStart(2, "0")} ${p.todayRank.titleKo}`}
           </div>
         </div>
+      </div>
 
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%", position: "relative", paddingTop: `${is916 ? 30 : 25}px` }}>
+      {/* BOTTOM: Separated Translucent Glass Widgets (NO giant solid slab!) */}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          padding: `0 ${padX}px ${is916 ? 48 : 32}px ${padX}px`,
+          gap: `${is916 ? 16 : 12}px`,
+          position: "relative",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "stretch", gap: "16px", width: "100%" }}>
           <div
             style={{
-              width: "100%",
-              borderRadius: "52px",
-              background: "rgba(255, 252, 255, 0.89)",
-              border: "4px solid rgba(235, 218, 255, 0.96)",
-              padding: `${is916 ? 50 : 38}px 42px ${is916 ? 28 : 20}px 42px`,
+              width: `${orbSize}px`,
+              minHeight: `${orbSize}px`,
+              borderRadius: `${is916 ? 40 : 32}px`,
+              background: "linear-gradient(145deg, rgba(168,85,247,0.72), rgba(236,72,153,0.72))",
+              border: "3px solid rgba(255,255,255,0.82)",
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
-              gap: is916 ? "16px" : "12px",
+              justifyContent: "center",
+              flexShrink: 0,
             }}
           >
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px" }}>
+            <span style={{ fontFamily: "Jua, sans-serif", fontSize: `${is916 ? 66 : 54}px`, color: "#ffffff", lineHeight: 1 }}>
+              {String(p.todayStory.score)}
+            </span>
+            <span style={{ fontFamily: "GowunDodum, sans-serif", fontSize: `${is916 ? 21 : 18}px`, color: "#fff0f8", marginTop: "4px" }}>
+              {`점 · ${gradeShort}`}
+            </span>
+          </div>
+
+          <div
+            style={{
+              flex: 1,
+              borderRadius: `${is916 ? 38 : 30}px`,
+              background: "rgba(255, 255, 255, 0.22)",
+              border: "2.5px solid rgba(255, 255, 255, 0.64)",
+              padding: is916 ? "24px 30px" : "18px 24px",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+              gap: "8px",
+            }}
+          >
+            <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
               {hlFit.lines.map((line, i) => (
                 <span
                   key={i}
                   style={{
-                    fontFamily: "DaltoSerif, serif",
+                    fontFamily: "Jua, sans-serif",
                     fontSize: `${hlFit.fontSize}px`,
-                    fontWeight: 700,
-                    color: "#261e3c",
-                    lineHeight: 1.32,
-                    textAlign: "center",
+                    color: "#ffffff",
+                    lineHeight: 1.24,
+                    textShadow: "0 2px 12px rgba(24,10,48,0.45)",
                   }}
                 >
                   {line}
                 </span>
               ))}
             </div>
-
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
               {descFit.lines.map((line, i) => (
                 <span
                   key={i}
                   style={{
+                    fontFamily: "GowunDodum, sans-serif",
                     fontSize: `${descFit.fontSize}px`,
-                    fontWeight: 500,
-                    color: "#4c435e",
-                    lineHeight: 1.44,
-                    textAlign: "center",
+                    color: "rgba(255,255,255,0.92)",
+                    lineHeight: 1.4,
                   }}
                 >
                   {line}
                 </span>
               ))}
             </div>
-
-            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "12px" }}>
-              {chips.map((c) => (
-                <div
-                  key={c}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    height: `${is916 ? 46 : 40}px`,
-                    padding: "0 20px",
-                    borderRadius: "999px",
-                    background: "#f8f0ff",
-                    border: "2px solid #e4d4fc",
-                    color: "#4e3a8f",
-                    fontSize: `${is916 ? 24 : 21}px`,
-                    fontWeight: 700,
-                  }}
-                >
-                  {c}
-                </div>
-              ))}
-            </div>
-
-            <AiFooterMark color="#4e3a8f" fontSize={is916 ? 26 : 23} />
-          </div>
-
-          {/* Overlapping Rank Ribbon (rendered last so Satori paints it cleanly on top of the card rim) */}
-          <div
-            style={{
-              position: "absolute",
-              top: 0,
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              height: `${is916 ? 60 : 50}px`,
-              padding: "0 34px",
-              borderRadius: "999px",
-              background: `linear-gradient(90deg, ${pS}, ${pE})`,
-              border: "4px solid #ffffff",
-              color: "#ffffff",
-              fontSize: `${is916 ? 29 : 25}px`,
-              fontWeight: 700,
-            }}
-          >
-            <SparkleSvg size={18} color="#ffffff" />
-            <span>{`${p.todayRank.rank}위 ${p.todayRank.titleKo} · ${p.todayRank.subtitleKo}`}</span>
           </div>
         </div>
-      </div>
-    </FullBleedShell>
-  );
-}
 
-// =========================================================================
-// 4 SAJU FRAMES (personalColor | dreamCover | passport | opalHidden)
-// =========================================================================
-
-function renderSajuPersonalColorElement(p: ResolvedDaltoCardApiPayload, bgUri: string) {
-  const is916 = p.ratio === "9:16";
-  const pad = is916 ? 40 : 34;
-  const innerW = p.width - pad * 2 - 88;
-  const elStyle = ELEMENT_BADGE_STYLES[p.stemTheme.element];
-  const tierShort = p.report.tierBadge.replace(/^TIER:\s*/i, "").trim() || "SSR";
-
-  const hlFit = fitBalancedServerLines(`“${p.headline}”`, {
-    maxWidthPx: innerW,
-    baseFontSize: is916 ? 42 : 35,
-    minFontSize: 28,
-    maxLines: 2,
-  });
-  const descFit = is916
-    ? fitBalancedServerLines(p.description, {
-        maxWidthPx: innerW - 16,
-        baseFontSize: 27,
-        minFontSize: 22,
-        maxLines: 2,
-      })
-    : null;
-
-  return (
-    <FullBleedShell
-      width={p.width}
-      height={p.height}
-      bgUri={bgUri}
-      bottomTint="rgba(56, 36, 98, 0.28)"
-      topScrimAlpha={0.22}
-      padding={`${is916 ? 48 : 34}px ${pad}px ${pad}px ${pad}px`}
-    >
-      {/* Top floating Stem & Element Tier pills */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", position: "relative" }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            height: `${is916 ? 58 : 50}px`,
-            padding: "0 28px",
-            borderRadius: "999px",
-            background: "rgba(255, 252, 250, 0.90)",
-            border: "2.5px solid #ffffff",
-            fontFamily: "DaltoSerif, serif",
-            fontSize: `${is916 ? 28 : 24}px`,
-            fontWeight: 700,
-            color: "#261e3c",
-          }}
-        >
-          <SparkleSvg size={18} color="#9f2d5e" />
-          <span>{`${p.stemTheme.stemLabelKo}(${p.stemTheme.stemHanja}) · ${p.stemTheme.themeLabel}`}</span>
-        </div>
-
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            height: `${is916 ? 58 : 50}px`,
-            padding: "0 26px",
-            borderRadius: "999px",
-            background: elStyle.softBgHex,
-            border: `2.5px solid ${elStyle.accentHex}`,
-            fontSize: `${is916 ? 25 : 22}px`,
-            fontWeight: 700,
-            color: elStyle.inkHex,
-          }}
-        >
-          {tierShort}
-        </div>
-      </div>
-
-      {/* Bottom Floating Personal Color & 4-Pillars Sheet */}
-      <div
-        style={{
-          width: "100%",
-          borderRadius: "52px",
-          background: "rgba(255, 252, 250, 0.90)",
-          border: "4px solid rgba(255, 255, 255, 0.96)",
-          padding: is916 ? "32px 44px 26px 44px" : "22px 40px 18px 40px",
-          display: "flex",
-          flexDirection: "column",
-          gap: is916 ? "18px" : "12px",
-          position: "relative",
-        }}
-      >
-        {/* 5 Swatches */}
-        <div
-          style={{
-            width: "100%",
-            borderRadius: "26px",
-            background: "rgba(255, 255, 255, 0.94)",
-            border: "2px solid #ede4f5",
-            padding: is916 ? "18px 20px" : "12px 16px",
-            display: "flex",
-            justifyContent: "space-around",
-            alignItems: "center",
-          }}
-        >
-          {p.swatches.map((sw) => (
-            <div key={sw.label} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
-              <div
-                style={{
-                  width: `${is916 ? 54 : 44}px`,
-                  height: `${is916 ? 54 : 44}px`,
-                  borderRadius: "999px",
-                  background: sw.hex,
-                  border: "4px solid #ffffff",
-                  boxShadow: "0 4px 10px rgba(38,30,60,0.14)",
-                }}
-              />
-              <span
-                style={{
-                  fontSize: `${is916 ? 21 : 18}px`,
-                  fontWeight: 700,
-                  color: sw.isMissing ? "#9f2d5e" : "#4c435e",
-                }}
-              >
-                {sw.label}
-              </span>
+        {/* 3 Floating Dark Frosted Mini Widgets */}
+        <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", width: "100%" }}>
+          {[
+            { k: "행운 길시", v: p.shortLuckyTime },
+            { k: "행운 방위", v: p.liveToday.luckyDirection },
+            { k: "행운 컬러", v: p.shortLuckyColor },
+          ].map((w) => (
+            <div
+              key={w.k}
+              style={{
+                flex: 1,
+                borderRadius: `${is916 ? 26 : 22}px`,
+                background: "rgba(24, 15, 48, 0.46)",
+                border: "2px solid rgba(255,255,255,0.46)",
+                padding: is916 ? "14px 14px" : "10px 10px",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "4px",
+              }}
+            >
+              <span style={{ fontSize: `${is916 ? 19 : 17}px`, color: "#f9a8d4" }}>{w.k}</span>
+              <span style={{ fontFamily: "Jua, sans-serif", fontSize: `${is916 ? 24 : 20}px`, color: "#ffffff" }}>{w.v}</span>
             </div>
           ))}
         </div>
 
-        {/* 4 Pillars */}
-        <div style={{ width: "100%", display: "flex", gap: "14px" }}>
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <FooterBrandRow
+            color="rgba(255,255,255,0.88)"
+            fontSize={is916 ? 22 : 19}
+            fontFamily="Jua, sans-serif"
+            text="daltosaju.com · CLEAR ACRYLIC EDITION"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// =========================================================================
+// 4 SAJU FRAMES:
+//   personalColor -> A. 다꾸 사주 스티커 & 말풍선
+//   dreamCover    -> B. 물상 감성 포스터 (박스 0개)
+//   passport      -> C. 명리 낙관 & 한지 띠지
+//   opalHidden    -> D. 오팔 아크릴 키링 포카 (히든 전용)
+// =========================================================================
+
+// A. SAJU — 다꾸 사주 스티커 & 말풍선
+function renderSajuStickerElement(p: ResolvedDaltoCardApiPayload, bgUri: string) {
+  const is916 = p.ratio === "9:16";
+  const padX = is916 ? 44 : 38;
+  const bubbleInnerW = p.width - padX * 2 - 76;
+  const theme = ELEMENT_CARD_THEME[p.stemTheme.element];
+  const tierShort = p.report.tierBadge.replace(/^TIER:\s*/i, "").trim() || "SSR · 상위 3%";
+  const tierTop = tierShort.split("·")[0]?.trim() || "SSR";
+  const tierBot = tierShort.split("·")[1]?.trim() || "상위 3%";
+
+  const hlFit = fitBalancedServerLines(`“${p.headline}”`, {
+    maxWidthPx: bubbleInnerW,
+    baseFontSize: is916 ? 43 : 37,
+    minFontSize: 28,
+    maxLines: 2,
+  });
+  const descFit = fitBalancedServerLines(p.description, {
+    maxWidthPx: bubbleInnerW,
+    baseFontSize: is916 ? 34 : 29,
+    minFontSize: 22,
+    maxLines: 2,
+  });
+
+  const rots = ["-3deg", "2deg", "-1.5deg", "3deg"];
+
+  return (
+    <div
+      style={{
+        width: `${p.width}px`,
+        height: `${p.height}px`,
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        overflow: "hidden",
+        background: theme.darkBg,
+        fontFamily: "GowunDodum, sans-serif",
+      }}
+    >
+      <img
+        src={bgUri}
+        width={p.width}
+        height={p.height}
+        alt=""
+        style={{ position: "absolute", top: 0, left: 0, width: `${p.width}px`, height: `${p.height}px`, objectFit: "cover" }}
+      />
+
+      <div
+        style={{
+          position: "absolute",
+          bottom: 0,
+          left: 0,
+          width: `${p.width}px`,
+          height: `${is916 ? 660 : 460}px`,
+          background: `linear-gradient(180deg, rgba(${theme.duskRgb},0) 0%, rgba(${theme.duskRgb},0.36) 55%, rgba(${theme.duskRgb},0.64) 100%)`,
+          display: "flex",
+        }}
+      />
+
+      {/* TOP: Die-cut Stem Pill + Rarity Sticker */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          padding: `${is916 ? 50 : 34}px ${padX}px 0 ${padX}px`,
+          position: "relative",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "10px",
+            background: theme.softChipBg,
+            border: `${is916 ? 6 : 5}px solid #ffffff`,
+            borderRadius: "999px",
+            padding: is916 ? "12px 28px" : "9px 22px",
+            transform: "rotate(-3deg)",
+            boxShadow: "0 10px 24px rgba(16,32,26,0.26)",
+          }}
+        >
+          <SparkleSvg size={is916 ? 22 : 18} color={theme.accentHex} />
+          <span style={{ fontFamily: "Jua, sans-serif", fontSize: `${is916 ? 32 : 27}px`, fontWeight: 400, color: theme.deepInk }}>
+            {`${p.stemTheme.stemLabelKo}(${p.stemTheme.stemHanja}) · ${p.stemTheme.themeLabel}`}
+          </span>
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            background: "linear-gradient(135deg, #fde68a, #f59e0b)",
+            border: `${is916 ? 7 : 6}px solid #ffffff`,
+            borderRadius: "26px",
+            padding: is916 ? "12px 24px" : "9px 18px",
+            transform: "rotate(5deg)",
+            boxShadow: "0 12px 26px rgba(42,26,10,0.28)",
+          }}
+        >
+          <span style={{ fontFamily: "Jua, sans-serif", fontSize: `${is916 ? 20 : 17}px`, color: "#78350f", lineHeight: 1 }}>
+            {tierTop}
+          </span>
+          <span style={{ fontFamily: "Jua, sans-serif", fontSize: `${is916 ? 34 : 28}px`, color: "#ffffff", lineHeight: 1.1 }}>
+            {tierBot}
+          </span>
+        </div>
+      </div>
+
+      {/* BOTTOM: Speech Bubble + 4 Tilted Die-Cut Pillar Stickers */}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          padding: `0 ${padX}px ${is916 ? 42 : 30}px ${padX}px`,
+          gap: `${is916 ? 18 : 12}px`,
+          position: "relative",
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%" }}>
+          <div style={{ display: "flex", marginBottom: "-4px", paddingLeft: "110px" }}>
+            <SpeechTailSvg color="#fffef8" borderColor={theme.accentHex} width={is916 ? 46 : 38} height={is916 ? 28 : 22} />
+          </div>
+          <div
+            style={{
+              width: "100%",
+              background: "rgba(255, 254, 248, 0.96)",
+              border: `5px solid ${theme.accentHex}`,
+              borderRadius: `${is916 ? 42 : 34}px`,
+              padding: is916 ? "28px 36px 24px 36px" : "20px 30px 16px 30px",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: is916 ? "8px" : "5px",
+              boxShadow: `8px 10px 0px rgba(${theme.duskRgb}, 0.36)`,
+            }}
+          >
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
+              {hlFit.lines.map((line, i) => (
+                <span
+                  key={i}
+                  style={{
+                    fontFamily: "Jua, sans-serif",
+                    fontSize: `${hlFit.fontSize}px`,
+                    fontWeight: 400,
+                    color: theme.deepInk,
+                    textAlign: "center",
+                    lineHeight: 1.24,
+                  }}
+                >
+                  {line}
+                </span>
+              ))}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
+              {descFit.lines.map((line, i) => (
+                <span
+                  key={i}
+                  style={{
+                    fontFamily: "Gaegu, sans-serif",
+                    fontSize: `${descFit.fontSize}px`,
+                    fontWeight: 700,
+                    color: "#3d4652",
+                    textAlign: "center",
+                    lineHeight: 1.28,
+                  }}
+                >
+                  {line}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* 4 Mini Tilted Die-Cut Pillar Stickers */}
+        <div style={{ display: "flex", justifyContent: "center", gap: is916 ? "16px" : "12px", width: "100%" }}>
+          {p.report.pillars.slice(0, 4).map((pil, idx) => {
+            const st = PILLAR_STICKER_STYLES[pil.stemElement];
+            const isMe = pil.label === "일주";
+            return (
+              <div
+                key={pil.label}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  flex: 1,
+                  background: st.bg,
+                  border: `${is916 ? 6 : 5}px solid ${isMe ? "#fde047" : "#ffffff"}`,
+                  borderRadius: `${is916 ? 26 : 22}px`,
+                  padding: is916 ? "14px 8px" : "10px 6px",
+                  transform: `rotate(${rots[idx] ?? "0deg"})`,
+                  boxShadow: "0 10px 20px rgba(16,24,32,0.28)",
+                }}
+              >
+                <span style={{ fontFamily: "Jua, sans-serif", fontSize: `${is916 ? 21 : 18}px`, color: st.ink }}>
+                  {`${pil.label}${isMe ? " ★" : ""}`}
+                </span>
+                <span
+                  style={{
+                    fontFamily: "GowunBatang, serif",
+                    fontSize: `${is916 ? 40 : 32}px`,
+                    fontWeight: 700,
+                    color: st.ink,
+                    lineHeight: 1.15,
+                  }}
+                >
+                  {pil.hanja}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        <FooterBrandRow
+          color="rgba(255,255,255,0.92)"
+          fontSize={is916 ? 23 : 20}
+          fontFamily="Jua, sans-serif"
+          text={`개운 컬러 ${formatShortLuckyColor(p.nature.missingColorShort)} · 행운숫자 ${p.nature.missingNumbers} · daltosaju.com`}
+        />
+      </div>
+    </div>
+  );
+}
+
+// B. SAJU — 물상 감성 포스터 (박스 0개!)
+function renderSajuPosterElement(p: ResolvedDaltoCardApiPayload, bgUri: string) {
+  const is916 = p.ratio === "9:16";
+  const contentW = p.width - (is916 ? 128 : 112);
+  const theme = ELEMENT_CARD_THEME[p.stemTheme.element];
+  const tierShort = p.report.tierBadge.replace(/^TIER:\s*/i, "").trim() || "SSR · 상위 3%";
+
+  const hlFit = fitBalancedServerLines(`“${p.headline}”`, {
+    maxWidthPx: contentW,
+    baseFontSize: is916 ? 40 : 33,
+    minFontSize: 26,
+    maxLines: 2,
+  });
+  const descFit = fitBalancedServerLines(p.description, {
+    maxWidthPx: contentW,
+    baseFontSize: is916 ? 28 : 23,
+    minFontSize: 20,
+    maxLines: 2,
+  });
+
+  const chips = [
+    p.nature.dominantSummary,
+    `${p.nature.missingNameKo} ${p.nature.missingPct}% 보완`,
+    `개운 ${formatShortLuckyColor(p.nature.missingColorShort)} · ${p.nature.missingNumbers}`,
+  ];
+
+  return (
+    <div
+      style={{
+        width: `${p.width}px`,
+        height: `${p.height}px`,
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        overflow: "hidden",
+        background: theme.darkBg,
+        fontFamily: "GowunBatang, serif",
+      }}
+    >
+      <img
+        src={bgUri}
+        width={p.width}
+        height={p.height}
+        alt=""
+        style={{ position: "absolute", top: 0, left: 0, width: `${p.width}px`, height: `${p.height}px`, objectFit: "cover" }}
+      />
+
+      <div
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          width: `${p.width}px`,
+          height: `${is916 ? 260 : 200}px`,
+          background: `linear-gradient(180deg, rgba(${theme.duskRgb},0.54) 0%, rgba(${theme.duskRgb},0) 100%)`,
+          display: "flex",
+        }}
+      />
+
+      <div
+        style={{
+          position: "absolute",
+          bottom: 0,
+          left: 0,
+          width: `${p.width}px`,
+          height: `${is916 ? 830 : 580}px`,
+          background: `linear-gradient(180deg, rgba(${theme.duskRgb},0) 0%, rgba(${theme.duskRgb},0.48) 34%, rgba(${theme.duskRgb},0.90) 76%, rgba(${theme.duskRgb},0.97) 100%)`,
+          display: "flex",
+        }}
+      />
+
+      {/* Minimal Header */}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          paddingTop: `${is916 ? 58 : 38}px`,
+          gap: "10px",
+          position: "relative",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+          <div style={{ width: "70px", height: "1.5px", background: theme.lightBorder, display: "flex" }} />
+          <span
+            style={{
+              fontFamily: "GowunDodum, sans-serif",
+              fontSize: `${is916 ? 24 : 21}px`,
+              color: theme.lightText,
+              letterSpacing: "3px",
+            }}
+          >
+            {`NO.${p.stemEditorial.stemNo} · ${p.stemTheme.stemLabelKo}(${p.stemTheme.stemHanja}${p.stemEditorial.elementHanja}) · ${tierShort}`}
+          </span>
+          <div style={{ width: "70px", height: "1.5px", background: theme.lightBorder, display: "flex" }} />
+        </div>
+        <span
+          style={{
+            fontFamily: "GowunBatang, serif",
+            fontSize: `${is916 ? 21 : 18}px`,
+            fontWeight: 700,
+            color: "rgba(255,255,255,0.74)",
+            letterSpacing: "5px",
+          }}
+        >
+          {`${p.stemEditorial.editorialTitle} · 사주 물상 도감`}
+        </span>
+      </div>
+
+      {/* Bottom Pure Cinematic Typography — ZERO boxes! */}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          padding: `0 ${is916 ? 64 : 56}px ${is916 ? 56 : 36}px ${is916 ? 64 : 56}px`,
+          gap: `${is916 ? 18 : 11}px`,
+          position: "relative",
+        }}
+      >
+        <span
+          style={{
+            fontFamily: "GowunBatang, serif",
+            fontSize: `${is916 ? 88 : 70}px`,
+            fontWeight: 700,
+            color: "#ffffff",
+            lineHeight: 1.05,
+            textShadow: "0 6px 28px rgba(0,0,0,0.45)",
+          }}
+        >
+          {p.stemTheme.themeLabel}
+        </span>
+
+        {/* Inline 4-Pillar Calligraphy */}
+        <div style={{ display: "flex", alignItems: "center", gap: is916 ? "34px" : "26px" }}>
           {p.report.pillars.slice(0, 4).map((pil) => {
-            const pStyle = ELEMENT_BADGE_STYLES[pil.stemElement];
+            const isMe = pil.label === "일주";
+            return (
+              <div key={pil.label} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "3px" }}>
+                <span
+                  style={{
+                    fontFamily: "GowunDodum, sans-serif",
+                    fontSize: `${is916 ? 20 : 18}px`,
+                    color: isMe ? "#fde68a" : "rgba(255,255,255,0.68)",
+                  }}
+                >
+                  {`${pil.label}${isMe ? " ★" : ""}`}
+                </span>
+                <span
+                  style={{
+                    fontFamily: "GowunBatang, serif",
+                    fontSize: `${is916 ? 38 : 32}px`,
+                    fontWeight: 700,
+                    color: isMe ? theme.lightText : "#ffffff",
+                  }}
+                >
+                  {pil.hanja}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        <div
+          style={{
+            width: "120px",
+            height: "2px",
+            background: `linear-gradient(90deg, rgba(255,255,255,0), ${theme.lightText}, rgba(255,255,255,0))`,
+            display: "flex",
+          }}
+        />
+
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: is916 ? "8px" : "5px" }}>
+          {hlFit.lines.map((line, i) => (
+            <span
+              key={i}
+              style={{
+                fontFamily: "GowunBatang, serif",
+                fontSize: `${hlFit.fontSize}px`,
+                fontWeight: 700,
+                color: theme.lightText,
+                textAlign: "center",
+                lineHeight: 1.32,
+              }}
+            >
+              {line}
+            </span>
+          ))}
+          {descFit.lines.map((line, i) => (
+            <span
+              key={i}
+              style={{
+                fontFamily: "GowunDodum, sans-serif",
+                fontSize: `${descFit.fontSize}px`,
+                fontWeight: 400,
+                color: "rgba(255,255,255,0.88)",
+                textAlign: "center",
+                lineHeight: 1.48,
+              }}
+            >
+              {line}
+            </span>
+          ))}
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: "14px", marginTop: "4px" }}>
+          {chips.map((t) => (
+            <div
+              key={t}
+              style={{
+                display: "flex",
+                padding: is916 ? "10px 22px" : "8px 18px",
+                borderRadius: "999px",
+                background: "rgba(255,255,255,0.11)",
+                border: `1.5px solid ${theme.lightBorder}`,
+                color: theme.lightText,
+                fontFamily: "GowunDodum, sans-serif",
+                fontSize: `${is916 ? 23 : 20}px`,
+                fontWeight: 400,
+              }}
+            >
+              {t}
+            </div>
+          ))}
+        </div>
+
+        <FooterBrandRow color="rgba(255,255,255,0.68)" fontSize={is916 ? 23 : 20} fontFamily="GowunBatang, serif" />
+      </div>
+    </div>
+  );
+}
+
+// C. SAJU — 명리 낙관 & 한지 띠지 (book-obi)
+function renderSajuSealObiElement(p: ResolvedDaltoCardApiPayload, bgUri: string) {
+  const is916 = p.ratio === "9:16";
+  const padX = is916 ? 62 : 52;
+  const contentW = p.width - padX * 2;
+  const theme = ELEMENT_CARD_THEME[p.stemTheme.element];
+  const tierShort = p.report.tierBadge.replace(/^TIER:\s*/i, "").trim() || "SSR · 상위 3%";
+  const tierPercent = tierShort.split("·")[1]?.trim() || tierShort;
+
+  const hlFit = fitBalancedServerLines(`“${p.headline}”`, {
+    maxWidthPx: contentW,
+    baseFontSize: is916 ? 38 : 32,
+    minFontSize: 24,
+    maxLines: 2,
+  });
+  const descFit = fitBalancedServerLines(p.description, {
+    maxWidthPx: contentW,
+    baseFontSize: is916 ? 26 : 22,
+    minFontSize: 19,
+    maxLines: 2,
+  });
+  const stampSize = is916 ? 136 : 112;
+
+  return (
+    <div
+      style={{
+        width: `${p.width}px`,
+        height: `${p.height}px`,
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        overflow: "hidden",
+        background: theme.darkBg,
+        fontFamily: "GowunBatang, serif",
+      }}
+    >
+      <img
+        src={bgUri}
+        width={p.width}
+        height={p.height}
+        alt=""
+        style={{ position: "absolute", top: 0, left: 0, width: `${p.width}px`, height: `${p.height}px`, objectFit: "cover" }}
+      />
+
+      {/* 4-corner oriental hairlines */}
+      <div style={{ position: "absolute", top: "26px", left: "26px", display: "flex" }}>
+        <CornerBracketSvg size={is916 ? 54 : 44} color={theme.lightText} />
+      </div>
+      <div style={{ position: "absolute", top: "26px", right: "26px", display: "flex" }}>
+        <CornerBracketSvg flipX size={is916 ? 54 : 44} color={theme.lightText} />
+      </div>
+      <div style={{ position: "absolute", bottom: "26px", left: "26px", display: "flex" }}>
+        <CornerBracketSvg flipY size={is916 ? 54 : 44} color={theme.lightText} />
+      </div>
+      <div style={{ position: "absolute", bottom: "26px", right: "26px", display: "flex" }}>
+        <CornerBracketSvg flipX flipY size={is916 ? 54 : 44} color={theme.lightText} />
+      </div>
+
+      {/* TOP: Vertical Hanja Bookmark + Vermilion Stamp */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          padding: `${is916 ? 62 : 42}px ${padX}px 0 ${padX}px`,
+          position: "relative",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            background: "rgba(252, 254, 250, 0.90)",
+            border: `2.5px solid ${theme.accentHex}`,
+            borderRadius: "14px",
+            padding: is916 ? "18px 18px" : "12px 14px",
+            gap: is916 ? "6px" : "4px",
+            boxShadow: "0 10px 24px rgba(16,24,20,0.22)",
+          }}
+        >
+          <span style={{ fontFamily: "YeonSung, serif", fontSize: `${is916 ? 26 : 22}px`, color: theme.accentHex }}>물상</span>
+          <div style={{ width: "24px", height: "1.5px", background: theme.accentHex, display: "flex" }} />
+          <span style={{ fontFamily: "GowunBatang, serif", fontSize: `${is916 ? 32 : 26}px`, fontWeight: 700, color: theme.deepInk }}>
+            {p.stemTheme.stemHanja}
+          </span>
+          <span style={{ fontFamily: "GowunBatang, serif", fontSize: `${is916 ? 32 : 26}px`, fontWeight: 700, color: theme.deepInk }}>
+            {p.stemEditorial.elementHanja}
+          </span>
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            width: `${stampSize}px`,
+            height: `${stampSize}px`,
+            borderRadius: "24px",
+            background: "rgba(186, 46, 62, 0.92)",
+            border: "4px solid #ffd9de",
+            transform: "rotate(-4deg)",
+            boxShadow: "0 12px 26px rgba(120, 20, 32, 0.34)",
+            padding: "8px",
+          }}
+        >
+          <div
+            style={{
+              width: "100%",
+              height: "100%",
+              borderRadius: "16px",
+              border: "2.5px solid rgba(255,232,236,0.75)",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <span style={{ fontFamily: "YeonSung, serif", fontSize: `${is916 ? 22 : 18}px`, color: "#ffe8ec" }}>
+              {tierPercent}
+            </span>
+            <span style={{ fontFamily: "YeonSung, serif", fontSize: `${is916 ? 38 : 30}px`, color: "#ffffff", lineHeight: 1.08 }}>
+              {p.stemTheme.themeLabel}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* BOTTOM: Slim Translucent Hanji Book-Obi (띠지) */}
+      <div style={{ display: "flex", flexDirection: "column", width: "100%", paddingBottom: `${is916 ? 72 : 48}px`, position: "relative" }}>
+        <div
+          style={{
+            width: "100%",
+            height: "4px",
+            background: `linear-gradient(90deg, rgba(255,255,255,0.2), ${theme.dotHex}, rgba(255,255,255,0.2))`,
+            display: "flex",
+          }}
+        />
+        <div
+          style={{
+            width: "100%",
+            background: "rgba(252, 253, 248, 0.88)",
+            padding: is916 ? `28px ${padX}px 26px ${padX}px` : `20px ${padX}px 18px ${padX}px`,
+            display: "flex",
+            flexDirection: "column",
+            gap: is916 ? "14px" : "10px",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
+            <span style={{ fontFamily: "YeonSung, serif", fontSize: `${is916 ? 56 : 46}px`, color: theme.deepInk, lineHeight: 1 }}>
+              {`${p.stemTheme.stemLabelKo} · ${p.stemTheme.themeLabel}`}
+            </span>
+
+            {/* Inline 4 Mini Hanja Seals */}
+            <div style={{ display: "flex", gap: "8px" }}>
+              {p.report.pillars.slice(0, 4).map((pil) => {
+                const st = PILLAR_STICKER_STYLES[pil.stemElement];
+                const isMe = pil.label === "일주";
+                return (
+                  <div
+                    key={pil.label}
+                    style={{
+                      display: "flex",
+                      padding: is916 ? "6px 13px" : "5px 10px",
+                      borderRadius: "10px",
+                      background: isMe ? theme.accentHex : st.bg,
+                      color: isMe ? "#ffffff" : st.ink,
+                      fontFamily: "GowunBatang, serif",
+                      fontSize: `${is916 ? 25 : 21}px`,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {pil.hanja}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+            {hlFit.lines.map((line, i) => (
+              <span
+                key={i}
+                style={{
+                  fontFamily: "GowunBatang, serif",
+                  fontSize: `${hlFit.fontSize}px`,
+                  fontWeight: 700,
+                  color: "#1d2432",
+                  lineHeight: 1.32,
+                }}
+              >
+                {line}
+              </span>
+            ))}
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+            {descFit.lines.map((line, i) => (
+              <span
+                key={i}
+                style={{
+                  fontFamily: "GowunDodum, sans-serif",
+                  fontSize: `${descFit.fontSize}px`,
+                  fontWeight: 400,
+                  color: "#3f4a56",
+                  lineHeight: 1.46,
+                }}
+              >
+                {line}
+              </span>
+            ))}
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              paddingTop: "10px",
+              borderTop: `1.5px solid rgba(${theme.duskRgb}, 0.22)`,
+            }}
+          >
+            <span style={{ fontFamily: "GowunDodum, sans-serif", fontSize: `${is916 ? 22 : 19}px`, color: theme.accentHex }}>
+              {`오행 ${p.nature.dominantSummary} · 보완 ${p.nature.missingNameKo} · 개운 ${formatShortLuckyColor(p.nature.missingColorShort)} · ${p.nature.missingNumbers}`}
+            </span>
+            <FooterBrandRow color="#4e3a8f" fontSize={is916 ? 26 : 22} fontFamily="YeonSung, serif" text="달토사주" />
+          </div>
+        </div>
+        <div
+          style={{
+            width: "100%",
+            height: "4px",
+            background: `linear-gradient(90deg, rgba(255,255,255,0.2), ${theme.dotHex}, rgba(255,255,255,0.2))`,
+            display: "flex",
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+// D. SAJU — 오팔 투명 아크릴 키링 포카 (히든 전용)
+function renderSajuAcrylicElement(p: ResolvedDaltoCardApiPayload, bgUri: string) {
+  const is916 = p.ratio === "9:16";
+  const padX = is916 ? 46 : 38;
+  const bubbleInnerW = p.width - padX * 2 - 72;
+  const theme = ELEMENT_CARD_THEME[p.stemTheme.element];
+  const variantMeta = STEM_BG_VARIANT_META[p.variant as StemBgVariant];
+
+  const hlFit = fitBalancedServerLines(`“${p.headline}”`, {
+    maxWidthPx: bubbleInnerW,
+    baseFontSize: is916 ? 40 : 33,
+    minFontSize: 25,
+    maxLines: 2,
+  });
+  const descFit = fitBalancedServerLines(p.description, {
+    maxWidthPx: bubbleInnerW,
+    baseFontSize: is916 ? 26 : 22,
+    minFontSize: 19,
+    maxLines: 2,
+  });
+
+  return (
+    <div
+      style={{
+        width: `${p.width}px`,
+        height: `${p.height}px`,
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        overflow: "hidden",
+        background: theme.darkBg,
+        fontFamily: "GowunDodum, sans-serif",
+      }}
+    >
+      <img
+        src={bgUri}
+        width={p.width}
+        height={p.height}
+        alt=""
+        style={{ position: "absolute", top: 0, left: 0, width: `${p.width}px`, height: `${p.height}px`, objectFit: "cover" }}
+      />
+
+      {/* Opal Holographic Prism Sheen */}
+      <div
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          width: `${p.width}px`,
+          height: `${p.height}px`,
+          background: `linear-gradient(128deg, rgba(255,255,255,0) 14%, rgba(255,255,255,0.20) 22%, ${theme.prismTint} 28%, rgba(255,255,255,0) 36%, rgba(186,230,253,0.14) 74%, rgba(255,255,255,0) 90%)`,
+          display: "flex",
+        }}
+      />
+
+      <div
+        style={{
+          position: "absolute",
+          top: "16px",
+          left: "16px",
+          width: `${p.width - 32}px`,
+          height: `${p.height - 32}px`,
+          borderRadius: "46px",
+          border: "3px solid rgba(255,255,255,0.60)",
+          display: "flex",
+        }}
+      />
+
+      <div
+        style={{
+          position: "absolute",
+          bottom: 0,
+          left: 0,
+          width: `${p.width}px`,
+          height: `${is916 ? 700 : 480}px`,
+          background: `linear-gradient(180deg, rgba(${theme.duskRgb},0) 0%, rgba(${theme.duskRgb},0.52) 56%, rgba(${theme.duskRgb},0.82) 100%)`,
+          display: "flex",
+        }}
+      />
+
+      {/* TOP: Keyring Eyelet + Sheer Opal Pills */}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          padding: `${is916 ? 34 : 24}px ${padX}px 0 ${padX}px`,
+          gap: `${is916 ? 14 : 10}px`,
+          position: "relative",
+        }}
+      >
+        <div
+          style={{
+            width: `${is916 ? 42 : 34}px`,
+            height: `${is916 ? 42 : 34}px`,
+            borderRadius: "999px",
+            background: "rgba(255,255,255,0.26)",
+            border: "4px solid rgba(255,255,255,0.86)",
+            display: "flex",
+          }}
+        />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              padding: is916 ? "10px 24px" : "8px 20px",
+              borderRadius: "999px",
+              background: `rgba(${theme.duskRgb}, 0.50)`,
+              border: `2px solid ${theme.lightBorder}`,
+              color: "#ffffff",
+              fontSize: `${is916 ? 25 : 21}px`,
+              fontFamily: "Jua, sans-serif",
+            }}
+          >
+            <SparkleSvg size={18} color={theme.dotHex} />
+            <span>{`${p.stemTheme.stemLabelKo}(${p.stemTheme.stemHanja}) · ${p.stemTheme.themeLabel}`}</span>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              padding: is916 ? "10px 24px" : "8px 20px",
+              borderRadius: "999px",
+              background: "rgba(255,255,255,0.26)",
+              border: "2px solid rgba(255,255,255,0.74)",
+              color: "#ffffff",
+              fontSize: `${is916 ? 24 : 20}px`,
+              fontFamily: "Jua, sans-serif",
+            }}
+          >
+            {`★ #${p.variant} ${variantMeta?.label ?? "히든"}`}
+          </div>
+        </div>
+      </div>
+
+      {/* BOTTOM: Floating Sheer Glass Widgets */}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          padding: `0 ${padX}px ${is916 ? 48 : 32}px ${padX}px`,
+          gap: `${is916 ? 16 : 12}px`,
+          position: "relative",
+        }}
+      >
+        <div
+          style={{
+            width: "100%",
+            borderRadius: `${is916 ? 38 : 30}px`,
+            background: "rgba(255, 255, 255, 0.21)",
+            border: "2.5px solid rgba(255, 255, 255, 0.64)",
+            padding: is916 ? "24px 34px" : "18px 26px",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: "8px",
+          }}
+        >
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
+            {hlFit.lines.map((line, i) => (
+              <span
+                key={i}
+                style={{
+                  fontFamily: "Jua, sans-serif",
+                  fontSize: `${hlFit.fontSize}px`,
+                  color: "#ffffff",
+                  textAlign: "center",
+                  lineHeight: 1.24,
+                  textShadow: "0 2px 12px rgba(10,20,30,0.5)",
+                }}
+              >
+                {line}
+              </span>
+            ))}
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
+            {descFit.lines.map((line, i) => (
+              <span
+                key={i}
+                style={{
+                  fontFamily: "GowunDodum, sans-serif",
+                  fontSize: `${descFit.fontSize}px`,
+                  color: "rgba(255,255,255,0.92)",
+                  textAlign: "center",
+                  lineHeight: 1.4,
+                }}
+              >
+                {line}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* 4 Floating Color-Dot Sheer Pillar Capsules */}
+        <div style={{ display: "flex", gap: "12px", width: "100%" }}>
+          {p.report.pillars.slice(0, 4).map((pil) => {
+            const st = PILLAR_STICKER_STYLES[pil.stemElement];
             const isMe = pil.label === "일주";
             return (
               <div
                 key={pil.label}
                 style={{
                   flex: 1,
-                  borderRadius: "22px",
-                  background: pStyle.softBgHex,
-                  border: `${isMe ? 3.5 : 2}px solid ${isMe ? pStyle.accentHex : "#e9dff2"}`,
+                  borderRadius: `${is916 ? 26 : 22}px`,
+                  background: isMe ? "rgba(255,255,255,0.30)" : `rgba(${theme.duskRgb}, 0.48)`,
+                  border: `2.5px solid ${isMe ? theme.lightText : "rgba(255,255,255,0.44)"}`,
                   padding: is916 ? "14px 8px" : "10px 6px",
                   display: "flex",
                   flexDirection: "column",
@@ -1532,611 +2500,36 @@ function renderSajuPersonalColorElement(p: ResolvedDaltoCardApiPayload, bgUri: s
                   gap: "4px",
                 }}
               >
-                <span style={{ fontSize: `${is916 ? 19 : 17}px`, fontWeight: 700, color: "#4c435e" }}>
-                  {`${pil.label}${isMe ? " ★" : ""}`}
-                </span>
-                <span style={{ fontFamily: "DaltoSerif, serif", fontSize: `${is916 ? 35 : 29}px`, fontWeight: 700, color: pStyle.inkHex, lineHeight: 1.1 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                  <div style={{ width: "10px", height: "10px", borderRadius: "999px", background: st.dot, display: "flex" }} />
+                  <span style={{ fontSize: `${is916 ? 19 : 17}px`, color: "rgba(255,255,255,0.88)" }}>
+                    {`${pil.label}${isMe ? " ★" : ""}`}
+                  </span>
+                </div>
+                <span style={{ fontFamily: "GowunBatang, serif", fontSize: `${is916 ? 36 : 30}px`, fontWeight: 700, color: "#ffffff" }}>
                   {pil.hanja}
-                </span>
-                <span style={{ fontSize: `${is916 ? 20 : 17}px`, fontWeight: 700, color: "#6a5f7d" }}>
-                  {pil.hangul}
                 </span>
               </div>
             );
           })}
         </div>
 
-        {/* Headline + Saju Reading */}
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: is916 ? "10px" : "4px" }}>
-          {hlFit.lines.map((line, i) => (
-            <span
-              key={i}
-              style={{
-                fontFamily: "DaltoSerif, serif",
-                fontSize: `${hlFit.fontSize}px`,
-                fontWeight: 700,
-                color: "#261e3c",
-                lineHeight: 1.32,
-                textAlign: "center",
-              }}
-            >
-              {line}
-            </span>
-          ))}
-          {descFit &&
-            descFit.lines.map((line, i) => (
-              <span
-                key={i}
-                style={{
-                  fontSize: `${descFit.fontSize}px`,
-                  fontWeight: 500,
-                  color: "#4c435e",
-                  lineHeight: 1.44,
-                  textAlign: "center",
-                }}
-              >
-                {line}
-              </span>
-            ))}
-        </div>
-
-        {/* Footer */}
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            paddingTop: is916 ? "14px" : "10px",
-            borderTop: "2px solid #ede2f6",
-          }}
-        >
-          <span style={{ fontSize: `${is916 ? 23 : 20}px`, fontWeight: 700, color: "#9f2d5e" }}>
-            {`개운 · ${formatShortLuckyColor(p.nature.missingColorShort)} · ${p.nature.missingNumbers}`}
-          </span>
-          <AiFooterMark color="#4e3a8f" fontSize={is916 ? 25 : 22} />
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <FooterBrandRow
+            color="rgba(255,255,255,0.88)"
+            fontSize={is916 ? 22 : 19}
+            fontFamily="Jua, sans-serif"
+            text={`보완 ${p.nature.missingNameKo} · 개운 ${formatShortLuckyColor(p.nature.missingColorShort)} · ${p.nature.missingNumbers} · daltosaju.com`}
+          />
         </div>
       </div>
-    </FullBleedShell>
-  );
-}
-
-function renderSajuDreamCoverElement(p: ResolvedDaltoCardApiPayload, bgUri: string) {
-  const is916 = p.ratio === "9:16";
-  const padX = 58;
-  const contentW = p.width - padX * 2;
-  const tierShort = p.report.tierBadge.replace(/^TIER:\s*/i, "").trim() || "SSR";
-
-  const quoteFit = fitBalancedServerLines(`“${p.headline}”`, {
-    maxWidthPx: contentW,
-    baseFontSize: is916 ? 43 : 35,
-    minFontSize: is916 ? 33 : 28,
-    maxLines: 2,
-  });
-  const descFit = fitBalancedServerLines(p.description, {
-    maxWidthPx: contentW,
-    baseFontSize: is916 ? 32 : 26,
-    minFontSize: is916 ? 25 : 21,
-    maxLines: 2,
-  });
-  const chips = [
-    p.nature.dominantSummary,
-    `${p.nature.missingNameKo} ${p.nature.missingPct}% 보완`,
-    `행운 ${p.nature.missingNumbers}`,
-  ];
-
-  return (
-    <FullBleedShell
-      width={p.width}
-      height={p.height}
-      bgUri={bgUri}
-      topScrimAlpha={0.36}
-      darkEditorial
-      padding={`${is916 ? 52 : 38}px ${padX}px ${is916 ? 46 : 34}px ${padX}px`}
-    >
-      {/* Top Masthead */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", position: "relative" }}>
-        <span style={{ fontFamily: "DaltoSerif, serif", fontSize: `${is916 ? 32 : 27}px`, fontWeight: 700, color: "#ffffff", letterSpacing: "0.08em" }}>
-          DALTO ATELIER
-        </span>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            height: `${is916 ? 56 : 48}px`,
-            padding: "0 26px",
-            borderRadius: "999px",
-            background: "rgba(255, 255, 255, 0.92)",
-            color: "#261e3c",
-            fontSize: `${is916 ? 28 : 24}px`,
-            fontWeight: 700,
-          }}
-        >
-          <SparkleSvg size={18} color="#4e3a8f" />
-          <span>{`${p.stemTheme.stemLabelKo}(${p.stemTheme.stemHanja})`}</span>
-        </div>
-      </div>
-
-      {/* Bottom Magazine Editorial Copy */}
-      <div style={{ display: "flex", flexDirection: "column", gap: is916 ? "16px" : "12px", width: "100%", position: "relative" }}>
-        <span
-          style={{
-            position: "absolute",
-            right: "-10px",
-            bottom: "64px",
-            fontFamily: "DaltoSerif, serif",
-            fontSize: `${is916 ? 340 : 260}px`,
-            fontWeight: 700,
-            color: "rgba(249, 168, 212, 0.14)",
-            lineHeight: 1,
-          }}
-        >
-          {p.stemTheme.stemHanja}
-        </span>
-
-        <span style={{ fontSize: `${is916 ? 25 : 21}px`, fontWeight: 700, color: "#f9a8d4", letterSpacing: "0.08em" }}>
-          {`${p.stemEditorial.editorialTitle}  ·  ${tierShort}`}
-        </span>
-
-        <span style={{ fontFamily: "DaltoSerif, serif", fontSize: `${is916 ? 86 : 68}px`, fontWeight: 700, color: "#ffffff", lineHeight: 1.05 }}>
-          {p.stemTheme.themeLabel}
-        </span>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-          {quoteFit.lines.map((line, i) => (
-            <span
-              key={i}
-              style={{
-                fontFamily: "DaltoSerif, serif",
-                fontSize: `${quoteFit.fontSize}px`,
-                fontWeight: 700,
-                color: "#fde2d2",
-                lineHeight: 1.34,
-              }}
-            >
-              {line}
-            </span>
-          ))}
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-          {descFit.lines.map((line, i) => (
-            <span
-              key={i}
-              style={{
-                fontSize: `${descFit.fontSize}px`,
-                fontWeight: 500,
-                color: "rgba(246, 238, 255, 0.90)",
-                lineHeight: 1.46,
-              }}
-            >
-              {line}
-            </span>
-          ))}
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "12px", marginTop: "6px" }}>
-          {chips.map((c) => (
-            <div
-              key={c}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                height: `${is916 ? 52 : 44}px`,
-                padding: "0 22px",
-                borderRadius: "999px",
-                background: "rgba(255, 255, 255, 0.16)",
-                border: "2px solid rgba(255, 255, 255, 0.34)",
-                color: "#ffffff",
-                fontSize: `${is916 ? 24 : 21}px`,
-                fontWeight: 700,
-              }}
-            >
-              {c}
-            </div>
-          ))}
-        </div>
-
-        <div style={{ display: "flex", justifyContent: "flex-end", width: "100%", marginTop: "4px" }}>
-          <AiFooterMark color="#f7d78c" fontSize={is916 ? 26 : 23} />
-        </div>
-      </div>
-    </FullBleedShell>
-  );
-}
-
-function renderSajuPassportElement(p: ResolvedDaltoCardApiPayload, bgUri: string) {
-  const is916 = p.ratio === "9:16";
-  const pad = is916 ? 40 : 34;
-  const innerW = p.width - pad * 2 - 88;
-  const elStyle = ELEMENT_BADGE_STYLES[p.stemTheme.element];
-  const missStyle = ELEMENT_BADGE_STYLES[p.nature.missingKey];
-  const stD = is916 ? 152 : 122;
-
-  const hlFit = fitBalancedServerLines(`“${p.headline}”`, {
-    maxWidthPx: innerW,
-    baseFontSize: is916 ? 41 : 34,
-    minFontSize: 27,
-    maxLines: 2,
-  });
-  const tags = (p.report.hashtags || []).slice(0, 3).map((t) => (t.startsWith("#") ? t : `#${t}`));
-  const specs = [
-    { k: "타고난 물상", v: `${p.stemTheme.stemLabelKo} · ${p.stemTheme.themeLabel}`, color: "#261e3c" },
-    { k: "핵심 매력", v: p.nature.dominantSummary, color: elStyle.inkHex },
-    { k: "채워줄 오행", v: `${p.nature.missingNameKo} ${p.nature.missingPct}% 보완`, color: missStyle.inkHex },
-    { k: "개운 컬러·숫자", v: `${formatShortLuckyColor(p.nature.missingColorShort)} · ${p.nature.missingNumbers}`, color: "#261e3c" },
-  ];
-
-  return (
-    <FullBleedShell
-      width={p.width}
-      height={p.height}
-      bgUri={bgUri}
-      bottomTint="rgba(44, 28, 86, 0.30)"
-      topScrimAlpha={0.24}
-      padding={`${is916 ? 48 : 34}px ${pad}px ${pad}px ${pad}px`}
-    >
-      {/* Top Floating Passport Pill + Tilted Circular Immigration Stamp */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", width: "100%", position: "relative" }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            height: `${is916 ? 58 : 50}px`,
-            padding: "0 26px",
-            borderRadius: "999px",
-            background: "linear-gradient(90deg, rgba(41,28,77,0.88), rgba(109,66,199,0.86))",
-            border: "2.5px solid rgba(247, 215, 140, 0.65)",
-            color: "#fff9ec",
-            fontSize: `${is916 ? 24 : 21}px`,
-            fontWeight: 700,
-          }}
-        >
-          <SparkleSvg size={18} color="#f7d78c" />
-          <span>{`PASSPORT · 사주 여권 · NO.${p.stemEditorial.stemNo}`}</span>
-        </div>
-
-        <div
-          style={{
-            width: `${stD}px`,
-            height: `${stD}px`,
-            borderRadius: "999px",
-            background: "rgba(255, 252, 250, 0.90)",
-            border: `4px dashed ${elStyle.accentHex}`,
-            transform: "rotate(10deg)",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            color: elStyle.inkHex,
-          }}
-        >
-          <span style={{ fontSize: `${is916 ? 16 : 13}px`, fontWeight: 700 }}>DALTO</span>
-          <span style={{ fontFamily: "DaltoSerif, serif", fontSize: `${is916 ? 36 : 28}px`, fontWeight: 700, lineHeight: 1.1 }}>
-            {`${p.stemTheme.stemHanja}${p.stemEditorial.elementHanja}`}
-          </span>
-          <span style={{ fontSize: `${is916 ? 18 : 15}px`, fontWeight: 700 }}>{p.stemTheme.themeLabel}</span>
-        </div>
-      </div>
-
-      {/* Bottom Floating Pastel Passport Visa Card */}
-      <div
-        style={{
-          width: "100%",
-          borderRadius: "50px",
-          background: "rgba(255, 252, 249, 0.90)",
-          border: "4px solid rgba(235, 224, 246, 0.96)",
-          padding: is916 ? "32px 44px 26px 44px" : "22px 40px 18px 40px",
-          display: "flex",
-          flexDirection: "column",
-          gap: is916 ? "18px" : "12px",
-          position: "relative",
-        }}
-      >
-        {/* 2x2 Saju Spec Grid */}
-        <div style={{ display: "flex", flexDirection: "column", gap: is916 ? "14px" : "10px", width: "100%" }}>
-          {[0, 2].map((rowStart) => (
-            <div key={rowStart} style={{ display: "flex", gap: is916 ? "14px" : "10px", width: "100%" }}>
-              {specs.slice(rowStart, rowStart + 2).map((sp) => (
-                <div
-                  key={sp.k}
-                  style={{
-                    flex: 1,
-                    borderRadius: "24px",
-                    background: "rgba(255, 255, 255, 0.94)",
-                    border: "2px solid #ede2f4",
-                    padding: is916 ? "18px 22px" : "12px 18px",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "6px",
-                  }}
-                >
-                  <span style={{ fontSize: `${is916 ? 20 : 18}px`, fontWeight: 700, color: "#6a5f7d" }}>
-                    {sp.k}
-                  </span>
-                  <span style={{ fontSize: `${is916 ? 27 : 22}px`, fontWeight: 700, color: sp.color }}>
-                    {sp.v}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-
-        {/* Quote + Hashtags */}
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: is916 ? "12px" : "8px" }}>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px" }}>
-            {hlFit.lines.map((line, i) => (
-              <span
-                key={i}
-                style={{
-                  fontFamily: "DaltoSerif, serif",
-                  fontSize: `${hlFit.fontSize}px`,
-                  fontWeight: 700,
-                  color: "#261e3c",
-                  lineHeight: 1.32,
-                  textAlign: "center",
-                }}
-              >
-                {line}
-              </span>
-            ))}
-          </div>
-
-          {tags.length > 0 && (
-            <div style={{ display: "flex", justifyContent: "center", gap: "10px" }}>
-              {tags.map((t) => (
-                <div
-                  key={t}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    height: `${is916 ? 44 : 38}px`,
-                    padding: "0 20px",
-                    borderRadius: "999px",
-                    background: "#fdf2f7",
-                    border: "2px solid #f5d0e3",
-                    color: "#9f2d5e",
-                    fontSize: `${is916 ? 23 : 20}px`,
-                    fontWeight: 700,
-                  }}
-                >
-                  {t}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* MRZ Footer */}
-        <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: "12px" }}>
-          <DashedLineSvg width={innerW} color="#e2d1ea" />
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
-            <span style={{ fontSize: `${is916 ? 21 : 18}px`, fontWeight: 700, color: "#6a5f7d" }}>
-              {p.passportMrz}
-            </span>
-            <AiFooterMark color="#4e3a8f" fontSize={is916 ? 25 : 22} />
-          </div>
-        </div>
-      </div>
-    </FullBleedShell>
-  );
-}
-
-function renderSajuOpalHiddenElement(p: ResolvedDaltoCardApiPayload, bgUri: string) {
-  const is916 = p.ratio === "9:16";
-  const pad = is916 ? 40 : 34;
-  const innerW = p.width - pad * 2 - 88;
-  const variantMeta = STEM_BG_VARIANT_META[p.variant as StemBgVariant];
-  const elStyle = ELEMENT_BADGE_STYLES[p.stemTheme.element];
-
-  const hlFit = fitBalancedServerLines(`“${p.headline}”`, {
-    maxWidthPx: innerW,
-    baseFontSize: is916 ? 42 : 34,
-    minFontSize: 28,
-    maxLines: 2,
-  });
-  const descFit = is916
-    ? fitBalancedServerLines(p.description, {
-        maxWidthPx: innerW - 16,
-        baseFontSize: 27,
-        minFontSize: 22,
-        maxLines: 2,
-      })
-    : null;
-
-  return (
-    <FullBleedShell
-      width={p.width}
-      height={p.height}
-      bgUri={bgUri}
-      bottomTint="rgba(72, 46, 134, 0.30)"
-      topScrimAlpha={0.22}
-      iridescent
-      padding={`${is916 ? 48 : 34}px ${pad}px ${pad}px ${pad}px`}
-    >
-      {/* Top Floating Hidden Opal Badge + Edition Chip + Pearl Bow */}
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%", gap: "10px", position: "relative" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              height: `${is916 ? 54 : 46}px`,
-              padding: "0 24px",
-              borderRadius: "999px",
-              background: "linear-gradient(90deg, #1b1334, #5b3cc4)",
-              border: "2.5px solid rgba(247, 215, 140, 0.85)",
-              color: "#fde68a",
-              fontSize: `${is916 ? 23 : 20}px`,
-              fontWeight: 700,
-            }}
-          >
-            <SparkleSvg size={18} color="#fde68a" />
-            <span>HIDDEN OPAL EDITION</span>
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              height: `${is916 ? 54 : 46}px`,
-              padding: "0 22px",
-              borderRadius: "999px",
-              background: "rgba(255, 252, 255, 0.90)",
-              border: "2.5px solid #d8b4fe",
-              color: "#4e3a8f",
-              fontSize: `${is916 ? 22 : 19}px`,
-              fontWeight: 700,
-            }}
-          >
-            {`★ #${p.variant} ${variantMeta?.label ?? "히든"}`}
-          </div>
-        </div>
-
-        <PearlBowSvg width={is916 ? 164 : 136} height={is916 ? 70 : 58} />
-      </div>
-
-      {/* Bottom Floating Milky-Opal Collector Card */}
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%", position: "relative", paddingTop: `${is916 ? 28 : 24}px` }}>
-        <div
-          style={{
-            width: "100%",
-            borderRadius: "52px",
-            background: "rgba(255, 252, 255, 0.90)",
-            border: "4px solid rgba(228, 212, 252, 0.96)",
-            padding: `${is916 ? 48 : 36}px 44px ${is916 ? 26 : 18}px 44px`,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: is916 ? "16px" : "12px",
-          }}
-        >
-          {/* 4 Pearl Pillars */}
-          <div style={{ width: "100%", display: "flex", gap: "14px" }}>
-            {p.report.pillars.slice(0, 4).map((pil) => {
-              const isMe = pil.label === "일주";
-              return (
-                <div
-                  key={pil.label}
-                  style={{
-                    flex: 1,
-                    borderRadius: "24px",
-                    background: isMe
-                      ? "linear-gradient(180deg, #f3e8ff, #fdf2f8)"
-                      : "rgba(255, 255, 255, 0.94)",
-                    border: `${isMe ? 3.5 : 2}px solid ${isMe ? "#b54872" : "#e4d4fc"}`,
-                    padding: is916 ? "14px 8px" : "10px 6px",
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    gap: "4px",
-                  }}
-                >
-                  <span style={{ fontSize: `${is916 ? 19 : 17}px`, fontWeight: 700, color: "#6a5f7d" }}>
-                    {`${pil.label}${isMe ? " ★" : ""}`}
-                  </span>
-                  <span style={{ fontFamily: "DaltoSerif, serif", fontSize: `${is916 ? 36 : 30}px`, fontWeight: 700, color: "#261e3c", lineHeight: 1.1 }}>
-                    {pil.hanja}
-                  </span>
-                  <span style={{ fontSize: `${is916 ? 20 : 17}px`, fontWeight: 700, color: "#6d42c7" }}>
-                    {pil.hangul}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Headline + Desc */}
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: is916 ? "10px" : "4px" }}>
-            {hlFit.lines.map((line, i) => (
-              <span
-                key={i}
-                style={{
-                  fontFamily: "DaltoSerif, serif",
-                  fontSize: `${hlFit.fontSize}px`,
-                  fontWeight: 700,
-                  color: "#261e3c",
-                  lineHeight: 1.32,
-                  textAlign: "center",
-                }}
-              >
-                {line}
-              </span>
-            ))}
-            {descFit &&
-              descFit.lines.map((line, i) => (
-                <span
-                  key={i}
-                  style={{
-                    fontSize: `${descFit.fontSize}px`,
-                    fontWeight: 500,
-                    color: "#4c435e",
-                    lineHeight: 1.44,
-                    textAlign: "center",
-                  }}
-                >
-                  {line}
-                </span>
-              ))}
-          </div>
-
-          {/* Lucky Rx Pill */}
-          <div
-            style={{
-              width: "100%",
-              height: `${is916 ? 54 : 42}px`,
-              borderRadius: "999px",
-              background: "#f8f0ff",
-              border: "2px solid #e4d4fc",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: "8px",
-              color: "#4e3a8f",
-              fontSize: `${is916 ? 24 : 21}px`,
-              fontWeight: 700,
-            }}
-          >
-            <SparkleSvg size={18} color="#4e3a8f" />
-            <span>{`개운 · ${p.nature.missingNameKo} · ${formatShortLuckyColor(p.nature.missingColorShort)} · ${p.nature.missingNumbers}`}</span>
-          </div>
-
-          <AiFooterMark color="#4e3a8f" fontSize={is916 ? 26 : 23} />
-        </div>
-
-        {/* Overlapping Stem Ribbon (rendered last so Satori paints it cleanly on top of the card rim) */}
-        <div
-          style={{
-            position: "absolute",
-            top: 0,
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            height: `${is916 ? 56 : 48}px`,
-            padding: "0 32px",
-            borderRadius: "999px",
-            background: `linear-gradient(90deg, #4e3a8f, ${elStyle.accentHex}, #b54872)`,
-            border: "4px solid #ffffff",
-            color: "#ffffff",
-            fontSize: `${is916 ? 28 : 24}px`,
-            fontWeight: 700,
-          }}
-        >
-          <SparkleSvg size={18} color="#ffffff" />
-          <span>{`${p.stemTheme.stemLabelKo}(${p.stemTheme.stemHanja}) · ${p.stemTheme.themeLabel}`}</span>
-        </div>
-      </div>
-    </FullBleedShell>
+    </div>
   );
 }
 
 function collectPayloadChars(p: ResolvedDaltoCardApiPayload): string {
   return [
     FOOTER_BRAND_TEXT,
-    RECEIPT_FOOTER_BRAND_TEXT,
     p.todayStory.todayDateShort,
     p.todayStory.todayGanZhiLabel,
     p.todayStory.scoreGradeLabel,
@@ -2160,13 +2553,12 @@ function collectPayloadChars(p: ResolvedDaltoCardApiPayload): string {
     p.nature.missingColorShort,
     p.nature.missingNumbers,
     p.report.tierBadge,
-    p.passportMrz,
     ...(p.report.hashtags || []),
     ...p.swatches.map((s) => s.label),
     ...p.report.pillars.map((pil) => `${pil.label}${pil.hanja}${pil.hangul}`),
     LUCKY_RANK_VARIANT_META[p.variant]?.label || "",
     STEM_BG_VARIANT_META[p.variant as StemBgVariant]?.label || "",
-    "위님에게오늘의작은행운팁포인트달토끼아틀리에캐릭터골든타임럭키컬러점길시방위개운나의천명신분증타고난물상핵심매력채워줄오행보완숫자첫인상본질스페셜히든사주여권",
+    "월일위점길시방위행운개운컬러숫자시주일주월주연주오늘의달토신분사주물상도감강세보완대길大吉길운吉運평온平穩충전充電길일吉日달토사주상위히든스페셜오행",
   ].join("");
 }
 
@@ -2177,52 +2569,99 @@ export async function renderDaltoCardJpeg(
   const allChars = collectPayloadChars(payload);
   const rawArtPromise = loadDaltoStaticAssetBytes(payload.artworkPath, opts?.requestUrl);
 
-  const [serifBold, sansBold, sansMed, rawArt] = await Promise.all([
-    loadGoogleFontSubset("Noto+Serif+KR", 700, allChars),
-    loadGoogleFontSubset("Noto+Sans+KR", 700, allChars),
-    loadGoogleFontSubset("Noto+Sans+KR", 500, allChars),
+  // Determine which concept (A/B/C/D) is active so we only fetch its 2-3 tiny TTF subsets
+  const concept: "A" | "B" | "C" | "D" =
+    payload.kind === "today_card"
+      ? payload.luckyFrame === "letter"
+        ? "B"
+        : payload.luckyFrame === "receipt"
+          ? "C"
+          : payload.luckyFrame === "wishcore"
+            ? "D"
+            : "A"
+      : payload.sajuFrame === "dreamCover"
+        ? "B"
+        : payload.sajuFrame === "passport"
+          ? "C"
+          : payload.sajuFrame === "opalHidden"
+            ? "D"
+            : "A";
+
+  const fontRequests: Array<{
+    name: string;
+    family: SupportedGoogleFont;
+    weight: 400 | 700;
+  }> =
+    concept === "A"
+      ? [
+          { name: "Jua", family: "Jua", weight: 400 },
+          { name: "Gaegu", family: "Gaegu", weight: 700 },
+          { name: "GowunBatang", family: "Gowun+Batang", weight: 700 },
+          { name: "GowunDodum", family: "Gowun+Dodum", weight: 400 },
+        ]
+      : concept === "B"
+        ? [
+            { name: "GowunBatang", family: "Gowun+Batang", weight: 700 },
+            { name: "GowunDodum", family: "Gowun+Dodum", weight: 400 },
+          ]
+        : concept === "C"
+          ? [
+              { name: "YeonSung", family: "Yeon+Sung", weight: 400 },
+              { name: "GowunBatang", family: "Gowun+Batang", weight: 700 },
+              { name: "GowunDodum", family: "Gowun+Dodum", weight: 400 },
+            ]
+          : [
+              { name: "Jua", family: "Jua", weight: 400 },
+              { name: "GowunDodum", family: "Gowun+Dodum", weight: 400 },
+              { name: "GowunBatang", family: "Gowun+Batang", weight: 700 },
+            ];
+
+  const [rawArt, ...loadedBuffers] = await Promise.all([
     rawArtPromise,
+    ...fontRequests.map((req) => loadGoogleFontSubset(req.family, req.weight, allChars)),
   ]);
 
   const fonts: Array<{
     name: string;
     data: ArrayBuffer;
-    weight: 500 | 700;
+    weight: 400 | 700;
     style: "normal";
   }> = [];
-  if (serifBold) fonts.push({ name: "DaltoSerif", data: serifBold, weight: 700, style: "normal" });
-  if (sansBold) fonts.push({ name: "DaltoSans", data: sansBold, weight: 700, style: "normal" });
-  if (sansMed) fonts.push({ name: "DaltoSans", data: sansMed, weight: 500, style: "normal" });
+  fontRequests.forEach((req, idx) => {
+    const ab = loadedBuffers[idx];
+    if (ab) {
+      fonts.push({ name: req.name, data: ab, weight: req.weight, style: "normal" });
+    }
+  });
 
-  const isDreamCover = payload.kind === "saju_card" && payload.sajuFrame === "dreamCover";
   const bgUri = await prepareFullBleedCardBackdropUri(
     rawArt,
     payload.width,
     payload.height,
     payload.artworkSlot.w,
     payload.artworkSlot.h,
-    { brightness: isDreamCover ? 0.78 : 1.0 }
+    { brightness: concept === "B" ? 0.84 : 0.9 }
   );
 
   let element: ReactElement;
   if (payload.kind === "today_card") {
     if (payload.luckyFrame === "letter") {
-      element = renderLuckyLetterElement(payload, bgUri);
+      element = renderLuckyPosterElement(payload, bgUri);
     } else if (payload.luckyFrame === "receipt") {
-      element = renderLuckyReceiptElement(payload, bgUri);
+      element = renderLuckySealObiElement(payload, bgUri);
     } else if (payload.luckyFrame === "wishcore") {
-      element = renderLuckyWishcoreElement(payload, bgUri);
+      element = renderLuckyAcrylicElement(payload, bgUri);
     } else {
-      element = renderLuckyAuroraElement(payload, bgUri);
+      element = renderLuckyStickerElement(payload, bgUri);
     }
   } else if (payload.sajuFrame === "dreamCover") {
-    element = renderSajuDreamCoverElement(payload, bgUri);
+    element = renderSajuPosterElement(payload, bgUri);
   } else if (payload.sajuFrame === "passport") {
-    element = renderSajuPassportElement(payload, bgUri);
+    element = renderSajuSealObiElement(payload, bgUri);
   } else if (payload.sajuFrame === "opalHidden") {
-    element = renderSajuOpalHiddenElement(payload, bgUri);
+    element = renderSajuAcrylicElement(payload, bgUri);
   } else {
-    element = renderSajuPersonalColorElement(payload, bgUri);
+    element = renderSajuStickerElement(payload, bgUri);
   }
 
   const imageResponse = new ImageResponse(element, {

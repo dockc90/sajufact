@@ -1,6 +1,4 @@
 import {
-  buildPassportMrz,
-  buildPersonalColorSwatches,
   formatShortLuckyColor,
   formatShortLuckyTime,
   getStemEditorialMeta,
@@ -8,7 +6,6 @@ import {
   type SajuFrameId,
 } from "@/lib/card-frames";
 import {
-  ELEMENT_BADGE_STYLES,
   STEM_BG_VARIANT_META,
   type StemBgTheme,
   type StemBgVariant,
@@ -19,7 +16,7 @@ import {
   type LuckyRankVariant,
 } from "@/lib/luckyRanks";
 import type { NatureStoryProfile, TodayCardStory } from "@/lib/nature-story";
-import type { SajuReport, TodayFortuneReport } from "@/lib/saju-types";
+import type { ElementKey, SajuReport, TodayFortuneReport } from "@/lib/saju-types";
 import {
   fitBalancedCanvasText,
   type FittedBalancedTextResult,
@@ -28,6 +25,11 @@ import {
 export interface CanvasFonts {
   sans: string;
   serif: string;
+  jua?: string;
+  gaegu?: string;
+  gowunBatang?: string;
+  gowunDodum?: string;
+  yeonSung?: string;
 }
 
 export interface CanvasDrawUtils {
@@ -113,12 +115,12 @@ export interface DrawSajuFrameContext {
 }
 
 /**
- * Full-bleed edge-to-edge artwork slots (w = 1080 across all 8 frames).
- * Top pixel starts at y = 0 with zero picture-frame borders and zero top blur strips,
- * preserving full-width subject visibility while smoothly meeting cute bottom reading overlays.
+ * Full-bleed edge-to-edge storybook artwork slots (w = 1080 across all 8 frames).
+ * Upper 82% (9:16 = 1080x1580) / 90% (4:5 = 1080x1220) renders razor-sharp from y = 0,
+ * seamlessly dissolving into a color-matched painterly canvas at the very bottom.
  */
-const FULL_BLEED_SLOT_916 = { w: 1080, h: 1280 } as const;
-const FULL_BLEED_SLOT_45 = { w: 1080, h: 960 } as const;
+const FULL_BLEED_SLOT_916 = { w: 1080, h: 1580 } as const;
+const FULL_BLEED_SLOT_45 = { w: 1080, h: 1220 } as const;
 
 export const CANVAS_ARTWORK_SLOTS = {
   lucky: {
@@ -136,307 +138,359 @@ export const CANVAS_ARTWORK_SLOTS = {
 } as const;
 
 const FOOTER_BRAND = "✦ daltosaju.com";
-const RECEIPT_FOOTER_BRAND = "✦ daltosaju.com · HAVE A LUCKY DAY ♥";
 
-interface FullBleedStageOptions {
-  bottomTint?: string;
-  topScrimAlpha?: number;
-  backdropBrightness?: number;
-  iridescentSheen?: boolean;
+const ELEMENT_CARD_THEME: Record<
+  ElementKey,
+  {
+    darkBg: string;
+    duskRgb: string;
+    softChipBg: string;
+    accentHex: string;
+    deepInk: string;
+    lightText: string;
+    lightBorder: string;
+    prismTint: string;
+    dotHex: string;
+  }
+> = {
+  wood: {
+    darkBg: "#12211c",
+    duskRgb: "16, 30, 26",
+    softChipBg: "#e6faee",
+    accentHex: "#15803d",
+    deepInk: "#14532d",
+    lightText: "#dcfce7",
+    lightBorder: "rgba(187, 247, 208, 0.52)",
+    prismTint: "rgba(167, 243, 208, 0.16)",
+    dotHex: "#4ade80",
+  },
+  fire: {
+    darkBg: "#271422",
+    duskRgb: "38, 16, 32",
+    softChipBg: "#ffe8ee",
+    accentHex: "#be185d",
+    deepInk: "#881337",
+    lightText: "#ffe4e6",
+    lightBorder: "rgba(253, 164, 175, 0.55)",
+    prismTint: "rgba(251, 207, 232, 0.18)",
+    dotHex: "#fb7185",
+  },
+  earth: {
+    darkBg: "#241b12",
+    duskRgb: "36, 26, 16",
+    softChipBg: "#fef5df",
+    accentHex: "#b45309",
+    deepInk: "#78350f",
+    lightText: "#fef3c7",
+    lightBorder: "rgba(253, 230, 138, 0.55)",
+    prismTint: "rgba(253, 230, 138, 0.16)",
+    dotHex: "#f59e0b",
+  },
+  metal: {
+    darkBg: "#1a182b",
+    duskRgb: "26, 24, 46",
+    softChipBg: "#eef2ff",
+    accentHex: "#4f46e5",
+    deepInk: "#312e81",
+    lightText: "#e0e7ff",
+    lightBorder: "rgba(199, 210, 254, 0.55)",
+    prismTint: "rgba(199, 210, 254, 0.18)",
+    dotHex: "#a5b4fc",
+  },
+  water: {
+    darkBg: "#111b2e",
+    duskRgb: "16, 26, 48",
+    softChipBg: "#e0efff",
+    accentHex: "#1d4ed8",
+    deepInk: "#1e3a8a",
+    lightText: "#dbeafe",
+    lightBorder: "rgba(147, 197, 253, 0.55)",
+    prismTint: "rgba(186, 230, 253, 0.18)",
+    dotHex: "#60a5fa",
+  },
+};
+
+const PILLAR_STICKER_STYLES: Record<ElementKey, { bg: string; ink: string; dot: string }> = {
+  wood: { bg: "#dcfce7", ink: "#14532d", dot: "#4ade80" },
+  fire: { bg: "#ffe4e6", ink: "#9f1239", dot: "#fb7185" },
+  earth: { bg: "#fef3c7", ink: "#78350f", dot: "#f59e0b" },
+  metal: { bg: "#eef2ff", ink: "#312e81", dot: "#a5b4fc" },
+  water: { bg: "#e0eaff", ink: "#1e3a8a", dot: "#60a5fa" },
+};
+
+function resolveFonts(f: CanvasFonts) {
+  return {
+    sans: f.sans,
+    serif: f.serif,
+    jua: f.jua || f.sans,
+    gaegu: f.gaegu || f.sans,
+    gowunBatang: f.gowunBatang || f.serif,
+    gowunDodum: f.gowunDodum || f.sans,
+    yeonSung: f.yeonSung || f.serif,
+  };
+}
+
+function parseKoreanDateParts(todayDateShort: string, todayGanZhiLabel: string) {
+  const mMatch = todayDateShort.match(/(\d{1,2}월)/);
+  const dMatch = todayDateShort.match(/(\d{1,2}일)/);
+  const hMatch = todayGanZhiLabel.match(/\(([^)]+)\)/);
+  return {
+    monthText: mMatch?.[1] || "오늘",
+    dayText: dMatch?.[1] || "운세",
+    hanjaGanZhi: hMatch?.[1] || "吉日",
+  };
+}
+
+function resolveLuckSealText(score: number): string {
+  if (score >= 85) return "대길(大吉)";
+  if (score >= 70) return "길운(吉運)";
+  if (score >= 55) return "평온(平穩)";
+  return "충전(充電)";
 }
 
 /**
- * Draws full-bleed edge-to-edge hero artwork from y = 0 with zero top blur and zero picture-frame borders.
- * Only the very bottom rim (strictly behind the floating reading overlay) feathers seamlessly into
- * a color-matched ambient continuation of the same artwork.
+ * Draws the 82%–90% full-bleed sharp edge-to-edge hero from y = 0 with a silky
+ * multi-stop feathered dissolve into a color-matched ambient continuation at the bottom.
  */
 function drawFullBleedArtworkStage(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
-  w: number,
-  h: number,
+  heroImg: HTMLImageElement,
+  width: number,
+  height: number,
   is916: boolean,
   u: CanvasDrawUtils,
-  opts: FullBleedStageOptions = {}
+  opts?: { brightness?: number; fallbackBg?: string }
 ) {
-  const {
-    bottomTint = "rgba(42, 24, 78, 0.28)",
-    topScrimAlpha = 0.22,
-    backdropBrightness = 1.0,
-    iridescentSheen = false,
-  } = opts;
-
-  // 1. Ambient color-matched lower continuation behind the floating reading sheet
-  const baseGrad = ctx.createLinearGradient(0, 0, w, h);
-  baseGrad.addColorStop(0, "#f5e9fa");
-  baseGrad.addColorStop(0.5, "#fceff5");
-  baseGrad.addColorStop(1, "#fff4ea");
-  ctx.fillStyle = baseGrad;
-  ctx.fillRect(0, 0, w, h);
-
   ctx.save();
-  try {
-    ctx.filter = `blur(48px) saturate(1.22) brightness(${backdropBrightness})`;
-    u.drawImageCoverAnchored(ctx, img, -64, -64, w + 128, h + 128, 0.55);
-  } catch {
-    // fallback pastel base already painted
-  }
+  ctx.fillStyle = opts?.fallbackBg ?? "#1e1538";
+  ctx.fillRect(0, 0, width, height);
+
+  // 1) Soft ambient painterly canvas underneath
+  ctx.save();
+  ctx.filter = `blur(44px) saturate(1.12) brightness(${opts?.brightness ?? 0.9})`;
+  u.drawImageCoverAnchored(ctx, heroImg, -48, -48, width + 96, height + 96, 0.85);
   ctx.restore();
 
-  // 2. Razor-sharp full-bleed edge-to-edge artwork from y = 0 (ZERO top blur!)
-  const slot = is916 ? FULL_BLEED_SLOT_916 : FULL_BLEED_SLOT_45;
-  const off = document.createElement("canvas");
-  off.width = slot.w;
-  off.height = slot.h;
-  const octx = off.getContext("2d");
-  if (octx) {
-    u.drawImageCoverAnchored(octx, img, 0, 0, slot.w, slot.h, 0.42);
-    octx.globalCompositeOperation = "destination-in";
-    const mask = octx.createLinearGradient(0, 0, 0, slot.h);
-    mask.addColorStop(0, "rgba(0,0,0,1)");
-    mask.addColorStop(0.84, "rgba(0,0,0,1)");
-    mask.addColorStop(1, "rgba(0,0,0,0)");
-    octx.fillStyle = mask;
-    octx.fillRect(0, 0, slot.w, slot.h);
-    ctx.drawImage(off, 0, 0);
+  // 2) Crisp hero artwork from y = 0 down to sharpH with smooth bottom cosine feather
+  const sharpH = is916 ? FULL_BLEED_SLOT_916.h : FULL_BLEED_SLOT_45.h;
+  if (typeof document !== "undefined") {
+    const tmp = document.createElement("canvas");
+    tmp.width = width;
+    tmp.height = sharpH;
+    const tctx = tmp.getContext("2d");
+    if (tctx) {
+      u.drawImageCoverAnchored(tctx, heroImg, 0, 0, width, sharpH, 0.44);
+      tctx.globalCompositeOperation = "destination-in";
+      const mask = tctx.createLinearGradient(0, 0, 0, sharpH);
+      mask.addColorStop(0, "rgba(0,0,0,1)");
+      mask.addColorStop(0.74, "rgba(0,0,0,1)");
+      mask.addColorStop(0.82, "rgba(0,0,0,0.82)");
+      mask.addColorStop(0.91, "rgba(0,0,0,0.34)");
+      mask.addColorStop(1, "rgba(0,0,0,0)");
+      tctx.fillStyle = mask;
+      tctx.fillRect(0, 0, width, sharpH);
+      ctx.drawImage(tmp, 0, 0);
+    } else {
+      u.drawImageCoverAnchored(ctx, heroImg, 0, 0, width, sharpH, 0.44);
+    }
   } else {
-    u.drawImageCoverAnchored(ctx, img, 0, 0, slot.w, slot.h, 0.42);
+    u.drawImageCoverAnchored(ctx, heroImg, 0, 0, width, sharpH, 0.44);
   }
-
-  // 3. Subtle top whisper gradient so floating top pills / lock-clock remain effortlessly legible
-  if (topScrimAlpha > 0) {
-    const topScrim = ctx.createLinearGradient(0, 0, 0, Math.round(h * 0.16));
-    topScrim.addColorStop(0, `rgba(27, 19, 52, ${topScrimAlpha})`);
-    topScrim.addColorStop(1, "rgba(27, 19, 52, 0)");
-    ctx.fillStyle = topScrim;
-    ctx.fillRect(0, 0, w, Math.round(h * 0.16));
-  }
-
-  // 4. Soft bottom mood wash strictly in the lower card region
-  const botGrad = ctx.createLinearGradient(0, Math.round(h * 0.56), 0, h);
-  botGrad.addColorStop(0, "rgba(0,0,0,0)");
-  botGrad.addColorStop(1, bottomTint);
-  ctx.fillStyle = botGrad;
-  ctx.fillRect(0, Math.round(h * 0.56), w, h - Math.round(h * 0.56));
-
-  // 5. Optional diagonal holographic sheen for Hidden Photocard / Opal frames
-  if (iridescentSheen) {
-    ctx.save();
-    const sheen = ctx.createLinearGradient(0, 0, w, h);
-    sheen.addColorStop(0.14, "rgba(255,255,255,0)");
-    sheen.addColorStop(0.24, "rgba(255,255,255,0.22)");
-    sheen.addColorStop(0.32, "rgba(216,180,254,0.10)");
-    sheen.addColorStop(0.42, "rgba(255,255,255,0)");
-    sheen.addColorStop(0.68, "rgba(251,207,232,0.12)");
-    sheen.addColorStop(0.78, "rgba(255,255,255,0)");
-    ctx.fillStyle = sheen;
-    ctx.fillRect(0, 0, w, h);
-
-    // Subtle iridescent edge sparkle hairline (never obscures art)
-    const rimGrad = ctx.createLinearGradient(0, 0, w, h);
-    rimGrad.addColorStop(0, "rgba(255,255,255,0.72)");
-    rimGrad.addColorStop(0.35, "rgba(216,180,254,0.65)");
-    rimGrad.addColorStop(0.7, "rgba(251,207,232,0.65)");
-    rimGrad.addColorStop(1, "rgba(186,230,253,0.72)");
-    u.drawRoundedRectPath(ctx, 14, 14, w - 28, h - 28, 38);
-    ctx.strokeStyle = rimGrad;
-    ctx.lineWidth = 5;
-    ctx.stroke();
-    ctx.restore();
-  }
+  ctx.restore();
 }
 
-function drawPearlBow(
+function drawSparkle(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r);
+  ctx.quadraticCurveTo(cx + r * 0.16, cy - r * 0.16, cx + r, cy);
+  ctx.quadraticCurveTo(cx + r * 0.16, cy + r * 0.16, cx, cy + r);
+  ctx.quadraticCurveTo(cx - r * 0.16, cy + r * 0.16, cx - r, cy);
+  ctx.quadraticCurveTo(cx - r * 0.16, cy - r * 0.16, cx, cy - r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawHeart(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string) {
+  const s = size / 24;
+  ctx.save();
+  ctx.translate(cx - 12 * s, cy - 12 * s);
+  ctx.scale(s, s);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(12, 21.35);
+  ctx.bezierCurveTo(5.4, 15.36, 2, 12.28, 2, 8.5);
+  ctx.bezierCurveTo(2, 5.42, 4.42, 3, 7.5, 3);
+  ctx.bezierCurveTo(9.24, 3, 10.91, 3.81, 12, 5.09);
+  ctx.bezierCurveTo(13.09, 3.81, 14.76, 3, 16.5, 3);
+  ctx.bezierCurveTo(19.58, 3, 22, 5.42, 22, 8.5);
+  ctx.bezierCurveTo(22, 12.28, 18.6, 15.36, 13.45, 20.04);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawSpeechTail(
+  ctx: CanvasRenderingContext2D,
+  tipX: number,
+  baseY: number,
+  w: number,
+  h: number,
+  fill: string,
+  stroke: string
+) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(tipX - w / 2, baseY + 3);
+  ctx.lineTo(tipX, baseY - h);
+  ctx.lineTo(tipX + w / 2, baseY + 3);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(tipX - w / 2, baseY + 1);
+  ctx.lineTo(tipX, baseY - h);
+  ctx.lineTo(tipX + w / 2, baseY + 1);
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 5;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawOrientalCorners(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  size: number,
+  color: string
+) {
+  const inset = 28;
+  const drawOne = (x: number, y: number, sx: number, sy: number) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(sx, sy);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, size);
+    ctx.lineTo(0, 12);
+    ctx.quadraticCurveTo(0, 0, 12, 0);
+    ctx.lineTo(size, 0);
+    ctx.stroke();
+
+    ctx.globalAlpha = 0.65;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(12, size * 0.72);
+    ctx.lineTo(12, 12);
+    ctx.lineTo(size * 0.72, 12);
+    ctx.stroke();
+
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(12, 12, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  drawOne(inset, inset, 1, 1);
+  drawOne(width - inset, inset, -1, 1);
+  drawOne(inset, height - inset, 1, -1);
+  drawOne(width - inset, height - inset, -1, -1);
+}
+
+function drawVermilionStamp(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
-  scale = 1
+  size: number,
+  rotRad: number,
+  topText: string,
+  mainText: string,
+  fontYeonSung: string,
+  mainFontSize: number,
+  topFontSize: number,
+  u: CanvasDrawUtils
 ) {
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.scale(scale, scale);
-
-  ctx.shadowColor = "rgba(78, 58, 143, 0.28)";
-  ctx.shadowBlur = 16;
-  ctx.shadowOffsetY = 6;
-
-  // Tails
-  ctx.strokeStyle = "#e9d5ff";
-  ctx.lineWidth = 4.5;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(-4, 4);
-  ctx.quadraticCurveTo(-18, 22, -34, 34);
-  ctx.moveTo(4, 4);
-  ctx.quadraticCurveTo(18, 22, 34, 34);
-  ctx.stroke();
-
-  // Left wing
-  ctx.fillStyle = "rgba(255,255,255,0.95)";
-  ctx.strokeStyle = "#d8b4fe";
-  ctx.lineWidth = 3.2;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.bezierCurveTo(-28, -28, -76, -26, -68, 0);
-  ctx.bezierCurveTo(-60, 24, -22, 12, 0, 2);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Right wing
-  ctx.strokeStyle = "#f9a8d4";
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.bezierCurveTo(28, -28, 76, -26, 68, 0);
-  ctx.bezierCurveTo(60, 24, 22, 12, 0, 2);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Center pearl
+  ctx.rotate(rotRad);
+  ctx.shadowColor = "rgba(120, 20, 32, 0.34)";
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 10;
+  u.fillRoundedBox(ctx, -size / 2, -size / 2, size, size, 24, "rgba(186, 46, 62, 0.92)", "#ffd9de", 4);
   ctx.shadowBlur = 0;
-  ctx.beginPath();
-  ctx.arc(0, 0, 11, 0, Math.PI * 2);
+  ctx.shadowOffsetY = 0;
+  u.fillRoundedBox(ctx, -size / 2 + 10, -size / 2 + 10, size - 20, size - 20, 16, "rgba(0,0,0,0)", "rgba(255,232,236,0.75)", 2.5);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `400 ${topFontSize}px ${fontYeonSung}`;
+  ctx.fillStyle = "#ffe8ec";
+  ctx.fillText(topText, 0, -size * 0.2);
+  ctx.font = `400 ${mainFontSize}px ${fontYeonSung}`;
   ctx.fillStyle = "#ffffff";
-  ctx.fill();
-  ctx.strokeStyle = "#c084fc";
+  ctx.fillText(mainText, 0, size * 0.14);
+  ctx.restore();
+}
+
+function drawAcrylicShellDecor(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  is916: boolean,
+  prismTint: string,
+  u: CanvasDrawUtils
+) {
+  ctx.save();
+  const holo = ctx.createLinearGradient(0, 0, width, height * 0.82);
+  holo.addColorStop(0.14, "rgba(255,255,255,0)");
+  holo.addColorStop(0.22, "rgba(255,255,255,0.20)");
+  holo.addColorStop(0.28, prismTint);
+  holo.addColorStop(0.36, "rgba(255,255,255,0)");
+  holo.addColorStop(0.74, "rgba(186,230,253,0.14)");
+  holo.addColorStop(0.90, "rgba(255,255,255,0)");
+  ctx.fillStyle = holo;
+  ctx.fillRect(0, 0, width, height);
+
+  // Outer clear acrylic hairline rim
+  u.drawRoundedRectPath(ctx, 16, 16, width - 32, height - 32, 46);
+  ctx.strokeStyle = "rgba(255,255,255,0.60)";
   ctx.lineWidth = 3;
   ctx.stroke();
 
+  // Cute top keyring eyelet hole
+  const holeR = is916 ? 21 : 17;
+  const holeCy = (is916 ? 34 : 24) + holeR;
   ctx.beginPath();
-  ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
-  ctx.fillStyle = "#f472b6";
+  ctx.arc(width / 2, holeCy, holeR, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,255,255,0.26)";
   ctx.fill();
-  ctx.restore();
-}
-
-function drawReceiptTeeth(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  count: number,
-  pointingUp: boolean,
-  fill: string
-) {
-  const step = w / count;
-  ctx.save();
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  if (pointingUp) {
-    ctx.moveTo(x, y + h);
-    for (let i = 0; i < count; i++) {
-      ctx.lineTo(x + i * step + step / 2, y);
-      ctx.lineTo(x + (i + 1) * step, y + h);
-    }
-    ctx.closePath();
-  } else {
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + w, y);
-    for (let i = count; i > 0; i--) {
-      ctx.lineTo(x + i * step - step / 2, y + h);
-      ctx.lineTo(x + (i - 1) * step, y);
-    }
-    ctx.closePath();
-  }
-  ctx.fill();
-  ctx.restore();
-}
-
-function drawPastelBarcode(
-  ctx: CanvasRenderingContext2D,
-  centerX: number,
-  y: number,
-  barH: number
-) {
-  const pattern = [
-    3.2, 1.8, 1.2, 3.2, 1.8, 2.4, 3.2, 1.2, 2.0, 3.2, 1.8, 1.2, 3.2, 1.8, 2.4,
-    3.2, 1.4, 2.0, 3.2, 1.8, 1.2, 3.2, 2.0, 1.4, 3.2, 1.8,
-  ];
-  const scale = 3.0;
-  const gap = 7;
-  const totalW =
-    pattern.reduce((sum, v) => sum + v * scale, 0) + (pattern.length - 1) * gap;
-  let curX = centerX - totalW / 2;
-  ctx.save();
-  pattern.forEach((w, idx) => {
-    const bw = w * scale;
-    ctx.fillStyle =
-      idx % 4 === 0 ? "rgba(109, 66, 199, 0.72)" : "rgba(109, 66, 199, 0.44)";
-    ctx.fillRect(curX, y, bw, barH);
-    curX += bw + gap;
-  });
-  ctx.restore();
-}
-
-function drawChipRow(
-  ctx: CanvasRenderingContext2D,
-  chips: string[],
-  centerX: number,
-  y: number,
-  fontSpec: string,
-  fill: string,
-  stroke: string,
-  color: string,
-  padX: number,
-  chipH: number,
-  gap: number,
-  u: CanvasDrawUtils,
-  maxTotalWidth = 920
-) {
-  ctx.save();
-  ctx.font = fontSpec;
-  const widths = chips.map((c) => Math.ceil(ctx.measureText(c).width) + padX * 2);
-  let totalW = widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, chips.length - 1);
-  let visibleCount = chips.length;
-  while (totalW > maxTotalWidth && visibleCount > 1) {
-    visibleCount -= 1;
-    totalW =
-      widths.slice(0, visibleCount).reduce((a, b) => a + b, 0) +
-      gap * Math.max(0, visibleCount - 1);
-  }
-  let curX = centerX - totalW / 2;
-  chips.slice(0, visibleCount).forEach((label, i) => {
-    const cw = widths[i];
-    u.fillRoundedBox(ctx, curX, y, cw, chipH, chipH / 2, fill, stroke, 2);
-    ctx.fillStyle = color;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(label, curX + cw / 2, y + chipH / 2 + 1);
-    curX += cw + gap;
-  });
+  ctx.strokeStyle = "rgba(255,255,255,0.86)";
+  ctx.lineWidth = 4;
+  ctx.stroke();
   ctx.restore();
 }
 
 // =========================================================================
-// LUCKY FRAME RENDERERS (FL1 aurora | FL3 letter | FL4 receipt | FL2 wishcore)
-// All 4 frames feature 100% full-bleed artwork + cute floating fortune overlays
+// 4 LUCKY FRAMES:
+//   aurora   -> A. 다꾸 스티커 & 말풍선 포카
+//   letter   -> B. 지브리 감성 포스터 (박스 0개)
+//   receipt  -> C. 동양화 낙관 & 한지 띠지
+//   wishcore -> D. 투명 아크릴 키링 포카 (히든 전용)
 // =========================================================================
 
-export function drawLuckyCardFrame(p: DrawLuckyFrameContext) {
-  switch (p.frame) {
-    case "letter":
-      drawLuckyLetter(p);
-      return;
-    case "receipt":
-      drawLuckyReceipt(p);
-      return;
-    case "wishcore":
-      drawLuckyWishcore(p);
-      return;
-    case "aurora":
-    default:
-      drawLuckyAurora(p);
-  }
-}
-
-function drawLuckyAurora({
+// A. LUCKY — 다꾸 스티커 & 말풍선 포카
+function drawLuckySticker({
   ctx,
   width,
   height,
   is916,
-  fonts,
+  fonts: rawFonts,
   heroImg,
   report,
   liveToday,
@@ -444,206 +498,221 @@ function drawLuckyAurora({
   todayRank,
   u,
 }: DrawLuckyFrameContext) {
+  const f = resolveFonts(rawFonts);
   const centerX = width / 2;
-  drawFullBleedArtworkStage(ctx, heroImg, width, height, is916, u, {
-    bottomTint: "rgba(42, 24, 78, 0.30)",
-    topScrimAlpha: 0.24,
-  });
+  const padX = is916 ? 44 : 38;
+  const gradeShort = todayStory.scoreGradeLabel.split("·")[0].trim();
 
-  // Top floating translucent pill
-  const topPillText = `✦ ${todayStory.todayDateShort} · ${todayStory.todayGanZhiLabel} · DALTO`;
+  drawFullBleedArtworkStage(ctx, heroImg, width, height, is916, u, { fallbackBg: "#2a1e44" });
+
+  // Soft bottom mist strictly for sticker readability
+  const mistH = is916 ? 640 : 450;
+  const mist = ctx.createLinearGradient(0, height - mistH, 0, height);
+  mist.addColorStop(0, "rgba(42,26,64,0)");
+  mist.addColorStop(0.55, "rgba(42,26,64,0.34)");
+  mist.addColorStop(1, "rgba(42,26,64,0.58)");
+  ctx.fillStyle = mist;
+  ctx.fillRect(0, height - mistH, width, mistH);
+
+  // Corner sparkles
+  drawSparkle(ctx, 88, is916 ? 250 : 188, is916 ? 17 : 14, "#fff7cc");
+  drawHeart(ctx, width - 94, is916 ? 310 : 238, is916 ? 32 : 26, "#ffc2df");
+
+  // TOP: Tilted die-cut date sticker + round pink score sticker
+  const topY = is916 ? 50 : 34;
+  const dateClean = todayStory.todayDateShort.replace(/\s*\([^)]*\)/, "");
+  const dateLabel = `✦ ${dateClean} · 오늘의 달토`;
   ctx.save();
-  ctx.font = `800 ${is916 ? 28 : 25}px ${fonts.sans}`;
-  const tpW = Math.min(width - 112, Math.ceil(ctx.measureText(topPillText).width) + 74);
-  const tpH = is916 ? 60 : 52;
-  const tpY = is916 ? 48 : 34;
-  u.fillRoundedBox(
-    ctx,
-    centerX - tpW / 2,
-    tpY,
-    tpW,
-    tpH,
-    tpH / 2,
-    "rgba(32, 20, 62, 0.56)",
-    "rgba(255, 255, 255, 0.52)",
-    2.5
-  );
-  ctx.fillStyle = "#ffffff";
+  ctx.font = `400 ${is916 ? 30 : 25}px ${f.jua}`;
+  const dW = Math.ceil(ctx.measureText(dateLabel).width) + 52;
+  const dH = is916 ? 60 : 48;
+  ctx.translate(padX + dW / 2, topY + dH / 2);
+  ctx.rotate((-3 * Math.PI) / 180);
+  ctx.shadowColor = "rgba(38,24,62,0.22)";
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 10;
+  u.fillRoundedBox(ctx, -dW / 2, -dH / 2, dW, dH, 24, "rgba(255,251,240,0.95)", "#ffffff", is916 ? 6 : 5);
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.fillStyle = "#3b2458";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(topPillText, centerX, tpY + tpH / 2 + 1);
+  ctx.fillText(dateLabel, 0, 2);
   ctx.restore();
 
-  // Bottom Liquid Frosted Glass Sheet floating over full-bleed artwork
-  const sheetMargin = is916 ? 40 : 34;
-  const sheetW = width - sheetMargin * 2;
-  const sheetX = sheetMargin;
-  const innerX = sheetX + 48;
-  const innerRight = sheetX + sheetW - 48;
-  const innerW = innerRight - innerX;
+  const scoreD = is916 ? 178 : 146;
+  const scoreR = scoreD / 2;
+  const scX = width - padX - scoreR;
+  const scY = topY + scoreR;
+  ctx.save();
+  ctx.translate(scX, scY);
+  ctx.rotate((7 * Math.PI) / 180);
+  ctx.shadowColor = "rgba(82,24,68,0.34)";
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetY = 14;
+  const sGrad = ctx.createLinearGradient(-scoreR, -scoreR, scoreR, scoreR);
+  sGrad.addColorStop(0, "#ff7eb3");
+  sGrad.addColorStop(1, "#c0488e");
+  ctx.beginPath();
+  ctx.arc(0, 0, scoreR, 0, Math.PI * 2);
+  ctx.fillStyle = sGrad;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = is916 ? 10 : 8;
+  ctx.stroke();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `400 ${is916 ? 22 : 18}px ${f.jua}`;
+  ctx.fillStyle = "#fff0f7";
+  ctx.fillText("LUCKY!", 0, -scoreR * 0.5);
+  ctx.font = `400 ${is916 ? 72 : 58}px ${f.jua}`;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(String(todayStory.score), 0, 2);
+  ctx.font = `400 ${is916 ? 21 : 18}px ${f.jua}`;
+  ctx.fillStyle = "#ffe4f0";
+  ctx.fillText(`${gradeShort} ★`, 0, scoreR * 0.54);
+  ctx.restore();
 
-  const headlineFit = fitBalancedCanvasText(ctx, `“${todayRank.moodHeadline}”`, {
-    fontWeight: 900,
-    fontFamily: fonts.serif,
-    baseFontSize: is916 ? 46 : 38,
-    minFontSize: is916 ? 36 : 31,
-    lineHeightRatio: 1.35,
-    maxWidth: innerW,
+  // BOTTOM: Measure Speech Bubble + Chips + Footer
+  const bubbleW = width - padX * 2;
+  const bubbleInnerW = bubbleW - 76;
+  const hlFit = fitBalancedCanvasText(ctx, `“${todayRank.moodHeadline}”`, {
+    fontWeight: 400,
+    fontFamily: f.jua,
+    baseFontSize: is916 ? 44 : 38,
+    minFontSize: 28,
+    lineHeightRatio: 1.24,
+    maxWidth: bubbleInnerW,
     maxLines: 2,
     minOrphanChars: 2,
     preferKoreanPhrasing: true,
   });
-
   const descFit = fitBalancedCanvasText(ctx, todayRank.moodDesc, {
-    fontWeight: 500,
-    fontFamily: fonts.sans,
-    baseFontSize: is916 ? 31 : 26,
-    minFontSize: is916 ? 25 : 22,
-    lineHeightRatio: 1.48,
-    maxWidth: innerW,
+    fontWeight: 700,
+    fontFamily: f.gaegu,
+    baseFontSize: is916 ? 35 : 30,
+    minFontSize: 23,
+    lineHeightRatio: 1.28,
+    maxWidth: bubbleInnerW,
     maxLines: 2,
     minOrphanChars: 2,
     preferKoreanPhrasing: true,
   });
 
-  const padTop = is916 ? 42 : 30;
-  const headerBlockH = is916 ? 112 : 90;
-  const gapAfterHeader = is916 ? 18 : 14;
-  const gapAfterDivider = is916 ? 22 : 16;
-  const gapHlDesc = is916 ? 16 : 10;
-  const gapDescChips = is916 ? 24 : 16;
-  const chipH = is916 ? 52 : 44;
-  const gapChipsFooter = is916 ? 22 : 14;
-  const footerTextH = is916 ? 28 : 24;
-  const padBot = is916 ? 34 : 24;
+  const padBot = is916 ? 42 : 30;
+  const footH = is916 ? 28 : 24;
+  const chipH = is916 ? 50 : 42;
+  const gapChipFoot = is916 ? 18 : 12;
+  const gapBubChip = is916 ? 18 : 12;
+  const bubPadTop = is916 ? 30 : 22;
+  const bubPadBot = is916 ? 26 : 18;
+  const gapHlDesc = is916 ? 10 : 6;
+  const bubH = bubPadTop + hlFit.totalHeight + gapHlDesc + descFit.totalHeight + bubPadBot;
 
-  const sheetH =
-    padTop +
-    headerBlockH +
-    gapAfterHeader +
-    2.5 +
-    gapAfterDivider +
-    headlineFit.totalHeight +
-    gapHlDesc +
-    descFit.totalHeight +
-    gapDescChips +
-    chipH +
-    gapChipsFooter +
-    footerTextH +
-    padBot;
-  const sheetY = height - sheetMargin - sheetH;
+  const footY = height - padBot;
+  const chipY = footY - footH - gapChipFoot - chipH;
+  const bubY = chipY - gapBubChip - bubH;
 
+  // Speech Bubble Tail (right-center so left rank pill never collides!)
+  const tailX = width - padX - 150;
+  drawSpeechTail(ctx, tailX, bubY, is916 ? 46 : 38, is916 ? 28 : 22, "#fffdf7", "#4e3a8f");
+
+  // Comic Speech Bubble Body
   ctx.save();
-  ctx.shadowColor = "rgba(42, 22, 78, 0.24)";
-  ctx.shadowBlur = 46;
-  ctx.shadowOffsetY = 16;
-  u.fillRoundedBox(
-    ctx,
-    sheetX,
-    sheetY,
-    sheetW,
-    sheetH,
-    56,
-    "rgba(255, 252, 250, 0.88)",
-    "rgba(255, 255, 255, 0.96)",
-    4
-  );
+  ctx.shadowColor = "rgba(78, 58, 143, 0.28)";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 8;
+  ctx.shadowOffsetY = 10;
+  u.fillRoundedBox(ctx, padX, bubY, bubbleW, bubH, is916 ? 42 : 34, "rgba(255, 253, 247, 0.96)", "#4e3a8f", 5);
   ctx.restore();
 
-  // Score + Rank Pill
-  ctx.save();
-  const scoreY = sheetY + padTop;
-  ctx.font = `900 ${is916 ? 104 : 84}px ${fonts.serif}`;
-  ctx.fillStyle = "#261e3c";
-  ctx.textAlign = "left";
-  ctx.textBaseline = "top";
-  const scoreStr = String(todayStory.score);
-  ctx.fillText(scoreStr, innerX, scoreY);
-  const scoreW = ctx.measureText(scoreStr).width;
-  ctx.font = `800 ${is916 ? 31 : 26}px ${fonts.sans}`;
-  ctx.fillStyle = "#6a5f7d";
-  ctx.fillText("/100", innerX + scoreW + 8, scoreY + (is916 ? 60 : 46));
+  // Fill tiny seam under speech tail
+  ctx.fillStyle = "rgba(255, 253, 247, 0.98)";
+  ctx.fillRect(tailX - 18, bubY - 1, 36, 8);
 
-  const rankText = `✦ ${todayRank.rank}위 ${todayRank.titleKo}`;
-  ctx.font = `900 ${is916 ? 30 : 26}px ${fonts.sans}`;
-  const rPillW = Math.ceil(ctx.measureText(rankText).width) + 52;
-  const rPillH = is916 ? 58 : 48;
-  const [gStart, gEnd] = u.resolveTailwindGradient(
-    todayRank.pillBg,
-    "#9f2d5e",
-    "#b54872"
-  );
-  const rGrad = ctx.createLinearGradient(innerRight - rPillW, 0, innerRight, 0);
+  // Floating Die-cut Rank Pill (top-left above bubble)
+  const rankText = `✦ ${todayRank.rank}위 ${todayRank.titleKo} · ${todayRank.subtitleKo}`;
+  ctx.save();
+  ctx.font = `400 ${is916 ? 31 : 26}px ${f.jua}`;
+  const rW = Math.min(bubbleW - 220, Math.ceil(ctx.measureText(rankText).width) + 56);
+  const rH = is916 ? 56 : 46;
+  const [gStart, gEnd] = u.resolveTailwindGradient(todayRank.pillBg, "#5e3db8", "#9b4dca");
+  ctx.translate(padX + 18 + rW / 2, bubY - rH / 2 + 2);
+  ctx.rotate((-2.5 * Math.PI) / 180);
+  ctx.shadowColor = "rgba(42,20,76,0.28)";
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 10;
+  const rGrad = ctx.createLinearGradient(-rW / 2, 0, rW / 2, 0);
   rGrad.addColorStop(0, gStart);
   rGrad.addColorStop(1, gEnd);
-  u.fillRoundedBox(ctx, innerRight - rPillW, scoreY + 4, rPillW, rPillH, rPillH / 2, rGrad);
+  u.fillRoundedBox(ctx, -rW / 2, -rH / 2, rW, rH, rH / 2, rGrad, "#ffffff", is916 ? 7 : 6);
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
   ctx.fillStyle = "#ffffff";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(rankText, innerRight - rPillW / 2, scoreY + 4 + rPillH / 2 + 1);
-
-  ctx.font = `700 ${is916 ? 26 : 23}px ${fonts.sans}`;
-  ctx.fillStyle = "#6a5f7d";
-  ctx.textAlign = "right";
-  ctx.textBaseline = "top";
-  ctx.fillText(
-    `${todayRank.subtitleKo} · ${todayStory.scoreGradeLabel.split("·")[0].trim()}`,
-    innerRight,
-    scoreY + rPillH + 12
-  );
+  ctx.fillText(u.truncateSingleLine(ctx, rankText, rW - 36), 0, 2);
   ctx.restore();
 
-  // Divider
-  const lineY = scoreY + headerBlockH + gapAfterHeader;
-  ctx.fillStyle = "rgba(159, 45, 94, 0.14)";
-  ctx.fillRect(innerX, lineY, innerW, 2.5);
-
-  // Cute Editorial Fortune Headline & Reading
-  const hlY = lineY + 2.5 + gapAfterDivider;
+  // Bubble Headline + Gaegu Handwritten Note
+  let cy = bubY + bubPadTop;
   ctx.fillStyle = "#261e3c";
-  const usedH = u.drawFittedLines(ctx, headlineFit, 900, fonts.serif, innerX, hlY, "left");
+  const usedH = u.drawFittedLines(ctx, hlFit, 400, f.jua, centerX, cy, "center");
+  cy += usedH + gapHlDesc;
+  ctx.fillStyle = "#5b4875";
+  u.drawFittedLines(ctx, descFit, 700, f.gaegu, centerX, cy, "center");
 
-  const descY = hlY + usedH + gapHlDesc;
-  ctx.fillStyle = "#4c435e";
-  const usedD = u.drawFittedLines(ctx, descFit, 500, fonts.sans, innerX, descY, "left");
-
-  // 3 Cute Blush Lucky Chips
-  const shortTime = formatShortLuckyTime(liveToday.luckyTime);
-  const shortColor = formatShortLuckyColor(report.talisman.luckyColor);
-  const chipsY = descY + usedD + gapDescChips;
-  const chips = [`길시 ${shortTime}`, `방위 ${liveToday.luckyDirection}`, shortColor];
+  // 3 Tilted Die-Cut Mini Chips
+  const chips = [
+    { label: `길시 ${formatShortLuckyTime(liveToday.luckyTime)}`, bg: "#fff0f6", rot: -2, ink: "#9f2d5e" },
+    { label: `방위 ${liveToday.luckyDirection}`, bg: "#f3ecff", rot: 1.5, ink: "#4e3a8f" },
+    { label: formatShortLuckyColor(report.talisman.luckyColor), bg: "#fff8e6", rot: -1.5, ink: "#925b0c" },
+  ];
   ctx.save();
-  ctx.font = `800 ${is916 ? 26 : 23}px ${fonts.sans}`;
-  let cx = innerX;
-  chips.forEach((chip) => {
-    const cw = Math.ceil(ctx.measureText(chip).width) + 42;
-    if (cx + cw <= innerRight + 10) {
-      u.fillRoundedBox(ctx, cx, chipsY, cw, chipH, chipH / 2, "#fdf2f7", "#f5d0e3", 2.5);
-      ctx.fillStyle = "#83224e";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(chip, cx + cw / 2, chipsY + chipH / 2 + 1);
-      cx += cw + 12;
-    }
+  ctx.font = `400 ${is916 ? 25 : 21}px ${f.jua}`;
+  const chipWidths = chips.map((c) => Math.ceil(ctx.measureText(c.label).width) + (is916 ? 44 : 36));
+  const chipGap = 14;
+  const totalChipsW = chipWidths.reduce((a, b) => a + b, 0) + chipGap * (chips.length - 1);
+  let cx = centerX - totalChipsW / 2;
+  chips.forEach((c, idx) => {
+    const cw = chipWidths[idx];
+    ctx.save();
+    ctx.translate(cx + cw / 2, chipY + chipH / 2);
+    ctx.rotate((c.rot * Math.PI) / 180);
+    ctx.shadowColor = "rgba(34,20,58,0.22)";
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 8;
+    u.fillRoundedBox(ctx, -cw / 2, -chipH / 2, cw, chipH, chipH / 2, c.bg, "#ffffff", is916 ? 5 : 4);
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.fillStyle = c.ink;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(c.label, 0, 1);
+    ctx.restore();
+    cx += cw + chipGap;
   });
   ctx.restore();
 
   // Footer
   ctx.save();
-  ctx.font = `900 ${is916 ? 27 : 24}px ${fonts.serif}`;
-  ctx.fillStyle = "#4e3a8f";
-  ctx.textAlign = "right";
+  ctx.font = `400 ${is916 ? 23 : 20}px ${f.jua}`;
+  ctx.fillStyle = "rgba(255,255,255,0.92)";
+  ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
-  ctx.fillText(FOOTER_BRAND, innerRight, sheetY + sheetH - padBot);
+  ctx.fillText(FOOTER_BRAND, centerX, footY);
   ctx.restore();
 }
 
-function drawLuckyLetter({
+// B. LUCKY — 지브리 감성 포스터 (박스 0개!)
+function drawLuckyPoster({
   ctx,
   width,
   height,
   is916,
-  fonts,
+  fonts: rawFonts,
   heroImg,
   report,
   liveToday,
@@ -651,452 +720,339 @@ function drawLuckyLetter({
   todayRank,
   u,
 }: DrawLuckyFrameContext) {
+  const f = resolveFonts(rawFonts);
   const centerX = width / 2;
-  drawFullBleedArtworkStage(ctx, heroImg, width, height, is916, u, {
-    bottomTint: "rgba(148, 56, 98, 0.28)",
-    topScrimAlpha: 0.2,
-  });
+  const contentW = width - (is916 ? 128 : 112);
+  const gradeShort = todayStory.scoreGradeLabel.split("·")[0].trim();
 
-  // Top floating translucent rose airmail greeting pills (zero outer frame!)
-  const topY = is916 ? 48 : 34;
-  const padOut = is916 ? 40 : 34;
-  const toText = u.truncateSingleLine(
-    ctx,
-    `♥ TO. ${report.input.name || "오늘의 나"}님에게`,
-    540
-  );
+  drawFullBleedArtworkStage(ctx, heroImg, width, height, is916, u, { brightness: 0.84, fallbackBg: "#1c132c" });
+
+  // Top & bottom smooth cinematic gradients (ZERO boxes!)
+  const topScrim = ctx.createLinearGradient(0, 0, 0, is916 ? 260 : 200);
+  topScrim.addColorStop(0, "rgba(24,14,42,0.54)");
+  topScrim.addColorStop(1, "rgba(24,14,42,0)");
+  ctx.fillStyle = topScrim;
+  ctx.fillRect(0, 0, width, is916 ? 260 : 200);
+
+  const botH = is916 ? 820 : 560;
+  const botScrim = ctx.createLinearGradient(0, height - botH, 0, height);
+  botScrim.addColorStop(0, "rgba(26,16,44,0)");
+  botScrim.addColorStop(0.36, "rgba(26,16,44,0.46)");
+  botScrim.addColorStop(0.76, "rgba(26,16,44,0.88)");
+  botScrim.addColorStop(1, "rgba(22,13,38,0.97)");
+  ctx.fillStyle = botScrim;
+  ctx.fillRect(0, height - botH, width, botH);
+
+  // Delicate Header
+  const topY = is916 ? 62 : 42;
+  const dateClean = todayStory.todayDateShort.replace(/\s*\([^)]*\)/, "");
+  const headerStr = `${dateClean} · ${todayStory.todayGanZhiLabel}`;
   ctx.save();
-  ctx.font = `900 ${is916 ? 28 : 25}px ${fonts.serif}`;
-  const toW = Math.min(620, Math.ceil(ctx.measureText(toText).width) + 56);
-  const topPillH = is916 ? 58 : 50;
-  u.fillRoundedBox(
-    ctx,
-    padOut,
-    topY,
-    toW,
-    topPillH,
-    topPillH / 2,
-    "rgba(255, 250, 248, 0.88)",
-    "rgba(240, 200, 218, 0.95)",
-    2.5
-  );
-  ctx.fillStyle = "#261e3c";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(toText, padOut + toW / 2, topY + topPillH / 2 + 1);
-
-  ctx.font = `800 ${is916 ? 25 : 22}px ${fonts.sans}`;
-  const dateText = todayStory.todayDateShort;
-  const dateW = Math.ceil(ctx.measureText(dateText).width) + 46;
-  u.fillRoundedBox(
-    ctx,
-    width - padOut - dateW,
-    topY,
-    dateW,
-    topPillH,
-    topPillH / 2,
-    "rgba(159, 45, 94, 0.86)",
-    "rgba(255, 232, 240, 0.65)",
-    2.5
-  );
-  ctx.fillStyle = "#fff7fa";
-  ctx.fillText(dateText, width - padOut - dateW / 2, topY + topPillH / 2 + 1);
-  ctx.restore();
-
-  // Floating Rose-Vellum Love-Letter Card at bottom crowned by 3D Wax Seal
-  const sheetX = padOut;
-  const sheetW = width - padOut * 2;
-  const innerX = sheetX + 52;
-  const innerRight = sheetX + sheetW - 52;
-  const innerW = innerRight - innerX;
-  const sealR = is916 ? 70 : 56;
-
-  const hlFit = fitBalancedCanvasText(ctx, `“${todayRank.moodHeadline}”`, {
-    fontWeight: 900,
-    fontFamily: fonts.serif,
-    baseFontSize: is916 ? 46 : 38,
-    minFontSize: 31,
-    lineHeightRatio: 1.36,
-    maxWidth: innerW - 16,
-    maxLines: 2,
-    minOrphanChars: 2,
-    preferKoreanPhrasing: true,
-  });
-
-  const descFit = fitBalancedCanvasText(ctx, todayRank.moodDesc, {
-    fontWeight: 500,
-    fontFamily: fonts.sans,
-    baseFontSize: is916 ? 31 : 26,
-    minFontSize: 22,
-    lineHeightRatio: 1.48,
-    maxWidth: innerW - 24,
-    maxLines: 2,
-    minOrphanChars: 2,
-    preferKoreanPhrasing: true,
-  });
-
-  const padTop = sealR + (is916 ? 24 : 18);
-  const kickerH = is916 ? 34 : 28;
-  const gapKickerHl = is916 ? 18 : 12;
-  const gapHlDesc = is916 ? 16 : 10;
-  const gapDescPs = is916 ? 24 : 16;
-  const psH = is916 ? 106 : 64;
-  const gapPsFoot = is916 ? 22 : 16;
-  const footH = is916 ? 44 : 36;
-  const padBot = is916 ? 30 : 22;
-
-  const sheetH =
-    padTop +
-    kickerH +
-    gapKickerHl +
-    hlFit.totalHeight +
-    gapHlDesc +
-    descFit.totalHeight +
-    gapDescPs +
-    psH +
-    gapPsFoot +
-    footH +
-    padBot;
-  const sheetY = height - padOut - sheetH;
-
-  // Translucent Rose-Vellum Card with double hairline border
-  ctx.save();
-  ctx.shadowColor = "rgba(116, 26, 67, 0.24)";
-  ctx.shadowBlur = 46;
-  ctx.shadowOffsetY = 16;
-  u.fillRoundedBox(
-    ctx,
-    sheetX,
-    sheetY,
-    sheetW,
-    sheetH,
-    50,
-    "rgba(255, 251, 249, 0.90)",
-    "rgba(242, 208, 222, 0.96)",
-    4
-  );
-  ctx.restore();
-  u.fillRoundedBox(
-    ctx,
-    sheetX + 14,
-    sheetY + 14,
-    sheetW - 28,
-    sheetH - 28,
-    40,
-    "rgba(0,0,0,0)",
-    "rgba(181, 72, 114, 0.16)",
-    2
-  );
-
-  // Dusty Rose 3D Wax Seal perched on top rim of letter card
-  const sealCy = sheetY;
-  ctx.save();
-  ctx.shadowColor = "rgba(116, 26, 67, 0.36)";
-  ctx.shadowBlur = 28;
-  ctx.shadowOffsetY = 10;
-  const wGrad = ctx.createRadialGradient(
-    centerX - sealR * 0.3,
-    sealCy - sealR * 0.35,
-    sealR * 0.1,
-    centerX,
-    sealCy,
-    sealR
-  );
-  wGrad.addColorStop(0, "#d46992");
-  wGrad.addColorStop(0.62, "#9f2d5e");
-  wGrad.addColorStop(1, "#741a43");
-  ctx.beginPath();
-  ctx.arc(centerX, sealCy, sealR, 0, Math.PI * 2);
-  ctx.fillStyle = wGrad;
-  ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(centerX, sealCy, sealR - 12, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(255, 232, 240, 0.62)";
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.fillStyle = "#fff7fa";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = `900 ${is916 ? 44 : 36}px ${fonts.serif}`;
-  ctx.fillText(String(todayStory.score), centerX, sealCy - 9);
-  ctx.font = `900 ${is916 ? 16 : 14}px ${fonts.sans}`;
-  ctx.fillStyle = "rgba(255,247,250,0.88)";
-  ctx.fillText("LUCKY", centerX, sealCy + (is916 ? 28 : 22));
-  ctx.restore();
-
-  // Rank kicker + Headline + Reading
-  let cursorY = sheetY + padTop;
-  ctx.save();
-  ctx.font = `900 ${is916 ? 29 : 25}px ${fonts.sans}`;
-  ctx.fillStyle = "#9f2d5e";
+  ctx.font = `400 ${is916 ? 25 : 22}px ${f.gowunDodum}`;
+  const hw = ctx.measureText(headerStr).width;
+  ctx.fillStyle = "rgba(255,243,214,0.65)";
+  ctx.fillRect(centerX - hw / 2 - 92, topY + 12, 74, 1.5);
+  ctx.fillRect(centerX + hw / 2 + 18, topY + 12, 74, 1.5);
+  ctx.fillStyle = "#fff3d6";
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
-  ctx.fillText(`✦ ${todayRank.rank}위 ${todayRank.titleKo} · ${todayRank.subtitleKo}`, centerX, cursorY);
+  ctx.fillText(headerStr, centerX, topY);
+  ctx.font = `700 ${is916 ? 21 : 18}px ${f.gowunBatang}`;
+  ctx.fillStyle = "rgba(255,255,255,0.78)";
+  ctx.fillText("DALTO MOONLIGHT TALE", centerX, topY + (is916 ? 38 : 30));
   ctx.restore();
-  cursorY += kickerH + gapKickerHl;
 
-  ctx.fillStyle = "#261e3c";
-  const usedH = u.drawFittedLines(ctx, hlFit, 900, fonts.serif, centerX, cursorY, "center");
-  cursorY += usedH + gapHlDesc;
+  // Bottom Pure Typography Layout (anchored upward from bottom)
+  const hlFit = fitBalancedCanvasText(ctx, `“${todayRank.moodHeadline}”`, {
+    fontWeight: 700,
+    fontFamily: f.gowunBatang,
+    baseFontSize: is916 ? 42 : 34,
+    minFontSize: 26,
+    lineHeightRatio: 1.34,
+    maxWidth: contentW,
+    maxLines: 2,
+    minOrphanChars: 2,
+    preferKoreanPhrasing: true,
+  });
+  const descFit = fitBalancedCanvasText(ctx, todayRank.moodDesc, {
+    fontWeight: 400,
+    fontFamily: f.gowunDodum,
+    baseFontSize: is916 ? 29 : 24,
+    minFontSize: 20,
+    lineHeightRatio: 1.48,
+    maxWidth: contentW,
+    maxLines: 2,
+    minOrphanChars: 2,
+    preferKoreanPhrasing: true,
+  });
 
-  ctx.fillStyle = "#4c435e";
-  const usedD = u.drawFittedLines(ctx, descFit, 500, fonts.sans, centerX, cursorY, "center");
-  cursorY += usedD + gapDescPs;
+  const padBot = is916 ? 56 : 36;
+  const footH = is916 ? 28 : 24;
+  const chipH = is916 ? 46 : 38;
+  const g1 = is916 ? 22 : 14;
+  const g2 = is916 ? 20 : 12;
+  const titleH = is916 ? 94 : 74;
+  const eyeH = is916 ? 32 : 26;
 
-  // Cute P.S. Lucky Tip Ribbon Strip
-  u.fillRoundedBox(ctx, innerX, cursorY, innerW, psH, 26, "#fdf4f8", "#f3d6e3", 2.5);
+  const footY = height - padBot;
+  const chipY = footY - footH - g1 - chipH;
+  const descY = chipY - g2 - descFit.totalHeight;
+  const hlY = descY - (is916 ? 12 : 8) - hlFit.totalHeight;
+  const divY = hlY - g2;
+  const titleY = divY - g2 - titleH;
+  const eyeY = titleY - (is916 ? 20 : 12) - eyeH;
+
+  // Eyebrow
   ctx.save();
+  ctx.font = `400 ${is916 ? 27 : 23}px ${f.gowunDodum}`;
+  ctx.fillStyle = "#f7d78c";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillText(`✦ 오늘의 신분 · ${todayRank.rank}위 · ${gradeShort} ✦`, centerX, eyeY);
+
+  // Big Poetic Title + Score
+  ctx.shadowColor = "rgba(0,0,0,0.45)";
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 6;
+  ctx.font = `700 ${is916 ? 90 : 72}px ${f.gowunBatang}`;
+  const tW = ctx.measureText(todayRank.titleKo).width;
+  const scoreTxt = `${todayStory.score}점`;
+  ctx.font = `700 ${is916 ? 50 : 40}px ${f.gowunBatang}`;
+  const sW = ctx.measureText(scoreTxt).width;
+  const gapTS = 18;
+  const startX = centerX - (tW + gapTS + sW) / 2;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "bottom";
+  ctx.font = `700 ${is916 ? 90 : 72}px ${f.gowunBatang}`;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(todayRank.titleKo, startX, titleY + titleH);
+  ctx.font = `700 ${is916 ? 50 : 40}px ${f.gowunBatang}`;
+  ctx.fillStyle = "#fde68a";
+  ctx.fillText(scoreTxt, startX + tW + gapTS, titleY + titleH - 6);
+  ctx.restore();
+
+  // Thin moon gold divider
+  const divGrad = ctx.createLinearGradient(centerX - 60, 0, centerX + 60, 0);
+  divGrad.addColorStop(0, "rgba(247,215,140,0)");
+  divGrad.addColorStop(0.5, "rgba(247,215,140,0.85)");
+  divGrad.addColorStop(1, "rgba(247,215,140,0)");
+  ctx.fillStyle = divGrad;
+  ctx.fillRect(centerX - 60, divY, 120, 2);
+
+  // Subtitle Reading
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.65)";
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = "#fff6db";
+  u.drawFittedLines(ctx, hlFit, 700, f.gowunBatang, centerX, hlY, "center");
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "rgba(255,250,242,0.88)";
+  u.drawFittedLines(ctx, descFit, 400, f.gowunDodum, centerX, descY, "center");
+  ctx.restore();
+
+  // Whisper Translucent Pills
+  const chips = [
+    `길시 ${formatShortLuckyTime(liveToday.luckyTime)}`,
+    `방위 ${liveToday.luckyDirection}`,
+    formatShortLuckyColor(report.talisman.luckyColor),
+  ];
+  ctx.save();
+  ctx.font = `400 ${is916 ? 23 : 20}px ${f.gowunDodum}`;
+  const cWidths = chips.map((c) => Math.ceil(ctx.measureText(c).width) + (is916 ? 44 : 36));
+  const cGap = 14;
+  let cx = centerX - (cWidths.reduce((a, b) => a + b, 0) + cGap * (chips.length - 1)) / 2;
+  chips.forEach((c, idx) => {
+    const cw = cWidths[idx];
+    u.fillRoundedBox(ctx, cx, chipY, cw, chipH, chipH / 2, "rgba(255,255,255,0.11)", "rgba(247,215,140,0.42)", 1.5);
+    ctx.fillStyle = "#fff5dc";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(c, cx + cw / 2, chipY + chipH / 2 + 1);
+    cx += cw + cGap;
+  });
+
+  ctx.font = `700 ${is916 ? 23 : 20}px ${f.gowunBatang}`;
+  ctx.fillStyle = "rgba(255,243,214,0.68)";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  ctx.fillText(FOOTER_BRAND, centerX, footY);
+  ctx.restore();
+}
+
+// C. LUCKY — 동양화 낙관 & 한지 띠지 (book-obi)
+function drawLuckySealObi({
+  ctx,
+  width,
+  height,
+  is916,
+  fonts: rawFonts,
+  heroImg,
+  report,
+  liveToday,
+  todayStory,
+  todayRank,
+  u,
+}: DrawLuckyFrameContext) {
+  const f = resolveFonts(rawFonts);
+  const padX = is916 ? 62 : 52;
+  const contentW = width - padX * 2;
+  const { monthText, dayText, hanjaGanZhi } = parseKoreanDateParts(
+    todayStory.todayDateShort,
+    todayStory.todayGanZhiLabel
+  );
+  const sealLabel = resolveLuckSealText(todayStory.score);
+  const gradeShort = todayStory.scoreGradeLabel.split("·")[0].trim();
+
+  drawFullBleedArtworkStage(ctx, heroImg, width, height, is916, u, { fallbackBg: "#261b30" });
+  drawOrientalCorners(ctx, width, height, is916 ? 54 : 44, "rgba(255,234,185,0.88)");
+
+  // TOP LEFT: Vertical Cream Hanji Bookmark Strip
+  const topY = is916 ? 62 : 42;
+  const bmW = is916 ? 78 : 66;
+  const bmH = is916 ? 196 : 158;
+  ctx.save();
+  ctx.shadowColor = "rgba(32,18,12,0.22)";
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 10;
+  u.fillRoundedBox(ctx, padX, topY, bmW, bmH, 14, "rgba(255,250,240,0.90)", "#d4a359", 2.5);
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  const bmCx = padX + bmW / 2;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const tipText = `${formatShortLuckyTime(liveToday.luckyTime)} · ${formatShortLuckyColor(report.talisman.luckyColor)} · ${liveToday.luckyDirection}`;
-  if (is916) {
-    ctx.font = `900 24px ${fonts.sans}`;
-    ctx.fillStyle = "#9f2d5e";
-    ctx.fillText("P.S. 오늘의 작은 행운 팁", centerX, cursorY + 34);
-    ctx.font = `700 28px ${fonts.sans}`;
-    ctx.fillStyle = "#3d3452";
-    ctx.fillText(u.truncateSingleLine(ctx, tipText, innerW - 44), centerX, cursorY + 74);
-  } else {
-    ctx.font = `800 23px ${fonts.sans}`;
-    ctx.fillStyle = "#83224e";
-    ctx.fillText(u.truncateSingleLine(ctx, `P.S. ${tipText}`, innerW - 40), centerX, cursorY + psH / 2 + 1);
-  }
+  ctx.font = `400 ${is916 ? 26 : 22}px ${f.yeonSung}`;
+  ctx.fillStyle = "#9f2d5e";
+  ctx.fillText("달토", bmCx, topY + bmH * 0.16);
+  ctx.fillStyle = "#d4a359";
+  ctx.fillRect(bmCx - 12, topY + bmH * 0.27, 24, 1.5);
+  ctx.font = `700 ${is916 ? 24 : 20}px ${f.gowunBatang}`;
+  ctx.fillStyle = "#2b2038";
+  ctx.fillText(monthText, bmCx, topY + bmH * 0.44);
+  ctx.fillText(dayText, bmCx, topY + bmH * 0.64);
+  ctx.font = `700 ${is916 ? 22 : 19}px ${f.gowunBatang}`;
+  ctx.fillStyle = "#78583c";
+  ctx.fillText(hanjaGanZhi, bmCx, topY + bmH * 0.84);
   ctx.restore();
 
-  // Dashed Stationery Footer
-  const footLineY = cursorY + psH + gapPsFoot;
+  // TOP RIGHT: Vermilion Artist Stamp
+  const stSize = is916 ? 138 : 114;
+  drawVermilionStamp(
+    ctx,
+    width - padX - stSize / 2,
+    topY + stSize / 2,
+    stSize,
+    (4 * Math.PI) / 180,
+    `길운·${todayRank.rank}위`,
+    String(todayStory.score),
+    f.yeonSung,
+    is916 ? 56 : 44,
+    is916 ? 24 : 20,
+    u
+  );
+
+  // BOTTOM: Slim Translucent Hanji Book-Obi (띠지) floating above bottom edge
+  const hlFit = fitBalancedCanvasText(ctx, `“${todayRank.moodHeadline}”`, {
+    fontWeight: 700,
+    fontFamily: f.gowunBatang,
+    baseFontSize: is916 ? 39 : 33,
+    minFontSize: 25,
+    lineHeightRatio: 1.32,
+    maxWidth: contentW,
+    maxLines: 2,
+    minOrphanChars: 2,
+    preferKoreanPhrasing: true,
+  });
+  const descFit = fitBalancedCanvasText(ctx, todayRank.moodDesc, {
+    fontWeight: 400,
+    fontFamily: f.gowunDodum,
+    baseFontSize: is916 ? 27 : 23,
+    minFontSize: 20,
+    lineHeightRatio: 1.46,
+    maxWidth: contentW,
+    maxLines: 2,
+    minOrphanChars: 2,
+    preferKoreanPhrasing: true,
+  });
+
+  const obiPadTop = is916 ? 30 : 22;
+  const obiPadBot = is916 ? 28 : 20;
+  const headerH = is916 ? 64 : 52;
+  const gap1 = is916 ? 14 : 10;
+  const footBarH = is916 ? 42 : 34;
+  const obiH = obiPadTop + headerH + gap1 + hlFit.totalHeight + gap1 + descFit.totalHeight + gap1 + footBarH + obiPadBot;
+  const obiY = height - (is916 ? 72 : 48) - obiH;
+
+  const goldLine = ctx.createLinearGradient(0, 0, width, 0);
+  goldLine.addColorStop(0, "rgba(212,163,89,0.25)");
+  goldLine.addColorStop(0.5, "#e5be75");
+  goldLine.addColorStop(1, "rgba(212,163,89,0.25)");
+  ctx.fillStyle = "rgba(255, 250, 241, 0.87)";
+  ctx.fillRect(0, obiY, width, obiH);
+  ctx.fillStyle = goldLine;
+  ctx.fillRect(0, obiY - 4, width, 4);
+  ctx.fillRect(0, obiY + obiH, width, 4);
+
+  let y = obiY + obiPadTop;
+  // Brush Title + Subtitle + Red Seal Box
   ctx.save();
-  ctx.setLineDash([8, 8]);
-  ctx.strokeStyle = "#e8d2de";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(innerX, footLineY);
-  ctx.lineTo(innerRight, footLineY);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.font = `800 ${is916 ? 24 : 21}px ${fonts.sans}`;
-  ctx.fillStyle = "#6a5f7d";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText("FROM. 달토 아틀리에", innerX, footLineY + footH * 0.65);
-  ctx.font = `900 ${is916 ? 27 : 24}px ${fonts.serif}`;
+  ctx.font = `400 ${is916 ? 60 : 48}px ${f.yeonSung}`;
+  ctx.fillStyle = "#261e3c";
+  ctx.fillText(todayRank.titleKo, padX, y + headerH / 2);
+  const titleW = ctx.measureText(todayRank.titleKo).width;
+  ctx.font = `700 ${is916 ? 26 : 22}px ${f.gowunBatang}`;
+  ctx.fillStyle = "#925b0c";
+  ctx.fillText(`${todayRank.subtitleKo} · ${gradeShort}`, padX + titleW + 14, y + headerH / 2 + 6);
+
+  ctx.font = `700 ${is916 ? 24 : 20}px ${f.gowunBatang}`;
+  const slW = Math.ceil(ctx.measureText(sealLabel).width) + (is916 ? 36 : 28);
+  const slH = is916 ? 44 : 36;
+  u.fillRoundedBox(ctx, width - padX - slW, y + (headerH - slH) / 2, slW, slH, 10, "rgba(0,0,0,0)", "#b5384a", 2.5);
+  ctx.fillStyle = "#b5384a";
+  ctx.textAlign = "center";
+  ctx.fillText(sealLabel, width - padX - slW / 2, y + headerH / 2 + 1);
+  ctx.restore();
+
+  y += headerH + gap1;
+  ctx.fillStyle = "#261e3c";
+  const usedH = u.drawFittedLines(ctx, hlFit, 700, f.gowunBatang, padX, y, "left");
+  y += usedH + gap1;
+  ctx.fillStyle = "#4c435e";
+  const usedD = u.drawFittedLines(ctx, descFit, 400, f.gowunDodum, padX, y, "left");
+  y += usedD + gap1;
+
+  // Obi Bottom Whisper Bar
+  ctx.fillStyle = "rgba(180,140,86,0.38)";
+  ctx.fillRect(padX, y, contentW, 1.5);
+  ctx.save();
+  ctx.textBaseline = "middle";
+  ctx.font = `400 ${is916 ? 23 : 20}px ${f.gowunDodum}`;
+  ctx.fillStyle = "#78583c";
+  ctx.textAlign = "left";
+  ctx.fillText(
+    u.truncateSingleLine(
+      ctx,
+      `길시 ${formatShortLuckyTime(liveToday.luckyTime)} · 방위 ${liveToday.luckyDirection} · ${formatShortLuckyColor(report.talisman.luckyColor)}`,
+      contentW - 160
+    ),
+    padX,
+    y + footBarH * 0.62
+  );
+  ctx.font = `400 ${is916 ? 26 : 22}px ${f.yeonSung}`;
   ctx.fillStyle = "#4e3a8f";
   ctx.textAlign = "right";
-  ctx.fillText(FOOTER_BRAND, innerRight, footLineY + footH * 0.65);
+  ctx.fillText("✦ 달토사주", width - padX, y + footBarH * 0.62);
   ctx.restore();
 }
 
-function drawLuckyReceipt({
+// D. LUCKY — 투명 아크릴 키링 포카 (히든 전용)
+function drawLuckyAcrylic({
   ctx,
   width,
   height,
   is916,
-  fonts,
-  heroImg,
-  report,
-  liveToday,
-  todayStory,
-  todayRank,
-  u,
-}: DrawLuckyFrameContext) {
-  const centerX = width / 2;
-  drawFullBleedArtworkStage(ctx, heroImg, width, height, is916, u, {
-    bottomTint: "rgba(92, 56, 152, 0.28)",
-    topScrimAlpha: 0.22,
-  });
-
-  // Top floating store tag + tilted rank stamp sticker on full-bleed sky
-  const padOut = is916 ? 40 : 34;
-  const topY = is916 ? 48 : 34;
-  const tagText = `✦ DALTO LUCKY LAB · ${todayStory.todayDateShort}`;
-  ctx.save();
-  ctx.font = `800 ${is916 ? 25 : 22}px monospace`;
-  const tagW = Math.min(620, Math.ceil(ctx.measureText(tagText).width) + 48);
-  const tagH = is916 ? 54 : 48;
-  u.fillRoundedBox(
-    ctx,
-    padOut,
-    topY,
-    tagW,
-    tagH,
-    tagH / 2,
-    "rgba(255, 253, 249, 0.90)",
-    "rgba(223, 211, 242, 0.95)",
-    2.5
-  );
-  ctx.fillStyle = "#4e3a8f";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(tagText, padOut + tagW / 2, topY + tagH / 2 + 1);
-
-  // Tilted rose score stamp in upper right
-  ctx.translate(width - padOut - 82, topY + 52);
-  ctx.rotate((5 * Math.PI) / 180);
-  u.fillRoundedBox(ctx, -78, -48, 156, 96, 20, "rgba(255,253,249,0.92)", "#b54872", 4);
-  ctx.fillStyle = "#b54872";
-  ctx.font = `900 20px ${fonts.sans}`;
-  ctx.fillText(`RANK ${String(todayRank.rank).padStart(2, "0")}`, 0, -18);
-  ctx.font = `900 36px ${fonts.serif}`;
-  ctx.fillText(`${todayStory.score}점`, 0, 18);
-  ctx.restore();
-
-  // Floating Serrated-Edge Pastel Receipt Stub at bottom
-  const px = is916 ? 48 : 40;
-  const pw = width - px * 2;
-  const innerX = px + 48;
-  const innerRight = px + pw - 48;
-  const innerW = innerRight - innerX;
-  const toothH = 18;
-
-  const rows: Array<[string, string]> = is916
-    ? [
-        ["오늘의 캐릭터", `✦ ${todayRank.rank}위 ${todayRank.titleKo}`],
-        ["행운 골든타임", formatShortLuckyTime(liveToday.luckyTime)],
-        ["럭키 컬러 · 방위", `${formatShortLuckyColor(report.talisman.luckyColor)} · ${liveToday.luckyDirection}`],
-      ]
-    : [
-        ["오늘의 캐릭터", `✦ ${todayRank.rank}위 ${todayRank.titleKo}`],
-        ["골든타임 · 컬러", `${formatShortLuckyTime(liveToday.luckyTime)} · ${formatShortLuckyColor(report.talisman.luckyColor)}`],
-      ];
-  const rowStep = is916 ? 56 : 44;
-  const hRows = rows.length * rowStep - 12;
-
-  const hlFit = fitBalancedCanvasText(ctx, `“${todayRank.moodHeadline}”`, {
-    fontWeight: 900,
-    fontFamily: fonts.serif,
-    baseFontSize: is916 ? 42 : 35,
-    minFontSize: 29,
-    lineHeightRatio: 1.35,
-    maxWidth: innerW - 12,
-    maxLines: 2,
-    minOrphanChars: 2,
-    preferKoreanPhrasing: true,
-  });
-
-  const descFit = is916
-    ? fitBalancedCanvasText(ctx, todayRank.moodDesc, {
-        fontWeight: 500,
-        fontFamily: fonts.sans,
-        baseFontSize: 28,
-        minFontSize: 23,
-        lineHeightRatio: 1.46,
-        maxWidth: innerW - 20,
-        maxLines: 2,
-        minOrphanChars: 2,
-        preferKoreanPhrasing: true,
-      })
-    : null;
-
-  const padTop = is916 ? 34 : 24;
-  const gapAfterRows = is916 ? 26 : 18;
-  const msgKickerH = is916 ? 32 : 26;
-  const gapHlDesc = is916 ? 12 : 0;
-  const gapMsgBc = is916 ? 22 : 16;
-  const bcH = is916 ? 44 : 34;
-  const gapBcFoot = is916 ? 16 : 12;
-  const footH = is916 ? 26 : 22;
-  const padBot = is916 ? 26 : 18;
-
-  const bodyH =
-    padTop +
-    hRows +
-    gapAfterRows +
-    msgKickerH +
-    hlFit.totalHeight +
-    (descFit ? gapHlDesc + descFit.totalHeight : 0) +
-    gapMsgBc +
-    bcH +
-    gapBcFoot +
-    footH +
-    padBot;
-
-  const bottomMargin = is916 ? 36 : 28;
-  const bodyY = height - bottomMargin - toothH - bodyH;
-  const paperFill = "rgba(255, 253, 249, 0.92)";
-
-  ctx.save();
-  ctx.shadowColor = "rgba(62, 34, 114, 0.24)";
-  ctx.shadowBlur = 42;
-  ctx.shadowOffsetY = 16;
-  ctx.fillStyle = paperFill;
-  ctx.fillRect(px, bodyY, pw, bodyH);
-  ctx.restore();
-
-  drawReceiptTeeth(ctx, px, bodyY - toothH, pw, toothH, 24, true, paperFill);
-  drawReceiptTeeth(ctx, px, bodyY + bodyH, pw, toothH, 24, false, paperFill);
-
-  // Itemized Ledger Rows
-  let curY = bodyY + padTop;
-  ctx.save();
-  rows.forEach(([k, v], idx) => {
-    ctx.font = `700 ${is916 ? 26 : 23}px ${fonts.sans}`;
-    ctx.fillStyle = "#6a5f7d";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    ctx.fillText(k, innerX, curY);
-    ctx.font = `900 ${is916 ? 26 : 23}px ${fonts.sans}`;
-    ctx.fillStyle = "#261e3c";
-    ctx.textAlign = "right";
-    ctx.fillText(u.truncateSingleLine(ctx, v, innerW * 0.62), innerRight, curY);
-    if (idx < rows.length - 1) {
-      ctx.setLineDash([4, 6]);
-      ctx.strokeStyle = "#e6daf5";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(innerX, curY + rowStep - 12);
-      ctx.lineTo(innerRight, curY + rowStep - 12);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    curY += rowStep;
-  });
-  ctx.restore();
-
-  // Rose accent bar
-  const barY = bodyY + padTop + hRows + Math.round(gapAfterRows / 2);
-  ctx.fillStyle = "#b54872";
-  ctx.fillRect(innerX, barY - 1.5, innerW, 3.5);
-
-  // Cute Fortune Verdict
-  const msgY = bodyY + padTop + hRows + gapAfterRows;
-  ctx.save();
-  ctx.font = `900 ${is916 ? 22 : 19}px ${fonts.sans}`;
-  ctx.fillStyle = "#b54872";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  ctx.fillText("TODAY'S FORTUNE MESSAGE", centerX, msgY);
-  ctx.restore();
-
-  ctx.fillStyle = "#261e3c";
-  const usedH = u.drawFittedLines(ctx, hlFit, 900, fonts.serif, centerX, msgY + msgKickerH, "center");
-  let afterMsgY = msgY + msgKickerH + usedH;
-  if (descFit) {
-    ctx.fillStyle = "#4c435e";
-    const usedD = u.drawFittedLines(ctx, descFit, 500, fonts.sans, centerX, afterMsgY + gapHlDesc, "center");
-    afterMsgY += gapHlDesc + usedD;
-  }
-
-  // Pastel Barcode + Footer
-  const bcY = afterMsgY + gapMsgBc;
-  drawPastelBarcode(ctx, centerX, bcY, bcH);
-  ctx.save();
-  ctx.font = `800 ${is916 ? 23 : 20}px monospace`;
-  ctx.fillStyle = "#6d42c7";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  ctx.fillText(RECEIPT_FOOTER_BRAND, centerX, bcY + bcH + gapBcFoot);
-  ctx.restore();
-}
-
-function drawLuckyWishcore({
-  ctx,
-  width,
-  height,
-  is916,
-  fonts,
+  fonts: rawFonts,
   heroImg,
   report,
   liveToday,
@@ -1105,236 +1061,161 @@ function drawLuckyWishcore({
   variantId,
   u,
 }: DrawLuckyFrameContext) {
+  const f = resolveFonts(rawFonts);
   const centerX = width / 2;
+  const padX = is916 ? 46 : 38;
   const variantMeta = LUCKY_RANK_VARIANT_META[variantId];
-  const isHiddenArt = variantMeta?.tier === "hidden";
+  const gradeShort = todayStory.scoreGradeLabel.split("·")[0].trim();
 
-  drawFullBleedArtworkStage(ctx, heroImg, width, height, is916, u, {
-    bottomTint: "rgba(98, 56, 168, 0.30)",
-    topScrimAlpha: 0.22,
-    iridescentSheen: true,
-  });
+  drawFullBleedArtworkStage(ctx, heroImg, width, height, is916, u, { fallbackBg: "#1f1538" });
+  drawAcrylicShellDecor(ctx, width, height, is916, "rgba(216,180,254,0.14)", u);
 
-  // Top floating Holographic Tier Pill + Pearl Score Diamond + Pearl Ribbon Bow
-  const padOut = is916 ? 40 : 34;
-  const topY = is916 ? 48 : 34;
-  const tH = is916 ? 56 : 48;
-  const tierLabel = `✦ ${isHiddenArt ? "HIDDEN" : "WISHCORE"} · ${todayStory.scoreTier}`;
+  // Soft violet bottom prism depth behind sheer widgets
+  const botH = is916 ? 680 : 470;
+  const botGrad = ctx.createLinearGradient(0, height - botH, 0, height);
+  botGrad.addColorStop(0, "rgba(35,20,66,0)");
+  botGrad.addColorStop(0.58, "rgba(35,20,66,0.52)");
+  botGrad.addColorStop(1, "rgba(35,20,66,0.80)");
+  ctx.fillStyle = botGrad;
+  ctx.fillRect(0, height - botH, width, botH);
+
+  // TOP: Translucent Pills under keyring eyelet
+  const pillY = (is916 ? 34 : 24) + (is916 ? 42 : 34) + (is916 ? 14 : 10);
+  const pillH = is916 ? 50 : 42;
+  const dateClean = todayStory.todayDateShort.replace(/\s*\([^)]*\)/, "");
+  const leftPill = `✦ ${dateClean} · #${variantId} ${variantMeta?.label ?? "히든"}`;
+  const rightPill = `NO.${String(todayRank.rank).padStart(2, "0")} ${todayRank.titleKo}`;
   ctx.save();
-  ctx.font = `900 ${is916 ? 26 : 23}px ${fonts.sans}`;
-  const tW = Math.ceil(ctx.measureText(tierLabel).width) + 52;
-  const tGrad = ctx.createLinearGradient(padOut, 0, padOut + tW, 0);
-  tGrad.addColorStop(0, "#4e3a8f");
-  tGrad.addColorStop(0.52, "#6d42c7");
-  tGrad.addColorStop(1, "#b54872");
-  u.fillRoundedBox(ctx, padOut, topY, tW, tH, tH / 2, tGrad, "rgba(255,255,255,0.7)", 2.5);
+  ctx.font = `400 ${is916 ? 25 : 21}px ${f.jua}`;
+  const lpW = Math.ceil(ctx.measureText(leftPill).width) + 46;
+  const rpW = Math.ceil(ctx.measureText(rightPill).width) + 46;
+  u.fillRoundedBox(ctx, padX, pillY, lpW, pillH, pillH / 2, "rgba(28,18,52,0.46)", "rgba(255,255,255,0.58)", 2);
+  u.fillRoundedBox(ctx, width - padX - rpW, pillY, rpW, pillH, pillH / 2, "rgba(255,255,255,0.26)", "rgba(255,255,255,0.75)", 2);
   ctx.fillStyle = "#ffffff";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(tierLabel, padOut + tW / 2, topY + tH / 2 + 1);
-
-  // Score pearl badge
-  const scW = is916 ? 146 : 132;
-  const scH = tH + 4;
-  u.fillRoundedBox(
-    ctx,
-    width - padOut - scW,
-    topY - 2,
-    scW,
-    scH,
-    24,
-    "rgba(255,255,255,0.90)",
-    "#e4d4fc",
-    3.5
-  );
-  ctx.font = `900 ${is916 ? 44 : 38}px ${fonts.serif}`;
-  ctx.fillStyle = "#4e3a8f";
-  ctx.textAlign = "right";
-  ctx.fillText(String(todayStory.score), width - padOut - 52, topY - 2 + scH / 2);
-  ctx.font = `900 20px ${fonts.sans}`;
-  ctx.fillStyle = "#b54872";
-  ctx.textAlign = "left";
-  ctx.fillText("PT", width - padOut - 46, topY - 2 + scH / 2 + 5);
+  ctx.fillText(leftPill, padX + lpW / 2, pillY + pillH / 2 + 1);
+  ctx.fillText(rightPill, width - padX - rpW / 2, pillY + pillH / 2 + 1);
   ctx.restore();
 
-  // Floating Pearl Ribbon Bow at top center
-  drawPearlBow(ctx, centerX, topY + tH + (is916 ? 18 : 10), is916 ? 1.25 : 1.05);
-
-  // Floating Opalescent Pearl Collector Plate at bottom
-  const sheetX = padOut;
-  const sheetW = width - padOut * 2;
-  const innerW = sheetW - 84;
-  const rbH = is916 ? 62 : 52;
+  // BOTTOM: Separated Sheer Glass Widgets
+  const orbSize = is916 ? 158 : 132;
+  const gapRow = 16;
+  const bubW = width - padX * 2 - orbSize - gapRow;
+  const bubInnerW = bubW - 60;
 
   const hlFit = fitBalancedCanvasText(ctx, `“${todayRank.moodHeadline}”`, {
-    fontWeight: 900,
-    fontFamily: fonts.serif,
-    baseFontSize: is916 ? 46 : 38,
-    minFontSize: 31,
-    lineHeightRatio: 1.35,
-    maxWidth: innerW,
+    fontWeight: 400,
+    fontFamily: f.jua,
+    baseFontSize: is916 ? 37 : 31,
+    minFontSize: 24,
+    lineHeightRatio: 1.24,
+    maxWidth: bubInnerW,
     maxLines: 2,
     minOrphanChars: 2,
     preferKoreanPhrasing: true,
   });
   const descFit = fitBalancedCanvasText(ctx, todayRank.moodDesc, {
-    fontWeight: 500,
-    fontFamily: fonts.sans,
-    baseFontSize: is916 ? 30 : 25,
-    minFontSize: 22,
-    lineHeightRatio: 1.48,
-    maxWidth: innerW - 12,
+    fontWeight: 400,
+    fontFamily: f.gowunDodum,
+    baseFontSize: is916 ? 25 : 21,
+    minFontSize: 19,
+    lineHeightRatio: 1.4,
+    maxWidth: bubInnerW,
     maxLines: 2,
     minOrphanChars: 2,
     preferKoreanPhrasing: true,
   });
 
-  const padTop = rbH / 2 + (is916 ? 30 : 22);
-  const gapHlDesc = is916 ? 16 : 12;
-  const gapDescChips = is916 ? 24 : 16;
-  const chipH = is916 ? 48 : 42;
-  const gapChipsFoot = is916 ? 22 : 16;
-  const footH = is916 ? 28 : 24;
-  const padBot = is916 ? 30 : 22;
+  const padBot = is916 ? 48 : 32;
+  const footH = is916 ? 26 : 22;
+  const widH = is916 ? 88 : 70;
+  const gapV = is916 ? 16 : 12;
+  const row1H = Math.max(orbSize, (is916 ? 48 : 36) + hlFit.totalHeight + 8 + descFit.totalHeight);
 
-  const sheetH =
-    padTop +
-    hlFit.totalHeight +
-    gapHlDesc +
-    descFit.totalHeight +
-    gapDescChips +
-    chipH +
-    gapChipsFoot +
-    footH +
-    padBot;
-  const sheetY = height - padOut - sheetH;
+  const footY = height - padBot;
+  const widY = footY - footH - gapV - widH;
+  const row1Y = widY - gapV - row1H;
 
-  // Edition sparkle chip sitting right above the bottom collector plate (right side)
-  const edText = `★ #${variantId} ${variantMeta?.label ?? "스페셜"}`;
+  // Gradient Score Orb Widget
+  const orbGrad = ctx.createLinearGradient(padX, row1Y, padX + orbSize, row1Y + row1H);
+  orbGrad.addColorStop(0, "rgba(168,85,247,0.72)");
+  orbGrad.addColorStop(1, "rgba(236,72,153,0.72)");
+  u.fillRoundedBox(ctx, padX, row1Y, orbSize, row1H, is916 ? 40 : 32, orbGrad, "rgba(255,255,255,0.82)", 3);
   ctx.save();
-  ctx.font = `800 ${is916 ? 23 : 20}px ${fonts.sans}`;
-  const edW = Math.ceil(ctx.measureText(edText).width) + 38;
-  const edH = is916 ? 44 : 38;
-  u.fillRoundedBox(
-    ctx,
-    sheetX + sheetW - edW - 12,
-    sheetY - edH - 22,
-    edW,
-    edH,
-    edH / 2,
-    "rgba(32, 20, 62, 0.78)",
-    "rgba(247, 215, 140, 0.65)",
-    2
-  );
-  ctx.fillStyle = "#fef08a";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(edText, sheetX + sheetW - edW / 2 - 12, sheetY - edH / 2 - 21);
-  ctx.restore();
-
-  // Translucent Pearl-Glass Collector Sheet
-  ctx.save();
-  ctx.shadowColor = "rgba(109, 66, 199, 0.24)";
-  ctx.shadowBlur = 44;
-  ctx.shadowOffsetY = 16;
-  u.fillRoundedBox(
-    ctx,
-    sheetX,
-    sheetY,
-    sheetW,
-    sheetH,
-    52,
-    "rgba(255, 252, 255, 0.88)",
-    "rgba(235, 218, 255, 0.96)",
-    4
-  );
-  ctx.restore();
-
-  // Overlapping Rank Ribbon Pill straddling top rim of collector sheet
-  const rankLabel = `✦ ${todayRank.rank}위 ${todayRank.titleKo} · ${todayRank.subtitleKo}`;
-  ctx.save();
-  ctx.font = `900 ${is916 ? 30 : 26}px ${fonts.sans}`;
-  const rbW = Math.min(sheetW - 44, Math.ceil(ctx.measureText(rankLabel).width) + 68);
-  const rbY = sheetY - rbH / 2;
-  const [pS, pE] = u.resolveTailwindGradient(todayRank.pillBg, "#4e3a8f", "#b54872");
-  const rbGrad = ctx.createLinearGradient(centerX - rbW / 2, 0, centerX + rbW / 2, 0);
-  rbGrad.addColorStop(0, pS);
-  rbGrad.addColorStop(1, pE);
-  u.fillRoundedBox(ctx, centerX - rbW / 2, rbY, rbW, rbH, rbH / 2, rbGrad, "#ffffff", 4.5);
+  ctx.font = `400 ${is916 ? 66 : 54}px ${f.jua}`;
   ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(rankLabel, centerX, rbY + rbH / 2 + 1);
+  ctx.fillText(String(todayStory.score), padX + orbSize / 2, row1Y + row1H * 0.44);
+  ctx.font = `400 ${is916 ? 21 : 18}px ${f.gowunDodum}`;
+  ctx.fillStyle = "#fff0f8";
+  ctx.fillText(`점 · ${gradeShort}`, padX + orbSize / 2, row1Y + row1H * 0.78);
   ctx.restore();
 
-  // Fortune Headline + Description + Pastel Chips
-  let cursorY = sheetY + padTop;
-  ctx.fillStyle = "#261e3c";
-  const usedH = u.drawFittedLines(ctx, hlFit, 900, fonts.serif, centerX, cursorY, "center");
-  cursorY += usedH + gapHlDesc;
-
-  ctx.fillStyle = "#4c435e";
-  const usedD = u.drawFittedLines(ctx, descFit, 500, fonts.sans, centerX, cursorY, "center");
-  cursorY += usedD + gapDescChips;
-
-  drawChipRow(
-    ctx,
-    [
-      `길시 ${formatShortLuckyTime(liveToday.luckyTime)}`,
-      `방위 ${liveToday.luckyDirection}`,
-      formatShortLuckyColor(report.talisman.luckyColor),
-    ],
-    centerX,
-    cursorY,
-    `800 ${is916 ? 25 : 22}px ${fonts.sans}`,
-    "#f8f0ff",
-    "#e4d4fc",
-    "#4e3a8f",
-    22,
-    chipH,
-    12,
-    u,
-    innerW
-  );
-
-  // Footer
+  // Sheer Glass Headline Bubble
+  const bubX = padX + orbSize + gapRow;
+  u.fillRoundedBox(ctx, bubX, row1Y, bubW, row1H, is916 ? 38 : 30, "rgba(255,255,255,0.22)", "rgba(255,255,255,0.64)", 2.5);
+  const textBlockH = hlFit.totalHeight + 8 + descFit.totalHeight;
+  let ty = row1Y + (row1H - textBlockH) / 2;
   ctx.save();
-  ctx.font = `900 ${is916 ? 27 : 24}px ${fonts.serif}`;
-  ctx.fillStyle = "#4e3a8f";
+  ctx.shadowColor = "rgba(24,10,48,0.45)";
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = "#ffffff";
+  const usedH = u.drawFittedLines(ctx, hlFit, 400, f.jua, bubX + 30, ty, "left");
+  ctx.shadowBlur = 0;
+  ty += usedH + 8;
+  ctx.fillStyle = "rgba(255,255,255,0.92)";
+  u.drawFittedLines(ctx, descFit, 400, f.gowunDodum, bubX + 30, ty, "left");
+  ctx.restore();
+
+  // 3 Dark Frosted Mini Widgets
+  const widgets = [
+    { k: "행운 길시", v: formatShortLuckyTime(liveToday.luckyTime) },
+    { k: "행운 방위", v: liveToday.luckyDirection },
+    { k: "행운 컬러", v: formatShortLuckyColor(report.talisman.luckyColor) },
+  ];
+  const widGap = 12;
+  const widW = (width - padX * 2 - widGap * 2) / 3;
+  widgets.forEach((w, idx) => {
+    const wx = padX + idx * (widW + widGap);
+    u.fillRoundedBox(ctx, wx, widY, widW, widH, is916 ? 26 : 22, "rgba(24,15,48,0.46)", "rgba(255,255,255,0.46)", 2);
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `400 ${is916 ? 19 : 17}px ${f.gowunDodum}`;
+    ctx.fillStyle = "#f9a8d4";
+    ctx.fillText(w.k, wx + widW / 2, widY + widH * 0.32);
+    ctx.font = `400 ${is916 ? 24 : 20}px ${f.jua}`;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(u.truncateSingleLine(ctx, w.v, widW - 22), wx + widW / 2, widY + widH * 0.68);
+    ctx.restore();
+  });
+
+  ctx.save();
+  ctx.font = `400 ${is916 ? 22 : 19}px ${f.jua}`;
+  ctx.fillStyle = "rgba(255,255,255,0.88)";
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
-  ctx.fillText(FOOTER_BRAND, centerX, sheetY + sheetH - padBot);
+  ctx.fillText("✦ daltosaju.com · CLEAR ACRYLIC EDITION", centerX, footY);
   ctx.restore();
 }
 
 // =========================================================================
-// SAJU FRAME RENDERERS (FS1 personalColor | FS6 dreamCover | FS2 passport | FS7 opalHidden)
-// All 4 frames feature 100% full-bleed artwork + cute floating Saju reading overlays
+// 4 SAJU FRAMES:
+//   personalColor -> A. 다꾸 사주 스티커 & 말풍선
+//   dreamCover    -> B. 물상 감성 포스터 (박스 0개)
+//   passport      -> C. 명리 낙관 & 한지 띠지
+//   opalHidden    -> D. 오팔 아크릴 키링 포카 (히든 전용)
 // =========================================================================
 
-export function drawSajuCardFrame(p: DrawSajuFrameContext) {
-  switch (p.frame) {
-    case "dreamCover":
-      drawSajuDreamCover(p);
-      return;
-    case "passport":
-      drawSajuPassport(p);
-      return;
-    case "opalHidden":
-      drawSajuOpalHidden(p);
-      return;
-    case "personalColor":
-    default:
-      drawSajuPersonalColor(p);
-  }
-}
-
-function drawSajuPersonalColor({
+// A. SAJU — 다꾸 사주 스티커 & 말풍선
+function drawSajuSticker({
   ctx,
   width,
   height,
   is916,
-  fonts,
+  fonts: rawFonts,
   heroImg,
   report,
   nature,
@@ -1342,843 +1223,677 @@ function drawSajuPersonalColor({
   cleanHeadline,
   u,
 }: DrawSajuFrameContext) {
+  const f = resolveFonts(rawFonts);
   const centerX = width / 2;
-  const elStyle = ELEMENT_BADGE_STYLES[stemVisual.element];
-  const swatches = buildPersonalColorSwatches(report);
-  const pillars = report.pillars.slice(0, 4);
-  const tierShort = report.tierBadge.replace(/^TIER:\s*/i, "").trim() || "SSR";
+  const padX = is916 ? 44 : 38;
+  const theme = ELEMENT_CARD_THEME[stemVisual.element];
+  const tierShort = report.tierBadge.replace(/^TIER:\s*/i, "").trim() || "SSR · 상위 3%";
+  const tierTop = tierShort.split("·")[0]?.trim() || "SSR";
+  const tierBot = tierShort.split("·")[1]?.trim() || "상위 3%";
 
-  drawFullBleedArtworkStage(ctx, heroImg, width, height, is916, u, {
-    bottomTint: "rgba(56, 36, 98, 0.28)",
-    topScrimAlpha: 0.22,
-  });
+  drawFullBleedArtworkStage(ctx, heroImg, width, height, is916, u, { fallbackBg: theme.darkBg });
 
-  // Top floating Stem Pill + Element Tier Badge
-  const padOut = is916 ? 40 : 34;
-  const topY = is916 ? 48 : 34;
-  const topPillH = is916 ? 58 : 50;
-  const stemPillText = `✦ ${stemVisual.stemLabelKo}(${stemVisual.stemHanja}) · ${stemVisual.themeLabel}`;
+  const mistH = is916 ? 660 : 460;
+  const mist = ctx.createLinearGradient(0, height - mistH, 0, height);
+  mist.addColorStop(0, `rgba(${theme.duskRgb},0)`);
+  mist.addColorStop(0.55, `rgba(${theme.duskRgb},0.36)`);
+  mist.addColorStop(1, `rgba(${theme.duskRgb},0.64)`);
+  ctx.fillStyle = mist;
+  ctx.fillRect(0, height - mistH, width, mistH);
+
+  // TOP: Die-cut Stem Sticker + Gold Rarity Badge
+  const topY = is916 ? 50 : 34;
+  const stemLabel = `✦ ${stemVisual.stemLabelKo}(${stemVisual.stemHanja}) · ${stemVisual.themeLabel}`;
   ctx.save();
-  ctx.font = `900 ${is916 ? 29 : 25}px ${fonts.serif}`;
-  const spW = Math.min(680, Math.ceil(ctx.measureText(stemPillText).width) + 56);
-  u.fillRoundedBox(
-    ctx,
-    padOut,
-    topY,
-    spW,
-    topPillH,
-    topPillH / 2,
-    "rgba(255, 252, 250, 0.90)",
-    "rgba(255, 255, 255, 0.98)",
-    2.5
-  );
-  ctx.fillStyle = "#261e3c";
+  ctx.font = `400 ${is916 ? 32 : 27}px ${f.jua}`;
+  const sW = Math.ceil(ctx.measureText(stemLabel).width) + 56;
+  const sH = is916 ? 62 : 50;
+  ctx.translate(padX + sW / 2, topY + sH / 2);
+  ctx.rotate((-3 * Math.PI) / 180);
+  ctx.shadowColor = "rgba(16,32,26,0.26)";
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 10;
+  u.fillRoundedBox(ctx, -sW / 2, -sH / 2, sW, sH, sH / 2, theme.softChipBg, "#ffffff", is916 ? 6 : 5);
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.fillStyle = theme.deepInk;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(stemPillText, padOut + spW / 2, topY + topPillH / 2 + 1);
-
-  ctx.font = `900 ${is916 ? 26 : 23}px ${fonts.sans}`;
-  const tpW = Math.ceil(ctx.measureText(tierShort).width) + 46;
-  u.fillRoundedBox(
-    ctx,
-    width - padOut - tpW,
-    topY,
-    tpW,
-    topPillH,
-    topPillH / 2,
-    elStyle.softBgHex,
-    elStyle.accentHex,
-    2.5
-  );
-  ctx.fillStyle = elStyle.inkHex;
-  ctx.fillText(tierShort, width - padOut - tpW / 2, topY + topPillH / 2 + 1);
+  ctx.fillText(stemLabel, 0, 2);
   ctx.restore();
 
-  // Floating Translucent Personal Color & 4-Pillars Reading Card at bottom
-  const sheetX = padOut;
-  const sheetW = width - padOut * 2;
-  const innerX = sheetX + 44;
-  const innerRight = sheetX + sheetW - 44;
-  const innerW = innerRight - innerX;
+  const bW = is916 ? 164 : 136;
+  const bH = is916 ? 88 : 74;
+  ctx.save();
+  ctx.translate(width - padX - bW / 2, topY + bH / 2);
+  ctx.rotate((5 * Math.PI) / 180);
+  ctx.shadowColor = "rgba(42,26,10,0.28)";
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 12;
+  const gGrad = ctx.createLinearGradient(-bW / 2, -bH / 2, bW / 2, bH / 2);
+  gGrad.addColorStop(0, "#fde68a");
+  gGrad.addColorStop(1, "#f59e0b");
+  u.fillRoundedBox(ctx, -bW / 2, -bH / 2, bW, bH, 26, gGrad, "#ffffff", is916 ? 7 : 6);
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `400 ${is916 ? 20 : 17}px ${f.jua}`;
+  ctx.fillStyle = "#78350f";
+  ctx.fillText(tierTop, 0, -bH * 0.22);
+  ctx.font = `400 ${is916 ? 34 : 28}px ${f.jua}`;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(tierBot, 0, bH * 0.16);
+  ctx.restore();
 
+  // BOTTOM: Speech Bubble + 4 Tilted Pillar Stickers
+  const bubbleW = width - padX * 2;
+  const bubbleInnerW = bubbleW - 76;
   const hlFit = fitBalancedCanvasText(ctx, `“${cleanHeadline}”`, {
-    fontWeight: 900,
-    fontFamily: fonts.serif,
-    baseFontSize: is916 ? 42 : 35,
-    minFontSize: 29,
-    lineHeightRatio: 1.34,
-    maxWidth: innerW - 12,
+    fontWeight: 400,
+    fontFamily: f.jua,
+    baseFontSize: is916 ? 43 : 37,
+    minFontSize: 28,
+    lineHeightRatio: 1.24,
+    maxWidth: bubbleInnerW,
+    maxLines: 2,
+    minOrphanChars: 2,
+    preferKoreanPhrasing: true,
+  });
+  const descFit = fitBalancedCanvasText(ctx, nature.metaphorDesc, {
+    fontWeight: 700,
+    fontFamily: f.gaegu,
+    baseFontSize: is916 ? 34 : 29,
+    minFontSize: 22,
+    lineHeightRatio: 1.28,
+    maxWidth: bubbleInnerW,
     maxLines: 2,
     minOrphanChars: 2,
     preferKoreanPhrasing: true,
   });
 
-  const descFit = is916
-    ? fitBalancedCanvasText(ctx, nature.metaphorDesc, {
-        fontWeight: 500,
-        fontFamily: fonts.sans,
-        baseFontSize: 28,
-        minFontSize: 23,
-        lineHeightRatio: 1.46,
-        maxWidth: innerW - 20,
-        maxLines: 2,
-        minOrphanChars: 2,
-        preferKoreanPhrasing: true,
-      })
-    : null;
+  const padBot = is916 ? 42 : 30;
+  const footH = is916 ? 28 : 24;
+  const pilH = is916 ? 104 : 84;
+  const gapV = is916 ? 18 : 12;
+  const bubPadTop = is916 ? 28 : 20;
+  const bubPadBot = is916 ? 24 : 16;
+  const gapHlDesc = is916 ? 8 : 5;
+  const bubH = bubPadTop + hlFit.totalHeight + gapHlDesc + descFit.totalHeight + bubPadBot;
 
-  const padTop = is916 ? 34 : 24;
-  const swH = is916 ? 124 : 98;
-  const gapSwPil = is916 ? 18 : 12;
-  const pilH = is916 ? 138 : 110;
-  const gapPilHl = is916 ? 22 : 16;
-  const gapHlDesc = is916 ? 12 : 0;
-  const gapCopyFoot = is916 ? 22 : 14;
-  const footH = is916 ? 44 : 36;
-  const padBot = is916 ? 26 : 18;
+  const footY = height - padBot;
+  const pilY = footY - footH - gapV - pilH;
+  const bubY = pilY - gapV - bubH;
 
-  const sheetH =
-    padTop +
-    swH +
-    gapSwPil +
-    pilH +
-    gapPilHl +
-    hlFit.totalHeight +
-    (descFit ? gapHlDesc + descFit.totalHeight : 0) +
-    gapCopyFoot +
-    footH +
-    padBot;
-  const sheetY = height - padOut - sheetH;
+  const tailX = centerX + 60;
+  drawSpeechTail(ctx, tailX, bubY, is916 ? 46 : 38, is916 ? 28 : 22, "#fffef8", theme.accentHex);
 
   ctx.save();
-  ctx.shadowColor = "rgba(48, 26, 84, 0.24)";
-  ctx.shadowBlur = 46;
-  ctx.shadowOffsetY = 16;
-  u.fillRoundedBox(
-    ctx,
-    sheetX,
-    sheetY,
-    sheetW,
-    sheetH,
-    52,
-    "rgba(255, 252, 250, 0.89)",
-    "rgba(255, 255, 255, 0.96)",
-    4
-  );
+  ctx.shadowColor = `rgba(${theme.duskRgb}, 0.36)`;
+  ctx.shadowOffsetX = 8;
+  ctx.shadowOffsetY = 10;
+  u.fillRoundedBox(ctx, padX, bubY, bubbleW, bubH, is916 ? 42 : 34, "rgba(255,254,248,0.96)", theme.accentHex, 5);
   ctx.restore();
+  ctx.fillStyle = "rgba(255,254,248,0.98)";
+  ctx.fillRect(tailX - 18, bubY - 1, 36, 8);
 
-  // 1) Cute 5 Personal Ohaeng Color Swatch Beads
-  const swY = sheetY + padTop;
-  u.fillRoundedBox(ctx, innerX, swY, innerW, swH, 26, "rgba(255,255,255,0.92)", "#ede4f5", 2);
-  const cellW = innerW / 5;
-  swatches.forEach((sw, idx) => {
-    const scx = innerX + cellW * idx + cellW / 2;
-    const dotR = is916 ? 28 : 22;
-    const dotY = swY + (is916 ? 46 : 36);
-    ctx.save();
-    ctx.shadowColor = "rgba(38,30,60,0.14)";
-    ctx.shadowBlur = 10;
-    ctx.shadowOffsetY = 3;
-    ctx.beginPath();
-    ctx.arc(scx, dotY, dotR, 0, Math.PI * 2);
-    ctx.fillStyle = sw.hex;
-    ctx.fill();
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    ctx.restore();
+  let cy = bubY + bubPadTop;
+  ctx.fillStyle = theme.deepInk;
+  const usedH = u.drawFittedLines(ctx, hlFit, 400, f.jua, centerX, cy, "center");
+  cy += usedH + gapHlDesc;
+  ctx.fillStyle = "#3d4652";
+  u.drawFittedLines(ctx, descFit, 700, f.gaegu, centerX, cy, "center");
 
+  // 4 Tilted Die-Cut Pillar Stickers
+  const pillars = report.pillars.slice(0, 4);
+  const pilGap = is916 ? 16 : 12;
+  const pilW = (bubbleW - pilGap * 3) / 4;
+  const rots = [-3, 2, -1.5, 3];
+  pillars.forEach((p, idx) => {
+    const st = PILLAR_STICKER_STYLES[p.stemElement];
+    const isMe = p.label === "일주";
+    const px = padX + idx * (pilW + pilGap);
     ctx.save();
-    ctx.font = `800 ${is916 ? 22 : 19}px ${fonts.sans}`;
-    ctx.fillStyle = sw.isMissing ? "#9f2d5e" : "#4c435e";
+    ctx.translate(px + pilW / 2, pilY + pilH / 2);
+    ctx.rotate(((rots[idx] ?? 0) * Math.PI) / 180);
+    ctx.shadowColor = "rgba(16,24,32,0.28)";
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 10;
+    u.fillRoundedBox(ctx, -pilW / 2, -pilH / 2, pilW, pilH, is916 ? 26 : 22, st.bg, isMe ? "#fde047" : "#ffffff", is916 ? 6 : 5);
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
     ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-    ctx.fillText(sw.label, scx, dotY + dotR + 8);
+    ctx.textBaseline = "middle";
+    ctx.font = `400 ${is916 ? 21 : 18}px ${f.jua}`;
+    ctx.fillStyle = st.ink;
+    ctx.fillText(`${p.label}${isMe ? " ★" : ""}`, 0, -pilH * 0.22);
+    ctx.font = `700 ${is916 ? 40 : 32}px ${f.gowunBatang}`;
+    ctx.fillText(p.hanja, 0, pilH * 0.16);
     ctx.restore();
   });
 
-  // 2) Cute 4 Pillars Chips (연주·월주·일주★·시주)
-  const pilY = swY + swH + gapSwPil;
-  const pilGap = 14;
-  const pilW = (innerW - pilGap * 3) / 4;
+  ctx.save();
+  ctx.font = `400 ${is916 ? 23 : 20}px ${f.jua}`;
+  ctx.fillStyle = "rgba(255,255,255,0.92)";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  ctx.fillText(
+    `✦ 개운 컬러 ${formatShortLuckyColor(nature.missingColorShort)} · 행운숫자 ${nature.missingNumbers} · daltosaju.com`,
+    centerX,
+    footY
+  );
+  ctx.restore();
+}
+
+// B. SAJU — 물상 감성 포스터 (박스 0개!)
+function drawSajuPoster({
+  ctx,
+  width,
+  height,
+  is916,
+  fonts: rawFonts,
+  heroImg,
+  report,
+  nature,
+  stemVisual,
+  cleanHeadline,
+  u,
+}: DrawSajuFrameContext) {
+  const f = resolveFonts(rawFonts);
+  const centerX = width / 2;
+  const contentW = width - (is916 ? 128 : 112);
+  const theme = ELEMENT_CARD_THEME[stemVisual.element];
+  const stemMeta = getStemEditorialMeta(report.dayMasterHanja);
+  const tierShort = report.tierBadge.replace(/^TIER:\s*/i, "").trim() || "SSR · 상위 3%";
+
+  drawFullBleedArtworkStage(ctx, heroImg, width, height, is916, u, { brightness: 0.84, fallbackBg: theme.darkBg });
+
+  const topScrim = ctx.createLinearGradient(0, 0, 0, is916 ? 260 : 200);
+  topScrim.addColorStop(0, `rgba(${theme.duskRgb},0.54)`);
+  topScrim.addColorStop(1, `rgba(${theme.duskRgb},0)`);
+  ctx.fillStyle = topScrim;
+  ctx.fillRect(0, 0, width, is916 ? 260 : 200);
+
+  const botH = is916 ? 830 : 580;
+  const botScrim = ctx.createLinearGradient(0, height - botH, 0, height);
+  botScrim.addColorStop(0, `rgba(${theme.duskRgb},0)`);
+  botScrim.addColorStop(0.34, `rgba(${theme.duskRgb},0.48)`);
+  botScrim.addColorStop(0.76, `rgba(${theme.duskRgb},0.90)`);
+  botScrim.addColorStop(1, `rgba(${theme.duskRgb},0.97)`);
+  ctx.fillStyle = botScrim;
+  ctx.fillRect(0, height - botH, width, botH);
+
+  // Delicate Header
+  const topY = is916 ? 58 : 38;
+  const headStr = `NO.${stemMeta.stemNo} · ${stemVisual.stemLabelKo}(${stemVisual.stemHanja}${stemMeta.elementHanja}) · ${tierShort}`;
+  ctx.save();
+  ctx.font = `400 ${is916 ? 24 : 21}px ${f.gowunDodum}`;
+  const hw = ctx.measureText(headStr).width;
+  ctx.fillStyle = theme.lightBorder;
+  ctx.fillRect(centerX - hw / 2 - 86, topY + 12, 70, 1.5);
+  ctx.fillRect(centerX + hw / 2 + 16, topY + 12, 70, 1.5);
+  ctx.fillStyle = theme.lightText;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillText(headStr, centerX, topY);
+  ctx.font = `700 ${is916 ? 21 : 18}px ${f.gowunBatang}`;
+  ctx.fillStyle = "rgba(255,255,255,0.74)";
+  ctx.fillText(`${stemMeta.editorialTitle} · 사주 물상 도감`, centerX, topY + (is916 ? 38 : 30));
+  ctx.restore();
+
+  // Bottom Pure Typography
+  const hlFit = fitBalancedCanvasText(ctx, `“${cleanHeadline}”`, {
+    fontWeight: 700,
+    fontFamily: f.gowunBatang,
+    baseFontSize: is916 ? 40 : 33,
+    minFontSize: 26,
+    lineHeightRatio: 1.32,
+    maxWidth: contentW,
+    maxLines: 2,
+    minOrphanChars: 2,
+    preferKoreanPhrasing: true,
+  });
+  const descFit = fitBalancedCanvasText(ctx, nature.metaphorDesc, {
+    fontWeight: 400,
+    fontFamily: f.gowunDodum,
+    baseFontSize: is916 ? 28 : 23,
+    minFontSize: 20,
+    lineHeightRatio: 1.48,
+    maxWidth: contentW,
+    maxLines: 2,
+    minOrphanChars: 2,
+    preferKoreanPhrasing: true,
+  });
+
+  const padBot = is916 ? 56 : 36;
+  const footH = is916 ? 28 : 24;
+  const chipH = is916 ? 46 : 38;
+  const g1 = is916 ? 20 : 12;
+  const g2 = is916 ? 18 : 11;
+  const pilRowH = is916 ? 68 : 56;
+  const titleH = is916 ? 90 : 72;
+
+  const footY = height - padBot;
+  const chipY = footY - footH - g1 - chipH;
+  const descY = chipY - g2 - descFit.totalHeight;
+  const hlY = descY - (is916 ? 10 : 6) - hlFit.totalHeight;
+  const divY = hlY - g2;
+  const pilY = divY - g2 - pilRowH;
+  const titleY = pilY - g2 - titleH;
+
+  // Big Poetic Title
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.45)";
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 6;
+  ctx.font = `700 ${is916 ? 88 : 70}px ${f.gowunBatang}`;
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  ctx.fillText(stemVisual.themeLabel, centerX, titleY + titleH);
+  ctx.restore();
+
+  // Inline 4-Pillar Calligraphy
+  const pillars = report.pillars.slice(0, 4);
+  const colStep = is916 ? 132 : 114;
+  const startPx = centerX - (colStep * 3) / 2;
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
   pillars.forEach((p, idx) => {
-    const pStyle = ELEMENT_BADGE_STYLES[p.stemElement];
     const isMe = p.label === "일주";
-    const px = innerX + idx * (pilW + pilGap);
+    const px = startPx + idx * colStep;
+    ctx.font = `400 ${is916 ? 20 : 18}px ${f.gowunDodum}`;
+    ctx.fillStyle = isMe ? "#fde68a" : "rgba(255,255,255,0.68)";
+    ctx.fillText(`${p.label}${isMe ? " ★" : ""}`, px, pilY);
+    ctx.font = `700 ${is916 ? 38 : 32}px ${f.gowunBatang}`;
+    ctx.fillStyle = isMe ? theme.lightText : "#ffffff";
+    ctx.fillText(p.hanja, px, pilY + (is916 ? 28 : 24));
+  });
+  ctx.restore();
+
+  // Thin Divider
+  const dGrad = ctx.createLinearGradient(centerX - 60, 0, centerX + 60, 0);
+  dGrad.addColorStop(0, "rgba(255,255,255,0)");
+  dGrad.addColorStop(0.5, theme.lightText);
+  dGrad.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = dGrad;
+  ctx.fillRect(centerX - 60, divY, 120, 2);
+
+  // Subtitle Reading
+  ctx.fillStyle = theme.lightText;
+  u.drawFittedLines(ctx, hlFit, 700, f.gowunBatang, centerX, hlY, "center");
+  ctx.fillStyle = "rgba(255,255,255,0.88)";
+  u.drawFittedLines(ctx, descFit, 400, f.gowunDodum, centerX, descY, "center");
+
+  // Whisper Chips
+  const chips = [
+    nature.dominantSummary,
+    `${nature.missingNameKo} ${nature.missingPct}% 보완`,
+    `개운 ${formatShortLuckyColor(nature.missingColorShort)} · ${nature.missingNumbers}`,
+  ];
+  ctx.save();
+  ctx.font = `400 ${is916 ? 23 : 20}px ${f.gowunDodum}`;
+  const cWidths = chips.map((c) => Math.ceil(ctx.measureText(c).width) + (is916 ? 44 : 36));
+  const cGap = 14;
+  let cx = centerX - (cWidths.reduce((a, b) => a + b, 0) + cGap * (chips.length - 1)) / 2;
+  chips.forEach((c, idx) => {
+    const cw = cWidths[idx];
+    u.fillRoundedBox(ctx, cx, chipY, cw, chipH, chipH / 2, "rgba(255,255,255,0.11)", theme.lightBorder, 1.5);
+    ctx.fillStyle = theme.lightText;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(c, cx + cw / 2, chipY + chipH / 2 + 1);
+    cx += cw + cGap;
+  });
+
+  ctx.font = `700 ${is916 ? 23 : 20}px ${f.gowunBatang}`;
+  ctx.fillStyle = "rgba(255,255,255,0.68)";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  ctx.fillText(FOOTER_BRAND, centerX, footY);
+  ctx.restore();
+}
+
+// C. SAJU — 명리 낙관 & 한지 띠지 (book-obi)
+function drawSajuSealObi({
+  ctx,
+  width,
+  height,
+  is916,
+  fonts: rawFonts,
+  heroImg,
+  report,
+  nature,
+  stemVisual,
+  cleanHeadline,
+  u,
+}: DrawSajuFrameContext) {
+  const f = resolveFonts(rawFonts);
+  const padX = is916 ? 62 : 52;
+  const contentW = width - padX * 2;
+  const theme = ELEMENT_CARD_THEME[stemVisual.element];
+  const stemMeta = getStemEditorialMeta(report.dayMasterHanja);
+  const tierShort = report.tierBadge.replace(/^TIER:\s*/i, "").trim() || "SSR · 상위 3%";
+  const tierPercent = tierShort.split("·")[1]?.trim() || tierShort;
+
+  drawFullBleedArtworkStage(ctx, heroImg, width, height, is916, u, { fallbackBg: theme.darkBg });
+  drawOrientalCorners(ctx, width, height, is916 ? 54 : 44, theme.lightText);
+
+  // TOP LEFT: Vertical Hanja Bookmark
+  const topY = is916 ? 62 : 42;
+  const bmW = is916 ? 78 : 66;
+  const bmH = is916 ? 176 : 144;
+  ctx.save();
+  ctx.shadowColor = "rgba(16,24,20,0.22)";
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 10;
+  u.fillRoundedBox(ctx, padX, topY, bmW, bmH, 14, "rgba(252,254,250,0.90)", theme.accentHex, 2.5);
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  const bmCx = padX + bmW / 2;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `400 ${is916 ? 26 : 22}px ${f.yeonSung}`;
+  ctx.fillStyle = theme.accentHex;
+  ctx.fillText("물상", bmCx, topY + bmH * 0.19);
+  ctx.fillStyle = theme.accentHex;
+  ctx.fillRect(bmCx - 12, topY + bmH * 0.32, 24, 1.5);
+  ctx.font = `700 ${is916 ? 32 : 26}px ${f.gowunBatang}`;
+  ctx.fillStyle = theme.deepInk;
+  ctx.fillText(stemVisual.stemHanja, bmCx, topY + bmH * 0.54);
+  ctx.fillText(stemMeta.elementHanja, bmCx, topY + bmH * 0.80);
+  ctx.restore();
+
+  // TOP RIGHT: Vermilion Stamp
+  const stSize = is916 ? 136 : 112;
+  drawVermilionStamp(
+    ctx,
+    width - padX - stSize / 2,
+    topY + stSize / 2,
+    stSize,
+    (-4 * Math.PI) / 180,
+    tierPercent,
+    stemVisual.themeLabel,
+    f.yeonSung,
+    is916 ? 38 : 30,
+    is916 ? 22 : 18,
+    u
+  );
+
+  // BOTTOM: Slim Translucent Hanji Book-Obi (띠지)
+  const hlFit = fitBalancedCanvasText(ctx, `“${cleanHeadline}”`, {
+    fontWeight: 700,
+    fontFamily: f.gowunBatang,
+    baseFontSize: is916 ? 38 : 32,
+    minFontSize: 24,
+    lineHeightRatio: 1.32,
+    maxWidth: contentW,
+    maxLines: 2,
+    minOrphanChars: 2,
+    preferKoreanPhrasing: true,
+  });
+  const descFit = fitBalancedCanvasText(ctx, nature.metaphorDesc, {
+    fontWeight: 400,
+    fontFamily: f.gowunDodum,
+    baseFontSize: is916 ? 26 : 22,
+    minFontSize: 19,
+    lineHeightRatio: 1.46,
+    maxWidth: contentW,
+    maxLines: 2,
+    minOrphanChars: 2,
+    preferKoreanPhrasing: true,
+  });
+
+  const obiPadTop = is916 ? 28 : 20;
+  const obiPadBot = is916 ? 26 : 18;
+  const headerH = is916 ? 60 : 48;
+  const gap1 = is916 ? 14 : 10;
+  const footBarH = is916 ? 40 : 34;
+  const obiH = obiPadTop + headerH + gap1 + hlFit.totalHeight + gap1 + descFit.totalHeight + gap1 + footBarH + obiPadBot;
+  const obiY = height - (is916 ? 72 : 48) - obiH;
+
+  const accLine = ctx.createLinearGradient(0, 0, width, 0);
+  accLine.addColorStop(0, "rgba(255,255,255,0.2)");
+  accLine.addColorStop(0.5, theme.dotHex);
+  accLine.addColorStop(1, "rgba(255,255,255,0.2)");
+  ctx.fillStyle = "rgba(252, 253, 248, 0.88)";
+  ctx.fillRect(0, obiY, width, obiH);
+  ctx.fillStyle = accLine;
+  ctx.fillRect(0, obiY - 4, width, 4);
+  ctx.fillRect(0, obiY + obiH, width, 4);
+
+  let y = obiY + obiPadTop;
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.font = `400 ${is916 ? 56 : 46}px ${f.yeonSung}`;
+  ctx.fillStyle = theme.deepInk;
+  ctx.fillText(`${stemVisual.stemLabelKo} · ${stemVisual.themeLabel}`, padX, y + headerH / 2);
+
+  // Inline 4 Mini Hanja Seals on right
+  const pillars = report.pillars.slice(0, 4);
+  const sealW = is916 ? 76 : 64;
+  const sealH = is916 ? 42 : 34;
+  const sealGap = 8;
+  let sx = width - padX - (sealW * 4 + sealGap * 3);
+  pillars.forEach((p) => {
+    const st = PILLAR_STICKER_STYLES[p.stemElement];
+    const isMe = p.label === "일주";
+    u.fillRoundedBox(ctx, sx, y + (headerH - sealH) / 2, sealW, sealH, 10, isMe ? theme.accentHex : st.bg);
+    ctx.font = `700 ${is916 ? 25 : 21}px ${f.gowunBatang}`;
+    ctx.fillStyle = isMe ? "#ffffff" : st.ink;
+    ctx.textAlign = "center";
+    ctx.fillText(p.hanja, sx + sealW / 2, y + headerH / 2 + 1);
+    sx += sealW + sealGap;
+  });
+  ctx.restore();
+
+  y += headerH + gap1;
+  ctx.fillStyle = "#1d2432";
+  const usedH = u.drawFittedLines(ctx, hlFit, 700, f.gowunBatang, padX, y, "left");
+  y += usedH + gap1;
+  ctx.fillStyle = "#3f4a56";
+  const usedD = u.drawFittedLines(ctx, descFit, 400, f.gowunDodum, padX, y, "left");
+  y += usedD + gap1;
+
+  ctx.fillStyle = `rgba(${theme.duskRgb}, 0.22)`;
+  ctx.fillRect(padX, y, contentW, 1.5);
+  ctx.save();
+  ctx.textBaseline = "middle";
+  ctx.font = `400 ${is916 ? 22 : 19}px ${f.gowunDodum}`;
+  ctx.fillStyle = theme.accentHex;
+  ctx.textAlign = "left";
+  ctx.fillText(
+    u.truncateSingleLine(
+      ctx,
+      `오행 ${nature.dominantSummary} · 보완 ${nature.missingNameKo} · 개운 ${formatShortLuckyColor(nature.missingColorShort)} · ${nature.missingNumbers}`,
+      contentW - 150
+    ),
+    padX,
+    y + footBarH * 0.62
+  );
+  ctx.font = `400 ${is916 ? 26 : 22}px ${f.yeonSung}`;
+  ctx.fillStyle = "#4e3a8f";
+  ctx.textAlign = "right";
+  ctx.fillText("✦ 달토사주", width - padX, y + footBarH * 0.62);
+  ctx.restore();
+}
+
+// D. SAJU — 오팔 투명 아크릴 키링 포카 (히든 전용)
+function drawSajuAcrylic({
+  ctx,
+  width,
+  height,
+  is916,
+  fonts: rawFonts,
+  heroImg,
+  report,
+  nature,
+  stemVisual,
+  cleanHeadline,
+  variantId,
+  u,
+}: DrawSajuFrameContext) {
+  const f = resolveFonts(rawFonts);
+  const centerX = width / 2;
+  const padX = is916 ? 46 : 38;
+  const theme = ELEMENT_CARD_THEME[stemVisual.element];
+  const variantMeta = STEM_BG_VARIANT_META[variantId];
+
+  drawFullBleedArtworkStage(ctx, heroImg, width, height, is916, u, { fallbackBg: theme.darkBg });
+  drawAcrylicShellDecor(ctx, width, height, is916, theme.prismTint, u);
+
+  const botH = is916 ? 700 : 480;
+  const botGrad = ctx.createLinearGradient(0, height - botH, 0, height);
+  botGrad.addColorStop(0, `rgba(${theme.duskRgb},0)`);
+  botGrad.addColorStop(0.56, `rgba(${theme.duskRgb},0.52)`);
+  botGrad.addColorStop(1, `rgba(${theme.duskRgb},0.82)`);
+  ctx.fillStyle = botGrad;
+  ctx.fillRect(0, height - botH, width, botH);
+
+  // TOP: Translucent Pills under keyring eyelet
+  const pillY = (is916 ? 34 : 24) + (is916 ? 42 : 34) + (is916 ? 14 : 10);
+  const pillH = is916 ? 50 : 42;
+  const leftPill = `✦ ${stemVisual.stemLabelKo}(${stemVisual.stemHanja}) · ${stemVisual.themeLabel}`;
+  const rightPill = `★ #${variantId} ${variantMeta?.label ?? "히든"}`;
+  ctx.save();
+  ctx.font = `400 ${is916 ? 25 : 21}px ${f.jua}`;
+  const lpW = Math.ceil(ctx.measureText(leftPill).width) + 46;
+  const rpW = Math.ceil(ctx.measureText(rightPill).width) + 46;
+  u.fillRoundedBox(ctx, padX, pillY, lpW, pillH, pillH / 2, `rgba(${theme.duskRgb},0.50)`, theme.lightBorder, 2);
+  u.fillRoundedBox(ctx, width - padX - rpW, pillY, rpW, pillH, pillH / 2, "rgba(255,255,255,0.26)", "rgba(255,255,255,0.74)", 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(leftPill, padX + lpW / 2, pillY + pillH / 2 + 1);
+  ctx.fillText(rightPill, width - padX - rpW / 2, pillY + pillH / 2 + 1);
+  ctx.restore();
+
+  // BOTTOM: Translucent Headline Bubble + 4 Color-Dot Pillar Capsules
+  const bubW = width - padX * 2;
+  const bubInnerW = bubW - 72;
+  const hlFit = fitBalancedCanvasText(ctx, `“${cleanHeadline}”`, {
+    fontWeight: 400,
+    fontFamily: f.jua,
+    baseFontSize: is916 ? 40 : 33,
+    minFontSize: 25,
+    lineHeightRatio: 1.24,
+    maxWidth: bubInnerW,
+    maxLines: 2,
+    minOrphanChars: 2,
+    preferKoreanPhrasing: true,
+  });
+  const descFit = fitBalancedCanvasText(ctx, nature.metaphorDesc, {
+    fontWeight: 400,
+    fontFamily: f.gowunDodum,
+    baseFontSize: is916 ? 26 : 22,
+    minFontSize: 19,
+    lineHeightRatio: 1.4,
+    maxWidth: bubInnerW,
+    maxLines: 2,
+    minOrphanChars: 2,
+    preferKoreanPhrasing: true,
+  });
+
+  const padBot = is916 ? 48 : 32;
+  const footH = is916 ? 26 : 22;
+  const pilH = is916 ? 98 : 80;
+  const gapV = is916 ? 16 : 12;
+  const bubPadV = is916 ? 24 : 18;
+  const bubH = bubPadV * 2 + hlFit.totalHeight + 8 + descFit.totalHeight;
+
+  const footY = height - padBot;
+  const pilY = footY - footH - gapV - pilH;
+  const bubY = pilY - gapV - bubH;
+
+  u.fillRoundedBox(ctx, padX, bubY, bubW, bubH, is916 ? 38 : 30, "rgba(255,255,255,0.21)", "rgba(255,255,255,0.64)", 2.5);
+  let ty = bubY + bubPadV;
+  ctx.save();
+  ctx.shadowColor = "rgba(10,20,30,0.5)";
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = "#ffffff";
+  const usedH = u.drawFittedLines(ctx, hlFit, 400, f.jua, centerX, ty, "center");
+  ctx.shadowBlur = 0;
+  ty += usedH + 8;
+  ctx.fillStyle = "rgba(255,255,255,0.92)";
+  u.drawFittedLines(ctx, descFit, 400, f.gowunDodum, centerX, ty, "center");
+  ctx.restore();
+
+  // 4 Floating Color-Dot Pillar Capsules
+  const pillars = report.pillars.slice(0, 4);
+  const pilGap = 12;
+  const pilW = (bubW - pilGap * 3) / 4;
+  pillars.forEach((p, idx) => {
+    const st = PILLAR_STICKER_STYLES[p.stemElement];
+    const isMe = p.label === "일주";
+    const px = padX + idx * (pilW + pilGap);
     u.fillRoundedBox(
       ctx,
       px,
       pilY,
       pilW,
       pilH,
-      22,
-      pStyle.softBgHex,
-      isMe ? pStyle.accentHex : "#e9dff2",
-      isMe ? 3.5 : 2
+      is916 ? 26 : 22,
+      isMe ? "rgba(255,255,255,0.30)" : `rgba(${theme.duskRgb},0.48)`,
+      isMe ? theme.lightText : "rgba(255,255,255,0.44)",
+      2.5
     );
     ctx.save();
-    ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-    ctx.font = `800 ${is916 ? 20 : 18}px ${fonts.sans}`;
-    ctx.fillStyle = "#4c435e";
-    ctx.fillText(`${p.label}${isMe ? " ★" : ""}`, px + pilW / 2, pilY + (is916 ? 14 : 10));
-    ctx.font = `900 ${is916 ? 36 : 30}px ${fonts.serif}`;
-    ctx.fillStyle = pStyle.inkHex;
-    ctx.fillText(p.hanja, px + pilW / 2, pilY + (is916 ? 44 : 34));
-    ctx.font = `700 ${is916 ? 21 : 18}px ${fonts.sans}`;
-    ctx.fillStyle = "#6a5f7d";
-    ctx.fillText(p.hangul, px + pilW / 2, pilY + (is916 ? 94 : 74));
-    ctx.restore();
-  });
-
-  // 3) Headline + Cute Saju Reading
-  let cursorY = pilY + pilH + gapPilHl;
-  ctx.fillStyle = "#261e3c";
-  const usedH = u.drawFittedLines(ctx, hlFit, 900, fonts.serif, centerX, cursorY, "center");
-  cursorY += usedH;
-  if (descFit) {
-    ctx.fillStyle = "#4c435e";
-    const usedD = u.drawFittedLines(ctx, descFit, 500, fonts.sans, centerX, cursorY + gapHlDesc, "center");
-    cursorY += gapHlDesc + usedD;
-  }
-
-  // 4) Footer
-  const footY = cursorY + gapCopyFoot;
-  ctx.fillStyle = "#ede2f6";
-  ctx.fillRect(innerX, footY, innerW, 2);
-  ctx.save();
-  ctx.textBaseline = "middle";
-  ctx.font = `800 ${is916 ? 24 : 21}px ${fonts.sans}`;
-  ctx.fillStyle = "#9f2d5e";
-  ctx.textAlign = "left";
-  ctx.fillText(
-    u.truncateSingleLine(
-      ctx,
-      `개운 · ${formatShortLuckyColor(nature.missingColorShort)} · ${nature.missingNumbers}`,
-      innerW * 0.62
-    ),
-    innerX,
-    footY + footH * 0.65
-  );
-  ctx.font = `900 ${is916 ? 26 : 23}px ${fonts.serif}`;
-  ctx.fillStyle = "#4e3a8f";
-  ctx.textAlign = "right";
-  ctx.fillText(FOOTER_BRAND, innerRight, footY + footH * 0.65);
-  ctx.restore();
-}
-
-function drawSajuDreamCover({
-  ctx,
-  width,
-  height,
-  is916,
-  fonts,
-  heroImg,
-  report,
-  nature,
-  stemVisual,
-  cleanHeadline,
-  u,
-}: DrawSajuFrameContext) {
-  const stemMeta = getStemEditorialMeta(report.dayMasterHanja);
-  const tierShort = report.tierBadge.replace(/^TIER:\s*/i, "").trim() || "SSR";
-
-  // 100% Full-Bleed Sharp Edge-to-Edge Artwork from y = 0 (ZERO top blur band!)
-  drawFullBleedArtworkStage(ctx, heroImg, width, height, is916, u, {
-    bottomTint: "rgba(33, 21, 62, 0.96)",
-    topScrimAlpha: 0.34,
-    backdropBrightness: 0.78,
-  });
-
-  // Rich bottom twilight-plum editorial gradient directly behind white typography
-  const botScrimH = Math.round(height * (is916 ? 0.50 : 0.52));
-  const botScrimY = height - botScrimH;
-  const botScrim = ctx.createLinearGradient(0, botScrimY, 0, height);
-  botScrim.addColorStop(0, "rgba(33, 21, 62, 0)");
-  botScrim.addColorStop(0.32, "rgba(33, 21, 62, 0.74)");
-  botScrim.addColorStop(0.84, "rgba(33, 21, 62, 0.95)");
-  botScrim.addColorStop(1, "rgba(33, 21, 62, 0.98)");
-  ctx.fillStyle = botScrim;
-  ctx.fillRect(0, botScrimY, width, botScrimH);
-
-  const padX = 58;
-  const rightX = width - 58;
-  const contentW = rightX - padX;
-
-  // Top Editorial Masthead
-  const mastY = is916 ? 52 : 38;
-  const pillText = `✦ ${stemVisual.stemLabelKo}(${stemVisual.stemHanja})`;
-  ctx.save();
-  ctx.font = `900 ${is916 ? 29 : 25}px ${fonts.sans}`;
-  const mpW = Math.ceil(ctx.measureText(pillText).width) + 52;
-  const mpH = is916 ? 56 : 48;
-
-  ctx.shadowColor = "rgba(15, 8, 34, 0.45)";
-  ctx.shadowBlur = 14;
-  ctx.font = `900 ${is916 ? 33 : 28}px ${fonts.serif}`;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText("DALTO ATELIER", padX, mastY + mpH / 2);
-  ctx.shadowBlur = 0;
-
-  u.fillRoundedBox(ctx, rightX - mpW, mastY, mpW, mpH, mpH / 2, "rgba(255, 255, 255, 0.92)");
-  ctx.font = `900 ${is916 ? 29 : 25}px ${fonts.sans}`;
-  ctx.fillStyle = "#261e3c";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(pillText, rightX - mpW / 2, mastY + mpH / 2 + 1);
-  ctx.restore();
-
-  // Bottom Editorial Saju Story
-  const footY = height - (is916 ? 48 : 36);
-  const chipH = is916 ? 56 : 48;
-  const chipY = footY - (is916 ? 100 : 86);
-
-  // Subtle translucent Hanja watermark behind lower typography
-  ctx.save();
-  ctx.font = `900 ${is916 ? 380 : 290}px ${fonts.serif}`;
-  ctx.fillStyle = "#f9a8d4";
-  ctx.globalAlpha = 0.14;
-  ctx.textAlign = "right";
-  ctx.textBaseline = "bottom";
-  ctx.fillText(stemVisual.stemHanja, rightX + 18, chipY + 20);
-  ctx.restore();
-
-  const descFit = fitBalancedCanvasText(ctx, nature.metaphorDesc, {
-    fontWeight: 500,
-    fontFamily: fonts.sans,
-    baseFontSize: is916 ? 33 : 27,
-    minFontSize: is916 ? 26 : 22,
-    lineHeightRatio: is916 ? 1.5 : 1.44,
-    maxWidth: contentW,
-    maxLines: 2,
-    minOrphanChars: 2,
-    preferKoreanPhrasing: true,
-  });
-
-  const quoteFit = fitBalancedCanvasText(ctx, `“${cleanHeadline}”`, {
-    fontWeight: 700,
-    fontFamily: fonts.serif,
-    baseFontSize: is916 ? 43 : 35,
-    minFontSize: is916 ? 33 : 28,
-    lineHeightRatio: 1.36,
-    maxWidth: contentW,
-    maxLines: 2,
-    minOrphanChars: 2,
-    preferKoreanPhrasing: true,
-  });
-
-  const descY = chipY - (is916 ? 30 : 22) - descFit.totalHeight;
-  const quoteY = descY - (is916 ? 18 : 12) - quoteFit.totalHeight;
-  const titleSize = is916 ? 88 : 70;
-  const titleY = quoteY - (is916 ? 20 : 14) - titleSize;
-  const kickerSize = is916 ? 26 : 22;
-  const kickerY = titleY - (is916 ? 14 : 10) - kickerSize;
-
-  ctx.save();
-  ctx.textAlign = "left";
-  ctx.textBaseline = "top";
-  ctx.font = `800 ${kickerSize}px ${fonts.sans}`;
-  ctx.fillStyle = "#f9a8d4";
-  ctx.fillText(
-    u.truncateSingleLine(ctx, `${stemMeta.editorialTitle}  ·  ${tierShort}`, contentW),
-    padX,
-    kickerY
-  );
-  ctx.font = `900 ${titleSize}px ${fonts.serif}`;
-  ctx.fillStyle = "#ffffff";
-  ctx.fillText(stemVisual.themeLabel, padX, titleY);
-  ctx.restore();
-
-  ctx.fillStyle = "#fde2d2";
-  u.drawFittedLines(ctx, quoteFit, 700, fonts.serif, padX, quoteY, "left");
-
-  ctx.fillStyle = "rgba(246, 238, 255, 0.90)";
-  u.drawFittedLines(ctx, descFit, 500, fonts.sans, padX, descY, "left");
-
-  // 3 Frosted Glass Saju Pills
-  const chips = [
-    nature.dominantSummary,
-    `${nature.missingNameKo} ${nature.missingPct}% 보완`,
-    `행운 ${nature.missingNumbers}`,
-  ];
-  ctx.save();
-  let chipFont = is916 ? 27 : 23;
-  let chipPadX = is916 ? 26 : 20;
-  const chipGap = 12;
-  const measureRow = (fontSize: number, pad: number) => {
-    ctx.font = `800 ${fontSize}px ${fonts.sans}`;
-    return chips.map((c) => Math.ceil(ctx.measureText(c).width) + pad * 2);
-  };
-  let widths = measureRow(chipFont, chipPadX);
-  let totalW = widths.reduce((a, b) => a + b, 0) + chipGap * (chips.length - 1);
-  while (totalW > contentW && chipFont > 18) {
-    chipFont -= 1;
-    chipPadX = Math.max(14, chipPadX - 1);
-    widths = measureRow(chipFont, chipPadX);
-    totalW = widths.reduce((a, b) => a + b, 0) + chipGap * (chips.length - 1);
-  }
-  let curX = padX;
-  chips.forEach((label, idx) => {
-    const cw = widths[idx];
-    u.fillRoundedBox(
-      ctx,
-      curX,
-      chipY,
-      cw,
-      chipH,
-      chipH / 2,
-      "rgba(255, 255, 255, 0.16)",
-      "rgba(255, 255, 255, 0.34)",
-      2
-    );
-    ctx.font = `800 ${chipFont}px ${fonts.sans}`;
-    ctx.fillStyle = "#ffffff";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(label, curX + cw / 2, chipY + chipH / 2 + 1);
-    curX += cw + chipGap;
+    const lbl = `${p.label}${isMe ? " ★" : ""}`;
+    ctx.font = `400 ${is916 ? 19 : 17}px ${f.gowunDodum}`;
+    const lw = ctx.measureText(lbl).width;
+    ctx.beginPath();
+    ctx.arc(px + pilW / 2 - lw / 2 - 10, pilY + pilH * 0.28, 5, 0, Math.PI * 2);
+    ctx.fillStyle = st.dot;
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.88)";
+    ctx.fillText(lbl, px + pilW / 2 + 5, pilY + pilH * 0.28);
+    ctx.font = `700 ${is916 ? 36 : 30}px ${f.gowunBatang}`;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(p.hanja, px + pilW / 2, pilY + pilH * 0.68);
+    ctx.restore();
   });
 
-  ctx.font = `900 ${is916 ? 27 : 24}px ${fonts.serif}`;
-  ctx.fillStyle = "#f7d78c";
-  ctx.textAlign = "right";
+  ctx.save();
+  ctx.font = `400 ${is916 ? 22 : 19}px ${f.jua}`;
+  ctx.fillStyle = "rgba(255,255,255,0.88)";
+  ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
-  ctx.fillText(FOOTER_BRAND, rightX, footY);
-  ctx.restore();
-}
-
-function drawSajuPassport({
-  ctx,
-  width,
-  height,
-  is916,
-  fonts,
-  heroImg,
-  report,
-  nature,
-  stemVisual,
-  cleanHeadline,
-  u,
-}: DrawSajuFrameContext) {
-  const centerX = width / 2;
-  const elStyle = ELEMENT_BADGE_STYLES[stemVisual.element];
-  const missStyle = ELEMENT_BADGE_STYLES[nature.missingKey];
-  const stemMeta = getStemEditorialMeta(report.dayMasterHanja);
-
-  drawFullBleedArtworkStage(ctx, heroImg, width, height, is916, u, {
-    bottomTint: "rgba(44, 28, 86, 0.30)",
-    topScrimAlpha: 0.24,
-  });
-
-  // Top floating Twilight Passport Header Pill + Playful Tilted Dashed Immigration Stamp
-  const padOut = is916 ? 40 : 34;
-  const topY = is916 ? 48 : 34;
-  const topH = is916 ? 58 : 50;
-  ctx.save();
-  const passText = `✦ PASSPORT · 사주 여권 · NO.${stemMeta.stemNo}`;
-  ctx.font = `900 ${is916 ? 25 : 22}px ${fonts.sans}`;
-  const passW = Math.min(640, Math.ceil(ctx.measureText(passText).width) + 52);
-  const pGrad = ctx.createLinearGradient(padOut, 0, padOut + passW, 0);
-  pGrad.addColorStop(0, "rgba(41, 28, 77, 0.86)");
-  pGrad.addColorStop(1, "rgba(109, 66, 199, 0.84)");
-  u.fillRoundedBox(ctx, padOut, topY, passW, topH, topH / 2, pGrad, "rgba(247, 215, 140, 0.65)", 2.5);
-  ctx.fillStyle = "#fff9ec";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(passText, padOut + passW / 2, topY + topH / 2 + 1);
-  ctx.restore();
-
-  // Adorable Tilted Circular Immigration Stamp floating upper-right on the full-bleed sky
-  const stR = is916 ? 78 : 62;
-  const stCx = width - padOut - stR - 4;
-  const stCy = topY + stR + 4;
-  ctx.save();
-  ctx.translate(stCx, stCy);
-  ctx.rotate((10 * Math.PI) / 180);
-  ctx.shadowColor = "rgba(38, 24, 74, 0.22)";
-  ctx.shadowBlur = 18;
-  ctx.beginPath();
-  ctx.arc(0, 0, stR, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(255, 252, 250, 0.90)";
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.setLineDash([7, 5]);
-  ctx.strokeStyle = elStyle.accentHex;
-  ctx.lineWidth = 4;
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.fillStyle = elStyle.inkHex;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = `900 ${is916 ? 17 : 14}px ${fonts.sans}`;
-  ctx.fillText("DALTO", 0, -stR * 0.45);
-  ctx.font = `900 ${is916 ? 38 : 30}px ${fonts.serif}`;
-  ctx.fillText(`${stemVisual.stemHanja}${stemMeta.elementHanja}`, 0, 2);
-  ctx.font = `800 ${is916 ? 19 : 16}px ${fonts.sans}`;
-  ctx.fillText(stemVisual.themeLabel, 0, stR * 0.46);
-  ctx.restore();
-
-  // Floating Translucent Pastel Passport Visa Card at bottom
-  const sheetX = padOut;
-  const sheetW = width - padOut * 2;
-  const innerX = sheetX + 44;
-  const innerRight = sheetX + sheetW - 44;
-  const innerW = innerRight - innerX;
-
-  const hlFit = fitBalancedCanvasText(ctx, `“${cleanHeadline}”`, {
-    fontWeight: 900,
-    fontFamily: fonts.serif,
-    baseFontSize: is916 ? 42 : 35,
-    minFontSize: 28,
-    lineHeightRatio: 1.35,
-    maxWidth: innerW - 16,
-    maxLines: 2,
-    minOrphanChars: 2,
-    preferKoreanPhrasing: true,
-  });
-
-  const tags = (report.hashtags || [])
-    .slice(0, 3)
-    .map((t) => (t.startsWith("#") ? t : `#${t}`));
-
-  const padTop = is916 ? 34 : 24;
-  const cellGap = is916 ? 16 : 12;
-  const cellW = (innerW - cellGap) / 2;
-  const cellH = is916 ? 116 : 90;
-  const gridH = cellH * 2 + cellGap;
-  const gapGridHl = is916 ? 24 : 16;
-  const gapHlTags = tags.length > 0 ? (is916 ? 18 : 12) : 0;
-  const tagH = tags.length > 0 ? (is916 ? 46 : 40) : 0;
-  const gapTagsMrz = is916 ? 22 : 14;
-  const footH = is916 ? 44 : 36;
-  const padBot = is916 ? 26 : 18;
-
-  const sheetH =
-    padTop +
-    gridH +
-    gapGridHl +
-    hlFit.totalHeight +
-    gapHlTags +
-    tagH +
-    gapTagsMrz +
-    footH +
-    padBot;
-  const sheetY = height - padOut - sheetH;
-
-  ctx.save();
-  ctx.shadowColor = "rgba(42, 24, 78, 0.24)";
-  ctx.shadowBlur = 46;
-  ctx.shadowOffsetY = 16;
-  u.fillRoundedBox(
-    ctx,
-    sheetX,
-    sheetY,
-    sheetW,
-    sheetH,
-    50,
-    "rgba(255, 252, 249, 0.90)",
-    "rgba(235, 224, 246, 0.96)",
-    4
-  );
-  ctx.restore();
-
-  // 2x2 Cute Saju Spec Grid
-  const specs: Array<{ k: string; v: string; color: string }> = [
-    { k: "타고난 물상", v: `${stemVisual.stemLabelKo} · ${stemVisual.themeLabel}`, color: "#261e3c" },
-    { k: "핵심 매력", v: nature.dominantSummary, color: elStyle.inkHex },
-    { k: "채워줄 오행", v: `${nature.missingNameKo} ${nature.missingPct}% 보완`, color: missStyle.inkHex },
-    { k: "개운 컬러·숫자", v: `${formatShortLuckyColor(nature.missingColorShort)} · ${nature.missingNumbers}`, color: "#261e3c" },
-  ];
-  const gridY = sheetY + padTop;
-  specs.forEach((sp, idx) => {
-    const col = idx % 2;
-    const row = Math.floor(idx / 2);
-    const cx = innerX + col * (cellW + cellGap);
-    const cy = gridY + row * (cellH + cellGap);
-    u.fillRoundedBox(ctx, cx, cy, cellW, cellH, 24, "rgba(255,255,255,0.92)", "#ede2f4", 2);
-    ctx.save();
-    ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    ctx.font = `700 ${is916 ? 21 : 19}px ${fonts.sans}`;
-    ctx.fillStyle = "#6a5f7d";
-    ctx.fillText(sp.k, cx + 24, cy + (is916 ? 18 : 12));
-    ctx.font = `900 ${is916 ? 29 : 24}px ${fonts.sans}`;
-    ctx.fillStyle = sp.color;
-    ctx.fillText(u.truncateSingleLine(ctx, sp.v, cellW - 48), cx + 24, cy + (is916 ? 56 : 42));
-    ctx.restore();
-  });
-
-  // Headline + Tags
-  const hlY = gridY + gridH + gapGridHl;
-  ctx.fillStyle = "#261e3c";
-  const usedH = u.drawFittedLines(ctx, hlFit, 900, fonts.serif, centerX, hlY, "center");
-
-  if (tags.length > 0) {
-    drawChipRow(
-      ctx,
-      tags,
-      centerX,
-      hlY + usedH + gapHlTags,
-      `800 ${is916 ? 24 : 21}px ${fonts.sans}`,
-      "#fdf2f7",
-      "#f5d0e3",
-      "#9f2d5e",
-      22,
-      tagH,
-      12,
-      u,
-      innerW
-    );
-  }
-
-  // MRZ Passport Footer
-  const mrzLineY = hlY + usedH + gapHlTags + tagH + gapTagsMrz;
-  ctx.save();
-  ctx.setLineDash([8, 8]);
-  ctx.strokeStyle = "#e2d1ea";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(innerX, mrzLineY);
-  ctx.lineTo(innerRight, mrzLineY);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.textBaseline = "middle";
-  ctx.font = `700 ${is916 ? 22 : 19}px monospace`;
-  ctx.fillStyle = "#6a5f7d";
-  ctx.textAlign = "left";
   ctx.fillText(
-    u.truncateSingleLine(ctx, buildPassportMrz(report), innerW * 0.64),
-    innerX,
-    mrzLineY + footH * 0.65
-  );
-  ctx.font = `900 ${is916 ? 26 : 23}px ${fonts.serif}`;
-  ctx.fillStyle = "#4e3a8f";
-  ctx.textAlign = "right";
-  ctx.fillText(FOOTER_BRAND, innerRight, mrzLineY + footH * 0.65);
-  ctx.restore();
-}
-
-function drawSajuOpalHidden({
-  ctx,
-  width,
-  height,
-  is916,
-  fonts,
-  heroImg,
-  report,
-  nature,
-  stemVisual,
-  cleanHeadline,
-  variantId,
-  u,
-}: DrawSajuFrameContext) {
-  const centerX = width / 2;
-  const pillars = report.pillars.slice(0, 4);
-  const variantMeta = STEM_BG_VARIANT_META[variantId];
-  const elStyle = ELEMENT_BADGE_STYLES[stemVisual.element];
-
-  drawFullBleedArtworkStage(ctx, heroImg, width, height, is916, u, {
-    bottomTint: "rgba(72, 46, 134, 0.30)",
-    topScrimAlpha: 0.22,
-    iridescentSheen: true,
-  });
-
-  // Top Floating Hidden Opal Badge + Stem Ribbon Pill + Pearl Bow
-  const padOut = is916 ? 40 : 34;
-  const topY = is916 ? 48 : 34;
-  const bH = is916 ? 54 : 46;
-  const badgeText = "✦ HIDDEN OPAL EDITION";
-  ctx.save();
-  ctx.font = `900 ${is916 ? 24 : 21}px ${fonts.sans}`;
-  const bW = Math.ceil(ctx.measureText(badgeText).width) + 46;
-  const bGrad = ctx.createLinearGradient(padOut, 0, padOut + bW, 0);
-  bGrad.addColorStop(0, "#1b1334");
-  bGrad.addColorStop(1, "#5b3cc4");
-  u.fillRoundedBox(ctx, padOut, topY, bW, bH, bH / 2, bGrad, "rgba(247,215,140,0.85)", 2.5);
-  ctx.fillStyle = "#fde68a";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(badgeText, padOut + bW / 2, topY + bH / 2 + 1);
-
-  const edText = `★ #${variantId} ${variantMeta?.label ?? "히든"}`;
-  ctx.font = `800 ${is916 ? 23 : 20}px ${fonts.sans}`;
-  const edW = Math.ceil(ctx.measureText(edText).width) + 40;
-  u.fillRoundedBox(
-    ctx,
-    width - padOut - edW,
-    topY,
-    edW,
-    bH,
-    bH / 2,
-    "rgba(255, 252, 255, 0.90)",
-    "#d8b4fe",
-    2.5
-  );
-  ctx.fillStyle = "#4e3a8f";
-  ctx.fillText(edText, width - padOut - edW / 2, topY + bH / 2 + 1);
-  ctx.restore();
-
-  drawPearlBow(ctx, centerX, topY + bH + (is916 ? 18 : 10), is916 ? 1.25 : 1.05);
-
-  // Bottom Floating Milky-Opal Collector Card
-  const sheetX = padOut;
-  const sheetW = width - padOut * 2;
-  const innerX = sheetX + 44;
-  const innerRight = sheetX + sheetW - 44;
-  const innerW = innerRight - innerX;
-  const rbH = is916 ? 58 : 48;
-
-  const hlFit = fitBalancedCanvasText(ctx, `“${cleanHeadline}”`, {
-    fontWeight: 900,
-    fontFamily: fonts.serif,
-    baseFontSize: is916 ? 43 : 35,
-    minFontSize: 29,
-    lineHeightRatio: 1.35,
-    maxWidth: innerW - 12,
-    maxLines: 2,
-    minOrphanChars: 2,
-    preferKoreanPhrasing: true,
-  });
-  const descFit = is916
-    ? fitBalancedCanvasText(ctx, nature.metaphorDesc, {
-        fontWeight: 500,
-        fontFamily: fonts.sans,
-        baseFontSize: 28,
-        minFontSize: 23,
-        lineHeightRatio: 1.46,
-        maxWidth: innerW - 20,
-        maxLines: 2,
-        minOrphanChars: 2,
-        preferKoreanPhrasing: true,
-      })
-    : null;
-
-  const padTop = rbH / 2 + (is916 ? 26 : 18);
-  const pilH = is916 ? 142 : 114;
-  const gapPilHl = is916 ? 22 : 16;
-  const gapHlDesc = is916 ? 12 : 0;
-  const gapDescRx = is916 ? 20 : 14;
-  const rxH = is916 ? 56 : 44;
-  const gapRxFoot = is916 ? 20 : 14;
-  const footH = is916 ? 28 : 24;
-  const padBot = is916 ? 26 : 18;
-
-  const sheetH =
-    padTop +
-    pilH +
-    gapPilHl +
-    hlFit.totalHeight +
-    (descFit ? gapHlDesc + descFit.totalHeight : 0) +
-    gapDescRx +
-    rxH +
-    gapRxFoot +
-    footH +
-    padBot;
-  const sheetY = height - padOut - sheetH;
-
-  ctx.save();
-  ctx.shadowColor = "rgba(88, 52, 168, 0.24)";
-  ctx.shadowBlur = 46;
-  ctx.shadowOffsetY = 16;
-  u.fillRoundedBox(
-    ctx,
-    sheetX,
-    sheetY,
-    sheetW,
-    sheetH,
-    52,
-    "rgba(255, 252, 255, 0.89)",
-    "rgba(228, 212, 252, 0.96)",
-    4
-  );
-  ctx.restore();
-
-  // Overlapping Stem Ribbon Pill straddling top rim
-  const stemRibbon = `✦ ${stemVisual.stemLabelKo}(${stemVisual.stemHanja}) · ${stemVisual.themeLabel}`;
-  ctx.save();
-  ctx.font = `900 ${is916 ? 29 : 25}px ${fonts.sans}`;
-  const rbW = Math.min(sheetW - 44, Math.ceil(ctx.measureText(stemRibbon).width) + 64);
-  const rbY = sheetY - rbH / 2;
-  const rbGrad = ctx.createLinearGradient(centerX - rbW / 2, 0, centerX + rbW / 2, 0);
-  rbGrad.addColorStop(0, "#4e3a8f");
-  rbGrad.addColorStop(0.55, elStyle.accentHex);
-  rbGrad.addColorStop(1, "#b54872");
-  u.fillRoundedBox(ctx, centerX - rbW / 2, rbY, rbW, rbH, rbH / 2, rbGrad, "#ffffff", 4.5);
-  ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(stemRibbon, centerX, rbY + rbH / 2 + 1);
-  ctx.restore();
-
-  // 4 Pearl Pillars Chips
-  const pilY = sheetY + padTop;
-  const pilGap = 14;
-  const pilW = (innerW - pilGap * 3) / 4;
-  pillars.forEach((p, idx) => {
-    const isMe = p.label === "일주";
-    const px = innerX + idx * (pilW + pilGap);
-    const pFill = isMe
-      ? (() => {
-          const g = ctx.createLinearGradient(px, pilY, px, pilY + pilH);
-          g.addColorStop(0, "#f3e8ff");
-          g.addColorStop(1, "#fdf2f8");
-          return g;
-        })()
-      : "rgba(255,255,255,0.92)";
-    u.fillRoundedBox(ctx, px, pilY, pilW, pilH, 24, pFill, isMe ? "#b54872" : "#e4d4fc", isMe ? 3.5 : 2);
-    ctx.save();
-    ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-    ctx.font = `800 ${is916 ? 20 : 18}px ${fonts.sans}`;
-    ctx.fillStyle = "#6a5f7d";
-    ctx.fillText(`${p.label}${isMe ? " ★" : ""}`, px + pilW / 2, pilY + (is916 ? 14 : 10));
-    ctx.font = `900 ${is916 ? 38 : 31}px ${fonts.serif}`;
-    ctx.fillStyle = "#261e3c";
-    ctx.fillText(p.hanja, px + pilW / 2, pilY + (is916 ? 44 : 34));
-    ctx.font = `700 ${is916 ? 21 : 18}px ${fonts.sans}`;
-    ctx.fillStyle = "#6d42c7";
-    ctx.fillText(p.hangul, px + pilW / 2, pilY + (is916 ? 96 : 76));
-    ctx.restore();
-  });
-
-  // Headline + Reading
-  let cursorY = pilY + pilH + gapPilHl;
-  ctx.fillStyle = "#261e3c";
-  const usedH = u.drawFittedLines(ctx, hlFit, 900, fonts.serif, centerX, cursorY, "center");
-  cursorY += usedH;
-  if (descFit) {
-    ctx.fillStyle = "#4c435e";
-    const usedD = u.drawFittedLines(ctx, descFit, 500, fonts.sans, centerX, cursorY + gapHlDesc, "center");
-    cursorY += gapHlDesc + usedD;
-  }
-
-  // Lucky Rx Pill
-  const rxY = cursorY + gapDescRx;
-  u.fillRoundedBox(ctx, innerX, rxY, innerW, rxH, rxH / 2, "#f8f0ff", "#e4d4fc", 2);
-  ctx.save();
-  ctx.font = `800 ${is916 ? 25 : 22}px ${fonts.sans}`;
-  ctx.fillStyle = "#4e3a8f";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(
-    u.truncateSingleLine(
-      ctx,
-      `✦ 개운 · ${nature.missingNameKo} · ${formatShortLuckyColor(nature.missingColorShort)} · ${nature.missingNumbers}`,
-      innerW - 44
-    ),
+    `✦ 보완 ${nature.missingNameKo} · 개운 ${formatShortLuckyColor(nature.missingColorShort)} · ${nature.missingNumbers} · daltosaju.com`,
     centerX,
-    rxY + rxH / 2 + 1
+    footY
   );
   ctx.restore();
+}
 
-  // Footer
-  ctx.save();
-  ctx.font = `900 ${is916 ? 27 : 24}px ${fonts.serif}`;
-  ctx.fillStyle = "#4e3a8f";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "bottom";
-  ctx.fillText(FOOTER_BRAND, centerX, sheetY + sheetH - padBot);
-  ctx.restore();
+export function drawLuckyCardFrame(c: DrawLuckyFrameContext) {
+  switch (c.frame) {
+    case "letter":
+      return drawLuckyPoster(c);
+    case "receipt":
+      return drawLuckySealObi(c);
+    case "wishcore":
+      return drawLuckyAcrylic(c);
+    case "aurora":
+    default:
+      return drawLuckySticker(c);
+  }
+}
+
+export function drawSajuCardFrame(c: DrawSajuFrameContext) {
+  switch (c.frame) {
+    case "dreamCover":
+      return drawSajuPoster(c);
+    case "passport":
+      return drawSajuSealObi(c);
+    case "opalHidden":
+      return drawSajuAcrylic(c);
+    case "personalColor":
+    default:
+      return drawSajuSticker(c);
+  }
 }
