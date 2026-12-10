@@ -29,6 +29,9 @@ declare module "lunar-javascript" {
     ): Lunar;
     getEightChar(): EightChar;
     getSolar(): Solar;
+    getMonth(): number;
+    getDay(): number;
+    getDayInGanZhi(): string;
   }
 
   export class Solar {
@@ -41,5 +44,6 @@ declare module "lunar-javascript" {
       second?: number
     ): Solar;
     getLunar(): Lunar;
+    getWeek(): number;
   }
 }

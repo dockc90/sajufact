@@ -85,7 +85,7 @@
       ]
     },
     {
-      "source": "/api/(auth|wallet|orders|admin|inquiries|payments|reports)(.*)",
+      "source": "/api/(auth|wallet|orders|admin|inquiries|payments|reports|analytics)(.*)",
       "headers": [
         {
           "key": "Cache-Control",

@@ -72,9 +72,11 @@ export const DALTO_PILLAR_META: Record<
 };
 
 export const AUTO_REFERRAL_CAMPAIGN = "auto_referral";
+export const AUTO_SEARCH_CAMPAIGN = "auto_search";
 
 const EXTRA_CAMPAIGN_LABELS: Record<string, string> = {
   [AUTO_REFERRAL_CAMPAIGN]: "프로필 · 링크 자연 유입 (자동 감지)",
+  [AUTO_SEARCH_CAMPAIGN]: "검색엔진 · AI 검색 자연 유입 (SEO)",
 };
 
 export function getDaltoPillarLabel(campaign?: string | null): string {
@@ -228,6 +230,7 @@ export function getStoredUtm(): UtmAttribution | null {
 export interface AutoReferralMatch {
   source: string;
   via: "referrer" | "click_id" | "inapp_ua";
+  isSearchEngine?: boolean;
   referrerHost?: string;
 }
 
@@ -269,8 +272,28 @@ export function detectAutoReferralSource(input: {
     }
   }
 
-  // 1) 외부 Referrer 도메인 기반 판별 (PC 웹 + 모바일 리퍼러 유지 케이스)
+  // 1) 외부 Referrer 도메인 기반 판별 (검색엔진 · AI 검색 · SNS 웹 리퍼러)
   if (refHostname) {
+    const searchEngineRules: Array<{ source: string; domains: string[] }> = [
+      { source: "naver", domains: ["search.naver.com", "m.search.naver.com"] },
+      { source: "google", domains: ["google.com", "google.co.kr"] },
+      { source: "daum", domains: ["search.daum.net", "m.search.daum.net", "daum.net"] },
+      { source: "bing", domains: ["bing.com"] },
+      { source: "chatgpt", domains: ["chatgpt.com", "chat.openai.com"] },
+      { source: "perplexity", domains: ["perplexity.ai"] },
+    ];
+
+    for (const rule of searchEngineRules) {
+      if (rule.domains.some((d) => hostMatchesDomain(refHostname, d))) {
+        return {
+          source: rule.source,
+          via: "referrer",
+          isSearchEngine: true,
+          referrerHost: externalReferrerHost,
+        };
+      }
+    }
+
     const referrerRules: Array<{ source: string; domains: string[] }> = [
       { source: "threads", domains: ["threads.net", "threads.com"] },
       { source: "instagram", domains: ["instagram.com", "ig.me"] },
@@ -385,7 +408,8 @@ export function captureUtmFromCurrentUrl(): UtmAttribution | null {
 
     const canOverwriteExisting =
       !existing ||
-      (existing.utm_campaign === AUTO_REFERRAL_CAMPAIGN &&
+      ((existing.utm_campaign === AUTO_REFERRAL_CAMPAIGN ||
+        existing.utm_campaign === AUTO_SEARCH_CAMPAIGN) &&
         detected !== null &&
         (detected.via === "referrer" || detected.via === "click_id") &&
         detected.source !== existing.utm_source);
@@ -393,8 +417,14 @@ export function captureUtmFromCurrentUrl(): UtmAttribution | null {
     if (detected && canOverwriteExisting) {
       const autoAttribution: UtmAttribution = {
         utm_source: detected.source,
-        utm_medium: detected.via === "inapp_ua" ? "inapp" : "referral",
-        utm_campaign: AUTO_REFERRAL_CAMPAIGN,
+        utm_medium: detected.isSearchEngine
+          ? "organic_search"
+          : detected.via === "inapp_ua"
+            ? "inapp"
+            : "referral",
+        utm_campaign: detected.isSearchEngine
+          ? AUTO_SEARCH_CAMPAIGN
+          : AUTO_REFERRAL_CAMPAIGN,
         ...(landing_path ? { landing_path } : {}),
         ...(detected.referrerHost ? { referrer: detected.referrerHost } : {}),
         captured_at: new Date(now).toISOString(),

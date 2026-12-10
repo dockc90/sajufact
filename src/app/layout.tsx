@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Noto_Sans_KR, Noto_Serif_KR } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { ContentProtection } from "@/components/ContentProtection";
+import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { UtmTracker } from "@/components/UtmTracker";
 import { BUSINESS_INFO } from "@/lib/legal";
 import { SITE_ORIGIN, buildHomeJsonLd } from "@/lib/site";
@@ -29,9 +30,13 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   verification: {
-    google: "Eo4gBPXnfVOkk2Yp5fm3wTxD0JPqHWcnKc2kGqyMTxA",
+    google:
+      process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() ||
+      "Eo4gBPXnfVOkk2Yp5fm3wTxD0JPqHWcnKc2kGqyMTxA",
     other: {
-      "naver-site-verification": "4d20efa0aa5a9350523b6497c899a84cd07a548b",
+      "naver-site-verification":
+        process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION?.trim() ||
+        "4d20efa0aa5a9350523b6497c899a84cd07a548b",
     },
   },
   title: {
@@ -118,6 +123,7 @@ export default function RootLayout({
         </main>
         <ContentProtection />
         <UtmTracker />
+        <GoogleAnalytics />
         <Analytics />
       </body>
     </html>

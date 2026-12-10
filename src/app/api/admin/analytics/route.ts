@@ -296,6 +296,49 @@ interface InquiryRow {
   created_at: string;
 }
 
+interface SiteVisitRow {
+  id: number;
+  visitor_id: string;
+  session_id?: string | null;
+  pathname: string;
+  landing_path?: string | null;
+  start_param?: string | null;
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
+  utm_content?: string | null;
+  referrer_host?: string | null;
+  device_type?: string | null;
+  created_at: string;
+}
+
+async function fetchOptionalTable<T>(
+  supabaseUrl: string,
+  serviceKey: string,
+  path: string
+): Promise<{ rows: T[]; schemaReady: boolean }> {
+  const controller = new AbortController();
+  const tid = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const res = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      return { rows: [], schemaReady: false };
+    }
+    return { rows: (await res.json()) as T[], schemaReady: true };
+  } catch {
+    return { rows: [], schemaReady: false };
+  } finally {
+    clearTimeout(tid);
+  }
+}
+
 const ANALYTICS_CACHE_TTL_MS = 30_000;
 let ANALYTICS_RAW_CACHE: {
   fetchedAt: number;
@@ -307,6 +350,8 @@ let ANALYTICS_RAW_CACHE: {
   allChats: ChatRow[];
   allInquiries: InquiryRow[];
   allAiLogs: AiUsageLogRow[] | null;
+  allVisits: SiteVisitRow[];
+  visitsSchemaReady: boolean;
 } | null = null;
 
 export async function GET(req: NextRequest) {
@@ -349,6 +394,8 @@ export async function GET(req: NextRequest) {
   let allChats: ChatRow[];
   let allInquiries: InquiryRow[];
   let allAiLogs: AiUsageLogRow[] | null;
+  let allVisits: SiteVisitRow[];
+  let visitsSchemaReady: boolean;
 
   if (
     !forceRefresh &&
@@ -364,6 +411,8 @@ export async function GET(req: NextRequest) {
       allChats,
       allInquiries,
       allAiLogs,
+      allVisits,
+      visitsSchemaReady,
     } = ANALYTICS_RAW_CACHE);
   } else {
     const [
@@ -374,6 +423,7 @@ export async function GET(req: NextRequest) {
       fetchedChats,
       fetchedInquiries,
       fetchedAiLogs,
+      visitsRes,
     ] = await Promise.all([
       fetchTableWithFallback<ReportRow & { ai_usage?: Record<string, unknown> | null }>(
         supabaseUrl,
@@ -410,6 +460,11 @@ export async function GET(req: NextRequest) {
         "saju_inquiries?select=id,type,status,rating,marketing_agreed,created_at&order=created_at.desc&limit=1000"
       ),
       fetchAiUsageLogs(2000),
+      fetchOptionalTable<SiteVisitRow>(
+        supabaseUrl,
+        serviceKey,
+        "site_visits?select=id,visitor_id,session_id,pathname,landing_path,start_param,utm_source,utm_medium,utm_campaign,utm_content,referrer_host,device_type,created_at&order=created_at.desc&limit=5000"
+      ),
     ]);
     allReports = reportsRes.rows;
     allWallets = walletsRes.rows;
@@ -419,6 +474,8 @@ export async function GET(req: NextRequest) {
     allChats = fetchedChats;
     allInquiries = fetchedInquiries;
     allAiLogs = fetchedAiLogs;
+    allVisits = visitsRes.rows;
+    visitsSchemaReady = visitsRes.schemaReady;
     ANALYTICS_RAW_CACHE = {
       fetchedAt: now,
       allReports,
@@ -429,6 +486,8 @@ export async function GET(req: NextRequest) {
       allChats,
       allInquiries,
       allAiLogs,
+      allVisits,
+      visitsSchemaReady,
     };
   }
 
@@ -1006,10 +1065,31 @@ export async function GET(req: NextRequest) {
     aiModelMap.set(row.model, prev);
   }
 
-  // --- SNS / UTM Attribution Aggregation (7-day window tracked across wallets, reports, charge intents) ---
+  // --- 1st-Party Site Visit (PV / UV) Aggregation ---
+  const periodVisits = allVisits.filter((v) => inPeriod(v.created_at));
+  const uniqueVisitorSet = new Set<string>();
+  const todayVisitorSet = new Set<string>();
+  let todayPageviews = 0;
+
+  const visitByPathMap = new Map<
+    string,
+    { pageviews: number; visitors: Set<string>; startParams: Map<string, number> }
+  >();
+  const visitDeviceCounts: Record<string, number> = { mobile: 0, desktop: 0, tablet: 0 };
+
+  for (const v of allVisits) {
+    if (toKstDateKey(v.created_at) === todayKey) {
+      todayPageviews += 1;
+      if (v.visitor_id) todayVisitorSet.add(v.visitor_id);
+    }
+  }
+
+  // --- SNS / UTM Attribution Aggregation (7-day window tracked across visits, wallets, reports, charge intents) ---
   const periodIntents = allChargeIntents.filter((i) => inPeriod(i.created_at));
 
   interface UtmBucket {
+    visits: number;
+    visitorSet: Set<string>;
     wallets: number;
     reports: number;
     intents: number;
@@ -1018,6 +1098,8 @@ export async function GET(req: NextRequest) {
   }
 
   const newUtmBucket = (): UtmBucket => ({
+    visits: 0,
+    visitorSet: new Set<string>(),
     wallets: 0,
     reports: 0,
     intents: 0,
@@ -1061,9 +1143,10 @@ export async function GET(req: NextRequest) {
 
   const bumpUtm = (
     utm: { source: string; campaign: string; content: string },
-    kind: "wallet" | "report" | "intent" | "paid",
+    kind: "visit" | "wallet" | "report" | "intent" | "paid",
     revenueDelta: number,
-    createdAt: string
+    createdAt: string,
+    visitorId?: string
   ) => {
     const sBucket = utmBySourceMap.get(utm.source) || newUtmBucket();
     const cBucket = utmByCampaignMap.get(utm.campaign) || newUtmBucket();
@@ -1082,7 +1165,10 @@ export async function GET(req: NextRequest) {
     }
 
     for (const b of targets) {
-      if (kind === "wallet") b.wallets += 1;
+      if (kind === "visit") {
+        b.visits += 1;
+        if (visitorId) b.visitorSet.add(visitorId);
+      } else if (kind === "wallet") b.wallets += 1;
       else if (kind === "report") b.reports += 1;
       else if (kind === "intent") b.intents += 1;
       else if (kind === "paid") {
@@ -1094,6 +1180,38 @@ export async function GET(req: NextRequest) {
     utmBySourceMap.set(utm.source, sBucket);
     utmByCampaignMap.set(utm.campaign, cBucket);
   };
+
+  for (const v of periodVisits) {
+    if (v.visitor_id) uniqueVisitorSet.add(v.visitor_id);
+    const dev = (v.device_type || "mobile").toLowerCase();
+    if (dev === "desktop" || dev === "tablet" || dev === "mobile") {
+      visitDeviceCounts[dev] += 1;
+    }
+
+    const pathKey = (v.pathname || "/").trim() || "/";
+    const pathBucket = visitByPathMap.get(pathKey) || {
+      pageviews: 0,
+      visitors: new Set<string>(),
+      startParams: new Map<string, number>(),
+    };
+    pathBucket.pageviews += 1;
+    if (v.visitor_id) pathBucket.visitors.add(v.visitor_id);
+    if (v.start_param) {
+      pathBucket.startParams.set(
+        v.start_param,
+        (pathBucket.startParams.get(v.start_param) || 0) + 1
+      );
+    }
+    visitByPathMap.set(pathKey, pathBucket);
+
+    const utm = resolveRowUtm(v) ?? {
+      source: "direct",
+      medium: "direct",
+      campaign: "(직접 유입)",
+      content: "",
+    };
+    bumpUtm(utm, "visit", 0, v.created_at, v.visitor_id);
+  }
 
   for (const w of wallets) {
     const utm = resolveRowUtm(w);
@@ -1133,21 +1251,45 @@ export async function GET(req: NextRequest) {
   const utmBySource = Array.from(utmBySourceMap.entries())
     .map(([source, b]) => ({
       source,
-      ...b,
+      visits: b.visits,
+      uniqueVisitors: b.visitorSet.size,
+      wallets: b.wallets,
+      reports: b.reports,
+      intents: b.intents,
+      paidOrders: b.paidOrders,
+      revenue: b.revenue,
       conversionPct:
         b.intents > 0 ? Number(((b.paidOrders / b.intents) * 100).toFixed(1)) : 0,
     }))
-    .sort((a, b) => b.revenue - a.revenue || b.paidOrders - a.paidOrders || b.intents - a.intents);
+    .sort(
+      (a, b) =>
+        b.revenue - a.revenue ||
+        b.paidOrders - a.paidOrders ||
+        b.intents - a.intents ||
+        b.visits - a.visits
+    );
 
   const utmByCampaign = Array.from(utmByCampaignMap.entries())
     .map(([campaign, b]) => ({
       campaign,
       label: getDaltoPillarLabel(campaign),
-      ...b,
+      visits: b.visits,
+      uniqueVisitors: b.visitorSet.size,
+      wallets: b.wallets,
+      reports: b.reports,
+      intents: b.intents,
+      paidOrders: b.paidOrders,
+      revenue: b.revenue,
       conversionPct:
         b.intents > 0 ? Number(((b.paidOrders / b.intents) * 100).toFixed(1)) : 0,
     }))
-    .sort((a, b) => b.revenue - a.revenue || b.paidOrders - a.paidOrders || b.intents - a.intents);
+    .sort(
+      (a, b) =>
+        b.revenue - a.revenue ||
+        b.paidOrders - a.paidOrders ||
+        b.intents - a.intents ||
+        b.visits - a.visits
+    );
 
   const utmByContentRaw = Array.from(utmByContentMap.entries())
     .map(([content, b]) => ({
@@ -1155,6 +1297,8 @@ export async function GET(req: NextRequest) {
       source: b.source,
       campaign: b.campaign,
       campaignLabel: getDaltoPillarLabel(b.campaign),
+      visits: b.visits,
+      uniqueVisitors: b.visitorSet.size,
       wallets: b.wallets,
       reports: b.reports,
       intents: b.intents,
@@ -1167,7 +1311,8 @@ export async function GET(req: NextRequest) {
         b.revenue - a.revenue ||
         b.paidOrders - a.paidOrders ||
         b.intents - a.intents ||
-        b.wallets - a.wallets
+        b.wallets - a.wallets ||
+        b.visits - a.visits
     )
     .slice(0, 50);
 
@@ -1178,9 +1323,23 @@ export async function GET(req: NextRequest) {
       (idx < 3 && (item.revenue > 0 || item.intents >= 2 || item.wallets >= 3)),
   }));
 
+  const topLandingPaths = Array.from(visitByPathMap.entries())
+    .map(([pathname, b]) => ({
+      pathname,
+      pageviews: b.pageviews,
+      uniqueVisitors: b.visitors.size,
+    }))
+    .sort((a, b) => b.pageviews - a.pageviews)
+    .slice(0, 20);
+
   const utmAnalytics = {
     schemaReady: utmSchemaReady,
+    visitsSchemaReady,
     summary: {
+      totalPageviews: periodVisits.length,
+      uniqueVisitors: uniqueVisitorSet.size,
+      todayPageviews,
+      todayUniqueVisitors: todayVisitorSet.size,
       trackedWallets: utmTrackedWallets,
       trackedReports: utmTrackedReports,
       chargeIntents: utmChargeIntents,
@@ -1200,6 +1359,8 @@ export async function GET(req: NextRequest) {
     bySource: utmBySource,
     byCampaign: utmByCampaign,
     byContent: utmByContent,
+    topLandingPaths,
+    deviceBreakdown: visitDeviceCounts,
   };
 
   return NextResponse.json({
@@ -1216,9 +1377,16 @@ export async function GET(req: NextRequest) {
       groblePackagesConfiguredCount: getGrobleConfiguredPackageCount(),
       solapiOtpMode: getSolapiConfigStatus().mode,
       supabaseMode: process.env.SUPABASE_SERVICE_ROLE_KEY ? "service_role" : "anon",
+      ga4Configured: Boolean(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim()),
+      visitsSchemaReady,
       region: process.env.VERCEL_REGION || "local",
     },
     overview: {
+      totalPageviews: periodVisits.length,
+      uniqueVisitors: uniqueVisitorSet.size,
+      todayPageviews,
+      todayUniqueVisitors: todayVisitorSet.size,
+      visitsSchemaReady,
       totalUsers: wallets.length,
       allTimeUsers: allWallets.length,
       totalReports: reports.length,

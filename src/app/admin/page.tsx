@@ -195,9 +195,16 @@ interface AnalyticsData {
     groblePackagesConfiguredCount: number;
     solapiOtpMode?: "alimtalk_and_sms" | "alimtalk_only" | "sms_only" | "unconfigured";
     supabaseMode: "service_role" | "anon";
+    ga4Configured?: boolean;
+    visitsSchemaReady?: boolean;
     region: string;
   };
   overview: {
+    totalPageviews?: number;
+    uniqueVisitors?: number;
+    todayPageviews?: number;
+    todayUniqueVisitors?: number;
+    visitsSchemaReady?: boolean;
     totalUsers: number;
     allTimeUsers: number;
     totalReports: number;
@@ -1396,6 +1403,18 @@ export default function AdminPage() {
                   </strong>
                 </span>
                 <span>
+                  GA4:{" "}
+                  <strong className={meta.ga4Configured ? "text-emerald-300" : "text-amber-200"}>
+                    {meta.ga4Configured ? "ON" : "미설정"}
+                  </strong>
+                </span>
+                <span>
+                  방문추적:{" "}
+                  <strong className={meta.visitsSchemaReady ? "text-emerald-300" : "text-amber-200"}>
+                    {meta.visitsSchemaReady ? "DB ON" : "SQL 대기"}
+                  </strong>
+                </span>
+                <span>
                   OTP 인증:{" "}
                   <strong className="text-white">
                     {meta.solapiOtpMode === "alimtalk_and_sms"
@@ -1911,10 +1930,23 @@ export default function AdminPage() {
             )}
 
             {/* KPI Cards */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
+              <div className="glass-card rounded-3xl border-violet-200/80 p-4">
+                <p className="text-[11px] font-bold text-[#4e3a8f]">
+                  기간 방문자 (UV)
+                </p>
+                <p className="mt-1.5 text-2xl font-black text-[#261e3c]">
+                  {(ov.uniqueVisitors ?? 0).toLocaleString()}
+                </p>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {ov.visitsSchemaReady === false
+                    ? "site_visits SQL 대기"
+                    : `조회 ${(ov.totalPageviews ?? 0).toLocaleString()} PV · 오늘 ${(ov.todayUniqueVisitors ?? 0).toLocaleString()}`}
+                </p>
+              </div>
               <div className="glass-card rounded-3xl p-4">
                 <p className="text-[11px] font-bold text-slate-500">
-                  기간 신규 유저
+                  기간 신규 지갑
                 </p>
                 <p className="mt-1.5 text-2xl font-black text-[#261e3c]">
                   {ov.totalUsers.toLocaleString()}

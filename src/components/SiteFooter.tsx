@@ -19,6 +19,49 @@ export function SiteFooter({
     <footer
       className={`pt-6 pb-5 border-t border-violet-200/60 text-center text-xs text-slate-500 space-y-3.5 ${className}`.trim()}
     >
+      {/* SEO 가이드 내부 링크 (검색엔진 크롤링 & 사용자 탐색 허브) */}
+      <nav
+        aria-label="달토사주 사주·운세 가이드"
+        className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold text-[#4c435e]"
+      >
+        <Link
+          href="/newyear-2027"
+          className="rounded-full bg-white/80 border border-[#e9dff2] px-2.5 py-1 hover:border-[#6d42c7] hover:text-[#4e3a8f] transition"
+        >
+          2027 정미년 운세
+        </Link>
+        <Link
+          href="/today-rank"
+          className="rounded-full bg-white/80 border border-[#e9dff2] px-2.5 py-1 hover:border-[#6d42c7] hover:text-[#4e3a8f] transition"
+        >
+          오늘 조선 신분 도감
+        </Link>
+        <Link
+          href="/saju-types"
+          className="rounded-full bg-white/80 border border-[#e9dff2] px-2.5 py-1 hover:border-[#6d42c7] hover:text-[#4e3a8f] transition"
+        >
+          10천간 사주 유형
+        </Link>
+        <Link
+          href="/compatibility"
+          className="rounded-full bg-white/80 border border-[#e9dff2] px-2.5 py-1 hover:border-[#6d42c7] hover:text-[#4e3a8f] transition"
+        >
+          오행 궁합 가이드
+        </Link>
+        <Link
+          href="/lucky-days-2027"
+          className="rounded-full bg-white/80 border border-[#e9dff2] px-2.5 py-1 hover:border-[#6d42c7] hover:text-[#4e3a8f] transition"
+        >
+          2027 손없는 날
+        </Link>
+        <Link
+          href="/guide"
+          className="rounded-full bg-[#f8f1fb] border border-violet-200/80 px-2.5 py-1 text-[#4e3a8f] hover:bg-violet-100/80 transition"
+        >
+          가이드 전체 →
+        </Link>
+      </nav>
+
       <div className="flex items-center justify-center gap-2 sm:gap-3 text-xs font-bold text-slate-600 flex-wrap">
         {onOpenTerms ? (
           <button

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
+  Globe,
   Megaphone,
   Search,
   Sparkles,
@@ -10,6 +11,8 @@ import {
 
 export interface UtmSourceRow {
   source: string;
+  visits?: number;
+  uniqueVisitors?: number;
   wallets: number;
   reports: number;
   intents: number;
@@ -21,6 +24,8 @@ export interface UtmSourceRow {
 export interface UtmCampaignRow {
   campaign: string;
   label: string;
+  visits?: number;
+  uniqueVisitors?: number;
   wallets: number;
   reports: number;
   intents: number;
@@ -34,6 +39,8 @@ export interface UtmContentRow {
   source: string;
   campaign: string;
   campaignLabel: string;
+  visits?: number;
+  uniqueVisitors?: number;
   wallets: number;
   reports: number;
   intents: number;
@@ -43,9 +50,20 @@ export interface UtmContentRow {
   isWinningHook: boolean;
 }
 
+export interface LandingPathRow {
+  pathname: string;
+  pageviews: number;
+  uniqueVisitors: number;
+}
+
 export interface UtmAnalyticsData {
   schemaReady: boolean;
+  visitsSchemaReady?: boolean;
   summary: {
+    totalPageviews?: number;
+    uniqueVisitors?: number;
+    todayPageviews?: number;
+    todayUniqueVisitors?: number;
     trackedWallets: number;
     trackedReports: number;
     chargeIntents: number;
@@ -58,6 +76,8 @@ export interface UtmAnalyticsData {
   bySource: UtmSourceRow[];
   byCampaign: UtmCampaignRow[];
   byContent: UtmContentRow[];
+  topLandingPaths?: LandingPathRow[];
+  deviceBreakdown?: Record<string, number>;
 }
 
 interface AdminUtmTabProps {
@@ -81,6 +101,10 @@ export function AdminUtmTab({ data }: AdminUtmTabProps) {
   }, [data, contentQuery]);
 
   const summary = data?.summary ?? {
+    totalPageviews: 0,
+    uniqueVisitors: 0,
+    todayPageviews: 0,
+    todayUniqueVisitors: 0,
     trackedWallets: 0,
     trackedReports: 0,
     chargeIntents: 0,
@@ -90,9 +114,26 @@ export function AdminUtmTab({ data }: AdminUtmTabProps) {
     intentToPaidRatePct: 0,
     utmShareOfRevenuePct: 0,
   };
+  const topLandingPaths = data?.topLandingPaths ?? [];
 
   return (
     <div className="space-y-5">
+      {/* 비로그인 방문 추적 마이그레이션 안내 */}
+      {data && data.visitsSchemaReady === false && (
+        <div className="rounded-2xl border border-violet-300/80 bg-[#f8f1fb] px-4 py-3 text-xs text-[#261e3c]">
+          <strong className="font-black text-[#4e3a8f]">
+            👀 실시간 방문자(UV/PV) 추적 활성화 안내:
+          </strong>{" "}
+          Supabase SQL Editor에서{" "}
+          <code className="rounded bg-violet-100 px-1.5 py-0.5 font-mono text-[11px] text-[#4e3a8f]">
+            supabase/migrations/20261210120000_site_visits_analytics.sql
+          </code>{" "}
+          을 1회 실행하면 스레드·인스타·네이버·구글에서 들어온{" "}
+          <strong>비로그인 단순 방문자 수와 인기 SEO 랜딩 페이지</strong>가 이
+          대시보드에 실시간으로 집계됩니다.
+        </div>
+      )}
+
       {/* 마이그레이션 안내 배너 (전용 컬럼 미적용 시에도 raw_payload.utm으로 자동 동작함을 안내) */}
       {data && !data.schemaReady && (
         <div className="rounded-2xl border border-amber-300/80 bg-[#fff8ec] px-4 py-3 text-xs text-amber-900">
@@ -108,8 +149,21 @@ export function AdminUtmTab({ data }: AdminUtmTabProps) {
         </div>
       )}
 
-      {/* 상단 4 KPI */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {/* 상단 5 KPI (방문 UV/PV 포함 풀 퍼널) */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="glass-card rounded-3xl border-violet-200/80 p-4">
+          <p className="text-[11px] font-bold text-[#4e3a8f]">
+            기간 순방문자 (UV)
+          </p>
+          <p className="mt-1 font-serif text-xl font-black text-[#261e3c] sm:text-2xl">
+            {(summary.uniqueVisitors ?? 0).toLocaleString()}명
+          </p>
+          <p className="mt-1 text-[11px] text-[#6a5f7d]">
+            조회 {(summary.totalPageviews ?? 0).toLocaleString()} PV · 오늘{" "}
+            {(summary.todayUniqueVisitors ?? 0).toLocaleString()}명
+          </p>
+        </div>
+
         <div className="moonlight-atelier-bg rounded-3xl p-4 text-white shadow-md">
           <p className="text-[11px] font-bold text-amber-200">
             SNS 오가닉 추적 매출
@@ -185,6 +239,7 @@ export function AdminUtmTab({ data }: AdminUtmTabProps) {
                 <thead>
                   <tr className="border-b border-violet-100 text-[11px] text-[#6a5f7d]">
                     <th className="py-2 pr-2 font-bold">채널</th>
+                    <th className="py-2 px-2 text-right font-bold">방문(UV)</th>
                     <th className="py-2 px-2 text-right font-bold">지갑</th>
                     <th className="py-2 px-2 text-right font-bold">시도</th>
                     <th className="py-2 px-2 text-right font-bold">결제</th>
@@ -198,6 +253,12 @@ export function AdminUtmTab({ data }: AdminUtmTabProps) {
                         <span className="rounded-full bg-violet-100/80 px-2.5 py-0.5 text-[11px] text-[#4e3a8f]">
                           {row.source}
                         </span>
+                      </td>
+                      <td className="py-2.5 px-2 text-right font-semibold text-[#4e3a8f]">
+                        {(row.visits ?? 0).toLocaleString()}
+                        {typeof row.uniqueVisitors === "number" && row.uniqueVisitors > 0 && (
+                          <span className="text-[10px] text-[#6a5f7d]"> ({row.uniqueVisitors})</span>
+                        )}
                       </td>
                       <td className="py-2.5 px-2 text-right text-[#4c435e]">
                         {row.wallets}
@@ -241,6 +302,7 @@ export function AdminUtmTab({ data }: AdminUtmTabProps) {
                 <thead>
                   <tr className="border-b border-violet-100 text-[11px] text-[#6a5f7d]">
                     <th className="py-2 pr-2 font-bold">필라</th>
+                    <th className="py-2 px-2 text-right font-bold">방문</th>
                     <th className="py-2 px-2 text-right font-bold">시도</th>
                     <th className="py-2 px-2 text-right font-bold">결제</th>
                     <th className="py-2 pl-2 text-right font-bold">매출</th>
@@ -254,6 +316,9 @@ export function AdminUtmTab({ data }: AdminUtmTabProps) {
                         <p className="font-mono text-[10px] text-[#6a5f7d]">
                           {row.campaign}
                         </p>
+                      </td>
+                      <td className="py-2.5 px-2 text-right font-semibold text-[#4e3a8f]">
+                        {(row.visits ?? 0).toLocaleString()}
                       </td>
                       <td className="py-2.5 px-2 text-right text-[#4c435e]">
                         {row.intents}
@@ -308,6 +373,7 @@ export function AdminUtmTab({ data }: AdminUtmTabProps) {
                 <tr className="border-b border-violet-100 text-[11px] text-[#6a5f7d]">
                   <th className="py-2 pr-2 font-bold">게시물 키 (utm_content)</th>
                   <th className="py-2 px-2 font-bold">채널 · 필라</th>
+                  <th className="py-2 px-2 text-right font-bold">방문</th>
                   <th className="py-2 px-2 text-right font-bold">지갑</th>
                   <th className="py-2 px-2 text-right font-bold">리포트</th>
                   <th className="py-2 px-2 text-right font-bold">시도→결제</th>
@@ -337,6 +403,9 @@ export function AdminUtmTab({ data }: AdminUtmTabProps) {
                         {row.campaign}
                       </span>
                     </td>
+                    <td className="py-2.5 px-2 text-right font-semibold text-[#4e3a8f]">
+                      {(row.visits ?? 0).toLocaleString()}
+                    </td>
                     <td className="py-2.5 px-2 text-right text-[#4c435e]">
                       {row.wallets}
                     </td>
@@ -348,6 +417,52 @@ export function AdminUtmTab({ data }: AdminUtmTabProps) {
                     </td>
                     <td className="py-2.5 pl-2 text-right font-black text-[#261e3c]">
                       {row.revenue.toLocaleString()}원
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* 인기 SEO · 랜딩 페이지별 유입 */}
+      <div className="glass-card rounded-3xl p-5">
+        <div>
+          <h2 className="font-serif text-sm font-black text-[#261e3c] flex items-center gap-1.5">
+            <Globe className="h-4 w-4 text-[#4e3a8f]" />
+            인기 랜딩 · SEO 페이지별 유입
+          </h2>
+          <p className="mt-0.5 text-[11px] text-[#6a5f7d]">
+            홈(/) 및 2027 정미년·10천간·조선 신분·손없는 날 등 검색 전용 페이지의 조회수(PV)와 순방문자(UV)를 집계합니다.
+          </p>
+        </div>
+
+        {topLandingPaths.length === 0 ? (
+          <p className="py-6 text-center text-xs text-slate-400">
+            아직 집계된 페이지별 방문 기록이 없습니다.
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-violet-100 text-[11px] text-[#6a5f7d]">
+                  <th className="py-2 pr-2 font-bold">경로 (pathname)</th>
+                  <th className="py-2 px-2 text-right font-bold">조회수 (PV)</th>
+                  <th className="py-2 pl-2 text-right font-bold">순방문자 (UV)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-violet-50">
+                {topLandingPaths.map((row) => (
+                  <tr key={row.pathname} className="hover:bg-violet-50/40">
+                    <td className="py-2 pr-2 font-mono text-xs font-bold text-[#261e3c]">
+                      {row.pathname}
+                    </td>
+                    <td className="py-2 px-2 text-right font-semibold text-[#4e3a8f]">
+                      {row.pageviews.toLocaleString()}
+                    </td>
+                    <td className="py-2 pl-2 text-right text-[#4c435e]">
+                      {row.uniqueVisitors.toLocaleString()}명
                     </td>
                   </tr>
                 ))}
