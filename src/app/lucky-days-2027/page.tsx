@@ -4,12 +4,12 @@ import { ArrowRight, CalendarDays, Sparkles } from "lucide-react";
 import { SeoPageShell } from "@/components/seo/SeoPageShell";
 import { getLuckyDays2027ByMonth } from "@/lib/seo-guides";
 
-const PAGE_TITLE = "2027년 손없는 날 달력 · 이사·계약·결혼 길일 총정리 (1월~12월)";
+const PAGE_TITLE = "2027년 손없는 날 달력 · 이사·결혼 길일 | 달토사주";
 const PAGE_DESC =
-  "전통 음력 만세력으로 정확히 계산한 2027년 1월~12월 전체 손없는 날 달력(음력 9·10·19·20·29·30일). 주말 손없는 날, 일진(천간지지), 그리고 내 사주에 딱 맞는 이사·이직·계약 길일 택일 방법을 확인하세요.";
+  "음력 만세력으로 계산한 2027년 1월~12월 전체 손없는 날 달력! 주말 길일, 일진, 내 사주 맞춤 이사·계약·결혼 택일을 확인하세요.";
 
 export const metadata: Metadata = {
-  title: "2027년 손없는 날 달력 · 이사·계약·결혼 길일 총정리",
+  title: "2027년 손없는 날 달력 · 이사·결혼 길일",
   description: PAGE_DESC,
   keywords: [
     "2027년 손없는 날",

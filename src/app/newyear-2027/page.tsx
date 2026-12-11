@@ -5,12 +5,12 @@ import { SeoPageShell } from "@/components/seo/SeoPageShell";
 import { ELEMENT_BADGE_STYLES } from "@/lib/elementVisuals";
 import { TEN_STEM_GUIDES, ZODIAC_2027_GUIDES } from "@/lib/seo-guides";
 
-const PAGE_TITLE = "2027년 정미년 무료 신년운세 가이드 — 대박띠·날삼재·12띠별·10천간 운세 총정리";
+const PAGE_TITLE = "2027 정미년 무료 신년운세 · 대박띠 · 날삼재 | 달토사주";
 const PAGE_DESC =
-  "2027년 정미년(丁未年 · 붉은 양의 해) 신년운세 핵심 가이드. 2027년 날삼재(토끼·돼지·양띠), 오미 육합 말띠, 축미충 소띠 흐름과 10천간 일간별 2027년 십성 운세를 한눈에 확인하고 달토사주 12개월 파동 리포트로 무료 체험하세요.";
+  "2027 정미년 붉은 양의 해 신년운세! 날삼재·대박띠·12띠별 흐름과 10천간 운세를 확인하고 12개월 파동 리포트를 무료 체험하세요.";
 
 export const metadata: Metadata = {
-  title: "2027년 정미년 무료 신년운세 · 대박띠 · 날삼재 총정리",
+  title: "2027 정미년 무료 신년운세 · 대박띠 · 날삼재",
   description: PAGE_DESC,
   keywords: [
     "2027 신년운세",

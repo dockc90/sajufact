@@ -5,9 +5,9 @@ import { SeoPageShell } from "@/components/seo/SeoPageShell";
 import { ELEMENT_BADGE_STYLES } from "@/lib/elementVisuals";
 import { FIVE_ELEMENTS_COMPAT_ROWS, TEN_STEM_GUIDES } from "@/lib/seo-guides";
 
-const PAGE_TITLE = "무료 오행 궁합 · 연인·썸·친구 사주 궁합 보는 법 | 달토사주";
+const PAGE_TITLE = "무료 오행 궁합 · 사주 궁합 보는 법 | 달토사주";
 const PAGE_DESC =
-  "띠궁합만 보면 놓치는 진짜 사주 궁합! 목·화·토·금·수 오행 상생·상극표, 천간합(갑기·을경·병신·정임·무계합), 배우자궁(일지) 보는 법을 확인하고 달토사주에서 상대방과의 오행 궁합을 바로 확인하세요.";
+  "목·화·토·금·수 오행 상생·상극표, 천간합, 배우자궁 보는 법까지 한눈에! 달토사주에서 연인·썸·친구와의 오행 궁합을 확인하세요.";
 
 export const metadata: Metadata = {
   title: "무료 오행 궁합 · 사주 궁합 보는 법",

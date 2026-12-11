@@ -70,7 +70,7 @@ const yeonSungFont = Yeon_Sung({
 
 const SEO_DEFAULT_TITLE = "990원 정밀 사주 · 오늘 운세 무료 카드 | 달토사주";
 const SEO_DEFAULT_DESC =
-  "생년월일만 입력하면 오늘 일진·행운카드·내 사주 카드를 무료로 확인하세요. 990원 정밀 사주, 2027 정미년 신년운세, 연애·궁합, 시험·합격운까지 달토사주에서 한 번에.";
+  "생년월일로 오늘 일진·행운카드·내 사주 카드를 무료 확인하세요. 990원 정밀 사주, 2027 신년운세, 오행 궁합까지 달토사주에서.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),

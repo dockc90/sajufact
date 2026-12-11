@@ -32,9 +32,8 @@ export async function generateMetadata({
   if (!guide) {
     return { title: "10천간 사주 가이드" };
   }
-  const { theme } = getTenStemVisualBundle(guide);
-  const title = `${guide.nameKo} 성격 · 연애 · 재물 · 2027 정미년 운세 (${theme.themeLabel})`;
-  const description = `${guide.nameKo}(${guide.natureObject}) 일간의 핵심 기질, 강점·주의 포인트, 궁합이 좋은 일간, 그리고 2027년 정미년 ${guide.year2027.tenGodStem}·${guide.year2027.tenGodBranch} 운세를 달토사주에서 알기 쉽게 확인하세요.`;
+  const title = `${guide.nameKo} 성격·연애·재물·2027 운세`;
+  const description = `${guide.nameKo} 일간 성격·강점·궁합과 2027 정미년 ${guide.year2027.tenGodStem}·${guide.year2027.tenGodBranch} 운세를 달토사주에서 한눈에 확인하세요.`;
 
   return {
     title,

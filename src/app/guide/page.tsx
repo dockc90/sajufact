@@ -10,9 +10,9 @@ import {
 } from "@/lib/elementVisuals";
 import { SEO_HUB_LINKS, TEN_STEM_GUIDES } from "@/lib/seo-guides";
 
-const PAGE_TITLE = "달토사주 사주·운세 가이드 백과 — 2027 정미년·10천간·조선 신분·궁합·손없는 날";
+const PAGE_TITLE = "달토사주 사주·운세 가이드 백과 — 2027 운세·10천간";
 const PAGE_DESC =
-  "어려운 한자 대신 자연 물상과 현실 처방전으로 풀어내는 달토사주 공식 명리 가이드. 2027 정미년 신년운세, 10천간 일간 백과, 조선 20계급 신분 도감, 오행 궁합, 2027년 손없는 날 달력을 한눈에 확인하세요.";
+  "2027 정미년 운세, 10천간 백과, 조선 20계급 신분, 오행 궁합, 손없는 날 달력까지 한눈에 보는 달토사주 공식 가이드.";
 
 export const metadata: Metadata = {
   title: "사주·운세 가이드 백과",

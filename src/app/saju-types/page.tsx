@@ -10,9 +10,9 @@ import {
 } from "@/lib/elementVisuals";
 import { TEN_STEM_GUIDES } from "@/lib/seo-guides";
 
-const PAGE_TITLE = "사주 10천간 자연물상 유형 백과 — 갑목·을목·병화·정화·무토·기토·경금·신금·임수·계수";
+const PAGE_TITLE = "사주 10천간 자연물상 유형 백과 (갑목~계수) | 달토사주";
 const PAGE_DESC =
-  "사주에서 나를 상징하는 10천간(일간) 성격·연애·재물·2027년 정미년 운세를 자연 물상으로 알기 쉽게 정리했습니다. 갑목 큰 소나무부터 계수 봄비까지 내 사주 유형을 확인하고 무료 카드를 받아보세요.";
+  "나를 상징하는 사주 10천간(갑목~계수) 성격·연애·재물·2027년 운세를 자연 물상으로 정리했습니다. 내 사주 유형을 확인해 보세요.";
 
 export const metadata: Metadata = {
   title: "사주 10천간 자연물상 유형 백과 (갑목~계수)",

@@ -6,9 +6,9 @@ import { SeoPageShell } from "@/components/seo/SeoPageShell";
 import { withAssetVersion } from "@/lib/asset-version";
 import { LUCKY_RANKS } from "@/lib/luckyRanks";
 
-const PAGE_TITLE = "오늘의 운세 무료 · 조선 20계급 신분 도감 (1위 임금 ~ 20위 노비)";
+const PAGE_TITLE = "오늘의 운세 무료 · 조선 20계급 신분 도감 | 달토사주";
 const PAGE_DESC =
-  "생년월일만 입력하면 10초 만에 확인하는 달토사주 오늘의 일진 & 조선 20계급 행운카드! 1위 임금·왕세자·영의정부터 20위 노비까지 전체 20계급 도감과 매일 자정(00:00) 무료 뽑기·밤 11시 무료 수다권 충전 방법을 확인하세요.";
+  "생년월일로 10초 만에 뽑는 오늘의 일진과 조선 20계급 행운카드! 1위 임금부터 20위 노비까지 전체 도감과 무료 뽑기를 확인하세요.";
 
 export const metadata: Metadata = {
   title: "오늘의 운세 무료 · 조선 20계급 신분 도감",
