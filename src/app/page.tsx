@@ -2074,7 +2074,11 @@ export default function HomePage() {
       )}
 
       {phase === "home" && (
-        <div className="max-w-4xl mx-auto w-full px-4 sm:px-6 pt-5 pb-28 space-y-6 relative">
+        <div
+          className={`max-w-4xl mx-auto w-full px-4 sm:px-6 pt-4 sm:pt-5 pb-28 relative ${
+            homeTab === "reports" ? "space-y-3.5 sm:space-y-4" : "space-y-6"
+          }`}
+        >
           {/* 홈 화면 3탭 네비게이션 */}
           <div className="sticky top-[62px] z-30">
             <div
@@ -2289,16 +2293,16 @@ export default function HomePage() {
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="text-left">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-2.5 md:gap-3">
+              <div className="space-y-0.5 text-left">
                 <h2 className="font-serif text-lg sm:text-xl font-black text-[#261e3c]">
                   달토 정밀 사주 리포트
                 </h2>
-                <p className="text-xs text-slate-500">
-                  내 사주 카드 #1 무료 저장 · 모든 정밀 리포트 앞부분 30% 무료 미리보기
+                <p className="text-xs text-slate-500 leading-snug">
+                  내 사주 카드 #1 무료 저장 · 모든 리포트 30% 무료 미리보기
                 </p>
               </div>
-              <div className="flex items-center gap-1 bg-white/95 border border-[#e9dff2] p-1 rounded-xl overflow-x-auto no-scrollbar">
+              <div className="grid grid-cols-4 md:flex md:items-center gap-1 w-full md:w-auto bg-white/95 border border-[#e9dff2] p-1 rounded-xl shrink-0">
                 {(
                   [
                     { id: "all", label: "전체" },
@@ -2311,7 +2315,7 @@ export default function HomePage() {
                     key={f.id}
                     type="button"
                     onClick={() => setCatalogFilter(f.id)}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-extrabold transition whitespace-nowrap ${
+                    className={`min-h-[38px] px-1.5 md:px-3 py-1.5 rounded-lg text-xs font-extrabold transition whitespace-nowrap text-center ${
                       catalogFilter === f.id
                         ? "bg-[#291c4d] text-white shadow-xs"
                         : "text-[#4c435e] hover:bg-violet-50"
