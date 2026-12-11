@@ -14,6 +14,13 @@ export const metadata: Metadata = {
   description:
     "달토사주 개인정보처리방침, 국내 위탁·국외 이전 고지, 쿠키 거부 및 개인정보 보호책임자 안내",
   alternates: { canonical: "/privacy" },
+  openGraph: {
+    title: "개인정보처리방침 | 달토사주",
+    description:
+      "달토사주 개인정보처리방침, 국내 위탁·국외 이전 고지, 쿠키 거부 및 개인정보 보호책임자 안내",
+    url: "/privacy",
+    images: [{ url: "/og/dalto-og-v4.jpg", width: 1200, height: 630 }],
+  },
 };
 
 export default function PrivacyPage() {

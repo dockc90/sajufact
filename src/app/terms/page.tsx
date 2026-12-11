@@ -12,6 +12,13 @@ export const metadata: Metadata = {
   description:
     "달토사주 서비스 이용약관, 생성형 AI 고지 및 유료 재화(당근)·디지털 콘텐츠 환불 규정",
   alternates: { canonical: "/terms" },
+  openGraph: {
+    title: "이용약관 | 달토사주",
+    description:
+      "달토사주 서비스 이용약관, 생성형 AI 고지 및 유료 재화(당근)·디지털 콘텐츠 환불 규정",
+    url: "/terms",
+    images: [{ url: "/og/dalto-og-v4.jpg", width: 1200, height: 630 }],
+  },
 };
 
 export default function TermsPage() {

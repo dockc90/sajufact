@@ -53,7 +53,7 @@ export async function generateMetadata({
       title: `${title} | 달토사주`,
       description,
       url: `/saju-types/${guide.slug}`,
-      images: [{ url: theme.bgImage }],
+      images: [{ url: "/og/dalto-og-v4.jpg", width: 1200, height: 630 }],
     },
   };
 }

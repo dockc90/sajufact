@@ -76,6 +76,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
   alternates: {
     canonical: "/",
+    types: {
+      "application/rss+xml": "/rss.xml",
+    },
   },
   verification: {
     google:
@@ -84,7 +87,7 @@ export const metadata: Metadata = {
     other: {
       "naver-site-verification":
         process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION?.trim() ||
-        "4d20efa0aa5a9350523b6497c899a84cd07a548b",
+        "713e1ef18e76ab0418cdb5ec8d9bddf99cd0f5e0",
     },
   },
   title: {
