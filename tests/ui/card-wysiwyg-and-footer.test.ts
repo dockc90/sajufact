@@ -103,4 +103,27 @@ describe("card WYSIWYG preview parity & clean brand footer", () => {
     expect(withAssetVersion("data:image/png;base64,abc")).toBe("data:image/png;base64,abc");
     expect(withAssetVersion("https://example.com/a.webp")).toBe("https://example.com/a.webp");
   });
+
+  it("keeps HeroPreviewCards and CardFramePreviews synced with real 8-frame canvas signatures", () => {
+    const heroSrc = readFileSync(
+      path.join(process.cwd(), "src/components/HeroPreviewCards.tsx"),
+      "utf8"
+    );
+    const previewSrc = readFileSync(
+      path.join(process.cwd(), "src/components/CardFramePreviews.tsx"),
+      "utf8"
+    );
+
+    for (const [name, src] of [
+      ["HeroPreviewCards.tsx", heroSrc],
+      ["CardFramePreviews.tsx", previewSrc],
+    ] as const) {
+      expect(src, `${name} should use real poster header`).toContain("DALTO MOONLIGHT TALE");
+      expect(src, `${name} should not use stale DALTO CINEMA header`).not.toContain("DALTO CINEMA");
+      expect(src, `${name} should include LUCKY! circular sticker`).toContain("LUCKY!");
+      expect(src, `${name} should include OrientalCornersOverlay`).toContain("OrientalCornersOverlay");
+      expect(src, `${name} should include 사주 물상 도감 poster subtitle`).toContain("사주 물상 도감");
+      expect(src, `${name} should include 4-pillar sticker palette`).toContain("PILLAR_STICKER_STYLES");
+    }
+  });
 });
