@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getCarrotPackageById } from "@/lib/carrot-packages";
 import {
@@ -52,6 +53,9 @@ import {
 
 const DEFAULT_FORWARD_WEBHOOK_URL =
   "https://oneulbam-saju.com/api/payments/groble/webhook";
+const DEFAULT_SIMYA_WEBHOOK_URL =
+  "https://simyarx.kr/api/webhooks/groble";
+const SIMYA_GROBLE_CONTENT_IDS = new Set(["aUVWpJ", "qf5XSP", "VYPBLk"]);
 const DEFAULT_FORWARD_TIMEOUT_MS = 7500;
 
 function getForwardTimeoutMs(): number {
@@ -71,6 +75,41 @@ function getForwardWebhookUrl(): string | null {
   if (!/^https?:\/\//i.test(target)) return null;
   if (/daltosaju\.com/i.test(target)) return null;
   return target;
+}
+
+function getSimyaWebhookUrl(): string | null {
+  const configured = process.env.GROBLE_SIMYA_WEBHOOK_URL?.trim();
+  if (configured && /^(off|none|false|disabled)$/i.test(configured)) {
+    return null;
+  }
+  const target = configured || DEFAULT_SIMYA_WEBHOOK_URL;
+  if (!/^https?:\/\//i.test(target)) return null;
+  if (/daltosaju\.com/i.test(target)) return null;
+  return target;
+}
+
+function detectSimyaWebhookEvent(
+  rawJson: Record<string, unknown>,
+  sellerReference: string
+): boolean {
+  if (sellerReference.startsWith("ord_")) {
+    return true;
+  }
+  const dataObj =
+    (rawJson.data as Record<string, unknown> | undefined)?.object ??
+    rawJson.data ??
+    rawJson.object ??
+    rawJson;
+  const contentObj = (dataObj as Record<string, unknown> | undefined)?.content as
+    | Record<string, unknown>
+    | undefined;
+  const contentId = typeof contentObj?.id === "string" ? contentObj.id.trim() : "";
+  if (contentId && SIMYA_GROBLE_CONTENT_IDS.has(contentId)) {
+    return true;
+  }
+  const contentTitle =
+    typeof contentObj?.title === "string" ? contentObj.title.trim() : "";
+  return contentTitle.includes("심야고민약국");
 }
 
 /**
@@ -105,6 +144,16 @@ async function forwardToSecondaryWebhook(
   ]) {
     const val = req.headers.get(h);
     if (val) forwardHeaders[h] = val;
+  }
+
+  const relaySecret = process.env.DALTO_SIMYA_RELAY_SECRET?.trim() || "";
+  const tsVal = forwardHeaders["x-groble-timestamp"] || "";
+  if (relaySecret && tsVal && /simyarx\.kr/i.test(forwardUrl)) {
+    const prefix = Buffer.from(`${tsVal}.`, "utf8");
+    forwardHeaders["x-dalto-relay-signature"] = crypto
+      .createHmac("sha256", relaySecret)
+      .update(Buffer.concat([prefix, rawBuffer]))
+      .digest("hex");
   }
 
   const startedAt = Date.now();
@@ -425,14 +474,17 @@ export async function POST(req: NextRequest) {
       evt.eventId ||
       `${evt.eventType}:${evt.orderId || evt.sellerReference}:${headers.timestamp}`;
 
-    const forwardUrl =
-      req.headers.get("x-dalto-forwarded") === "1"
-        ? null
+    const isAlreadyForwarded = req.headers.get("x-dalto-forwarded") === "1";
+    const isSimyaEvent = detectSimyaWebhookEvent(rawJson, evt.sellerReference);
+    const forwardUrl = isAlreadyForwarded
+      ? null
+      : isSimyaEvent
+        ? getSimyaWebhookUrl()
         : getForwardWebhookUrl();
 
     const hasExplicitRef = Boolean(evt.sellerReference);
     const isDaltoRef = evt.sellerReference.startsWith("chg_");
-    const isExplicitForeignRef = hasExplicitRef && !isDaltoRef;
+    const isExplicitForeignRef = (hasExplicitRef && !isDaltoRef) || isSimyaEvent;
 
     // 1) 달토사주 주문인지 판별:
     //    - 타 서비스 명시적 sellerReference(예: 오늘밤 사주 obs_...)는 DB 조회 없이 즉시 포워딩(지연 최소화)

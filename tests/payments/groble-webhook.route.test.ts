@@ -919,4 +919,56 @@ describe("POST /api/webhooks/groble — secondary service forwarding (oneulbam-s
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("routes simyarx.kr payment.completed (ord_...) and payment.refunded (contentId qf5XSP) directly to simyarx.kr without hitting Dalto DB", async () => {
+    const fetchMock = vi.fn().mockImplementation(
+      async () => new Response(JSON.stringify({ ok: true }), { status: 200 })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    // 1) payment.completed with ord_ sellerReference
+    const compPayload = makeGrobleCompleted20260430({
+      packId: "pack_3",
+      refCode: "ord_mlxyz_12345abcde",
+      merchantUid: "simya_m_001",
+    });
+    const res1 = await POST(
+      createSignedGrobleWebhookRequest(compPayload, {
+        secret: SECRET,
+        idempotencyKey: "idem_simya_comp_1",
+      })
+    );
+    expect(res1.status).toBe(200);
+    expect(await res1.json()).toEqual({ ok: true, forwarded: true, downstreamStatus: 200 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe("https://simyarx.kr/api/webhooks/groble");
+
+    // 2) payment.refunded with no sellerReference, identified by Groble content.id (qf5XSP)
+    const refundPayload = makeGrobleRefunded20260430({
+      packId: "pack_3",
+      merchantUid: "simya_m_001",
+      refundAmount: 2900,
+      partialRefund: false,
+    });
+    ((refundPayload.data as Record<string, unknown>).object as Record<string, unknown>).content = {
+      id: "qf5XSP",
+      type: "SERVICE",
+      title: "[심야고민약국] 5알 집중 처방팩 (5회·41%할인)",
+      inputMode: "PAYMENT_WINDOW",
+      paymentType: "ONE_TIME",
+    };
+
+    const res2 = await POST(
+      createSignedGrobleWebhookRequest(refundPayload, {
+        secret: SECRET,
+        idempotencyKey: "idem_simya_refund_1",
+      })
+    );
+    expect(res2.status).toBe(200);
+    expect(await res2.json()).toEqual({ ok: true, forwarded: true, downstreamStatus: 200 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toBe("https://simyarx.kr/api/webhooks/groble");
+    expect(walletDbMocks.findChargeIntentByRef).not.toHaveBeenCalled();
+    expect(walletDbMocks.findChargeIntentByGrobleOrderId).not.toHaveBeenCalled();
+  });
 });
