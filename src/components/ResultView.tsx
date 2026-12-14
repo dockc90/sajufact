@@ -67,7 +67,7 @@ interface ResultViewProps {
   ) => boolean;
   onTodayCardUnlocked?: (reportId: string) => void;
   onRedrawCard?: (kind: "today" | "saju", cost?: number) => boolean;
-  onOpenChargeModal?: () => void;
+  onOpenChargeModal?: (requiredCoins?: number, contextLabel?: string) => void;
   onOpenChat?: (contextText?: string) => void;
   onPaidPlanChange?: (plan: PaymentPlan, phone?: string) => void;
   onOpenArchive?: () => void;
@@ -198,14 +198,14 @@ export function ResultView({
 
   const handleUnlockTodayCard = () => {
     if (!onUnlockWithCoins) {
-      onOpenChargeModal?.();
+      onOpenChargeModal?.(1, "오늘의 스페셜 행운카드");
       return;
     }
     const todayKey = getTodayKstDateKey();
     const unlocked = onUnlockWithCoins(`today_card_${todayKey}_${report.id}`, 1);
     if (!unlocked) {
       showToast("🥕 당근이 부족해요! 당근을 충전하고 바로 열어보세요.");
-      onOpenChargeModal?.();
+      onOpenChargeModal?.(1, "오늘의 스페셜 행운카드");
       return;
     }
     onTodayCardUnlocked?.(report.id);
@@ -222,12 +222,12 @@ export function ResultView({
       showToast(
         `🥕 당근 ${coinCost}개가 필요해요! 당근을 충전하면 바로 잠금이 해제됩니다.`
       );
-      onOpenChargeModal?.();
+      onOpenChargeModal?.(coinCost, "정밀 사주 전체 열람");
       return;
     }
     const unlocked = onUnlockWithCoins(unlockKey, coinCost, report);
     if (!unlocked) {
-      onOpenChargeModal?.();
+      onOpenChargeModal?.(coinCost, "정밀 사주 전체 열람");
       return;
     }
     setLocalPaidPlan("allinone");
@@ -246,14 +246,14 @@ export function ResultView({
     }
     if (walletCoins < 1) {
       showToast("🥕 당근 1개가 필요해요! 충전 후 인연 궁합을 스캔해 보세요.");
-      onOpenChargeModal?.();
+      onOpenChargeModal?.(1, "인연 궁합 스캔");
       return;
     }
     const compatKey = `compat-${report.id}-${cleanPartner}-${extraPartnerBirth}${extraPartnerBirthHour !== "unknown" ? `-${extraPartnerBirthHour}` : ""}`;
     if (onUnlockWithCoins) {
       const ok = onUnlockWithCoins(compatKey, 1);
       if (!ok) {
-        onOpenChargeModal?.();
+        onOpenChargeModal?.(1, "인연 궁합 스캔");
         return;
       }
     }
@@ -341,7 +341,11 @@ export function ResultView({
                 onCollectionChange={() => setCollectionSyncKey((v) => v + 1)}
                 onUnlockTodayCard={handleUnlockTodayCard}
                 onRedrawCard={onRedrawCard}
-                onOpenChargeModal={onOpenChargeModal}
+                onOpenChargeModal={
+                  onOpenChargeModal
+                    ? () => onOpenChargeModal(1, "스페셜 달토 카드 뽑기")
+                    : undefined
+                }
               />
             </div>
           )}
@@ -362,7 +366,11 @@ export function ResultView({
                 onUnlockTodayCard={handleUnlockTodayCard}
                 onUnlockSajuCard={handleUnlockByCoins}
                 onRedrawCard={onRedrawCard}
-                onOpenChargeModal={onOpenChargeModal}
+                onOpenChargeModal={
+                  onOpenChargeModal
+                    ? () => onOpenChargeModal(1, "스페셜 달토 카드 뽑기")
+                    : undefined
+                }
               />
             </div>
           )}

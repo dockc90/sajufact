@@ -4,6 +4,10 @@ import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
 import { fetchAiUsageLogs, type AiUsageLogRow } from "@/lib/ai-usage-db";
 import { getGeminiModelConfig } from "@/lib/ai-utils";
 import { getGrobleConfiguredPackageCount } from "@/lib/carrot-packages";
+import {
+  aggregateSiteVisitsAndFunnel,
+  isFunnelEventPathname,
+} from "@/lib/funnel-analytics";
 import { getSolapiConfigStatus } from "@/lib/solapi";
 import { getDaltoPillarLabel, sanitizeUtmPayload } from "@/lib/utm";
 
@@ -1065,8 +1069,28 @@ export async function GET(req: NextRequest) {
     aiModelMap.set(row.model, prev);
   }
 
-  // --- 1st-Party Site Visit (PV / UV) Aggregation ---
+  // --- 1st-Party Site Visit (PV / UV) & Conversion Funnel Aggregation ---
   const periodVisits = allVisits.filter((v) => inPeriod(v.created_at));
+  const periodIntents = allChargeIntents.filter((i) => inPeriod(i.created_at));
+  const periodPaidIntentCount = periodIntents.filter((intent) => {
+    const status = (intent.status || "").toLowerCase();
+    const grossAmt = Number(intent.paid_amount ?? intent.expected_amount ?? 0);
+    const refAmt = Math.max(
+      Number(intent.refunded_amount ?? 0),
+      Number(intent.refund_ledger?.totalRefundedAmount ?? 0)
+    );
+    return (
+      (status === "completed" || status === "partial_refunded") &&
+      grossAmt - refAmt > 0
+    );
+  }).length;
+
+  const aggregatedVisits = aggregateSiteVisitsAndFunnel({
+    visits: periodVisits,
+    chargeIntentCount: periodIntents.length,
+    paidOrderCount: periodPaidIntentCount,
+  });
+
   const uniqueVisitorSet = new Set<string>();
   const todayVisitorSet = new Set<string>();
   let todayPageviews = 0;
@@ -1078,6 +1102,7 @@ export async function GET(req: NextRequest) {
   const visitDeviceCounts: Record<string, number> = { mobile: 0, desktop: 0, tablet: 0 };
 
   for (const v of allVisits) {
+    if (isFunnelEventPathname(v.pathname)) continue;
     if (toKstDateKey(v.created_at) === todayKey) {
       todayPageviews += 1;
       if (v.visitor_id) todayVisitorSet.add(v.visitor_id);
@@ -1085,7 +1110,6 @@ export async function GET(req: NextRequest) {
   }
 
   // --- SNS / UTM Attribution Aggregation (7-day window tracked across visits, wallets, reports, charge intents) ---
-  const periodIntents = allChargeIntents.filter((i) => inPeriod(i.created_at));
 
   interface UtmBucket {
     visits: number;
@@ -1181,7 +1205,7 @@ export async function GET(req: NextRequest) {
     utmByCampaignMap.set(utm.campaign, cBucket);
   };
 
-  for (const v of periodVisits) {
+  for (const v of aggregatedVisits.pageVisits) {
     if (v.visitor_id) uniqueVisitorSet.add(v.visitor_id);
     const dev = (v.device_type || "mobile").toLowerCase();
     if (dev === "desktop" || dev === "tablet" || dev === "mobile") {
@@ -1336,7 +1360,7 @@ export async function GET(req: NextRequest) {
     schemaReady: utmSchemaReady,
     visitsSchemaReady,
     summary: {
-      totalPageviews: periodVisits.length,
+      totalPageviews: aggregatedVisits.totalPageviews,
       uniqueVisitors: uniqueVisitorSet.size,
       todayPageviews,
       todayUniqueVisitors: todayVisitorSet.size,
@@ -1356,6 +1380,7 @@ export async function GET(req: NextRequest) {
           ? Number(((utmPaidRevenue / totalRevenue) * 100).toFixed(1))
           : 0,
     },
+    funnel: aggregatedVisits.funnel,
     bySource: utmBySource,
     byCampaign: utmByCampaign,
     byContent: utmByContent,

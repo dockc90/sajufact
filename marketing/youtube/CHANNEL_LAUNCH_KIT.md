@@ -53,10 +53,14 @@ dawn-corp@naver.com
 
 | 순서 | 링크 제목 (YouTube 입력용) | 연결 URL (복붙용) |
 | :---: | :--- | :--- |
-| **1 (최상단 추천)** | **달토사주 · 무료 오늘 운세 보러가기 🐇** | `https://daltosaju.com` |
+| **1 (최상단 추천)** | **달토사주 · 990원 정밀 사주 30% 무료 미리보기 🐇** | `https://daltosaju.com/yt` |
 | *(선택 · 추후 추가)* | 인스타그램 / 스레드 공식 계정 | 운영 중인 SNS 계정 URL |
 
-> **추후 팁**: 나중에 깔끔한 주소는 유지하면서 `/admin` **SNS · UTM** 탭 정밀 매출 추적까지 원하시면, 사이트에 `daltosaju.com/yt` 같은 짧은 리다이렉트 경로만 추가해 연동하실 수 있습니다.
+> **프로필 단축 링크 지원 완료**:
+> - 유튜브 프로필: `https://daltosaju.com/yt` (클릭 즉시 990원 정밀 사주 미리보기 직행 + `utm_source=youtube&utm_medium=bio` 자동 기록)
+> - 스레드 프로필: `https://daltosaju.com/th` (`utm_source=threads&utm_medium=bio` 자동 기록)
+> - 인스타그램 프로필: `https://daltosaju.com/ig` (`utm_source=ig&utm_medium=bio` 자동 기록)
+> - 공통 990원 직행: `https://daltosaju.com/990`
 
 ---
 

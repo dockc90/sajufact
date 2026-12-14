@@ -50,6 +50,8 @@ export interface UtmContentRow {
   isWinningHook: boolean;
 }
 
+import type { ConversionFunnelSummary } from "@/lib/funnel-analytics";
+
 export interface LandingPathRow {
   pathname: string;
   pageviews: number;
@@ -59,6 +61,7 @@ export interface LandingPathRow {
 export interface UtmAnalyticsData {
   schemaReady: boolean;
   visitsSchemaReady?: boolean;
+  funnel?: ConversionFunnelSummary;
   summary: {
     totalPageviews?: number;
     uniqueVisitors?: number;
@@ -212,6 +215,78 @@ export function AdminUtmTab({ data }: AdminUtmTabProps) {
           </p>
         </div>
       </div>
+
+      {/* 6단계 전환 퍼널 진단 카드 (유입 → 30% 미리보기 → 충전소 오픈 → 약관 동의 → 결제창 이동 → 결제 완료) */}
+      {data?.funnel && (
+        <div className="glass-card rounded-3xl p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-serif text-sm font-black text-[#261e3c] flex items-center gap-1.5">
+                <Sparkles className="h-4 w-4 text-[#6d42c7]" />
+                첫 결제 전환 퍼널 진단 (전체 유입 기준)
+              </h2>
+              <p className="mt-0.5 text-[11px] text-[#6a5f7d]">
+                어느 단계에서 방문자가 멈추는지 실시간 추적합니다 · 단축 프로필 링크: /th · /ig · /yt · /990
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+            {[
+              {
+                step: "1. 순방문자",
+                main: `${data.funnel.visitors.toLocaleString()}명`,
+                sub: `조회 ${(summary.totalPageviews ?? 0).toLocaleString()} PV`,
+              },
+              {
+                step: "2. 30% 미리보기",
+                main: `${data.funnel.previewVisitors.toLocaleString()}명`,
+                sub: `방문 대비 ${data.funnel.previewRatePct}% (${data.funnel.previewEvents}회)`,
+              },
+              {
+                step: "3. 충전소 오픈",
+                main: `${data.funnel.chargeModalVisitors.toLocaleString()}명`,
+                sub: `도달 ${data.funnel.modalOpenRatePct}% (${data.funnel.chargeModalEvents}회)`,
+              },
+              {
+                step: "4. 약관 전체동의",
+                main: `${data.funnel.consentVisitors.toLocaleString()}명`,
+                sub: `모달 대비 ${data.funnel.consentRatePct}%`,
+              },
+              {
+                step: "5. 결제창 진입",
+                main: `${data.funnel.chargeIntents.toLocaleString()}건`,
+                sub: `동의 대비 ${data.funnel.intentRatePct}%`,
+              },
+              {
+                step: "6. 결제 완료",
+                main: `${data.funnel.paidOrders.toLocaleString()}건`,
+                sub: `결제창 대비 ${data.funnel.paidRatePct}%`,
+                highlight: true,
+              },
+            ].map((item) => (
+              <div
+                key={item.step}
+                className={`rounded-2xl p-3 border ${
+                  item.highlight
+                    ? "border-[#6d42c7]/40 bg-gradient-to-b from-[#fff4e8] to-[#f8f1fb]"
+                    : "border-[#e9dff2] bg-[#fffcf9]"
+                }`}
+              >
+                <p className="text-[11px] font-extrabold text-[#4c435e]">
+                  {item.step}
+                </p>
+                <p className="mt-1 font-serif text-base font-black text-[#261e3c] tabular-nums">
+                  {item.main}
+                </p>
+                <p className="mt-0.5 text-[10.5px] font-semibold text-[#6a5f7d] tabular-nums">
+                  {item.sub}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 채널별 & 7대 필라별 2단 비교 */}
       <div className="grid gap-4 lg:grid-cols-2">

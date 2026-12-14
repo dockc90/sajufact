@@ -13,7 +13,12 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { CARROT_PACKAGES, type CarrotPackId } from "@/lib/carrot-packages";
+import {
+  CARROT_PACKAGES,
+  recommendCarrotPackId,
+  type CarrotPackId,
+} from "@/lib/carrot-packages";
+import { trackFunnelEvent } from "@/lib/funnel-client";
 import {
   PhoneOtpAuthBox,
   type OtpVerifiedPayload,
@@ -36,6 +41,8 @@ import {
 interface WalletChargeModalProps {
   open: boolean;
   initialPackId?: CarrotPackId;
+  requiredCoins?: number;
+  unlockContextLabel?: string;
   currentCoins: number;
   authenticatedPhoneMasked?: string;
   sessionChecked?: boolean;
@@ -56,7 +63,9 @@ const STARTER_PACKAGES = CARROT_PACKAGES.filter((p) => p.bonusCoins === 0);
 
 export function WalletChargeModal({
   open,
-  initialPackId = "pack_10",
+  initialPackId,
+  requiredCoins,
+  unlockContextLabel,
   currentCoins,
   authenticatedPhoneMasked = "",
   sessionChecked = false,
@@ -65,8 +74,15 @@ export function WalletChargeModal({
   onWalletSynced,
   onSessionCleared,
 }: WalletChargeModalProps) {
-  const [selectedPackId, setSelectedPackId] =
-    useState<CarrotPackId>(initialPackId);
+  const resolvedInitialPackId =
+    initialPackId ??
+    recommendCarrotPackId({
+      requiredCoins,
+      currentCoins,
+    });
+  const [selectedPackId, setSelectedPackId] = useState<CarrotPackId>(
+    resolvedInitialPackId
+  );
   const [sessionPhoneMasked, setSessionPhoneMasked] = useState<string>(
     authenticatedPhoneMasked
   );
@@ -96,7 +112,8 @@ export function WalletChargeModal({
   const onCloseRef = useRef(onClose);
   const initialPhoneRef = useRef(authenticatedPhoneMasked);
   const sessionCheckedRef = useRef(sessionChecked);
-  const initialPackIdRef = useRef(initialPackId);
+  const initialPackIdRef = useRef(resolvedInitialPackId);
+  const consentTrackedRef = useRef(false);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -111,8 +128,8 @@ export function WalletChargeModal({
   }, [sessionChecked]);
 
   useEffect(() => {
-    initialPackIdRef.current = initialPackId;
-  }, [initialPackId]);
+    initialPackIdRef.current = resolvedInitialPackId;
+  }, [resolvedInitialPackId]);
 
   useEffect(() => {
     if (!open) return;
@@ -143,6 +160,8 @@ export function WalletChargeModal({
     queueMicrotask(() => {
       if (cancelled) return;
       setSelectedPackId(initialPackIdRef.current);
+      consentTrackedRef.current = false;
+      trackFunnelEvent("charge_modal_open", initialPackIdRef.current);
       setSessionPhoneMasked(knownPhone);
       setShowChangePhone(false);
       setErrorMsg(null);
@@ -203,10 +222,18 @@ export function WalletChargeModal({
     }
   }, [open, authenticatedPhoneMasked, sessionPhoneMasked, showChangePhone]);
 
+  useEffect(() => {
+    if (!open) return;
+    if (isCheckoutConsentComplete(consent) && !consentTrackedRef.current) {
+      consentTrackedRef.current = true;
+      trackFunnelEvent("charge_consent_check", selectedPackId);
+    }
+  }, [open, consent, selectedPackId]);
+
   if (!open) return null;
 
   const selectedPack =
-    CARROT_PACKAGES.find((p) => p.id === selectedPackId) ?? CARROT_PACKAGES[3];
+    CARROT_PACKAGES.find((p) => p.id === selectedPackId) ?? CARROT_PACKAGES[0];
   const isAuthenticated = Boolean(sessionPhoneMasked) && !showChangePhone;
   const isConsented = isCheckoutConsentComplete(consent);
 
@@ -409,7 +436,7 @@ export function WalletChargeModal({
           <div className="moonlight-atelier-bg rounded-2xl px-4 py-3 text-white border border-violet-300/20 flex items-center justify-between gap-3">
             <div className="min-w-0 space-y-0.5">
               <p className="text-xs font-extrabold text-[#f7d78c]">
-                10당근 이상 충전 시 보너스 당근 무료 증정
+                990원(1당근)부터 가볍게 · 10당근 이상 보너스 증정
               </p>
               <p className="text-xs text-violet-100/95 break-keep">
                 사전 가입·로그인 없이 바로 결제 · 결제 번호로 180일 자동 보관
@@ -420,7 +447,78 @@ export function WalletChargeModal({
             </span>
           </div>
 
-          {/* ① 보너스 추가 적립 패키지 (앵커링: 10+1 추천 · 30+4 최대 절약) */}
+          {typeof requiredCoins === "number" && requiredCoins > currentCoins && (
+            <div className="rounded-2xl bg-[#fff4e8]/95 border border-orange-200/80 px-3.5 py-2.5 text-xs font-bold text-[#261e3c] break-keep">
+              🥕{" "}
+              {unlockContextLabel ? (
+                <strong className="text-[#c2410c]">{unlockContextLabel}</strong>
+              ) : (
+                "지금 열람"
+              )}
+              에 당근{" "}
+              <strong className="text-[#c2410c]">
+                {Math.max(1, requiredCoins - currentCoins)}개
+              </strong>
+              가 더 필요해요 · 바로 열 수 있는 팩을 선택해 두었어요.
+            </div>
+          )}
+
+          {/* ① 가볍게 시작하는 소량 패키지 (990원 스타터 최상단 노출로 가격 장벽 제거) */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black text-[#261e3c]">
+                필요한 만큼 가볍게 시작
+              </span>
+              <span className="text-xs font-extrabold text-[#4e3a8f]">
+                정밀 사주 1편 = 990원
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {STARTER_PACKAGES.map((pack) => {
+                const active = selectedPackId === pack.id;
+                return (
+                  <button
+                    key={pack.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setSelectedPackId(pack.id);
+                      setPendingConfigInfo(null);
+                      setErrorMsg(null);
+                    }}
+                    className={`min-h-[104px] rounded-2xl p-3 border-2 text-center transition flex flex-col items-center justify-between gap-1 relative ${
+                      active
+                        ? "border-[#6d42c7] bg-gradient-to-b from-[#fff4e8] via-[#fdf3fa] to-[#f5efff] shadow-md"
+                        : "border-[#e9dff2] bg-[#fffcf9] hover:border-[#6d42c7]/45"
+                    }`}
+                  >
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold whitespace-nowrap ${
+                        active
+                          ? "bg-[#4e3a8f] text-white"
+                          : pack.id === "pack_1"
+                            ? "bg-[#fff4e8] text-[#c2410c]"
+                            : pack.id === "pack_3"
+                              ? "bg-[#f3edf8] text-[#4e3a8f]"
+                              : "bg-[#faf7fc] text-[#4c435e]"
+                      }`}
+                    >
+                      {active ? "✓ 선택됨" : pack.bestFor}
+                    </span>
+                    <span className="text-sm font-black text-[#261e3c] tabular-nums">
+                      🥕 {pack.baseCoins}당근
+                    </span>
+                    <span className="text-xs font-black text-[#4e3a8f] tabular-nums">
+                      {pack.priceText}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* ② 보너스 추가 적립 패키지 (다회 이용·궁합 대용량 추천) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-black text-[#261e3c]">
@@ -511,57 +609,6 @@ export function WalletChargeModal({
                         {active ? "선택됨" : "선택"}
                       </span>
                     </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* ② 가볍게 시작하는 소량 패키지 (1 · 3 · 5당근 1행 3열 컴팩트 타일) */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-[#261e3c]">
-                필요한 만큼 가볍게 시작
-              </span>
-              <span className="text-xs font-semibold text-slate-500">
-                개당 990원
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              {STARTER_PACKAGES.map((pack) => {
-                const active = selectedPackId === pack.id;
-                return (
-                  <button
-                    key={pack.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => {
-                      setSelectedPackId(pack.id);
-                      setPendingConfigInfo(null);
-                      setErrorMsg(null);
-                    }}
-                    className={`min-h-[96px] rounded-2xl p-3 border-2 text-center transition flex flex-col items-center justify-between gap-1 ${
-                      active
-                        ? "border-[#6d42c7] bg-gradient-to-b from-[#fff4e8] to-[#f5efff] shadow-sm"
-                        : "border-[#e9dff2] bg-[#fffcf9] hover:border-[#6d42c7]/45"
-                    }`}
-                  >
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold whitespace-nowrap ${
-                        pack.id === "pack_3"
-                          ? "bg-[#f3edf8] text-[#4e3a8f]"
-                          : "bg-[#faf7fc] text-[#4c435e]"
-                      }`}
-                    >
-                      {pack.bestFor}
-                    </span>
-                    <span className="text-sm font-black text-[#261e3c] tabular-nums">
-                      🥕 {pack.baseCoins}당근
-                    </span>
-                    <span className="text-xs font-black text-[#4e3a8f] tabular-nums">
-                      {pack.priceText}
-                    </span>
                   </button>
                 );
               })}

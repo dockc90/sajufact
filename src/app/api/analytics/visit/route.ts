@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AD_ACCOUNT_COOKIE_NAME, verifyAdAccountCookieToken } from "@/lib/ad-account";
 import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
+import {
+  buildFunnelEventPathname,
+  isValidFunnelEventName,
+} from "@/lib/funnel-analytics";
 import { checkRateLimit, getClientIpFromRequest } from "@/lib/rate-limit";
 import { extractUtmFromRequest } from "@/lib/utm";
 
@@ -85,9 +89,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
   }
 
-  const pathname = normalizePathname(body.pathname);
-  if (pathname.startsWith("/admin") || pathname.startsWith("/api")) {
+  const rawPathname = normalizePathname(body.pathname);
+  if (rawPathname.startsWith("/admin") || rawPathname.startsWith("/api")) {
     return NextResponse.json({ ok: true, skipped: "internal_path" });
+  }
+
+  let pathname = rawPathname;
+  if (body.event !== undefined && body.event !== null && body.event !== "") {
+    if (!isValidFunnelEventName(body.event)) {
+      return NextResponse.json({ ok: true, skipped: "invalid_event" });
+    }
+    pathname = buildFunnelEventPathname(body.event);
   }
 
   const visitorId = cleanText(body.visitorId, 64);
@@ -96,8 +108,12 @@ export async function POST(req: NextRequest) {
   }
 
   const sessionId = cleanText(body.sessionId, 64);
-  const startParam = cleanText(body.startParam, 40, true);
-  const landingPath = cleanText(body.landingPath, 200) || pathname;
+  const startParam = cleanText(
+    body.eventDetail !== undefined ? body.eventDetail : body.startParam,
+    40,
+    true
+  );
+  const landingPath = cleanText(body.landingPath, 200) || rawPathname;
   const referrerHost = cleanText(body.referrerHost, 200, true);
   const utm = extractUtmFromRequest(req, body.utm);
 

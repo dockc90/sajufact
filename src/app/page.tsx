@@ -24,7 +24,17 @@ import {
   X,
 } from "lucide-react";
 import { withAssetVersion } from "@/lib/asset-version";
-import { CARROT_PACKAGES, type CarrotPackId } from "@/lib/carrot-packages";
+import {
+  CARROT_PACKAGES,
+  recommendCarrotPackId,
+  type CarrotPackId,
+} from "@/lib/carrot-packages";
+import { trackFunnelEvent } from "@/lib/funnel-client";
+import { getMenuCarrotCost } from "@/lib/paywall-policy";
+import {
+  VALID_START_PERSONAS,
+  resolveStartDeepLink,
+} from "@/lib/start-deeplink";
 import {
   BIRTH_HOUR_OPTIONS,
   getKst23ResetCycleKey,
@@ -301,32 +311,6 @@ type PendingAction =
   | { type: "chat"; context?: string; personaId?: ChatPersonaId }
   | null;
 
-const VALID_START_PERSONAS = new Set<ChatPersonaId>([
-  "fact",
-  "master",
-  "warm",
-  "strategist",
-]);
-
-const START_MENU_ALIASES: Record<string, MenuCategory> = {
-  today: "today",
-  rank: "today",
-  lifetime: "lifetime",
-  "990": "lifetime",
-  saju: "lifetime",
-  newyear2027: "newyear2027",
-  "2027": "newyear2027",
-  newyear: "newyear2027",
-  love: "love",
-  destiny: "love",
-  compat: "compatibility",
-  compatibility: "compatibility",
-  daeun: "daeun",
-  yeonun: "yeonun",
-  taekil: "taekil",
-  exam: "exam",
-};
-
 export default function HomePage() {
   const router = useRouter();
   const [phase, setPhase] = useState<ScreenPhase>("home");
@@ -421,9 +405,42 @@ export default function HomePage() {
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [chargeOpen, setChargeOpen] = useState(false);
   const [chargeInitialPackId, setChargeInitialPackId] =
-    useState<CarrotPackId>("pack_10");
+    useState<CarrotPackId>("pack_1");
+  const [chargeRequiredCoins, setChargeRequiredCoins] = useState<
+    number | undefined
+  >(undefined);
+  const [chargeContextLabel, setChargeContextLabel] = useState<
+    string | undefined
+  >(undefined);
+
   const openChargeWithPack = (packId?: CarrotPackId) => {
-    if (packId) setChargeInitialPackId(packId);
+    const cur = walletRef.current;
+    setChargeRequiredCoins(undefined);
+    setChargeContextLabel(undefined);
+    setChargeInitialPackId(
+      packId ??
+        recommendCarrotPackId({
+          currentCoins: cur.coins,
+          hasPurchaseHistory: cur.unlockedReportIds.length > 0,
+        })
+    );
+    setChargeOpen(true);
+  };
+
+  const openChargeForNeed = (
+    requiredCoins: number,
+    contextLabel?: string
+  ) => {
+    const cur = walletRef.current;
+    setChargeRequiredCoins(requiredCoins);
+    setChargeContextLabel(contextLabel);
+    setChargeInitialPackId(
+      recommendCarrotPackId({
+        requiredCoins,
+        currentCoins: cur.coins,
+        hasPurchaseHistory: cur.unlockedReportIds.length > 0,
+      })
+    );
     setChargeOpen(true);
   };
   const [chatOpen, setChatOpen] = useState(false);
@@ -1222,9 +1239,10 @@ export default function HomePage() {
       } else if (supportParam === "1") {
         setSupportOpen(true);
       } else if (startParam) {
-        if (startParam === "mypage") {
+        const resolvedStart = resolveStartDeepLink(startParam);
+        if (resolvedStart?.kind === "mypage") {
           setMenuOpen(true);
-        } else if (startParam === "catcher") {
+        } else if (resolvedStart?.kind === "catcher") {
           if (resolvedInitialProfile) {
             setCatcherModalOpen(true);
           } else {
@@ -1232,7 +1250,7 @@ export default function HomePage() {
             setProfileInitialForm(true);
             setProfileModalOpen(true);
           }
-        } else if (startParam === "chat") {
+        } else if (resolvedStart?.kind === "chat") {
           setChatInitialPersonaId(startPersona);
           if (resolvedInitialProfile) {
             setChatContext(undefined);
@@ -1242,10 +1260,12 @@ export default function HomePage() {
             setProfileInitialForm(true);
             setProfileModalOpen(true);
           }
-        } else if (startParam in START_MENU_ALIASES) {
-          const targetMenu = START_MENU_ALIASES[startParam];
+        } else if (resolvedStart?.kind === "tab") {
+          setHomeTab(resolvedStart.homeTab);
+        } else if (resolvedStart?.kind === "menu") {
+          const targetMenu = resolvedStart.menu;
+          setHomeTab(resolvedStart.homeTab);
           if (targetMenu === "compatibility") {
-            setHomeTab("reports");
             if (resolvedInitialProfile) {
               setCompatSheetOpen(true);
             } else {
@@ -1407,7 +1427,7 @@ export default function HomePage() {
       isPaidMenu && !alreadyUnlocked && options?.autoUnlockWithCoins
     );
     if (shouldUnlockNow && currentWallet.coins < coinCost) {
-      setChargeOpen(true);
+      openChargeForNeed(coinCost, "정밀 사주 전체 열람");
       return;
     }
 
@@ -1460,7 +1480,7 @@ export default function HomePage() {
         }));
       } else {
         if (spendResult.status === 401 || spendResult.status === 402) {
-          setChargeOpen(true);
+          openChargeForNeed(coinCost, "정밀 사주 전체 열람");
         }
         computedReport = previewReport;
       }
@@ -1508,6 +1528,9 @@ export default function HomePage() {
       existingLocal?.keeperPhone
     );
 
+    if (isPaidMenu && !restoredPlan) {
+      trackFunnelEvent("preview_view", menu);
+    }
     setReport(computedReport);
     setPaidPlan(restoredPlan);
     setResultInitialTab(options?.initialTab);
@@ -1776,7 +1799,7 @@ export default function HomePage() {
             unlockedReportIds: prevSnapshot.unlockedReportIds,
           }));
           if (result.status === 401 || result.status === 402) {
-            setChargeOpen(true);
+            openChargeForNeed(coinCost, "정밀 사주 전체 열람");
           }
         }
         return;
@@ -2039,7 +2062,12 @@ export default function HomePage() {
                   }
             );
           }}
-          onOpenChargeModal={() => setChargeOpen(true)}
+          onOpenChargeModal={(neededCoins, label) =>
+            openChargeForNeed(
+              neededCoins ?? Math.max(1, getMenuCarrotCost(report.input.menu)),
+              label ?? "정밀 사주 전체 열람"
+            )
+          }
           onOpenChat={handleOpenChat}
           onPaidPlanChange={(plan, phone) => {
             setPaidPlan(plan);
@@ -2473,7 +2501,7 @@ export default function HomePage() {
               </div>
               <button
                 type="button"
-                onClick={() => openChargeWithPack("pack_10")}
+                onClick={() => openChargeWithPack()}
                 className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#fff4e8] hover:bg-orange-100/80 border border-orange-200/80 text-[#c2410c] px-3.5 py-2 text-xs font-extrabold transition shrink-0"
               >
                 당근 충전소 열기
@@ -3148,7 +3176,9 @@ export default function HomePage() {
           onConsumeForChat={handleConsumeForChat}
           onRefundForChat={handleRefundForChat}
           onWalletSynced={applyServerWallet}
-          onOpenChargeModal={() => setChargeOpen(true)}
+          onOpenChargeModal={() =>
+            openChargeForNeed(1, "달토 1:1 수다 9회 충전")
+          }
         />
       )}
 
@@ -3156,6 +3186,8 @@ export default function HomePage() {
         <WalletChargeModal
           open={chargeOpen}
           initialPackId={chargeInitialPackId}
+          requiredCoins={chargeRequiredCoins}
+          unlockContextLabel={chargeContextLabel}
           currentCoins={wallet.coins}
           authenticatedPhoneMasked={authenticatedPhoneMasked}
           sessionChecked={sessionChecked}

@@ -111,6 +111,12 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
   const [lockedSeconds, setLockedSeconds] = useState(0);
   const [walletCoins, setWalletCoins] = useState(0);
   const [chargeModalOpen, setChargeModalOpen] = useState(false);
+  const [chargeRequiredCoins, setChargeRequiredCoins] = useState<
+    number | undefined
+  >(undefined);
+  const [chargeContextLabel, setChargeContextLabel] = useState<
+    string | undefined
+  >(undefined);
 
   // 공유/복사 & 채팅 & 교차판매 상태
   const [copiedUrl, setCopiedUrl] = useState(false);
@@ -331,6 +337,8 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
         setCrossSellError(
           data.error || "바로 당근을 충전하거나 기존 지갑을 불러온 뒤 이용해 주세요."
         );
+        setChargeRequiredCoins(pendingCrossSell?.coinCost ?? 1);
+        setChargeContextLabel(pendingCrossSell?.title);
         setChargeModalOpen(true);
         return;
       }
@@ -340,6 +348,8 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
         setCrossSellError(
           data.error || "보유 당근이 부족해요. 당근을 충전해 주세요."
         );
+        setChargeRequiredCoins(pendingCrossSell?.coinCost ?? 1);
+        setChargeContextLabel(pendingCrossSell?.title);
         setChargeModalOpen(true);
         return;
       }
@@ -738,7 +748,11 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
           activeReport={order.report}
           onClose={() => setChatOpen(false)}
           onConsumeForChat={handleOrderChatConsume}
-          onOpenChargeModal={() => setChargeModalOpen(true)}
+          onOpenChargeModal={() => {
+            setChargeRequiredCoins(1);
+            setChargeContextLabel("달토 1:1 수다 9회 충전");
+            setChargeModalOpen(true);
+          }}
           onMessagesSynced={(nextMsgs) => setPersistedMessages(nextMsgs)}
           onUnauthorized={() => {
             removeOrderAccessToken(order.orderCode);
@@ -808,6 +822,8 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
       {chargeModalOpen && (
         <WalletChargeModal
           open={chargeModalOpen}
+          requiredCoins={chargeRequiredCoins}
+          unlockContextLabel={chargeContextLabel}
           currentCoins={walletCoins}
           authenticatedPhoneMasked={
             accessVia === "phone_session" ? order.phoneMasked || "인증됨" : ""

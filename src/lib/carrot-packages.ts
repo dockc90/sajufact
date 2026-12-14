@@ -142,3 +142,41 @@ export function buildGrobleCheckoutUrl(
 export function getGrobleConfiguredPackageCount(): number {
   return CARROT_PACKAGES.filter((p) => Boolean(getGroblePayUrlForPack(p.id))).length;
 }
+
+export interface RecommendCarrotPackOptions {
+  requiredCoins?: number;
+  currentCoins?: number;
+  hasPurchaseHistory?: boolean;
+}
+
+/**
+ * 필요 당근 수 및 기존 유료 해금 이력에 맞춰 첫 결제 가격 충격을 없애는 최적 기본 패키지를 반환합니다.
+ * - 부족 당근(requiredCoins - currentCoins)이 계산되는 해금·수다 진입: 1회 결제로 바로 열 수 있는 최소 패키지(pack_1 990원 등)
+ * - 일반 충전소 진입: 첫 방문/미해금 유저는 진입 장벽이 가장 낮은 pack_1(990원), 유료 해금 이력이 있는 재방문 유저는 보너스 혜택이 붙는 pack_10
+ */
+export function recommendCarrotPackId(
+  options?: RecommendCarrotPackOptions
+): CarrotPackId {
+  const current = Math.max(0, Math.trunc(Number(options?.currentCoins ?? 0)));
+  const hasRequired =
+    typeof options?.requiredCoins === "number" &&
+    Number.isFinite(options.requiredCoins) &&
+    options.requiredCoins > 0;
+
+  if (hasRequired) {
+    const deficit = Math.max(1, Math.trunc(options!.requiredCoins!) - current);
+    for (const pkg of CARROT_PACKAGES) {
+      if (pkg.totalCoins >= deficit) {
+        return pkg.id;
+      }
+    }
+    return "pack_30";
+  }
+
+  if (options?.hasPurchaseHistory) {
+    return "pack_10";
+  }
+
+  return "pack_1";
+}
+

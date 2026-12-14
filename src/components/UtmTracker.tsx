@@ -2,42 +2,12 @@
 
 import { Suspense, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import {
+  SESSION_ID_STORAGE_KEY,
+  VISITOR_ID_STORAGE_KEY,
+  getOrCreateClientAnonId,
+} from "@/lib/funnel-client";
 import { captureUtmFromCurrentUrl } from "@/lib/utm";
-
-const VISITOR_ID_KEY = "dalto_vid_v1";
-const SESSION_ID_KEY = "dalto_sid_v1";
-
-function createAnonId(prefix: string): string {
-  try {
-    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-      return `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
-    }
-  } catch {
-    // fallback below
-  }
-  const rand = Math.random().toString(36).slice(2, 12);
-  const ts = Date.now().toString(36);
-  return `${prefix}_${ts}${rand}`.slice(0, 32);
-}
-
-function getOrCreateStorageId(
-  storage: Storage | undefined,
-  key: string,
-  prefix: string
-): string {
-  if (!storage) return createAnonId(prefix);
-  try {
-    const existing = storage.getItem(key);
-    if (existing && /^[a-zA-Z0-9_-]{8,64}$/.test(existing)) {
-      return existing;
-    }
-    const fresh = createAnonId(prefix);
-    storage.setItem(key, fresh);
-    return fresh;
-  } catch {
-    return createAnonId(prefix);
-  }
-}
 
 function extractExternalReferrerHost(): string | null {
   if (typeof document === "undefined" || !document.referrer) return null;
@@ -84,8 +54,8 @@ function UtmTrackerInner() {
 
     const params = new URLSearchParams(search);
     const startParam = (params.get("start") || "").trim().toLowerCase().slice(0, 40) || undefined;
-    const visitorId = getOrCreateStorageId(window.localStorage, VISITOR_ID_KEY, "v");
-    const sessionId = getOrCreateStorageId(window.sessionStorage, SESSION_ID_KEY, "s");
+    const visitorId = getOrCreateClientAnonId(window.localStorage, VISITOR_ID_STORAGE_KEY, "v");
+    const sessionId = getOrCreateClientAnonId(window.sessionStorage, SESSION_ID_STORAGE_KEY, "s");
     const landingPath = startParam ? `${currentPath}?start=${startParam}` : currentPath;
     const referrerHost = extractExternalReferrerHost();
 
