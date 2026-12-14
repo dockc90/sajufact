@@ -21,6 +21,11 @@ import {
   WALLET_STORAGE_KEY,
   appendPaymentHistory,
 } from "@/lib/client-storage";
+import {
+  saveOrderAccessToken,
+  upsertRecentOrderBookmark,
+} from "@/lib/order-client";
+import type { SanitizedOrder } from "@/lib/order-db";
 import type { SanitizedWallet } from "@/lib/wallet-db";
 import {
   buildWalletAuthHeaders,
@@ -73,6 +78,7 @@ export function ChargeCompleteClient() {
   >("checking");
   const [intent, setIntent] = useState<ChargeIntentSummary | null>(null);
   const [wallet, setWallet] = useState<SanitizedWallet | null>(null);
+  const [connectedPhoneMasked, setConnectedPhoneMasked] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const checkStatus = useCallback(async (targetRef: string) => {
@@ -90,16 +96,44 @@ export function ChargeCompleteClient() {
 
       const data = (await res.json()) as {
         ok?: boolean;
+        authenticated?: boolean;
+        phoneMasked?: string;
         requiresPin?: boolean;
         requiresPhoneAuth?: boolean;
         error?: string;
         intent?: ChargeIntentSummary | null;
-        wallet?: SanitizedWallet;
+        wallet?: SanitizedWallet | null;
+        orders?: Array<SanitizedOrder & { accessToken?: string }>;
       };
 
       if (res.status === 401 && (data.requiresPin || data.requiresPhoneAuth)) {
         setPhase("needs_auth");
         return "needs_auth" as const;
+      }
+
+      if (data.phoneMasked) {
+        setConnectedPhoneMasked(data.phoneMasked);
+      }
+
+      if (Array.isArray(data.orders) && data.orders.length > 0) {
+        for (const item of data.orders) {
+          if (item.accessToken) {
+            saveOrderAccessToken(item.orderCode, item.accessToken);
+          }
+          upsertRecentOrderBookmark({
+            orderCode: item.orderCode,
+            userName: item.userName,
+            birthDate: item.birthDate,
+            menu: item.menu,
+            dominantElement: item.dominantElement,
+            oneLineFact: item.report?.oneLineFact,
+            paidPlan: item.paidPlan,
+            hasPin: item.hasPin,
+            phoneMasked: item.phoneMasked,
+            createdAt: item.createdAt,
+            visitedAt: new Date().toISOString(),
+          });
+        }
       }
 
       // ref 유실 복귀(latest)인데 최근 30분 충전 건이 없는 경우: 지갑 동기화 완료 화면
@@ -222,6 +256,9 @@ export function ChargeCompleteClient() {
   }, [phase, refCode, checkStatus]);
 
   const handleOtpRecovered = (result: OtpVerifiedPayload) => {
+    if (result.phoneMasked) {
+      setConnectedPhoneMasked(result.phoneMasked);
+    }
     if (result.wallet) {
       setWallet(result.wallet);
       syncWalletToLocalStorage(result.wallet);
@@ -270,6 +307,11 @@ export function ChargeCompleteClient() {
                   현재 총 보유 당근: 🥕 {wallet.coins}개
                 </p>
               )}
+              {(connectedPhoneMasked || wallet?.phoneMasked) && (
+                <p className="inline-flex items-center gap-1 rounded-full bg-[#ecfdf5] text-[#047857] border border-emerald-200/80 px-3 py-0.5 text-[11px] font-extrabold">
+                  ✓ {connectedPhoneMasked || wallet?.phoneMasked} 지갑 자동 연결 (180일 유지)
+                </p>
+              )}
             </div>
 
             {intent && (
@@ -294,7 +336,7 @@ export function ChargeCompleteClient() {
             )}
 
             <p className="text-[11px] text-slate-500 leading-relaxed break-keep">
-              이 기기에서 최대 180일간 로그인 상태가 자동 유지되며, 기기를 바꾸셔도 휴대폰 문자 인증 한 번으로 언제든 당근과 결과지를 불러올 수 있어요.
+              결제창에서 인증하신 휴대폰 번호로 당근 지갑이 자동 연결되었어요. 이 기기에서 최대 180일간 로그인 상태가 자동 유지되며, 기기를 바꾸셔도 같은 번호 인증 한 번이면 당근과 결과지를 언제든 불러올 수 있어요.
             </p>
 
             <Link
@@ -320,7 +362,7 @@ export function ChargeCompleteClient() {
                 결제가 방금 끝났다면 몇 초 안에 자동으로 당근이 적립됩니다. 결제 앱에서 막 돌아오셨다면 자동으로 다시 확인하며, 아래 버튼으로도 바로 확인할 수 있어요.
               </p>
               <p className="text-[11px] text-slate-400 leading-relaxed break-keep">
-                ※ 카카오톡·인스타 인앱 브라우저에서 Safari/Chrome으로 전환된 경우 휴대폰 6자리 문자 인증으로 즉시 동기화됩니다.
+                ※ 결제를 시작한 브라우저가 아닌 다른 앱/브라우저로 전환된 경우, 결제 시 인증한 휴대폰 번호로 즉시 불러올 수 있어요.
               </p>
             </div>
 
@@ -355,10 +397,10 @@ export function ChargeCompleteClient() {
           <div className="space-y-4 text-left">
             <div className="text-center space-y-1">
               <h1 className="font-serif text-lg font-black text-[#261e3c]">
-                휴대폰 인증으로 당근 지갑 동기화
+                결제 시 인증한 번호로 지갑 불러오기
               </h1>
               <p className="text-xs text-slate-500 break-keep">
-                다른 브라우저에서 열렸거나 세션이 초기화된 경우, 휴대폰 6자리 문자 인증 한 번으로 충전된 당근이 바로 반영됩니다.
+                다른 브라우저에서 열렸거나 쿠키가 초기화된 경우, 결제창에서 인증하신 휴대폰 번호로 6자리 문자 인증을 진행하면 충전된 당근이 바로 연결됩니다.
               </p>
             </div>
 

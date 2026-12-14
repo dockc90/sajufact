@@ -233,7 +233,7 @@ const HOME_FAQ_ITEMS = [
   },
   {
     q: "달토사주는 로그인·회원가입이 필요한가요? 기기를 바꾸면 당근과 결과지는 어떻게 되나요?",
-    a: `무료 오늘 운세와 사주 미리보기는 로그인 없이 바로 볼 수 있어요! 당근을 충전하거나 내 기록을 복구할 때만 비밀번호 없이 '휴대폰 6자리 문자 인증' 한 번으로 간편 로그인됩니다. 한 번 인증하면 이 기기에서 최대 180일간 로그인 상태가 자동 유지되며, 캐시가 지워지거나 기기를 바꾸셔도 같은 번호로 문자 인증 한 번만 하면 보유 당근·결제한 결과지·1:1 상담 내역이 100% 그대로 복구됩니다. 휴대폰 번호가 변경된 경우 고객센터 이메일(${BUSINESS_INFO.email})로 문의해 주세요.`,
+    a: `회원가입이나 사전 로그인 없이 무료 운세·사주 미리보기는 물론 당근 충전까지 바로 진행할 수 있어요! 결제창에서 본인인증하신 휴대폰 번호로 당근 지갑이 자동 생성·보관되며, 결제 직후 이 기기에서 최대 180일간 로그인 상태가 자동 유지됩니다. 캐시가 지워지거나 다른 기기에서 접속하셨을 때만 같은 번호로 '휴대폰 6자리 문자 인증' 한 번이면 보유 당근·결제한 결과지·1:1 상담 내역이 100% 그대로 복구됩니다. 휴대폰 번호가 변경된 경우 고객센터 이메일(${BUSINESS_INFO.email})로 문의해 주세요.`,
   },
   {
     q: "990원 사주, 정말 990원인가요?",
@@ -2618,14 +2618,14 @@ export default function HomePage() {
             </>
           )}
 
-          {/* 달토사주 휴대폰 6자리 간편 로그인 · 180일 자동 유지 안내 카드 (콤팩트) */}
+          {/* 달토사주 무로그인 선결제 · 휴대폰 번호 기반 180일 자동 보관 안내 카드 (콤팩트) */}
           <section className="glass-card rounded-[28px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 text-left">
             <div className="space-y-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="font-serif text-sm sm:text-base font-black text-[#261e3c] break-keep">
                   {authenticatedPhoneMasked
                     ? "이 기기에서 최대 180일간 자동 로그인 중이에요"
-                    : "회원가입 없이 휴대폰 6자리 문자 인증으로 180일 유지"}
+                    : "사전 회원가입·로그인 없이 바로 결제 · 180일 자동 보관"}
                 </p>
                 {authenticatedPhoneMasked && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#ecfdf5] text-[#047857] px-2.5 py-0.5 text-xs font-extrabold">
@@ -2634,7 +2634,7 @@ export default function HomePage() {
                 )}
               </div>
               <p className="text-[13px] text-[#4c435e] leading-relaxed break-keep">
-                무료 운세는 로그인 없이 바로 보실 수 있고, 기기를 바꾸거나 캐시가 삭제되어도 같은 번호 인증 한 번이면 당근과 결과지가 100% 복구됩니다.
+                무료 운세부터 당근 충전까지 로그인 없이 바로 이용하세요. 결제 시 인증한 휴대폰 번호로 이 기기에서 180일간 자동 유지되며, 기기를 바꿔도 번호 인증 한 번이면 당근과 결과지가 100% 복구됩니다.
               </p>
             </div>
             <button
@@ -2642,7 +2642,7 @@ export default function HomePage() {
               onClick={() => setMenuOpen(true)}
               className="min-h-[44px] shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white px-4 py-2.5 text-xs sm:text-[13px] font-black shadow-sm transition"
             >
-              {authenticatedPhoneMasked ? "내 지갑 · 결과지 보기" : "휴대폰 로그인 · 복구"}
+              {authenticatedPhoneMasked ? "내 지갑 · 결과지 보기" : "내 지갑 · 기록 불러오기"}
               <ArrowRight className="w-4 h-4" />
             </button>
           </section>

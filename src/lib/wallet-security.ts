@@ -5,6 +5,7 @@ import { getPhoneSessionFromRequest } from "@/lib/phone-session";
 
 export const WALLET_TOKEN_HEADER = "x-wallet-token";
 const WALLET_TOKEN_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30일
+export const GUEST_PENDING_WALLET_ID = "guest_pending";
 
 export function buildPhoneWalletId(phoneDigits: string): string {
   const clean = normalizePhoneDigits(phoneDigits);
@@ -13,6 +14,13 @@ export function buildPhoneWalletId(phoneDigits: string): string {
 
 export function isPhoneWalletId(walletId?: string | null): boolean {
   return Boolean(walletId && /^wp_\d{10,11}$/.test(walletId));
+}
+
+export function isGuestPendingWalletId(walletId?: string | null): boolean {
+  return Boolean(
+    walletId &&
+      (walletId === GUEST_PENDING_WALLET_ID || walletId.startsWith("guest_"))
+  );
 }
 
 function getWalletTokenSecret(): string {

@@ -140,7 +140,8 @@ export async function POST(req: NextRequest) {
         {
           ok: false,
           requiresPhoneAuth: true,
-          error: "당근을 사용하려면 휴대폰 6자리 인증이 필요합니다.",
+          error:
+            "당근을 사용하려면 당근을 충전하거나 기존 지갑(휴대폰 인증)을 불러와 주세요.",
         },
         { status: 401 }
       );

@@ -329,7 +329,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
 
       if (res.status === 401 && data.requiresWalletAuth) {
         setCrossSellError(
-          data.error || "당근 지갑 연동을 위해 휴대폰 인증 후 이용해 주세요."
+          data.error || "바로 당근을 충전하거나 기존 지갑을 불러온 뒤 이용해 주세요."
         );
         setChargeModalOpen(true);
         return;

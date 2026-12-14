@@ -49,7 +49,7 @@ interface PhoneOtpAuthBoxProps {
 }
 
 export function PhoneOtpAuthBox({
-  title = "휴대폰 6자리 문자 인증 로그인",
+  title = "내 당근 지갑 · 결과지 불러오기",
   submitLabel = "인증 완료",
   compact = false,
   showGuidance = true,
@@ -364,28 +364,28 @@ export function PhoneOtpAuthBox({
         >
           <p className="font-black text-[#261e3c] flex items-center gap-1">
             <Info className="w-3.5 h-3.5 text-[#5c489b] shrink-0" />
-            <span>달토사주 간편 로그인 · 자동 유지 안내</span>
+            <span>달토사주 지갑 자동 보관 · 기기 복구 안내</span>
           </p>
           <p>
-            • 회원가입·비밀번호 없이{" "}
+            • 첫 결제는 사전 로그인 없이 바로 결제해도{" "}
             <strong className="text-[#4c3787]">
-              휴대폰 6자리 문자 인증 한 번
+              결제창 인증 번호로 지갑이 자동 연결(180일 유지)
             </strong>
-            으로 바로 이용하실 수 있어요.
+            됩니다.
           </p>
           <p>
-            • 한 번 인증하면{" "}
+            • 다른 기기에서 접속했거나 브라우저 캐시가 초기화된 경우,{" "}
+            <strong className="text-[#4c3787]">
+              결제했던 번호로 6자리 문자 인증 한 번
+            </strong>
+            만 하면 보유 당근 · 사주 결과지 · 1:1 상담 내역이 100% 그대로 복구됩니다.
+          </p>
+          <p>
+            • 한 번 연결되면{" "}
             <strong className="text-[#4c3787]">
               이 기기에서 최대 180일간 로그인 상태가 자동 유지
             </strong>
-            되어, 캐시·쿠키가 삭제되지 않는 한 다시 인증하지 않고 계속 사용할 수 있습니다.
-          </p>
-          <p>
-            • 브라우저 캐시가 삭제되거나 기기를 바꾸셔도{" "}
-            <strong className="text-[#4c3787]">
-              같은 번호로 문자 인증 한 번
-            </strong>
-            만 하면 보유 당근 · 사주 결과지 · 1:1 상담 내역이 100% 그대로 복구됩니다.
+            되어 다시 인증하지 않고 바로 이용하실 수 있어요.
           </p>
         </div>
       )}

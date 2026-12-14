@@ -13,7 +13,14 @@ export const ORDER_TOKEN_HEADER = "x-order-token";
 
 export function normalizePhoneDigits(raw?: string | null): string {
   if (!raw) return "";
-  return raw.replace(/\D/g, "");
+  const digits = raw.replace(/\D/g, "");
+  if (digits.startsWith("820") && digits.length >= 12 && digits.length <= 13) {
+    return `0${digits.slice(3)}`;
+  }
+  if (digits.startsWith("821") && digits.length >= 11 && digits.length <= 12) {
+    return `0${digits.slice(2)}`;
+  }
+  return digits;
 }
 
 export function isValidPhoneDigits(digits: string): boolean {

@@ -5,7 +5,9 @@ import {
 } from "@/lib/carrot-packages";
 import { normalizePhoneDigits } from "@/lib/order-security";
 import {
+  generateChargeClaimPair,
   getPhoneSessionFromRequest,
+  setChargeClaimCookie,
   setPhoneSessionCookie,
   shouldRefreshPhoneSession,
 } from "@/lib/phone-session";
@@ -25,6 +27,7 @@ import { POLICY_VERSION } from "@/lib/legal";
 import { extractUtmFromRequest, type UtmAttribution } from "@/lib/utm";
 import {
   generateChargeRefCode,
+  GUEST_PENDING_WALLET_ID,
   parseWalletTokenSubject,
   verifyWalletAccessToken,
   WALLET_TOKEN_HEADER,
@@ -59,8 +62,9 @@ export async function GET() {
 
 /**
  * 그로블(Groble) Pro 당근 충전 세션 생성:
- * - 180일 HttpOnly 휴대폰 OTP 세션 쿠키(주 인증) 또는 기존 X-Wallet-Token 인증 필요
- * - 미인증 상태면 401 { requiresPhoneAuth: true } 반환 -> 모달 내 인라인 6자리 문자 인증 진행
+ * - 로그인 상태(180일 HttpOnly 쿠키 또는 X-Wallet-Token): 현재 지갑에 바로 연결된 refCode 생성
+ * - 비로그인 상태(선결제): 사전 문자 인증 없이 guest_pending 인텐트 + 브라우저 전용 HttpOnly 클레임 쿠키를 발급하여
+ *   그로블 결제창 본인인증 번호로 웹훅 적립 및 복귀 즉시 180일 자동 로그인 지원
  */
 export async function POST(req: NextRequest) {
   try {
@@ -139,20 +143,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (!walletRow || !phoneDigits) {
-      return NextResponse.json(
-        {
-          ok: false,
-          requiresPhoneAuth: true,
-          error:
-            "당근을 안전하게 보관하려면 먼저 휴대폰 6자리 인증을 완료해 주세요.",
-        },
-        { status: 401 }
-      );
-    }
+    const isGuestCheckout = !walletRow || !phoneDigits;
 
     // 기존 지갑이 기본 임시 프로필("달토회원" / 1996-05-14)이면 결제 시점 실제 프로필로 자동 보정
-    if (isPlaceholderWalletProfile(walletRow)) {
+    if (walletRow && isPlaceholderWalletProfile(walletRow)) {
       const profilePatch = buildSafeWalletProfilePatch(body.profile);
       if (profilePatch) {
         const synced = await updateWalletFields(walletRow.wallet_id, profilePatch).catch(
@@ -163,6 +157,7 @@ export async function POST(req: NextRequest) {
     }
 
     const refCode = generateChargeRefCode();
+    const { claimNonce, claimNonceHash } = generateChargeClaimPair();
     const policyVersion =
       typeof body.policyVersion === "string" && body.policyVersion.trim()
         ? body.policyVersion.trim().slice(0, 32)
@@ -182,17 +177,52 @@ export async function POST(req: NextRequest) {
       consentedAt,
     };
 
+    const guestProfileSnapshot =
+      isGuestCheckout && body.profile && typeof body.profile === "object"
+        ? {
+            ...(typeof body.profile.name === "string"
+              ? { name: body.profile.name.trim().slice(0, 20) }
+              : {}),
+            ...(typeof body.profile.birthDate === "string"
+              ? { birthDate: body.profile.birthDate.trim().slice(0, 16) }
+              : {}),
+            ...(body.profile.gender === "male" || body.profile.gender === "female"
+              ? { gender: body.profile.gender }
+              : {}),
+            ...(body.profile.calendarType === "lunar" ||
+            body.profile.calendarType === "solar"
+              ? { calendarType: body.profile.calendarType }
+              : {}),
+            ...(typeof body.profile.birthHour === "string"
+              ? { birthHour: body.profile.birthHour.trim().slice(0, 16) }
+              : {}),
+          }
+        : undefined;
+
     const createdIntent = await createChargeIntent({
       refCode,
-      walletId: walletRow.wallet_id,
-      phoneDigits,
+      walletId: walletRow ? walletRow.wallet_id : GUEST_PENDING_WALLET_ID,
+      phoneDigits: walletRow ? phoneDigits : "",
       packId: pkg.id,
       expectedAmount: pkg.price,
       expectedCoins: pkg.totalCoins,
       utm,
       rawPayload: {
         consent: consentSnapshot,
+        claimNonceHash,
         ...(utm ? { utm } : {}),
+        ...(isGuestCheckout
+          ? {
+              guestCheckout: {
+                isGuest: true,
+                claimNonceHash,
+                ...(guestProfileSnapshot &&
+                Object.keys(guestProfileSnapshot).length > 0
+                  ? { profile: guestProfileSnapshot }
+                  : {}),
+              },
+            }
+          : {}),
       },
     });
 
@@ -211,6 +241,7 @@ export async function POST(req: NextRequest) {
     const res = NextResponse.json(
       {
         ok: true,
+        guestCheckout: isGuestCheckout,
         refCode,
         packId: pkg.id,
         packName: pkg.name,
@@ -219,10 +250,12 @@ export async function POST(req: NextRequest) {
         checkoutUrl,
         grobleConfigured: Boolean(checkoutUrl),
         missingEnvKey: checkoutUrl ? null : pkg.envKey,
-        wallet: sanitizeWalletRow(walletRow),
+        wallet: walletRow ? sanitizeWalletRow(walletRow) : null,
       },
       { status: 201 }
     );
+
+    setChargeClaimCookie(res, req, refCode, claimNonce);
 
     if (phoneSession && shouldRefreshPhoneSession(phoneSession)) {
       setPhoneSessionCookie(res, req, phoneSession.phoneDigits, {

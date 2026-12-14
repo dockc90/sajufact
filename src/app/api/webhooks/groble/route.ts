@@ -9,7 +9,11 @@ import {
 } from "@/lib/groble";
 import { BUSINESS_INFO } from "@/lib/legal";
 import { getSupabaseConfig } from "@/lib/order-db";
-import { formatPhoneNumber } from "@/lib/order-security";
+import {
+  formatPhoneNumber,
+  isValidPhoneDigits,
+  normalizePhoneDigits,
+} from "@/lib/order-security";
 import {
   calculateRefundEstimate,
   estimateCoinsToDeductForGroblePartialRefund,
@@ -21,20 +25,30 @@ import {
   type RefundPreReclaimRecord,
 } from "@/lib/refund-steps";
 import {
+  buildSafeWalletProfilePatch,
   claimGrobleWebhookEvent,
+  createPhoneWallet,
   creditWalletCoins,
   deductWalletCoinsForRefund,
   findChargeIntentByGrobleOrderId,
   findChargeIntentByRef,
   findWalletById,
+  findWalletByPhoneDigits,
   getEffectiveIntentRefundState,
   hasProcessedGrobleEvent,
+  isPlaceholderWalletProfile,
   recordGrobleWebhookEvent,
   releaseGrobleInFlight,
   releaseGrobleWebhookEventClaim,
   updateChargeIntent,
+  updateWalletFields,
   type ChargeIntentDbRow,
 } from "@/lib/wallet-db";
+import type { UtmAttribution } from "@/lib/utm";
+import {
+  isGuestPendingWalletId,
+  isPhoneWalletId,
+} from "@/lib/wallet-security";
 
 const DEFAULT_FORWARD_WEBHOOK_URL =
   "https://oneulbam-saju.com/api/payments/groble/webhook";
@@ -588,8 +602,118 @@ export async function POST(req: NextRequest) {
       }
 
       const verifiedPaidAmount = evt.amount as number;
+      const isGuestIntent =
+        isGuestPendingWalletId(matchedIntent.wallet_id) ||
+        (!matchedIntent.phone_digits &&
+          !isPhoneWalletId(matchedIntent.wallet_id));
+
+      let targetWalletId = matchedIntent.wallet_id;
+      let resolvedPhoneDigits = matchedIntent.phone_digits;
+
+      if (isGuestIntent) {
+        const buyerPhoneDigits = normalizePhoneDigits(evt.buyerPhone);
+        if (!isValidPhoneDigits(buyerPhoneDigits) && buyerPhoneDigits.length < 8) {
+          const missingPhoneAudit = buildGrobleAuditPayload(rawJson, evt, {
+            outcome: "blocked",
+            reason: "buyer_phone_missing",
+            expectedAmount: matchedIntent.expected_amount,
+            paidAmount: verifiedPaidAmount,
+            currency: evt.currency,
+          });
+          await recordGrobleWebhookEvent({
+            idempotencyKey,
+            eventId: evt.eventId,
+            eventType: evt.eventType,
+            refCode: matchedIntent.ref_code,
+            grobleOrderId: evt.orderId || undefined,
+            payload: toAuditRecord(missingPhoneAudit),
+          });
+          return NextResponse.json(
+            {
+              ok: false,
+              error: "Buyer phone number missing for guest charge intent",
+              reason: "buyer_phone_missing",
+            },
+            { status: 422 }
+          );
+        }
+
+        const rawObj =
+          matchedIntent.raw_payload &&
+          typeof matchedIntent.raw_payload === "object"
+            ? matchedIntent.raw_payload
+            : null;
+        const guestBlock =
+          rawObj?.guestCheckout && typeof rawObj.guestCheckout === "object"
+            ? (rawObj.guestCheckout as Record<string, unknown>)
+            : null;
+        const rawGuestProfile =
+          guestBlock?.profile && typeof guestBlock.profile === "object"
+            ? (guestBlock.profile as {
+                name?: string;
+                birthDate?: string;
+                gender?: "female" | "male";
+                calendarType?: "solar" | "lunar";
+                birthHour?: string;
+              })
+            : undefined;
+        const fallbackName =
+          rawGuestProfile?.name &&
+          rawGuestProfile.name.trim() &&
+          rawGuestProfile.name.trim() !== "달토회원"
+            ? rawGuestProfile.name.trim()
+            : evt.buyerName?.trim() || undefined;
+        const effectiveGuestProfile =
+          rawGuestProfile || fallbackName
+            ? {
+                ...rawGuestProfile,
+                ...(fallbackName ? { name: fallbackName } : {}),
+              }
+            : undefined;
+        const savedUtm =
+          rawObj?.utm && typeof rawObj.utm === "object"
+            ? (rawObj.utm as UtmAttribution)
+            : null;
+
+        let guestWallet = await findWalletByPhoneDigits(buyerPhoneDigits);
+        if (!guestWallet) {
+          const created = await createPhoneWallet({
+            phoneDigits: buyerPhoneDigits,
+            pinHash: null,
+            profile: effectiveGuestProfile,
+            initialCoins: 0,
+            utm: savedUtm,
+          });
+          guestWallet = created.row;
+        } else if (isPlaceholderWalletProfile(guestWallet)) {
+          const profilePatch = buildSafeWalletProfilePatch(effectiveGuestProfile);
+          if (profilePatch) {
+            const synced = await updateWalletFields(
+              guestWallet.wallet_id,
+              profilePatch
+            ).catch(() => null);
+            if (synced) guestWallet = synced;
+          }
+        }
+
+        if (!guestWallet) {
+          await releaseGrobleWebhookEventClaim(idempotencyKey);
+          console.error(
+            "[Groble Webhook] Failed to provision guest wallet for ref:",
+            matchedIntent.ref_code
+          );
+          return NextResponse.json(
+            { ok: false, error: "Guest wallet provisioning failed" },
+            { status: 500 }
+          );
+        }
+
+        targetWalletId = guestWallet.wallet_id;
+        resolvedPhoneDigits = buyerPhoneDigits;
+      }
+
       const updatedWallet = await creditWalletCoins(
-        matchedIntent.wallet_id,
+        targetWalletId,
         matchedIntent.expected_coins
       );
       if (!updatedWallet) {
@@ -612,6 +736,12 @@ export async function POST(req: NextRequest) {
       });
 
       await updateChargeIntent(matchedIntent.ref_code, {
+        ...(isGuestIntent
+          ? {
+              wallet_id: targetWalletId,
+              phone_digits: resolvedPhoneDigits,
+            }
+          : {}),
         status: "completed",
         groble_order_id: evt.orderId || null,
         groble_event_id: evt.eventId || null,

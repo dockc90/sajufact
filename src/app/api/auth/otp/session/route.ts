@@ -1,24 +1,65 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AD_ACCOUNT_COOKIE_NAME } from "@/lib/ad-account";
-import { createOrderAccessToken } from "@/lib/order-security";
+import {
+  createOrderAccessToken,
+  isValidPhoneDigits,
+  maskPhoneNumber,
+  normalizePhoneDigits,
+} from "@/lib/order-security";
 import { findOrdersByPhoneDigits, sanitizeOrderRow } from "@/lib/order-db";
 import {
+  clearChargeClaimCookie,
   clearPhoneSessionCookie,
+  getChargeClaimFromRequest,
   getPhoneSessionFromRequest,
+  PHONE_SESSION_MAX_AGE_SECONDS,
   setPhoneSessionCookie,
   shouldRefreshPhoneSession,
+  verifyChargeClaimForIntent,
+  type PhoneSessionPayload,
 } from "@/lib/phone-session";
 import {
   createPhoneWallet,
+  findChargeIntentByRef,
   findWalletByPhoneDigits,
   sanitizeWalletRow,
 } from "@/lib/wallet-db";
+import { buildPhoneWalletId } from "@/lib/wallet-security";
 
 /**
  * 현재 기기의 180일 HttpOnly 휴대폰 인증 세션 확인 및 슬라이딩 연장
+ * (+ 비로그인 선결제 후 홈으로 바로 복귀한 브라우저의 클레임 쿠키 -> 180일 세션 자동 승격)
  */
 export async function GET(req: NextRequest) {
-  const session = getPhoneSessionFromRequest(req);
+  let session: PhoneSessionPayload | null = getPhoneSessionFromRequest(req);
+  let promotedFromChargeClaim = false;
+
+  if (!session) {
+    const claim = getChargeClaimFromRequest(req);
+    if (claim) {
+      const claimedIntent = await findChargeIntentByRef(claim.refCode);
+      if (
+        claimedIntent &&
+        claimedIntent.status === "completed" &&
+        verifyChargeClaimForIntent(req, claimedIntent)
+      ) {
+        const claimedPhone = normalizePhoneDigits(claimedIntent.phone_digits);
+        if (isValidPhoneDigits(claimedPhone)) {
+          const now = Date.now();
+          session = {
+            phoneDigits: claimedPhone,
+            walletId: buildPhoneWalletId(claimedPhone),
+            phoneMasked: maskPhoneNumber(claimedPhone),
+            iat: now,
+            exp: now + PHONE_SESSION_MAX_AGE_SECONDS * 1000,
+            v: 2,
+          };
+          promotedFromChargeClaim = true;
+        }
+      }
+    }
+  }
+
   if (!session) {
     return NextResponse.json({
       ok: true,
@@ -42,7 +83,7 @@ export async function GET(req: NextRequest) {
       orders: [],
     });
 
-    if (shouldRefreshPhoneSession(session)) {
+    if (promotedFromChargeClaim || shouldRefreshPhoneSession(session)) {
       setPhoneSessionCookie(res, req, session.phoneDigits, {
         isAdAccount: Boolean(session.isAdAccount),
       });
@@ -100,8 +141,8 @@ export async function GET(req: NextRequest) {
     orders,
   });
 
-  // 잔여 기간이 150일 미만이면 방문 시 180일로 자동 연장
-  if (shouldRefreshPhoneSession(session)) {
+  // 클레임 쿠키로 방금 승격되었거나 잔여 기간이 150일 미만이면 180일로 자동 발급·연장
+  if (promotedFromChargeClaim || shouldRefreshPhoneSession(session)) {
     setPhoneSessionCookie(res, req, session.phoneDigits, {
       isAdAccount: Boolean(session.isAdAccount),
     });
@@ -116,6 +157,7 @@ export async function GET(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const res = NextResponse.json({ ok: true, authenticated: false });
   clearPhoneSessionCookie(res, req);
+  clearChargeClaimCookie(res, req);
   res.cookies.set(AD_ACCOUNT_COOKIE_NAME, "", {
     httpOnly: true,
     sameSite: "lax",

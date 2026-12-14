@@ -290,15 +290,6 @@ export function WalletChargeModal({
     setErrorMsg(null);
     setPendingConfigInfo(null);
 
-    if (checkingSession && !isAuthenticated) {
-      return;
-    }
-
-    if (!isAuthenticated) {
-      scrollToSection("auth", { highlight: true });
-      return;
-    }
-
     if (!isConsented) {
       scrollToSection("consent", { highlight: true, focusConsent: true });
       return;
@@ -323,24 +314,14 @@ export function WalletChargeModal({
 
       const data = (await res.json()) as {
         ok?: boolean;
+        guestCheckout?: boolean;
         requiresPhoneAuth?: boolean;
         error?: string;
         refCode?: string;
         packName?: string;
         checkoutUrl?: string | null;
-        wallet?: SanitizedWallet;
+        wallet?: SanitizedWallet | null;
       };
-
-      if (res.status === 401 || data.requiresPhoneAuth) {
-        setSessionPhoneMasked("");
-        setShowChangePhone(true);
-        setErrorMsg(
-          data.error ||
-            "로그인이 만료되었습니다. 휴대폰 6자리 문자 인증을 다시 진행해 주세요."
-        );
-        scrollToSection("auth", { highlight: true });
-        return;
-      }
 
       if (!res.ok || !data.ok) {
         setErrorMsg(data.error || "당근 충전 세션을 준비하지 못했습니다.");
@@ -431,7 +412,7 @@ export function WalletChargeModal({
                 10당근 이상 충전 시 보너스 당근 무료 증정
               </p>
               <p className="text-xs text-violet-100/95 break-keep">
-                결제 즉시 적립 · 1년 보관 · 휴대폰 번호로 기기 복구
+                사전 가입·로그인 없이 바로 결제 · 결제 번호로 180일 자동 보관
               </p>
             </div>
             <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-extrabold text-amber-200 whitespace-nowrap">
@@ -595,24 +576,8 @@ export function WalletChargeModal({
             </span>
           </div>
 
-          {/* 2단계 체크아웃 진행 표시 (클릭 시 해당 섹션으로 바로 이동) */}
-          <div className="flex items-center gap-2 text-xs font-extrabold">
-            <button
-              type="button"
-              onClick={() =>
-                scrollToSection("auth", { highlight: !isAuthenticated })
-              }
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition ${
-                isAuthenticated
-                  ? "bg-[#ecfdf5] text-[#047857]"
-                  : "bg-[#fff4e8] text-[#c2410c] hover:bg-orange-100"
-              }`}
-            >
-              {isAuthenticated ? "✓" : "1."} 휴대폰 인증
-            </button>
-            <span className="text-slate-300" aria-hidden="true">
-              →
-            </span>
+          {/* 2단계 체크아웃 진행 표시 (사전 문자 인증 없이 바로 약관 동의 -> 간편결제) */}
+          <div className="flex items-center gap-2 text-xs font-extrabold flex-wrap">
             <button
               type="button"
               onClick={() =>
@@ -624,46 +589,30 @@ export function WalletChargeModal({
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition ${
                 isConsented
                   ? "bg-[#ecfdf5] text-[#047857]"
-                  : "bg-[#f3edf8] text-[#4c435e] hover:bg-[#e9dff2]"
+                  : "bg-[#fff4e8] text-[#c2410c] hover:bg-orange-100"
               }`}
             >
-              {isConsented ? "✓" : "2."} 필수 동의
+              {isConsented ? "✓" : "1."} 필수 동의
             </button>
             <span className="text-slate-300" aria-hidden="true">
               →
             </span>
             <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 bg-[#f3edf8] text-[#4c435e]">
-              3. 간편결제
+              2. 바로 간편결제 (결제 번호로 자동 보관)
             </span>
           </div>
 
-          {/* 1단계: 휴대폰 6자리 OTP 지갑 인증 (180일 자동 로그인 유지) */}
+          {/* 지갑 자동 연결 안내 (로그인 유저는 현재 번호 표시 · 비로그인 유저는 무인증 선결제 안내 + 선택형 기존 지갑 불러오기) */}
           <div
             ref={authSectionRef}
-            className={`rounded-2xl bg-[#fffcf9] p-3.5 text-left transition-all duration-300 ${
-              highlightedSection === "auth" && !isAuthenticated
-                ? "border-2 border-[#b54872] ring-4 ring-[#b54872]/15 shadow-[0_10px_28px_rgba(181,72,114,0.16)]"
-                : "border border-[#e9dff2]"
-            }`}
+            className="rounded-2xl bg-[#fffcf9] border border-[#e9dff2] p-3.5 text-left transition-all duration-300"
           >
-            {highlightedSection === "auth" && !isAuthenticated && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="mb-3 rounded-xl bg-[#fff1f2] border border-rose-200/90 px-3 py-2 text-xs font-extrabold text-[#be123c] flex items-center gap-1.5 break-keep"
-              >
-                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  결제 전 휴대폰 6자리 인증을 완료하면 약관 동의로 바로 이어져요.
-                </span>
-              </div>
-            )}
             {isAuthenticated ? (
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-black text-[#047857] flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-[#047857] shrink-0" />
-                    <span>인증 완료 ({sessionPhoneMasked})</span>
+                    <span>연결된 지갑 ({sessionPhoneMasked})</span>
                   </span>
                   <button
                     type="button"
@@ -675,26 +624,58 @@ export function WalletChargeModal({
                   </button>
                 </div>
                 <p className="text-xs text-[#047857] bg-[#ecfdf5] border border-emerald-200/80 rounded-xl px-3 py-2 leading-relaxed break-keep">
-                  최대 180일간 로그인 상태가 유지되며, 결제 즉시 위 번호의 지갑으로 당근이 적립됩니다.
+                  결제 완료 즉시 위 번호의 지갑으로 당근이 합산 적립됩니다 (최대 180일 자동 로그인 유지).
                 </p>
               </div>
-            ) : checkingSession ? (
-              <div
-                aria-busy="true"
-                className="flex items-center justify-center gap-2 py-3 text-xs font-bold text-[#6a5f7d]"
-              >
-                <span className="w-3.5 h-3.5 rounded-full border-2 border-[#6d42c7]/30 border-t-[#6d42c7] animate-spin" />
-                <span>로그인 상태 확인 중...</span>
+            ) : showChangePhone ? (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-black text-[#261e3c]">
+                    기존 당근 지갑 먼저 불러오기 (선택)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowChangePhone(false);
+                      setErrorMsg(null);
+                    }}
+                    className="text-[11px] font-extrabold text-[#4e3a8f] hover:underline"
+                  >
+                    닫고 바로 결제하기
+                  </button>
+                </div>
+                <PhoneOtpAuthBox
+                  title=""
+                  submitLabel="지갑 연결"
+                  compact
+                  showGuidance={false}
+                  profile={profile}
+                  onVerified={handleOtpVerified}
+                />
               </div>
             ) : (
-              <PhoneOtpAuthBox
-                title="1단계 · 휴대폰 6자리 문자 인증 (최초 1회)"
-                submitLabel="인증 완료"
-                compact
-                showGuidance
-                profile={profile}
-                onVerified={handleOtpVerified}
-              />
+              <div className="rounded-xl bg-gradient-to-r from-[#fff4e8] via-[#fdf3fa] to-[#f5efff] border border-violet-200/70 px-3 py-2.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <p className="text-xs font-black text-[#261e3c]">
+                    ✨ 사전 회원가입·로그인 없이 바로 결제돼요
+                  </p>
+                  {checkingSession && (
+                    <span className="text-[10.5px] font-bold text-[#6a5f7d]">
+                      지갑 확인 중...
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11.5px] text-[#4c435e] leading-relaxed break-keep">
+                  결제창에서 본인인증하신 휴대폰 번호로 당근 지갑이 자동 생성·합산되며, 결제 직후 이 기기에 <strong className="text-[#4e3a8f]">최대 180일간 자동 로그인</strong>됩니다.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowChangePhone(true)}
+                  className="text-[11px] font-extrabold text-[#4e3a8f] hover:text-[#6d42c7] underline underline-offset-2 pt-0.5"
+                >
+                  이미 다른 기기에서 충전한 당근이 있나요? 기존 지갑 먼저 불러오기 →
+                </button>
+              </div>
             )}
           </div>
 
@@ -722,7 +703,7 @@ export function WalletChargeModal({
                 카카오페이 · 네이버페이 · 토스페이 · 카드 간편결제
               </p>
               <p className="text-xs text-[#4c435e] mt-0.5">
-                회원가입 없이 안전결제 · 결제 후 자동으로 돌아와 즉시 적립
+                사전 가입 없이 바로 결제 · 결제 번호로 자동 로그인 & 즉시 적립
               </p>
             </div>
             <CreditCard className="w-4 h-4 text-[#4e3a8f] shrink-0" aria-hidden="true" />
@@ -792,17 +773,9 @@ export function WalletChargeModal({
 
           <motion.button
             type="button"
-            whileHover={
-              isProcessing || (checkingSession && !isAuthenticated)
-                ? undefined
-                : { scale: 1.008 }
-            }
-            whileTap={
-              isProcessing || (checkingSession && !isAuthenticated)
-                ? undefined
-                : { scale: 0.99 }
-            }
-            disabled={isProcessing || (checkingSession && !isAuthenticated)}
+            whileHover={isProcessing ? undefined : { scale: 1.008 }}
+            whileTap={isProcessing ? undefined : { scale: 0.99 }}
+            disabled={isProcessing}
             onClick={() => void handleProceedGroble()}
             className="w-full min-h-[52px] py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white font-black text-[15px] shadow-[0_10px_24px_rgba(109,66,199,0.28)] transition disabled:opacity-60 flex items-center justify-center gap-2"
           >
@@ -810,9 +783,7 @@ export function WalletChargeModal({
             <span className="tabular-nums">
               {isProcessing
                 ? "안전결제창으로 이동 준비 중..."
-                : checkingSession && !isAuthenticated
-                  ? "인증 상태 확인 중..."
-                  : `🥕 ${selectedPack.totalCoins}당근 결제하기 · ${selectedPack.priceText}`}
+                : `🥕 ${selectedPack.totalCoins}당근 바로 결제하기 · ${selectedPack.priceText}`}
             </span>
           </motion.button>
 
@@ -821,13 +792,9 @@ export function WalletChargeModal({
             <span>
               {highlightedSection === "consent"
                 ? "위 필수 약관 전체 동의 후 결제하기를 다시 눌러주세요"
-                : highlightedSection === "auth"
-                  ? "위 휴대폰 6자리 인증 완료 후 약관 동의가 이어져요"
-                  : !isAuthenticated
-                    ? "결제하기 클릭 시 휴대폰 인증 · 약관 동의로 바로 이동해요"
-                    : !isConsented
-                      ? "결제하기 클릭 시 약관 동의 영역으로 바로 이동해요"
-                      : "결제 완료 즉시 자동 복귀 · 7일 이내 미사용 100% 환불"}
+                : !isConsented
+                  ? "결제하기 클릭 시 필수 약관 동의 영역으로 바로 이동해요"
+                  : "사전 로그인 없이 바로 결제 · 완료 즉시 180일 자동 로그인 & 7일 미사용 환불"}
             </span>
           </p>
         </div>

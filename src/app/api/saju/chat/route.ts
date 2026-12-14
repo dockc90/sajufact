@@ -317,7 +317,7 @@ export async function POST(req: NextRequest) {
               quotaExceeded: true,
               requiresPhoneAuth: true,
               error:
-                "오늘의 비로그인 무료 수다(3회)를 모두 사용했어요. 휴대폰 인증 후 당근으로 이어서 상담하실 수 있어요!",
+                "오늘의 무료 수다(3회)를 모두 사용했어요. 로그인 없이 바로 당근을 충전하거나 기존 지갑을 불러와 이어서 상담하실 수 있어요!",
             },
             {
               status: 429,

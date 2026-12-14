@@ -379,8 +379,8 @@ export function ProfileManagerModal({
             <>
               <div className="rounded-2xl bg-gradient-to-r from-[#fff4e8] via-[#fdf4fc] to-[#f5efff] border border-violet-200/70 px-3.5 py-2.5 text-left">
                 <p className="text-[11.5px] font-bold text-[#3b2870] leading-relaxed break-keep">
-                  ✨ 회원가입·로그인 없이 사주를 바로 입력하고 무료 미리보기를 확인할 수 있어요. 당근 충전·기록 복구 시{" "}
-                  <strong className="font-black text-[#5c489b]">휴대폰 6자리 문자 인증</strong> 한 번으로 최대 180일간 로그인 유지 및 다른 기기 100% 복구가 가능합니다.
+                  ✨ 회원가입·사전 로그인 없이 무료 미리보기부터 당근 충전까지 바로 이용할 수 있어요. 결제 시 인증한 휴대폰 번호로{" "}
+                  <strong className="font-black text-[#5c489b]">최대 180일간 자동 로그인</strong>되며, 다른 기기에서는 휴대폰 문자 인증 한 번으로 100% 복구됩니다.
                 </p>
               </div>
 

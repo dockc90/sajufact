@@ -123,7 +123,7 @@ export async function POST(
         ok: false,
         requiresWalletAuth: true,
         error:
-          "추가 테마를 열려면 당근 지갑 연동(휴대폰 6자리 인증)이 필요합니다.",
+          "추가 테마를 열려면 바로 당근을 충전하거나 기존 지갑을 불러와 주세요.",
       },
       { status: 401 }
     );
