@@ -2155,12 +2155,12 @@ export default function HomePage() {
             <div
               role="tablist"
               aria-label="홈 화면 탭"
-              className="grid grid-cols-[0.8fr_1.45fr_1fr] sm:grid-cols-3 gap-1 p-1.5 rounded-2xl bg-white/92 backdrop-blur-xl border border-violet-100/95 shadow-[0_6px_20px_rgba(42,29,79,0.08)]"
+              className="grid grid-cols-[1.25fr_1.15fr_0.95fr] sm:grid-cols-3 gap-1 p-1.5 rounded-2xl bg-white/92 backdrop-blur-xl border border-violet-100/95 shadow-[0_6px_20px_rgba(42,29,79,0.08)]"
             >
               {(
                 [
-                  { id: "reports", label: "정밀 사주" },
                   { id: "today", label: "행운 / 사주 카드뽑기" },
+                  { id: "reports", label: "정밀 사주" },
                   { id: "faq", label: "자주 묻는 질문" },
                 ] as const
               ).map((tab) => {
