@@ -149,12 +149,37 @@ export async function POST(
     };
 
     const menu: MenuCategory = body.menu || "newyear2027";
+    if (menu === "today") {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "오늘의 일진은 무료 메뉴이므로 추가 주문 대상이 아닙니다.",
+        },
+        { status: 400 }
+      );
+    }
+    if (
+      menu === "compatibility" &&
+      (!body.partnerName?.trim() ||
+        !body.partnerBirthDate ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(body.partnerBirthDate.trim()))
+    ) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "궁합 추가 주문은 상대방 이름과 생년월일(YYYY-MM-DD)이 필요합니다.",
+        },
+        { status: 400 }
+      );
+    }
+
     const paidPlan: PaymentPlan =
       body.paidPlan === "single" ? "single" : "allinone";
-    const requiredCoins = getMenuCarrotCost(menu);
+    const isAdFreeSession = Boolean(phoneSession?.isAdAccount);
+    const requiredCoins = isAdFreeSession ? 0 : getMenuCarrotCost(menu);
     const currentCoins = Math.max(0, Number(walletRow.coins ?? 0));
 
-    if (currentCoins < requiredCoins) {
+    if (!isAdFreeSession && currentCoins < requiredCoins) {
       return NextResponse.json(
         {
           ok: false,
@@ -176,54 +201,54 @@ export async function POST(
       birthRegion: parentRow.report_json?.input?.birthRegion || "서울",
       worry: (parentRow.worry as SajuInput["worry"]) || "wealth",
       menu,
-      partnerName: body.partnerName?.slice(0, 20),
-      partnerBirthDate: body.partnerBirthDate,
+      partnerName: body.partnerName?.trim().slice(0, 20),
+      partnerBirthDate: body.partnerBirthDate?.trim(),
       partnerBirthHour: body.partnerBirthHour || "unknown",
       partnerGender: body.partnerGender,
-      partnerRelation: body.partnerRelation?.slice(0, 20),
+      partnerRelation: body.partnerRelation?.trim().slice(0, 20),
     };
 
     const childOrderCode = generateOrderCode();
     const generated = generateSajuReport(childInput);
-    const enhancedChild =
-      menu === "today"
-        ? generated
-        : (
-            await enhanceSajuReportWithAi(childInput, generated, {
-              operation: "analyze",
-              orderCode: childOrderCode,
-            })
-          ).report;
-    const childReport: SajuReport = {
-      ...enhancedChild,
-      id: childOrderCode,
-      createdAt: new Date().toISOString(),
-    };
 
-    // 서버 원장에서 낙관적 락으로 당근 선차감 + unlocked_themes 동기화
+    // 1) AI 호출 전 서버 원장에서 낙관적 락으로 당근 선차감 + 중복 클릭 차단
     const spendRes = await mutateWalletWithOptimisticLock<{
       coins?: number;
       spentPromoCoins?: number;
+      addedUnlockKeys?: string[];
     }>(
       walletRow.wallet_id,
       (latest) => {
         const latestCoins = Math.max(0, Math.trunc(Number(latest.coins ?? 0)));
-        if (latestCoins < requiredCoins) {
+        const existingUnlocked = Array.isArray(latest.unlocked_themes)
+          ? latest.unlocked_themes
+          : [];
+        if (existingUnlocked.includes(generated.id)) {
+          return {
+            proceed: false,
+            reason: "already_unlocked",
+            meta: { coins: latestCoins },
+          };
+        }
+        if (!isAdFreeSession && latestCoins < requiredCoins) {
           return {
             proceed: false,
             reason: "insufficient_coins",
             meta: { coins: latestCoins },
           };
         }
-        const spentCalc = computeCoinSpendWithPromoFirst(latest, requiredCoins);
+        const spentCalc = isAdFreeSession
+          ? {
+              nextCoins: latestCoins,
+              nextPromoCoins: Math.max(0, Math.trunc(Number(latest.promo_coins ?? 0))),
+              spentPromoCoins: 0,
+            }
+          : computeCoinSpendWithPromoFirst(latest, requiredCoins);
+        const addedUnlockKeys = [generated.id, childOrderCode].filter(
+          (k) => !existingUnlocked.includes(k)
+        );
         const nextUnlocked = Array.from(
-          new Set([
-            ...(Array.isArray(latest.unlocked_themes)
-              ? latest.unlocked_themes
-              : []),
-            generated.id,
-            childOrderCode,
-          ])
+          new Set([...existingUnlocked, ...addedUnlockKeys])
         );
         return {
           proceed: true,
@@ -232,10 +257,24 @@ export async function POST(
             promo_coins: spentCalc.nextPromoCoins,
             unlocked_themes: nextUnlocked,
           },
-          meta: { spentPromoCoins: spentCalc.spentPromoCoins },
+          meta: {
+            spentPromoCoins: spentCalc.spentPromoCoins,
+            addedUnlockKeys,
+          },
         };
       }
     );
+
+    if (!spendRes.ok && spendRes.reason === "already_unlocked") {
+      return NextResponse.json(
+        {
+          ok: false,
+          alreadyUnlocked: true,
+          error: "이미 열람 완료된 테마입니다. 보관함에서 바로 확인하실 수 있어요.",
+        },
+        { status: 409 }
+      );
+    }
 
     if (!spendRes.ok && spendRes.reason === "insufficient_coins") {
       const latestCoins = spendRes.meta?.coins ?? currentCoins;
@@ -262,7 +301,20 @@ export async function POST(
       walletId: walletRow.wallet_id,
       requiredCoins,
       spentPromoCoins: spendRes.meta?.spentPromoCoins ?? 0,
-      unlockKeys: [generated.id, childOrderCode],
+      unlockKeys: spendRes.meta?.addedUnlockKeys ?? [generated.id, childOrderCode],
+    };
+
+    // 2) 차감 확정 후 AI 정밀 해설 생성
+    const enhancedChild = (
+      await enhanceSajuReportWithAi(childInput, generated, {
+        operation: "analyze",
+        orderCode: childOrderCode,
+      })
+    ).report;
+    const childReport: SajuReport = {
+      ...enhancedChild,
+      id: childOrderCode,
+      createdAt: new Date().toISOString(),
     };
 
     const inheritedDigits = normalizePhoneDigits(
@@ -273,7 +325,9 @@ export async function POST(
     const inheritedPhone = inheritedDigits
       ? formatPhoneNumber(inheritedDigits)
       : parentRow.keeper_phone || null;
-    const inheritedPinHash = parentRow.pin_hash ?? null;
+    // 레거시 무비밀번호 부모 주문이라도 신규 유료 자식 주문은 otp_protected로 보호
+    const inheritedPinHash =
+      parentRow.pin_hash || walletRow.pin_hash || "otp_protected";
 
     const nowIso = new Date().toISOString();
     const insertPayload = {
@@ -294,8 +348,8 @@ export async function POST(
       pin_hash: inheritedPinHash,
       parent_order_code: parentOrderCode,
       order_status: "paid",
-      amount: requiredCoins * 990,
-      pay_method: "carrot",
+      amount: isAdFreeSession ? 0 : requiredCoins * 990,
+      pay_method: isAdFreeSession ? "ad_free" : "carrot",
       created_at: nowIso,
       updated_at: nowIso,
     };

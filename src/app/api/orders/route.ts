@@ -1,5 +1,8 @@
 import { after, NextRequest, NextResponse } from "next/server";
+import { enhanceSajuReportWithAi } from "@/lib/saju-ai-report";
 import { generateSajuReport } from "@/lib/saju-engine";
+
+export const maxDuration = 90;
 import type { PaymentPlan, SajuInput, SajuReport } from "@/lib/saju-types";
 import {
   authorizeOrderAccess,
@@ -209,7 +212,15 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      resolvedReport = generateSajuReport(baseInput);
+      const baseGenerated = generateSajuReport(baseInput);
+      resolvedReport =
+        baseInput.menu === "today"
+          ? baseGenerated
+          : (
+              await enhanceSajuReportWithAi(baseInput, baseGenerated, {
+                operation: "analyze",
+              })
+            ).report;
     }
 
     const orderCode = generateOrderCode();

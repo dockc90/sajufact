@@ -57,6 +57,13 @@ const DEFAULT_FORWARD_WEBHOOK_URL =
 const DEFAULT_SIMYA_WEBHOOK_URL =
   "https://simyarx.kr/api/webhooks/groble";
 const SIMYA_GROBLE_CONTENT_IDS = new Set(["aUVWpJ", "qf5XSP", "VYPBLk"]);
+const DALTO_GROBLE_CONTENT_IDS = new Set([
+  "hrYVft",
+  "uzwedR",
+  "H98cMr",
+  "cwhyev",
+  "WdecvT",
+]);
 const DEFAULT_FORWARD_TIMEOUT_MS = 7500;
 
 function getForwardTimeoutMs(): number {
@@ -111,6 +118,25 @@ function detectSimyaWebhookEvent(
   const contentTitle =
     typeof contentObj?.title === "string" ? contentObj.title.trim() : "";
   return contentTitle.includes("심야고민약국");
+}
+
+function detectDaltoWebhookEvent(rawJson: Record<string, unknown>): boolean {
+  const dataObj =
+    (rawJson.data as Record<string, unknown> | undefined)?.object ??
+    rawJson.data ??
+    rawJson.object ??
+    rawJson;
+  const contentObj = (dataObj as Record<string, unknown> | undefined)?.content as
+    | Record<string, unknown>
+    | undefined;
+  const contentId =
+    typeof contentObj?.id === "string" ? contentObj.id.trim() : "";
+  if (contentId && DALTO_GROBLE_CONTENT_IDS.has(contentId)) {
+    return true;
+  }
+  const contentTitle =
+    typeof contentObj?.title === "string" ? contentObj.title.trim() : "";
+  return contentTitle.includes("달토사주") || contentTitle.includes("달토");
 }
 
 /**
@@ -485,7 +511,15 @@ export async function POST(req: NextRequest) {
 
     const hasExplicitRef = Boolean(evt.sellerReference);
     const isDaltoRef = evt.sellerReference.startsWith("chg_");
-    const isExplicitForeignRef = (hasExplicitRef && !isDaltoRef) || isSimyaEvent;
+    const isExplicitForeignRef =
+      (hasExplicitRef && !isDaltoRef) || isSimyaEvent;
+    const isDaltoUnreferencedCompletion =
+      evt.eventType === "payment.completed" &&
+      !hasExplicitRef &&
+      !isExplicitForeignRef &&
+      !evt.merchantUid.startsWith("obs_") &&
+      !evt.orderId.startsWith("obs_") &&
+      detectDaltoWebhookEvent(rawJson);
 
     // 1) 달토사주 주문인지 판별:
     //    - 타 서비스 명시적 sellerReference(예: 오늘밤 사주 obs_...)는 DB 조회 없이 즉시 포워딩(지연 최소화)
@@ -508,7 +542,8 @@ export async function POST(req: NextRequest) {
     }
 
     // 2) 달토사주 주문이 아니면 오늘밤 사주 웹훅으로 원본 그대로 자동 전달
-    if (!isDaltoRef && !matchedIntent) {
+    //    (단, 달토사주 상품의 ref 유실 완료 결제는 타 서비스로 오포워딩하지 않고 달토 로그/감사 테이블에 기록)
+    if (!isDaltoRef && !matchedIntent && !isDaltoUnreferencedCompletion) {
       if (forwardUrl) {
         const fwd = await forwardToSecondaryWebhook(req, rawBuffer, forwardUrl);
         if (!fwd.ok) {
@@ -544,9 +579,17 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 3) 달토사주 주문 이벤트 멱등성 체크 + 선점 가드 (동시 재전송 중복 당근 지급 원천 차단)
-    if (await hasProcessedGrobleEvent(idempotencyKey)) {
-      return NextResponse.json({ ok: true, duplicate: true });
+    // 3) 달토사주 주문 이벤트 멱등성 체크 + 선점 가드 (동시 재전송 중복 당근 지급 원천 차단 · DB 오류 시 Fail-Closed 500)
+    try {
+      if (await hasProcessedGrobleEvent(idempotencyKey)) {
+        return NextResponse.json({ ok: true, duplicate: true });
+      }
+    } catch (idempErr) {
+      console.error("[Groble Webhook] Idempotency lookup failed:", idempErr);
+      return NextResponse.json(
+        { ok: false, error: "Idempotency verification temporarily unavailable" },
+        { status: 500 }
+      );
     }
 
     const claimState = await claimGrobleWebhookEvent({
@@ -558,6 +601,16 @@ export async function POST(req: NextRequest) {
     });
     if (claimState === "duplicate") {
       return NextResponse.json({ ok: true, duplicate: true });
+    }
+    if (claimState === "db_error") {
+      console.error(
+        "[Groble Webhook] Idempotency claim DB error; failing closed for retry:",
+        idempotencyKey
+      );
+      return NextResponse.json(
+        { ok: false, error: "Idempotency claim failed" },
+        { status: 500 }
+      );
     }
 
     try {
@@ -665,7 +718,7 @@ export async function POST(req: NextRequest) {
 
       if (isGuestIntent) {
         const buyerPhoneDigits = normalizePhoneDigits(evt.buyerPhone);
-        if (!isValidPhoneDigits(buyerPhoneDigits) && buyerPhoneDigits.length < 8) {
+        if (!isValidPhoneDigits(buyerPhoneDigits)) {
           const missingPhoneAudit = buildGrobleAuditPayload(rawJson, evt, {
             outcome: "blocked",
             reason: "buyer_phone_missing",
@@ -673,6 +726,19 @@ export async function POST(req: NextRequest) {
             paidAmount: verifiedPaidAmount,
             currency: evt.currency,
           });
+          await updateChargeIntent(matchedIntent.ref_code, {
+            status: "failed",
+            groble_order_id: evt.orderId || null,
+            groble_event_id: evt.eventId || null,
+            groble_buyer_name: evt.buyerName || null,
+            groble_buyer_phone: evt.buyerPhone || null,
+            paid_amount: verifiedPaidAmount,
+            raw_payload: mergeIntentRawPayload(
+              matchedIntent.raw_payload,
+              "grobleFailed",
+              toAuditRecord(missingPhoneAudit)
+            ),
+          }).catch(() => {});
           await recordGrobleWebhookEvent({
             idempotencyKey,
             eventId: evt.eventId,
@@ -684,7 +750,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json(
             {
               ok: false,
-              error: "Buyer phone number missing for guest charge intent",
+              error: "Buyer phone number missing or invalid for guest charge intent",
               reason: "buyer_phone_missing",
             },
             { status: 422 }
@@ -788,14 +854,14 @@ export async function POST(req: NextRequest) {
         currency: evt.currency,
       });
 
-      await updateChargeIntent(matchedIntent.ref_code, {
+      const completedPatch = {
         ...(isGuestIntent
           ? {
               wallet_id: targetWalletId,
               phone_digits: resolvedPhoneDigits,
             }
           : {}),
-        status: "completed",
+        status: "completed" as const,
         groble_order_id: evt.orderId || null,
         groble_event_id: evt.eventId || null,
         groble_buyer_name: evt.buyerName || null,
@@ -808,7 +874,25 @@ export async function POST(req: NextRequest) {
           toAuditRecord(completedAudit)
         ),
         completed_at: new Date().toISOString(),
-      });
+      };
+      let updatedIntent = await updateChargeIntent(
+        matchedIntent.ref_code,
+        completedPatch
+      );
+      if (!updatedIntent) {
+        updatedIntent = await updateChargeIntent(
+          matchedIntent.ref_code,
+          completedPatch
+        );
+      }
+      if (!updatedIntent) {
+        console.error(
+          "[Groble Webhook] CRITICAL: coins credited but updateChargeIntent failed for ref:",
+          matchedIntent.ref_code,
+          "wallet:",
+          targetWalletId
+        );
+      }
 
       await recordGrobleWebhookEvent({
         idempotencyKey,

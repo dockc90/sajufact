@@ -51,7 +51,9 @@ export function AdminCouponsTab({
   const [savingCode, setSavingCode] = useState<string | null>(null);
   const [expandedCode, setExpandedCode] = useState<string | null>("DALTO2027");
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
-  const [redemptionQuery, setRedemptionQuery] = useState("");
+  const [redemptionQueries, setRedemptionQueries] = useState<
+    Record<string, string>
+  >({});
 
   const syncDraftsFromCoupons = (list: AdminCouponRecord[]) => {
     const next: Record<string, CouponDraft> = {};
@@ -389,9 +391,10 @@ export function AdminCouponsTab({
             const isSoldOut =
               coupon.maxUses !== null && coupon.usedCount >= coupon.maxUses;
 
-            const filteredRedemptions = redemptionQuery.trim()
+            const couponQuery = redemptionQueries[coupon.code] ?? "";
+            const filteredRedemptions = couponQuery.trim()
               ? coupon.redemptions.filter((r) => {
-                  const q = redemptionQuery.trim().toLowerCase();
+                  const q = couponQuery.trim().toLowerCase();
                   return (
                     r.userName.toLowerCase().includes(q) ||
                     r.phoneFormatted.toLowerCase().includes(q) ||
@@ -478,12 +481,16 @@ export function AdminCouponsTab({
                     <input
                       type="text"
                       value={draft.label}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const val = e.target.value;
                         setDrafts((prev) => ({
                           ...prev,
-                          [coupon.code]: { ...draft, label: e.target.value },
-                        }))
-                      }
+                          [coupon.code]: {
+                            ...(prev[coupon.code] ?? draft),
+                            label: val,
+                          },
+                        }));
+                      }}
                       className="w-full rounded-xl border border-violet-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#261e3c]"
                     />
                   </div>
@@ -497,15 +504,16 @@ export function AdminCouponsTab({
                       min={1}
                       max={100}
                       value={draft.rewardCoins}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const val = e.target.value;
                         setDrafts((prev) => ({
                           ...prev,
                           [coupon.code]: {
-                            ...draft,
-                            rewardCoins: e.target.value,
+                            ...(prev[coupon.code] ?? draft),
+                            rewardCoins: val,
                           },
-                        }))
-                      }
+                        }));
+                      }}
                       className="w-full rounded-xl border border-violet-200 bg-white px-3 py-1.5 text-xs font-black text-[#c2410c]"
                     />
                   </div>
@@ -519,15 +527,16 @@ export function AdminCouponsTab({
                         <input
                           type="checkbox"
                           checked={draft.unlimited}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const checked = e.target.checked;
                             setDrafts((prev) => ({
                               ...prev,
                               [coupon.code]: {
-                                ...draft,
-                                unlimited: e.target.checked,
+                                ...(prev[coupon.code] ?? draft),
+                                unlimited: checked,
                               },
-                            }))
-                          }
+                            }));
+                          }}
                           className="accent-[#6d42c7]"
                         />
                         무제한
@@ -539,12 +548,16 @@ export function AdminCouponsTab({
                       disabled={draft.unlimited}
                       value={draft.unlimited ? "" : draft.maxUses}
                       placeholder={draft.unlimited ? "무제한" : "수량 입력"}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const val = e.target.value;
                         setDrafts((prev) => ({
                           ...prev,
-                          [coupon.code]: { ...draft, maxUses: e.target.value },
-                        }))
-                      }
+                          [coupon.code]: {
+                            ...(prev[coupon.code] ?? draft),
+                            maxUses: val,
+                          },
+                        }));
+                      }}
                       className="w-full rounded-xl border border-violet-200 bg-white px-3 py-1.5 text-xs font-bold text-[#261e3c] disabled:bg-slate-100 disabled:text-slate-400"
                     />
                   </div>
@@ -588,8 +601,14 @@ export function AdminCouponsTab({
                           <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                           <input
                             type="text"
-                            value={redemptionQuery}
-                            onChange={(e) => setRedemptionQuery(e.target.value)}
+                            value={couponQuery}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setRedemptionQueries((prev) => ({
+                                ...prev,
+                                [coupon.code]: val,
+                              }));
+                            }}
                             placeholder="이름 또는 휴대폰 번호 검색"
                             className="w-full rounded-xl border border-violet-200 bg-white pl-8 pr-3 py-1.5 text-xs font-semibold text-[#261e3c]"
                           />

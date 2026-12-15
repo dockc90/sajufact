@@ -3,7 +3,10 @@ import { getAdAccountCredentials } from "@/lib/ad-account";
 import { scheduleAdminAuditLog } from "@/lib/admin-audit";
 import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
 import { normalizePhoneDigits } from "@/lib/order-security";
-import { getWalletPromoCoins, updateWalletFields } from "@/lib/wallet-db";
+import {
+  getWalletPromoCoins,
+  mutateWalletWithOptimisticLock,
+} from "@/lib/wallet-db";
 
 function getSupabaseConfig() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -212,62 +215,51 @@ export async function PATCH(req: NextRequest) {
     }
 
     // 현재 잔액 조회
-    const currentRes = await fetch(
-      `${supabaseUrl}/rest/v1/saju_wallets?wallet_id=eq.${encodeURIComponent(walletId)}&select=${WALLET_ADMIN_SELECT}&limit=1`,
-      {
-        headers: {
-          apikey: serviceKey,
-          Authorization: `Bearer ${serviceKey}`,
+    const mutateRes = await mutateWalletWithOptimisticLock(walletId, (cur) => {
+      const prevCoins = Math.max(0, Number(cur.coins ?? 0));
+      const prevPromo = getWalletPromoCoins({
+        coins: prevCoins,
+        promo_coins: cur.promo_coins ?? 0,
+      });
+      const nextCoins = Math.max(0, prevCoins + coinDelta);
+      const nextPromoCoins =
+        coinDelta > 0
+          ? Math.min(nextCoins, prevPromo + coinDelta)
+          : Math.min(nextCoins, prevPromo);
+      const nextTickets = Math.max(
+        0,
+        Number(cur.free_chat_tickets ?? 0) + ticketDelta
+      );
+      return {
+        proceed: true,
+        patch: {
+          coins: nextCoins,
+          promo_coins: nextPromoCoins,
+          free_chat_tickets: nextTickets,
         },
-        cache: "no-store",
+      };
+    });
+
+    if (!mutateRes.ok) {
+      if (mutateRes.reason === "not_found") {
+        return NextResponse.json(
+          { ok: false, error: "해당 유저 지갑을 찾을 수 없습니다." },
+          { status: 404 }
+        );
       }
-    );
-
-    if (!currentRes.ok) {
       return NextResponse.json(
-        { ok: false, error: "지갑 정보를 조회하지 못했습니다." },
-        { status: 502 }
+        {
+          ok: false,
+          error:
+            mutateRes.reason === "conflict"
+              ? "동시 업데이트 충돌이 발생했습니다. 다시 시도해 주세요."
+              : "지갑 업데이트에 실패했습니다.",
+        },
+        { status: mutateRes.reason === "conflict" ? 409 : 502 }
       );
     }
 
-    const currentRows = (await currentRes.json()) as RawWalletRow[];
-    const current = currentRows[0];
-    if (!current) {
-      return NextResponse.json(
-        { ok: false, error: "해당 유저 지갑을 찾을 수 없습니다." },
-        { status: 404 }
-      );
-    }
-
-    const prevCoins = Math.max(0, current.coins ?? 0);
-    const prevPromo = getWalletPromoCoins({
-      coins: prevCoins,
-      promo_coins: current.promo_coins ?? 0,
-    });
-    const nextCoins = Math.max(0, prevCoins + coinDelta);
-    const nextPromoCoins =
-      coinDelta > 0
-        ? Math.min(nextCoins, prevPromo + coinDelta)
-        : Math.min(nextCoins, prevPromo);
-    const nextTickets = Math.max(
-      0,
-      (current.free_chat_tickets ?? 0) + ticketDelta
-    );
-
-    const updatedRow = await updateWalletFields(walletId, {
-      coins: nextCoins,
-      promo_coins: nextPromoCoins,
-      free_chat_tickets: nextTickets,
-    });
-
-    if (!updatedRow) {
-      return NextResponse.json(
-        { ok: false, error: "지갑 업데이트에 실패했습니다." },
-        { status: 502 }
-      );
-    }
-
-    const updated = mapWallet(updatedRow as unknown as RawWalletRow);
+    const updated = mapWallet(mutateRes.wallet as unknown as RawWalletRow);
 
     return NextResponse.json({ ok: true, wallet: updated });
   } catch {

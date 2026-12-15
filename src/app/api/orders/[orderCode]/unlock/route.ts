@@ -99,6 +99,21 @@ export async function POST(
       });
     }
 
+    // 휴대폰 OTP 전용 보호 주문은 4자리 PIN으로 열 수 없으므로 실패 횟수 누적 전 바로 안내
+    if (row.pin_hash === "otp_protected") {
+      return NextResponse.json(
+        {
+          ok: false,
+          requiresPhoneAuth: true,
+          orderCode: resolvedCode,
+          customerNameMasked: maskCustomerName(row.user_name),
+          error:
+            "이 결과지는 휴대폰 6자리 문자 인증으로 보호되고 있습니다. 휴대폰 번호 인증으로 열어 주세요.",
+        },
+        { status: 401 }
+      );
+    }
+
     if (!isValidPin(pin)) {
       return NextResponse.json(
         {

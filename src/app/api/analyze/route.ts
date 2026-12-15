@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdAccountRequest } from "@/lib/ad-account";
+import { refreshReportDaily } from "@/lib/order-db";
 import { isAdminSession } from "@/lib/order-security";
+import { getTodayKstInfo } from "@/lib/saju-constants";
 import {
   getCanonicalReportUnlockKey,
   isPaidMenuCategory,
@@ -155,13 +157,14 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 3단계: 해금된 유료 리포트(정밀 궁합 포함) LRU 캐시 조회
-    const cachedReport = REPORT_CACHE.get(baseReport.id);
+    // 3단계: 해금된 유료 리포트(정밀 궁합 포함) LRU 캐시 조회 (성별·지역·상대성별·KST 날짜 포함 키)
+    const cacheKey = `${baseReport.id}|${input.gender}|${input.birthRegion || "서울"}|${input.partnerGender || ""}|${getTodayKstInfo().dateKey}`;
+    const cachedReport = REPORT_CACHE.get(cacheKey);
     if (cachedReport) {
-      REPORT_CACHE.delete(baseReport.id);
-      REPORT_CACHE.set(baseReport.id, cachedReport);
+      REPORT_CACHE.delete(cacheKey);
+      REPORT_CACHE.set(cacheKey, cachedReport);
       return NextResponse.json({
-        report: cachedReport,
+        report: refreshReportDaily(cachedReport),
         locked: false,
         aiEnhanced: true,
         savedToDb: supabaseConfigured,
@@ -175,11 +178,14 @@ export async function POST(req: NextRequest) {
       { operation: "analyze" }
     );
 
-    if (REPORT_CACHE.size > 150) {
-      const firstKey = REPORT_CACHE.keys().next().value;
-      if (firstKey) REPORT_CACHE.delete(firstKey);
+    // AI 해설 생성에 성공한 경우에만 LRU 캐시에 저장 (비AI 폴백 캐싱 오염 방지)
+    if (enhanced) {
+      if (REPORT_CACHE.size > 150) {
+        const firstKey = REPORT_CACHE.keys().next().value;
+        if (firstKey) REPORT_CACHE.delete(firstKey);
+      }
+      REPORT_CACHE.set(cacheKey, report);
     }
-    REPORT_CACHE.set(report.id, report);
 
     return NextResponse.json({
       report,

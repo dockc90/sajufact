@@ -27,7 +27,10 @@ import {
   type CarrotPackId,
 } from "@/lib/carrot-packages";
 import { trackFunnelEvent } from "@/lib/funnel-client";
-import { getMenuCarrotCost } from "@/lib/paywall-policy";
+import {
+  LOCKED_PREVIEW_NOTICE,
+  getMenuCarrotCost,
+} from "@/lib/paywall-policy";
 import {
   VALID_START_PERSONAS,
   resolveStartDeepLink,
@@ -50,6 +53,7 @@ import { HomeReviewMarquee } from "@/components/HomeReviewMarquee";
 import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
 import { SiteFooter } from "@/components/SiteFooter";
 import type {
+  CalendarType,
   ChatPersonaId,
   DailyCatcherDraw,
   MenuCategory,
@@ -106,6 +110,29 @@ import {
   loadWalletSession,
 } from "@/lib/wallet-client";
 import type { ChatConsumptionReceipt } from "@/components/SajuChatDrawer";
+
+function isRedactedReport(r: SajuReport | null | undefined): boolean {
+  if (!r) return false;
+  return (
+    r.criticalMistake2027?.detail === LOCKED_PREVIEW_NOTICE ||
+    r.compatibility?.dynamicRole === LOCKED_PREVIEW_NOTICE ||
+    r.daeunReport?.headline === LOCKED_PREVIEW_NOTICE ||
+    r.examReport?.headline === LOCKED_PREVIEW_NOTICE ||
+    r.taekilReport?.avoidDatesNote === LOCKED_PREVIEW_NOTICE
+  );
+}
+
+function isValidPartnerBirthDate(
+  dateStr: string,
+  calendarType: CalendarType = "solar"
+): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const [y, m, d] = dateStr.split("-").map(Number);
+  if (y < 1900 || y > 2030 || m < 1 || m > 12 || d < 1) return false;
+  if (calendarType === "lunar") return d <= 30;
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
 
 const ArchiveModal = dynamic(
   () => import("@/components/ArchiveModal").then((m) => m.ArchiveModal),
@@ -265,9 +292,27 @@ export default function HomePage() {
   const [analyzingMenu, setAnalyzingMenu] = useState<MenuCategory | null>(null);
   const [partnerName, setPartnerName] = useState("");
   const [partnerBirthDate, setPartnerBirthDate] = useState("");
+  const [partnerCalendarType, setPartnerCalendarType] =
+    useState<CalendarType>("solar");
   const [partnerBirthHour, setPartnerBirthHour] = useState("unknown");
   const [partnerRelation, setPartnerRelation] = useState<string>("연인");
   const [compatError, setCompatError] = useState<string | null>(null);
+  const [compatErrorSeq, setCompatErrorSeq] = useState(0);
+  const [pageNotice, setPageNotice] = useState<string | null>(null);
+  const pageNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showPageNotice = useCallback((msg: string) => {
+    setPageNotice(msg);
+    if (pageNoticeTimerRef.current) clearTimeout(pageNoticeTimerRef.current);
+    pageNoticeTimerRef.current = setTimeout(() => {
+      setPageNotice(null);
+      pageNoticeTimerRef.current = null;
+    }, 3400);
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (pageNoticeTimerRef.current) clearTimeout(pageNoticeTimerRef.current);
+    };
+  }, []);
   const [inviterBanner, setInviterBanner] = useState<{
     name: string;
     birth: string;
@@ -542,14 +587,24 @@ export default function HomePage() {
       }
     };
 
+    const handlePageShow = () => {
+      isRouteNavigatingRef.current = false;
+    };
+
     window.addEventListener("popstate", handlePopState);
+    window.addEventListener("pageshow", handlePageShow);
     return () => {
       window.removeEventListener("popstate", handlePopState);
+      window.removeEventListener("pageshow", handlePageShow);
     };
   }, []);
 
   useEffect(() => {
     if (typeof window === "undefined" || isRouteNavigatingRef.current) return;
+
+    const hasPersistedOrderId = Boolean(
+      phase === "result" && report?.id && /^DT-/i.test(report.id)
+    );
 
     if (isHandlingPopRef.current) {
       isHandlingPopRef.current = false;
@@ -567,9 +622,11 @@ export default function HomePage() {
 
     if (uiDepth > pushedDepthRef.current) {
       const nextUrl =
-        phase === "result" && report?.id
+        hasPersistedOrderId && report?.id
           ? `/?saved=${encodeURIComponent(report.id)}`
-          : `${window.location.pathname}${window.location.search}`;
+          : window.location.search.includes("saved=")
+            ? "/"
+            : `${window.location.pathname}${window.location.search}`;
       for (let d = pushedDepthRef.current + 1; d <= uiDepth; d += 1) {
         try {
           window.history.pushState({ daltoNav: true, depth: d }, "", nextUrl);
@@ -581,7 +638,7 @@ export default function HomePage() {
       pushedDepthRef.current = uiDepth;
       ignorePopCountRef.current += 1;
       window.history.go(-diff);
-    } else if (phase === "result" && report?.id) {
+    } else if (hasPersistedOrderId && report?.id) {
       try {
         window.history.replaceState(
           window.history.state,
@@ -589,11 +646,7 @@ export default function HomePage() {
           `/?saved=${encodeURIComponent(report.id)}`
         );
       } catch {}
-    } else if (
-      uiDepth === 0 &&
-      phase === "home" &&
-      window.location.search.includes("saved=")
-    ) {
+    } else if (window.location.search.includes("saved=")) {
       try {
         window.history.replaceState(window.history.state, "", "/");
       } catch {}
@@ -811,6 +864,7 @@ export default function HomePage() {
     status: number;
     wallet?: SanitizedWallet;
     report?: SajuReport;
+    compatibility?: SajuReport["compatibility"];
     order?: {
       orderCode: string;
       accessToken: string;
@@ -839,6 +893,7 @@ export default function HomePage() {
         coins?: number;
         wallet?: SanitizedWallet;
         report?: SajuReport;
+        compatibility?: SajuReport["compatibility"];
         error?: string;
         order?: {
           orderCode: string;
@@ -883,7 +938,11 @@ export default function HomePage() {
           ok: true,
           status: res.status,
           wallet: data.wallet,
-          report: data.report ?? data.order?.order?.report,
+          report: data.order?.order?.report ?? data.report,
+          compatibility:
+            data.compatibility ??
+            data.order?.order?.report?.compatibility ??
+            data.report?.compatibility,
           order: data.order,
         };
       }
@@ -1231,7 +1290,13 @@ export default function HomePage() {
       const inviterBirth = params.get("inviterBirth");
       const savedId = params.get("saved");
       const supportParam = params.get("support");
-      const startParam = (params.get("start") || "").trim().toLowerCase();
+      const startParam = (
+        params.get("start") ||
+        params.get("menu") ||
+        ""
+      )
+        .trim()
+        .toLowerCase();
       const personaRaw = (params.get("persona") || "").trim().toLowerCase();
       const startPersona = VALID_START_PERSONAS.has(personaRaw as ChatPersonaId)
         ? (personaRaw as ChatPersonaId)
@@ -1241,12 +1306,37 @@ export default function HomePage() {
         setInviterBanner({ name: inviter, birth: inviterBirth });
         setPartnerName(inviter);
         setPartnerBirthDate(inviterBirth);
+        setPartnerCalendarType("solar");
         setCompatSheetOpen(true);
         setHomeTab("reports");
       } else if (savedId) {
-        // 기존 ?saved=<id> 공유 링크도 PIN 보호가 적용된 /result/<orderCode>로 안전하게 이동
-        setIsRestoringUrl(true);
-        router.replace(`/result/${encodeURIComponent(savedId)}`);
+        if (/^DT-/i.test(savedId)) {
+          // 영구 주문번호(?saved=DT-...) 공유 링크는 PIN/OTP 보호가 적용된 /result/<orderCode>로 이동
+          setIsRestoringUrl(true);
+          router.replace(`/result/${encodeURIComponent(savedId)}`);
+        } else {
+          // 로컬 미리보기 ID(sf-...) 새로고침 시 404 리다이렉트 대신 로컬 보관함에서 안전 복원
+          const localSaved = loadLocalArchive().find(
+            (item) => item.report.id === savedId
+          );
+          if (localSaved) {
+            const isFullUnlocked =
+              localSaved.report.input.menu === "today"
+                ? walletRef.current.unlockedReportIds.includes(
+                    `unlock_today_${localSaved.report.id}`
+                  )
+                : walletRef.current.unlockedReportIds.includes(
+                    localSaved.report.id
+                  );
+            setReport(localSaved.report);
+            setPaidPlan(isFullUnlocked ? "allinone" : null);
+            setKeeperPhone(localSaved.keeperPhone ?? "");
+            setPhase("result");
+          }
+          try {
+            window.history.replaceState(window.history.state, "", "/");
+          } catch {}
+        }
       } else if (supportParam === "1") {
         openSupportModal("hub");
       } else if (supportParam === "sns") {
@@ -1304,14 +1394,20 @@ export default function HomePage() {
     };
   }, [router, applyServerWallet, clearUnauthenticatedWalletCoins]);
 
-  const activateSavedProfile = (prof: SavedSajuProfile) => {
+  const activateSavedProfile = (
+    prof: SavedSajuProfile,
+    options?: { preservePartner?: boolean }
+  ) => {
     setActiveProfileId(prof.id);
-    setPartnerName("");
-    setPartnerBirthDate("");
-    setPartnerBirthHour("unknown");
-    setPartnerRelation("연인");
-    setCompatSheetOpen(false);
-    setCompatError(null);
+    if (!options?.preservePartner) {
+      setPartnerName("");
+      setPartnerBirthDate("");
+      setPartnerCalendarType("solar");
+      setPartnerBirthHour("unknown");
+      setPartnerRelation("연인");
+      setCompatSheetOpen(false);
+      setCompatError(null);
+    }
     try {
       localStorage.setItem(ACTIVE_PROFILE_STORAGE_KEY, prof.id);
     } catch {}
@@ -1375,11 +1471,11 @@ export default function HomePage() {
     if (menu === "compatibility") {
       if (
         !effectivePartnerName ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(effectivePartnerBirth)
+        !isValidPartnerBirthDate(effectivePartnerBirth, partnerCalendarType)
       ) {
         if (compatSheetOpen) {
           setCompatError(
-            "상대방 이름과 생년월일 8자리(예: 1995-08-20)를 정확히 입력해 주세요."
+            "상대방 이름과 올바른 생년월일 8자리(예: 1995-08-20)를 정확히 입력해 주세요."
           );
         } else {
           setCompatError(null);
@@ -1418,6 +1514,8 @@ export default function HomePage() {
         menu === "compatibility" ? effectivePartnerName : undefined,
       partnerBirthDate:
         menu === "compatibility" ? effectivePartnerBirth : undefined,
+      partnerCalendarType:
+        menu === "compatibility" ? partnerCalendarType : undefined,
       partnerBirthHour:
         menu === "compatibility" ? partnerBirthHour || "unknown" : undefined,
       partnerRelation:
@@ -1454,9 +1552,7 @@ export default function HomePage() {
     void import("@/lib/card-canvas-renderer");
 
     const needsAiServerRun =
-      menu !== "today" &&
-      menu !== "compatibility" &&
-      (shouldUnlockNow || alreadyUnlocked);
+      menu !== "today" && (shouldUnlockNow || alreadyUnlocked);
     const minDelayMs =
       menu === "today"
         ? 450
@@ -1484,16 +1580,22 @@ export default function HomePage() {
       if (spendResult.ok) {
         forcedPaidUnlock = true;
         computedReport = spendResult.report ?? previewReport;
-        // 서버 원장과 로컬 unlock 키 동기화 보장
+        // 서버 원장과 로컬 unlock 키 동기화 보장 (sf- / DT- ID 모두 등록)
         updateWallet((prev) => ({
           ...prev,
           unlockedReportIds: Array.from(
-            new Set([...prev.unlockedReportIds, previewReport.id])
+            new Set([
+              ...prev.unlockedReportIds,
+              previewReport.id,
+              computedReport.id,
+            ])
           ),
         }));
       } else {
         if (spendResult.status === 401 || spendResult.status === 402) {
           openChargeForNeed(coinCost, "정밀 사주 전체 열람");
+        } else if (spendResult.error) {
+          showPageNotice(spendResult.error);
         }
         computedReport = previewReport;
       }
@@ -1663,22 +1765,42 @@ export default function HomePage() {
 
   const handleExchangeCarrotForChats = (carrotQty: number): boolean => {
     const qty = Math.max(1, Math.floor(carrotQty));
-    if (walletRef.current.coins < qty) return false;
+    const cur = walletRef.current;
+    if (cur.coins < qty) return false;
+    const prevSnapshot = { ...cur };
     updateWallet((prev) => ({
       ...prev,
       coins: Math.max(0, prev.coins - qty),
       chatFollowUpCredits: (prev.chatFollowUpCredits ?? 0) + qty * 9,
     }));
-    syncServerWalletSpend({ action: "exchange_chat", exchangeQty: qty });
-    appendPaymentHistory({
-      id: `pay-${Date.now()}`,
-      kind: "exchange",
-      title: `당근 ${qty}개 → 수다 ${qty * 9}회 교환`,
-      amountText: `+수다 ${qty * 9}회`,
-      detail: `당근 ${qty}개 차감`,
-      createdAt: new Date().toLocaleString("ko-KR"),
-      walletId: walletRef.current.walletId,
-    });
+    void syncServerWalletSpend({ action: "exchange_chat", exchangeQty: qty }).then(
+      (result) => {
+        if (!result.ok) {
+          updateWallet((prev) => ({
+            ...prev,
+            coins: result.status === 401 ? 0 : prevSnapshot.coins,
+            chatFollowUpCredits: prevSnapshot.chatFollowUpCredits,
+          }));
+          if (result.status === 401 || result.status === 402) {
+            openChargeForNeed(qty, "달토 1:1 수다 9회 충전");
+          } else {
+            showPageNotice(
+              result.error || "당근 교환에 실패했어요. 차감된 당근을 복구했습니다."
+            );
+          }
+          return;
+        }
+        appendPaymentHistory({
+          id: `pay-${Date.now()}`,
+          kind: "exchange",
+          title: `당근 ${qty}개 → 수다 ${qty * 9}회 교환`,
+          amountText: `+수다 ${qty * 9}회`,
+          detail: `당근 ${qty}개 차감`,
+          createdAt: new Date().toLocaleString("ko-KR"),
+          walletId: walletRef.current.walletId,
+        });
+      }
+    );
     return true;
   };
 
@@ -1752,6 +1874,7 @@ export default function HomePage() {
     setKeeperPhone("");
     setPartnerName("");
     setPartnerBirthDate("");
+    setPartnerCalendarType("solar");
     setPartnerBirthHour("unknown");
     setPartnerRelation("연인");
     setInviterBanner(null);
@@ -1775,21 +1898,27 @@ export default function HomePage() {
     targetReport?: SajuReport
   ): boolean => {
     const cur = walletRef.current;
-    if (cur.unlockedReportIds.includes(reportId)) return true;
-    if (cur.coins < coinCost) return false;
-    updateWallet((prev) => {
-      if (prev.unlockedReportIds.includes(reportId)) return prev;
-      return {
-        ...prev,
-        coins: Math.max(0, prev.coins - coinCost),
-        unlockedReportIds: Array.from(
-          new Set([...prev.unlockedReportIds, reportId])
-        ),
-      };
-    });
     const isTodayCard = reportId.startsWith("today_card_");
     const isCompat = reportId.startsWith("compat-");
+    const alreadyUnlockedLocally = cur.unlockedReportIds.includes(reportId);
+    const needsServerHydration = Boolean(
+      !isTodayCard && !isCompat && targetReport && isRedactedReport(targetReport)
+    );
+    if (alreadyUnlockedLocally && !isCompat && !needsServerHydration) return true;
+    if (!alreadyUnlockedLocally && cur.coins < coinCost) return false;
     const prevSnapshot = { ...cur };
+    if (!alreadyUnlockedLocally) {
+      updateWallet((prev) => {
+        if (prev.unlockedReportIds.includes(reportId)) return prev;
+        return {
+          ...prev,
+          coins: Math.max(0, prev.coins - coinCost),
+          unlockedReportIds: Array.from(
+            new Set([...prev.unlockedReportIds, reportId])
+          ),
+        };
+      });
+    }
     void syncServerWalletSpend({
       action: isTodayCard
         ? "unlock_today_card"
@@ -1801,43 +1930,78 @@ export default function HomePage() {
       ...(targetReport ? { input: targetReport.input, report: targetReport } : {}),
     }).then((result) => {
       if (!result.ok) {
-        // 서버 차감 실패(401/402/500) 시 낙관적 UI 해금 상태를 안전하게 롤백
-        if (result.status === 401 || result.status === 402 || result.status >= 500) {
-          if (!isTodayCard && !isCompat) {
-            setPaidPlan(null);
-          }
+        // 어떤 실패(네트워크 0 / 400 / 401 / 402 / 409 / 500)든 낙관적 UI 해금 상태를 안전하게 롤백
+        if (!isTodayCard && !isCompat) {
+          setPaidPlan(null);
+        }
+        if (isCompat) {
+          setCompatErrorSeq((seq) => seq + 1);
+        }
+        if (!alreadyUnlockedLocally) {
           updateWallet((prev) => ({
             ...prev,
             coins: result.status === 401 ? 0 : prevSnapshot.coins,
             unlockedReportIds: prevSnapshot.unlockedReportIds,
           }));
-          if (result.status === 401 || result.status === 402) {
-            openChargeForNeed(coinCost, "정밀 사주 전체 열람");
-          }
+        }
+        if (result.status === 401 || result.status === 402) {
+          openChargeForNeed(
+            coinCost,
+            isCompat ? "오행 궁합 스캔" : "정밀 사주 전체 열람"
+          );
+        } else {
+          showPageNotice(
+            result.error ||
+              "서버 처리 중 오류가 발생했어요. 차감된 당근은 자동 복구되었습니다."
+          );
         }
         return;
       }
-      if (!isTodayCard && !isCompat && result.report) {
-        setReport(result.report);
-        upsertLocalArchive(result.report, "allinone", keeperPhone || undefined);
+      if (!alreadyUnlockedLocally) {
+        appendPaymentHistory({
+          id: `pay-${Date.now()}`,
+          kind: isTodayCard ? "redraw" : "unlock",
+          title: isTodayCard
+            ? "오늘의 행운카드 열기"
+            : isCompat
+              ? "오행 궁합 스캔"
+              : "정밀 사주 리포트 열기",
+          amountText: `-🥕 ${coinCost}개`,
+          detail: isTodayCard
+            ? "오늘의 신분 토끼 카드 잠금 해제"
+            : isCompat
+              ? "상대방과의 오행 보완 궁합 잠금 해제"
+              : "정밀 사주 전체 풀이 잠금 해제",
+          createdAt: new Date().toLocaleString("ko-KR"),
+          walletId: walletRef.current.walletId,
+        });
       }
-    });
-    appendPaymentHistory({
-      id: `pay-${Date.now()}`,
-      kind: "redraw",
-      title: isTodayCard
-        ? "오늘의 행운카드 열기"
-        : isCompat
-          ? "오행 궁합 스캔"
-          : "정밀 사주 리포트 열기",
-      amountText: `-🥕 ${coinCost}개`,
-      detail: isTodayCard
-        ? "오늘의 신분 토끼 카드 잠금 해제"
-        : isCompat
-          ? "상대방과의 오행 보완 궁합 잠금 해제"
-          : "정밀 사주 전체 풀이 잠금 해제",
-      createdAt: new Date().toLocaleString("ko-KR"),
-      walletId: walletRef.current.walletId,
+      if (isCompat) {
+        const aiCompat = result.compatibility ?? result.report?.compatibility;
+        if (aiCompat) {
+          setReport((prev) => {
+            if (!prev) return prev;
+            const merged = { ...prev, compatibility: aiCompat };
+            upsertLocalArchive(merged, paidPlan, keeperPhone || undefined);
+            return merged;
+          });
+        }
+        return;
+      }
+      if (!isTodayCard && result.report) {
+        const nextReport = result.report;
+        if (nextReport.id && nextReport.id !== reportId) {
+          updateWallet((prev) => ({
+            ...prev,
+            unlockedReportIds: Array.from(
+              new Set([...prev.unlockedReportIds, reportId, nextReport.id])
+            ),
+          }));
+        }
+        setReport(nextReport);
+        setPaidPlan("allinone");
+        upsertLocalArchive(nextReport, "allinone", keeperPhone || undefined);
+      }
     });
     return true;
   };
@@ -1846,23 +2010,40 @@ export default function HomePage() {
     kind: "today" | "saju",
     cost = 1
   ): boolean => {
-    if (walletRef.current.coins < cost) return false;
+    const cur = walletRef.current;
+    if (cur.coins < cost) return false;
+    const prevSnapshot = { ...cur };
     updateWallet((prev) => ({
       ...prev,
       coins: Math.max(0, prev.coins - cost),
     }));
-    syncServerWalletSpend({ action: "redraw_card", cost });
-    appendPaymentHistory({
-      id: `pay-${Date.now()}`,
-      kind: "redraw",
-      title: `${kind === "today" ? "오늘의 행운카드" : "내 사주 카드"} 다시 뽑기`,
-      amountText: `-🥕 ${cost}개`,
-      detail:
-        kind === "today"
-          ? "오늘의 행운카드 일러스트 1회 다시 뽑기"
-          : "내 사주 카드 일러스트 1회 다시 뽑기",
-      createdAt: new Date().toLocaleString("ko-KR"),
-      walletId: walletRef.current.walletId,
+    void syncServerWalletSpend({ action: "redraw_card", cost }).then((result) => {
+      if (!result.ok) {
+        updateWallet((prev) => ({
+          ...prev,
+          coins: result.status === 401 ? 0 : prevSnapshot.coins,
+        }));
+        if (result.status === 401 || result.status === 402) {
+          openChargeForNeed(cost, "스페셜 카드 뽑기");
+        } else {
+          showPageNotice(
+            result.error || "카드 뽑기 처리에 실패했어요. 당근이 자동 복구되었습니다."
+          );
+        }
+        return;
+      }
+      appendPaymentHistory({
+        id: `pay-${Date.now()}`,
+        kind: "redraw",
+        title: `${kind === "today" ? "오늘의 행운카드" : "내 사주 카드"} 다시 뽑기`,
+        amountText: `-🥕 ${cost}개`,
+        detail:
+          kind === "today"
+            ? "오늘의 행운카드 일러스트 1회 다시 뽑기"
+            : "내 사주 카드 일러스트 1회 다시 뽑기",
+        createdAt: new Date().toLocaleString("ko-KR"),
+        walletId: walletRef.current.walletId,
+      });
     });
     return true;
   };
@@ -2044,7 +2225,7 @@ export default function HomePage() {
 
       {phase === "result" && report && (
         <ResultView
-          key={report.id}
+          key={`${report.id}-${compatErrorSeq}`}
           initialReport={report}
           initialPaidPlan={paidPlan}
           initialTodayCardUnlocked={wallet.unlockedReportIds.includes(
@@ -2102,6 +2283,7 @@ export default function HomePage() {
           onOpenNewCompat={() => {
             setPartnerName("");
             setPartnerBirthDate("");
+            setPartnerCalendarType("solar");
             setPartnerBirthHour("unknown");
             setPartnerRelation("연인");
             setCompatError(null);
@@ -2626,6 +2808,7 @@ export default function HomePage() {
                         onClick={() => {
                           setPartnerName(p.name);
                           setPartnerBirthDate(p.birthDate);
+                          setPartnerCalendarType(p.calendarType || "solar");
                           setPartnerBirthHour(p.birthHour || "unknown");
                           const mappedRel =
                             p.relation === "배우자" || p.relation === "연인"
@@ -2675,12 +2858,44 @@ export default function HomePage() {
               </div>
 
               <div className="space-y-1">
-                <label
-                  htmlFor="dalto-partner-birth"
-                  className="text-xs font-extrabold text-[#261e3c] block"
-                >
-                  상대방 생년월일 (양력 8자리)
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="dalto-partner-birth"
+                    className="text-xs font-extrabold text-[#261e3c] block"
+                  >
+                    상대방 생년월일 ({partnerCalendarType === "lunar" ? "음력" : "양력"} 8자리)
+                  </label>
+                  <div className="inline-flex rounded-lg bg-violet-50 border border-[#e9dff2] p-0.5 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPartnerCalendarType("solar");
+                        setCompatError(null);
+                      }}
+                      className={`px-2 py-0.5 rounded-md transition ${
+                        partnerCalendarType === "solar"
+                          ? "bg-[#6d42c7] text-white"
+                          : "text-[#4c435e]"
+                      }`}
+                    >
+                      양력
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPartnerCalendarType("lunar");
+                        setCompatError(null);
+                      }}
+                      className={`px-2 py-0.5 rounded-md transition ${
+                        partnerCalendarType === "lunar"
+                          ? "bg-[#6d42c7] text-white"
+                          : "text-[#4c435e]"
+                      }`}
+                    >
+                      음력
+                    </button>
+                  </div>
+                </div>
                 <input
                   id="dalto-partner-birth"
                   type="text"
@@ -2859,7 +3074,10 @@ export default function HomePage() {
         }}
         onSelectProfile={(prof) => {
           const hasPending = Boolean(pendingAction);
-          activateSavedProfile(prof);
+          const preservePartner =
+            pendingAction?.type === "menu" &&
+            pendingAction.menu === "compatibility";
+          activateSavedProfile(prof, { preservePartner });
           setProfileModalOpen(false);
           setProfileInitialForm(false);
           if (hasPending) {
@@ -2895,7 +3113,10 @@ export default function HomePage() {
             );
           } catch {}
 
-          activateSavedProfile(savedItem);
+          const preservePartner =
+            pendingAction?.type === "menu" &&
+            pendingAction.menu === "compatibility";
+          activateSavedProfile(savedItem, { preservePartner });
           setProfileModalOpen(false);
           setProfileInitialForm(false);
           runPendingWithProfile(savedItem);
@@ -2910,15 +3131,14 @@ export default function HomePage() {
             );
           } catch {}
           if (activeProfileId === id) {
-            const fallbackId = nextList[0]?.id ?? null;
-            setActiveProfileId(fallbackId);
-            try {
-              if (fallbackId) {
-                localStorage.setItem(ACTIVE_PROFILE_STORAGE_KEY, fallbackId);
-              } else {
+            if (nextList[0]) {
+              activateSavedProfile(nextList[0]);
+            } else {
+              setActiveProfileId(null);
+              try {
                 localStorage.removeItem(ACTIVE_PROFILE_STORAGE_KEY);
-              }
-            } catch {}
+              } catch {}
+            }
           }
         }}
         onOpenArchive={() => setArchiveOpen(true)}
@@ -2975,6 +3195,32 @@ export default function HomePage() {
           setKeeperPhone(selectedPhone ?? "");
           setPhase("result");
           window.scrollTo({ top: 0, behavior: "smooth" });
+          // 이미 해금된 리포트가 로컬 캐시에 마스킹 본문으로만 남아 있었다면 서버에서 무과금 즉시 복원
+          if (isFullUnlocked && isRedactedReport(selectedReport)) {
+            const unlockKey =
+              selectedReport.input.menu === "today"
+                ? `unlock_today_${selectedReport.id}`
+                : selectedReport.id;
+            void syncServerWalletSpend({
+              action: "unlock_report",
+              cost: 0,
+              unlockKey,
+              input: selectedReport.input,
+              report: selectedReport,
+            }).then((res) => {
+              if (res.ok && res.report) {
+                setReport(res.report);
+                setPaidPlan("allinone");
+                upsertLocalArchive(res.report, "allinone", selectedPhone);
+              } else if (!res.ok) {
+                setPaidPlan(null);
+                showPageNotice(
+                  res.error ||
+                    "보관된 결과지를 서버에서 복원하지 못했어요. 휴대폰 인증 후 다시 열어주세요."
+                );
+              }
+            });
+          }
         }}
       />
 
@@ -3002,6 +3248,7 @@ export default function HomePage() {
           initialContext={chatContext}
           initialPersonaId={chatInitialPersonaId}
           activeReport={chatContext ? report : null}
+          isReportUnlocked={Boolean(paidPlan)}
           onClose={() => {
             setChatOpen(false);
             setChatInitialPersonaId(undefined);
@@ -3009,6 +3256,10 @@ export default function HomePage() {
           onConsumeForChat={handleConsumeForChat}
           onRefundForChat={handleRefundForChat}
           onWalletSynced={applyServerWallet}
+          onUnauthorized={() => {
+            setChatOpen(false);
+            openChargeForNeed(1, "달토 1:1 수다 이용");
+          }}
           onOpenChargeModal={() =>
             openChargeForNeed(1, "달토 1:1 수다 9회 충전")
           }
@@ -3097,6 +3348,16 @@ export default function HomePage() {
         onSessionCleared={handleSessionCleared}
         onClearDeviceCache={handleClearDeviceCache}
       />
+
+      {pageNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[70] max-w-[390px] w-[calc(100%-2rem)] rounded-2xl bg-[#261e3c]/95 text-white px-4 py-3 text-xs font-bold shadow-[0_14px_36px_rgba(38,30,60,0.32)] border border-white/15 text-center break-keep"
+        >
+          {pageNotice}
+        </div>
+      )}
     </>
   );
 }

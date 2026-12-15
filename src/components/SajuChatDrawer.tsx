@@ -32,6 +32,7 @@ import { buildWalletAuthHeaders } from "@/lib/wallet-client";
 import type { SanitizedWallet } from "@/lib/wallet-db";
 import { withParticle } from "@/lib/korean";
 import { LEGAL_NOTICES } from "@/lib/legal";
+import { LOCKED_PREVIEW_NOTICE } from "@/lib/paywall-policy";
 
 export interface ChatConsumptionReceipt {
   kind: "followup" | "ticket" | "coin";
@@ -53,6 +54,7 @@ interface SajuChatDrawerProps {
   initialContext?: string;
   initialPersonaId?: ChatPersonaId;
   activeReport?: SajuReport | null;
+  isReportUnlocked?: boolean;
   onClose: () => void;
   onConsumeForChat: () => ChatConsumptionReceipt | null;
   onRefundForChat?: (receipt: ChatConsumptionReceipt) => void;
@@ -126,82 +128,151 @@ function renderFormattedContent(text: string) {
 const REPORT_MENU_LABEL: Record<string, string> = {
   lifetime: "990원 평생 사주",
   newyear2027: "2027 신년운세",
+  wealth: "재물·직업·이직운",
   love: "연애·도화살 운세",
   compatibility: "너와 나의 오행 궁합",
   daeun: "인생 10년 대운",
   yeonun: "2026~2028 3년 흐름",
   taekil: "계약·이직·고백 길일",
   exam: "시험·합격운",
+  health: "오행 체질·건강 진단",
   today: "오늘 일진 · 행운카드",
 };
 
-function buildReportDbSummary(report: SajuReport): string {
+function cleanReportField(value?: string | null): string {
+  if (!value) return "";
+  const trimmed = value.trim();
+  if (
+    !trimmed ||
+    trimmed === LOCKED_PREVIEW_NOTICE ||
+    trimmed.includes("잠금 해제 후 공개")
+  ) {
+    return "";
+  }
+  return trimmed;
+}
+
+function buildReportDbSummary(
+  report: SajuReport,
+  isUnlocked = true
+): string {
   const menuLabel = REPORT_MENU_LABEL[report.input.menu] ?? report.input.menu;
   const lines: string[] = [
-    `[리포트 종류] ${menuLabel}`,
+    `[리포트 종류] ${menuLabel}${isUnlocked ? "" : " (30% 미리보기 상태)"}`,
     `[내담자] ${report.input.name} (${report.dayMasterHangul}${report.dayBranchHangul ?? ""}일주 / 최강: ${report.dominantElement}, 결핍: ${report.weakestElement})`,
     `[핵심 한줄] ${report.oneLineFact}`,
-    `[2027 주의] ${report.criticalMistake2027.dangerMonth} - ${report.criticalMistake2027.title} (${report.criticalMistake2027.actionRule})`,
-    `[2027 횡재] ${report.windfallTiming.bestMonth} - ${report.windfallTiming.moneyRoute}`,
   ];
+
+  const mistakeRule = cleanReportField(report.criticalMistake2027.actionRule);
+  lines.push(
+    `[2027 주의] ${report.criticalMistake2027.dangerMonth} - ${report.criticalMistake2027.title}${mistakeRule ? ` (${mistakeRule})` : ""}`,
+    `[2027 횡재] ${report.windfallTiming.bestMonth} - ${report.windfallTiming.moneyRoute}`
+  );
 
   if (report.compatibility) {
     const c = report.compatibility;
     lines.push(
       `[궁합 대상] ${c.partnerName} (${c.relationLabel ?? "상대방"}) / 오행: ${c.userElementKo ?? ""} × ${c.partnerElementKo ?? ""} / 궁합점수: ${c.score}점 (${c.gradeLabel})`,
-      `[궁합 헤드라인] ${c.headline}`,
-      `[에너지 역학] ${c.dynamicRole}`,
-      `[갈등 주의] ${c.conflictPoint}`,
-      `[솔루션] ${c.solutionTip}`
+      `[궁합 헤드라인] ${c.headline}`
     );
+    const dynamicRole = cleanReportField(c.dynamicRole);
+    const conflictPoint = cleanReportField(c.conflictPoint);
+    const solutionTip = cleanReportField(c.solutionTip);
+    if (isUnlocked && dynamicRole) lines.push(`[에너지 역학] ${dynamicRole}`);
+    if (isUnlocked && conflictPoint) lines.push(`[갈등 주의] ${conflictPoint}`);
+    if (isUnlocked && solutionTip) lines.push(`[솔루션] ${solutionTip}`);
     if (c.todayCompat) {
       lines.push(
         `[오늘 궁합] ${c.todayCompat.dateLabel} ${c.todayCompat.score}점 (${c.todayCompat.keyword}) - ${c.todayCompat.tip}`
       );
     }
-    if (c.tomorrowCompat) {
+    if (isUnlocked && c.tomorrowCompat) {
+      const tomorrowTip = cleanReportField(c.tomorrowCompat.tip);
       lines.push(
-        `[내일 궁합] ${c.tomorrowCompat.dateLabel} ${c.tomorrowCompat.score}점 (${c.tomorrowCompat.keyword}) - ${c.tomorrowCompat.tip}`
+        `[내일 궁합] ${c.tomorrowCompat.dateLabel} ${c.tomorrowCompat.score}점 (${c.tomorrowCompat.keyword})${tomorrowTip ? ` - ${tomorrowTip}` : ""}`
       );
     }
-    if (c.actionMissions?.length) {
-      lines.push(
-        `[추천 행동 미션] ${c.actionMissions.map((m) => `${m.title}: ${m.action}`).join(" / ")}`
-      );
+    if (isUnlocked && c.actionMissions?.length) {
+      const validMissions = c.actionMissions
+        .filter((m) => cleanReportField(m.action))
+        .map((m) => `${m.title}: ${m.action}`);
+      if (validMissions.length > 0) {
+        lines.push(`[추천 행동 미션] ${validMissions.join(" / ")}`);
+      }
+    }
+    if (isUnlocked && c.cheatKeys) {
+      const charm = cleanReportField(c.cheatKeys.charmLine);
+      const reconcile = cleanReportField(c.cheatKeys.reconcileSignal);
+      if (charm) lines.push(`[호감도 한마디] ${charm}`);
+      if (reconcile) lines.push(`[화해 시그널] ${reconcile}`);
     }
   } else if (report.input.menu === "love" && report.loveReport) {
     lines.push(
       `[연애 패턴] ${report.loveReport.patternTitle}`,
-      `[끌림 포인트] ${report.loveReport.attractionTrigger}`,
-      `[도화 타이밍] ${report.loveReport.goldenTiming}`,
-      `[연애 처방] ${report.loveReport.lovePrescription}`
+      `[끌림 포인트] ${report.loveReport.attractionTrigger}`
     );
+    const timing = cleanReportField(report.loveReport.goldenTiming);
+    const rx = cleanReportField(report.loveReport.lovePrescription);
+    if (isUnlocked && timing) lines.push(`[도화 타이밍] ${timing}`);
+    if (isUnlocked && rx) lines.push(`[연애 처방] ${rx}`);
   } else if (report.input.menu === "daeun" && report.daeunReport) {
-    lines.push(
-      `[대운 황금기] ${report.daeunReport.goldenAge} - ${report.daeunReport.headline}`,
-      `[10년 대운] ${report.daeunReport.decades.map((d) => `${d.ageRange} ${d.ganZhi}(${d.score}점)`).join(", ")}`
-    );
+    const goldenAge = cleanReportField(report.daeunReport.goldenAge);
+    const headline = cleanReportField(report.daeunReport.headline);
+    if (isUnlocked && (goldenAge || headline)) {
+      lines.push(`[대운 황금기] ${goldenAge}${headline ? ` - ${headline}` : ""}`);
+    }
+    if (isUnlocked) {
+      const validDecades = report.daeunReport.decades
+        .filter((d) => d.score > 0 && cleanReportField(d.summary))
+        .map((d) => `${d.ageRange} ${d.ganZhi}(${d.score}점): ${d.summary}`);
+      if (validDecades.length > 0) {
+        lines.push(`[10년 대운] ${validDecades.join(" / ")}`);
+      }
+    }
   } else if (report.input.menu === "yeonun" && report.yeonunReport) {
     lines.push(
-      `[3년 연운] ${report.yeonunReport.headline} / ${report.yeonunReport.years.map((y) => `${y.year}년(${y.score}점·${y.badge})`).join(", ")}`
+      `[3년 연운] ${report.yeonunReport.headline} / ${report.yeonunReport.years
+        .map((y) => `${y.year}년(${y.score}점·${y.badge})`)
+        .join(", ")}`
     );
   } else if (report.input.menu === "taekil" && report.taekilReport) {
-    lines.push(
-      `[추천 길일] ${report.taekilReport.recommendedDates.map((d) => `${d.dateLabel}(${d.purpose})`).join(", ")}`,
-      `[피할 날] ${report.taekilReport.avoidDatesNote}`
-    );
+    if (isUnlocked) {
+      const validDates = report.taekilReport.recommendedDates
+        .filter((d) => cleanReportField(d.dateLabel))
+        .map((d) => `${d.dateLabel}(${d.purpose})`);
+      if (validDates.length > 0) {
+        lines.push(`[추천 길일] ${validDates.join(", ")}`);
+      }
+      const avoid = cleanReportField(report.taekilReport.avoidDatesNote);
+      if (avoid) lines.push(`[피할 날] ${avoid}`);
+    }
   } else if (report.input.menu === "exam" && report.examReport) {
-    lines.push(
-      `[합격 지수] ${report.examReport.passScore}점 (${report.examReport.passGradeLabel})`,
-      `[합격 피크] ${report.examReport.bestExamMonths}`,
-      `[주의 함정] ${report.examReport.cautionTrap}`
-    );
+    lines.push(`[공부 스타일] ${report.examReport.strengthStudyStyle}`);
+    if (isUnlocked) {
+      if (report.examReport.passScore > 0) {
+        lines.push(
+          `[합격 지수] ${report.examReport.passScore}점 (${report.examReport.passGradeLabel})`
+        );
+      }
+      const months = cleanReportField(report.examReport.bestExamMonths);
+      const trap = cleanReportField(report.examReport.cautionTrap);
+      if (months) lines.push(`[합격 피크] ${months}`);
+      if (trap) lines.push(`[주의 함정] ${trap}`);
+    }
+  } else if (report.input.menu === "health") {
+    lines.push(`[취약 부위] ${report.healthReport.vulnerableOrgans}`);
+    const burnout = cleanReportField(report.healthReport.burnoutPattern);
+    const caution = cleanReportField(report.healthReport.cautionSeason2027);
+    const rx = cleanReportField(report.healthReport.dailyPrescription);
+    if (isUnlocked && burnout) lines.push(`[번아웃 신호] ${burnout}`);
+    if (isUnlocked && caution) lines.push(`[건강 주의 시기] ${caution}`);
+    if (isUnlocked && rx) lines.push(`[일상 건강 처방] ${rx}`);
   } else if (report.input.menu === "lifetime") {
-    lines.push(
-      `[본성] ${report.coreFactReport.temperament}`,
-      `[소비 습관] ${report.coreFactReport.moneyLeakHabit}`,
-      `[상극 주의] ${report.coreFactReport.toxicRelationWarning}`
-    );
+    lines.push(`[본성] ${report.coreFactReport.temperament}`);
+    const leak = cleanReportField(report.coreFactReport.moneyLeakHabit);
+    const toxic = cleanReportField(report.coreFactReport.toxicRelationWarning);
+    if (isUnlocked && leak) lines.push(`[소비 습관] ${leak}`);
+    if (isUnlocked && toxic) lines.push(`[상극 주의] ${toxic}`);
   } else if (report.input.menu === "today" && report.todayReport) {
     lines.push(
       `[오늘 일진] ${report.todayReport.score}점 - ${report.todayReport.headline} (행운시간: ${report.todayReport.luckyTime}, 피할 행동: ${report.todayReport.avoidAction})`
@@ -323,6 +394,7 @@ export function SajuChatDrawer({
   initialContext,
   initialPersonaId,
   activeReport = null,
+  isReportUnlocked = true,
   onClose,
   onConsumeForChat,
   onRefundForChat,
@@ -353,6 +425,10 @@ export function SajuChatDrawer({
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const pendingReportIntroRef = useRef<{
+    personaId: ChatPersonaId;
+    msg: ChatMessage;
+  } | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -439,7 +515,15 @@ export function SajuChatDrawer({
             };
             if (!cancelled && data.ok && Array.isArray(data.messages)) {
               if (data.messages.length > 0) {
-                setMessages(data.messages);
+                const pendingIntro =
+                  pendingReportIntroRef.current?.personaId === selectedPersonaId
+                    ? pendingReportIntroRef.current.msg
+                    : null;
+                pendingReportIntroRef.current = null;
+                const merged = pendingIntro
+                  ? [...data.messages, pendingIntro]
+                  : data.messages;
+                setMessages(merged);
                 onMessagesSynced?.(data.messages);
                 return;
               }
@@ -455,26 +539,41 @@ export function SajuChatDrawer({
           initialServerMessages &&
           initialServerMessages.length > 0
         ) {
-          setMessages(initialServerMessages);
+          const pendingIntro =
+            pendingReportIntroRef.current?.personaId === selectedPersonaId
+              ? pendingReportIntroRef.current.msg
+              : null;
+          pendingReportIntroRef.current = null;
+          setMessages(
+            pendingIntro
+              ? [...initialServerMessages, pendingIntro]
+              : initialServerMessages
+          );
           return;
         }
       }
 
       if (cancelled) return;
+      const pendingIntro =
+        pendingReportIntroRef.current?.personaId === selectedPersonaId
+          ? pendingReportIntroRef.current.msg
+          : null;
+      pendingReportIntroRef.current = null;
       const saved = loadPersonaMessages(walletId, selectedPersonaId);
       if (saved.length > 0) {
-        setMessages(saved);
+        const hasIntro =
+          pendingIntro && saved.some((m) => m.id === pendingIntro.id);
+        setMessages(pendingIntro && !hasIntro ? [...saved, pendingIntro] : saved);
       } else {
         const persona = getChatPersona(selectedPersonaId);
-        setMessages([
-          {
-            id: `welcome-${selectedPersonaId}`,
-            role: "assistant",
-            content: persona.welcomeTemplate(profile.name, profile.birthDate),
-            createdAt: new Date().toISOString(),
-            suggestions: persona.defaultSuggestions,
-          },
-        ]);
+        const welcome: ChatMessage = {
+          id: `welcome-${selectedPersonaId}`,
+          role: "assistant",
+          content: persona.welcomeTemplate(profile.name, profile.birthDate),
+          createdAt: new Date().toISOString(),
+          suggestions: persona.defaultSuggestions,
+        };
+        setMessages(pendingIntro ? [welcome, pendingIntro] : [welcome]);
       }
     };
 
@@ -574,7 +673,7 @@ export function SajuChatDrawer({
           })),
           profile,
           reportContext: activeReport
-            ? buildReportDbSummary(activeReport)
+            ? buildReportDbSummary(activeReport, isReportUnlocked)
             : initialContext,
           reportMenu: activeReport?.input.menu,
           personaId: targetPersonaId,
@@ -585,6 +684,12 @@ export function SajuChatDrawer({
       });
       if (res.status === 401) {
         onRefundForChat?.(receipt);
+        const authErrMsg = createChatMessage(
+          "assistant",
+          "휴대폰 지갑 인증이 필요하거나 만료되었어요. 차감된 수다권/당근은 돌려드렸으니, 인증을 완료하신 뒤 다시 질문해 주세요! 🐇",
+          []
+        );
+        setMessages([...nextHistory, authErrMsg]);
         onUnauthorized?.();
         return;
       }
@@ -822,48 +927,61 @@ export function SajuChatDrawer({
         </div>
 
         {/* 수다권 · 남은 수다 · 당근 상태바 */}
-        <div className="bg-gradient-to-r from-[#fff6ef] via-[#fff3f8] to-[#f8f3ff] border-b border-violet-100 px-4 py-2 flex items-center justify-between gap-2 text-[11px] shrink-0">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span
-              className={`inline-flex items-center gap-1 font-extrabold px-2.5 py-1 rounded-full border shadow-2xs ${
-                freeChatTickets > 0
-                  ? "bg-rose-50 text-rose-700 border-rose-200"
-                  : "bg-white/90 text-slate-500 border-slate-200"
-              }`}
-            >
-              <Ticket className="w-3 h-3 shrink-0" />
-              무료 {freeChatTickets}/1
+        {orderCode ? (
+          <div className="bg-gradient-to-r from-[#fff6ef] via-[#fff3f8] to-[#f8f3ff] border-b border-violet-100 px-4 py-2 flex items-center justify-between gap-2 text-[11px] shrink-0">
+            <span className="inline-flex items-center gap-1 font-extrabold px-2.5 py-1 rounded-full bg-violet-100 text-[#4e3a8f] border border-violet-200 shadow-2xs">
+              📜 주문 전용 상담 · 남은 질문 {followUpCredits}/20회
             </span>
-            <span
-              className={`inline-flex items-center gap-1 font-extrabold px-2.5 py-1 rounded-full border shadow-2xs ${
-                followUpCredits > 0
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                  : "bg-white/90 text-slate-500 border-slate-200"
-              }`}
-            >
-              남은 수다 {followUpCredits}회
+            <span className="text-[10.5px] font-bold text-[#6a5f7d] whitespace-nowrap">
+              결과지 포함 무료 이용
             </span>
           </div>
-          <button
-            type="button"
-            onClick={onOpenChargeModal}
-            className="inline-flex items-center gap-1 rounded-full bg-white hover:bg-orange-50 text-orange-700 border border-orange-200 px-2.5 py-1 font-black transition whitespace-nowrap shadow-2xs shrink-0"
-          >
-            <span>🥕 당근 {coins}</span>
-            <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-orange-500 text-white">
-              <Plus className="w-2.5 h-2.5 stroke-[3]" />
-            </span>
-          </button>
-        </div>
+        ) : (
+          <>
+            <div className="bg-gradient-to-r from-[#fff6ef] via-[#fff3f8] to-[#f8f3ff] border-b border-violet-100 px-4 py-2 flex items-center justify-between gap-2 text-[11px] shrink-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span
+                  className={`inline-flex items-center gap-1 font-extrabold px-2.5 py-1 rounded-full border shadow-2xs ${
+                    freeChatTickets > 0
+                      ? "bg-rose-50 text-rose-700 border-rose-200"
+                      : "bg-white/90 text-slate-500 border-slate-200"
+                  }`}
+                >
+                  <Ticket className="w-3 h-3 shrink-0" />
+                  무료 {freeChatTickets}/1
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 font-extrabold px-2.5 py-1 rounded-full border shadow-2xs ${
+                    followUpCredits > 0
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : "bg-white/90 text-slate-500 border-slate-200"
+                  }`}
+                >
+                  남은 수다 {followUpCredits}회
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenChargeModal}
+                className="inline-flex items-center gap-1 rounded-full bg-white hover:bg-orange-50 text-orange-700 border border-orange-200 px-2.5 py-1 font-black transition whitespace-nowrap shadow-2xs shrink-0"
+              >
+                <span>🥕 당근 {coins}</span>
+                <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-orange-500 text-white">
+                  <Plus className="w-2.5 h-2.5 stroke-[3]" />
+                </span>
+              </button>
+            </div>
 
-        {/* 수다권 & 당근 1개 → 수다 9회 교환 안내 칸 */}
-        <div className="bg-white/90 border-b border-violet-100/80 px-4 py-1.5 text-[11px] font-bold text-[#4c3787] flex items-center justify-center gap-1.5 text-center break-keep shrink-0">
-          <span>🎫 무료 수다권 1장(수다 3회)</span>
-          <span className="text-slate-300">·</span>
-          <span className="text-rose-600 font-extrabold">
-            다 쓰면 🥕 당근 1개 → 수다 9회 교환
-          </span>
-        </div>
+            {/* 수다권 & 당근 1개 → 수다 9회 교환 안내 칸 */}
+            <div className="bg-white/90 border-b border-violet-100/80 px-4 py-1.5 text-[11px] font-bold text-[#4c3787] flex items-center justify-center gap-1.5 text-center break-keep shrink-0">
+              <span>🎫 무료 수다권 1장(수다 3회)</span>
+              <span className="text-slate-300">·</span>
+              <span className="text-rose-600 font-extrabold">
+                다 쓰면 🥕 당근 1개 → 수다 9회 교환
+              </span>
+            </div>
+          </>
+        )}
 
         {refundNotice && (
           <div className="bg-emerald-50 border-b border-emerald-200 px-4 py-2 text-[11.5px] font-extrabold text-emerald-800 text-center break-keep shrink-0">
@@ -923,6 +1041,10 @@ export function SajuChatDrawer({
                           `📎 **${menuTitle}** 결과 데이터를 모두 불러왔어요!\n\n“${activeReport.oneLineFact}”\n\n아래 **결과 맞춤 추천 질문**을 누르시거나, 궁금한 점을 자유롭게 입력해 주세요.`,
                           buildReportSuggestions(activeReport)
                         );
+                        pendingReportIntroRef.current = {
+                          personaId: persona.id,
+                          msg: reportIntro,
+                        };
                         const next = [...base, reportIntro];
                         setMessages(next);
                         persistMessages(persona.id, next);
@@ -1284,20 +1406,25 @@ export function SajuChatDrawer({
                 <div className="space-y-2">
                   <button
                     type="button"
+                    disabled={isSending}
                     onClick={handleStartTopicConsultation}
-                    className={`w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r ${activePersona.accentGradient} hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-lg flex items-center justify-center gap-1.5 transition`}
+                    className={`w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r ${activePersona.accentGradient} hover:brightness-105 text-white text-xs sm:text-sm font-black shadow-lg flex items-center justify-center gap-1.5 transition disabled:opacity-60`}
                   >
                     <Sparkles className="w-4 h-4 shrink-0" />
                     <span>
-                      {activePersona.shortName}에게 상담 시작하기 (
-                      {followUpCredits > 0
-                        ? `남은 수다 ${followUpCredits}회`
-                        : freeChatTickets > 0
-                        ? "무료 수다권 1장 · 수다 3회"
-                        : coins > 0
-                        ? "당근 1개 → 수다 9회"
-                        : "당근 사러가기"}
-                      )
+                      {isSending
+                        ? "상담 시작 중..."
+                        : `${activePersona.shortName}에게 상담 시작하기 (${
+                            orderCode
+                              ? `주문 전용 남은 ${followUpCredits}회`
+                              : followUpCredits > 0
+                                ? `남은 수다 ${followUpCredits}회`
+                                : freeChatTickets > 0
+                                  ? "무료 수다권 1장 · 수다 3회"
+                                  : coins > 0
+                                    ? "당근 1개 → 수다 9회"
+                                    : "당근 사러가기"
+                          })`}
                     </span>
                   </button>
                   <button

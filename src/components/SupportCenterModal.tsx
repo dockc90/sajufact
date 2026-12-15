@@ -317,6 +317,8 @@ export function SupportCenterModal({
   const [selectedDetail, setSelectedDetail] =
     useState<SupportInquiryRecord | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [inquirySubmitting, setInquirySubmitting] = useState(false);
+  const [inquiryError, setInquiryError] = useState<string | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [copiedSiteUrl, setCopiedSiteUrl] = useState(false);
 
@@ -464,9 +466,11 @@ export function SupportCenterModal({
             ? `/api/inquiries?orderCode=${encodeURIComponent(latestOrderCode)}`
             : "/api/inquiries";
           const res = await fetch(url, {
-            headers: latestOrderCode
-              ? buildOrderAuthHeaders(latestOrderCode)
-              : undefined,
+            headers: buildWalletAuthHeaders(
+              latestOrderCode
+                ? buildOrderAuthHeaders(latestOrderCode)
+                : undefined
+            ),
             credentials: "include",
             cache: "no-store",
           });
@@ -614,83 +618,89 @@ export function SupportCenterModal({
   ).length;
   const errorInquiryCount = inquiries.filter((i) => i.type === "error").length;
 
-  const appendInquiry = (
+  const appendInquiry = async (
     rec: SupportInquiryRecord,
     successNotice: string,
     extraPayload?: { chargeRefCode?: string }
-  ) => {
-    const next = [rec, ...inquiries];
-    setInquiries(next);
-    saveInquiries(next);
-    setView("hub");
-    showToast(successNotice);
+  ): Promise<boolean> => {
+    if (inquirySubmitting) return false;
+    setInquirySubmitting(true);
+    setInquiryError(null);
 
-    void (async () => {
-      try {
-        const draftPhone = loadOrderDraft().phone?.trim() || "";
-        const latestOrder = loadRecentOrderBookmarks()[0];
-        const orderCode = latestOrder?.orderCode || "";
-        const userLabel = latestOrder?.userName
-          ? `${latestOrder.userName} (비로그인 주문)`
-          : "비로그인 고객";
+    try {
+      const draftPhone = loadOrderDraft().phone?.trim() || "";
+      const latestOrder = loadRecentOrderBookmarks()[0];
+      const orderCode = latestOrder?.orderCode || "";
+      const userLabel = latestOrder?.userName
+        ? `${latestOrder.userName} (비로그인 주문)`
+        : "비로그인 고객";
 
-        const postRes = await fetch("/api/inquiries", {
-          method: "POST",
-          headers: buildWalletAuthHeaders({
-            "Content-Type": "application/json",
-          }),
-          credentials: "include",
-          body: JSON.stringify({
-            type: rec.type,
-            title: rec.title,
-            content: rec.content,
-            rating: rec.rating,
-            marketingAgreed: rec.marketingAgreed,
-            contact: rec.contact || draftPhone || undefined,
-            orderCode: orderCode || undefined,
-            chargeRefCode: extraPayload?.chargeRefCode || undefined,
-            userLabel,
-            selectedReportLabels: rec.selectedReportLabels,
-            images: rec.images,
-            remainingCoins: serverWalletCoins ?? walletCoins,
-          }),
-        });
-        if (postRes.ok) {
-          const postData = (await postRes.json()) as {
-            ok?: boolean;
-            inquiry?: { id?: string; status?: string };
-          };
-          const savedId = postData.inquiry?.id;
-          if (savedId) {
-            setInquiries((prev) => {
-              const synced = prev.map((item) =>
-                item.id === rec.id
-                  ? {
-                      ...item,
-                      id: savedId,
-                      status: postData.inquiry?.status || item.status,
-                    }
-                  : item
-              );
-              saveInquiries(synced);
-              return synced;
-            });
-          }
-        }
-      } catch {
-        // ignore network errors; localStorage already saved
+      const postRes = await fetch("/api/inquiries", {
+        method: "POST",
+        headers: buildWalletAuthHeaders({
+          "Content-Type": "application/json",
+        }),
+        credentials: "include",
+        body: JSON.stringify({
+          type: rec.type,
+          title: rec.title,
+          content: rec.content,
+          rating: rec.rating,
+          marketingAgreed: rec.marketingAgreed,
+          contact: rec.contact || draftPhone || undefined,
+          orderCode: orderCode || undefined,
+          chargeRefCode: extraPayload?.chargeRefCode || undefined,
+          userLabel,
+          selectedReportLabels: rec.selectedReportLabels,
+          images: rec.images,
+          remainingCoins: serverWalletCoins ?? walletCoins,
+        }),
+      });
+
+      const postData = (await postRes.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        inquiry?: { id?: string; status?: string; created_at?: string };
+      };
+
+      if (!postRes.ok || !postData.ok) {
+        setInquiryError(
+          postData.error ||
+            "서버에 접수를 저장하지 못했어요. 잠시 후 다시 시도하거나 이메일로 문의해 주세요."
+        );
+        return false;
       }
-    })();
+
+      const savedRec: SupportInquiryRecord = {
+        ...rec,
+        id: postData.inquiry?.id || rec.id,
+        status: postData.inquiry?.status || rec.status,
+        createdAt: postData.inquiry?.created_at || rec.createdAt,
+      };
+      const next = [savedRec, ...inquiries];
+      setInquiries(next);
+      saveInquiries(next);
+      setView("hub");
+      showToast(successNotice);
+      return true;
+    } catch {
+      setInquiryError(
+        "네트워크 연결이 불안정해 접수에 실패했어요. 인터넷 상태를 확인한 뒤 다시 눌러주세요."
+      );
+      return false;
+    } finally {
+      setInquirySubmitting(false);
+    }
   };
 
-  const handleSubmitError = () => {
+  const handleSubmitError = async () => {
     const clean = errorText.trim();
-    if (!clean) return;
+    if (!clean || inquirySubmitting) return;
     const selectedLabels = recentReports
       .filter((r) => checkedReportIds.includes(r.report.id))
       .map(getReportRowLabel);
 
-    appendInquiry(
+    const ok = await appendInquiry(
       {
         id: `inq-${Date.now()}`,
         type: "error",
@@ -708,17 +718,19 @@ export function SupportCenterModal({
       },
       "오류 문의가 접수되었어요! 빠르게 확인해 드릴게요."
     );
-    setCheckedReportIds([]);
-    setErrorText("");
-    setErrorImages([]);
-    setReportQuery("");
+    if (ok) {
+      setCheckedReportIds([]);
+      setErrorText("");
+      setErrorImages([]);
+      setReportQuery("");
+    }
   };
 
-  const handleSubmitFeedback = () => {
+  const handleSubmitFeedback = async () => {
     const clean = feedbackText.trim();
-    if (!clean) return;
+    if (!clean || inquirySubmitting) return;
     const cleanContact = feedbackContact.trim();
-    appendInquiry(
+    const ok = await appendInquiry(
       {
         id: `inq-${Date.now()}`,
         type: "feedback",
@@ -731,8 +743,10 @@ export function SupportCenterModal({
       },
       "소중한 피드백이 달토 팀에 전달되었어요!"
     );
-    setFeedbackText("");
-    setFeedbackImages([]);
+    if (ok) {
+      setFeedbackText("");
+      setFeedbackImages([]);
+    }
   };
 
   const handleSubmitSnsEvent = async () => {
@@ -817,11 +831,12 @@ export function SupportCenterModal({
     }
   };
 
-  const handleSubmitReview = () => {
+  const handleSubmitReview = async () => {
+    if (inquirySubmitting) return;
     const clean = reviewText.trim();
     const cleanAuthor = reviewAuthor.trim();
     const cleanBadge = reviewBadge.trim() || "달토사주 이용자 후기";
-    appendInquiry(
+    const ok = await appendInquiry(
       {
         id: `inq-${Date.now()}`,
         type: "review",
@@ -835,17 +850,19 @@ export function SupportCenterModal({
       },
       "소중한 리뷰 감사합니다! 🐇💛"
     );
-    setRating(5);
-    setReviewAuthor("");
-    setReviewText("");
-    setMarketingAgreed(false);
+    if (ok) {
+      setRating(5);
+      setReviewAuthor("");
+      setReviewText("");
+      setMarketingAgreed(false);
+    }
     void onReviewReward;
   };
 
-  const handleSubmitRefund = () => {
+  const handleSubmitRefund = async () => {
     const cleanReason = refundReason.trim();
     const cleanContact = refundContact.trim();
-    if (!cleanReason) return;
+    if (!cleanReason || inquirySubmitting) return;
 
     const selectedServerCharge = selectedRefundPaymentId?.startsWith("srv:")
       ? serverCharges.find(
@@ -873,7 +890,7 @@ export function SupportCenterModal({
         ? `당근 환불 요청 (${selectedPayment.title} · ${selectedPayment.amountText})`
         : `당근 환불 요청 (현재 보유 ${serverWalletCoins ?? walletCoins}개)`;
 
-    appendInquiry(
+    const ok = await appendInquiry(
       {
         id: `inq-${Date.now()}`,
         type: "refund",
@@ -889,9 +906,11 @@ export function SupportCenterModal({
         ? { chargeRefCode: selectedServerCharge.refCode }
         : undefined
     );
-    setRefundContact("");
-    setRefundReason("");
-    setRefundImages([]);
+    if (ok) {
+      setRefundContact("");
+      setRefundReason("");
+      setRefundImages([]);
+    }
   };
 
   const viewTitleMap: Record<SupportView, string> = {
@@ -909,11 +928,13 @@ export function SupportCenterModal({
     <div
       role="dialog"
       aria-modal="true"
+      onClick={onClose}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-violet-950/35 backdrop-blur-sm p-0 sm:p-4"
     >
       <motion.div
         initial={{ opacity: 0, y: 28, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
+        onClick={(e) => e.stopPropagation()}
         className="w-full max-w-[430px] h-[92vh] sm:h-[85vh] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] shadow-[0_24px_60px_rgba(42,29,79,0.22)] border border-[#e9dff2] flex flex-col overflow-hidden"
       >
         {/* 상단 헤더 */}
@@ -922,7 +943,10 @@ export function SupportCenterModal({
             {view !== "hub" && (
               <button
                 type="button"
-                onClick={() => setView("hub")}
+                onClick={() => {
+                  setInquiryError(null);
+                  setView("hub");
+                }}
                 aria-label="뒤로 가기"
                 className="p-1.5 rounded-full hover:bg-violet-50 text-slate-700 transition"
               >
@@ -947,6 +971,13 @@ export function SupportCenterModal({
           <div className="bg-emerald-50 border-b border-emerald-200 px-4 py-2 text-xs font-extrabold text-emerald-800 flex items-center justify-center gap-1.5 shrink-0">
             <Check className="w-3.5 h-3.5 shrink-0" />
             <span>{toastMsg}</span>
+          </div>
+        )}
+
+        {inquiryError && (
+          <div className="bg-rose-50 border-b border-rose-200 px-4 py-2 text-xs font-extrabold text-rose-700 flex items-center justify-center gap-1.5 shrink-0 text-center break-keep">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            <span>{inquiryError}</span>
           </div>
         )}
 
@@ -1320,11 +1351,11 @@ export function SupportCenterModal({
 
                 <button
                   type="button"
-                  disabled={!errorText.trim()}
-                  onClick={handleSubmitError}
+                  disabled={!errorText.trim() || inquirySubmitting}
+                  onClick={() => void handleSubmitError()}
                   className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#f6c445] via-[#f59e0b] to-[#f97316] hover:brightness-105 text-slate-900 font-black text-sm shadow-md transition disabled:opacity-45 disabled:cursor-not-allowed"
                 >
-                  제출하기
+                  {inquirySubmitting ? "접수 중..." : "제출하기"}
                 </button>
               </div>
             </div>
@@ -1518,11 +1549,11 @@ export function SupportCenterModal({
 
                 <button
                   type="button"
-                  disabled={!feedbackText.trim()}
-                  onClick={handleSubmitFeedback}
+                  disabled={!feedbackText.trim() || inquirySubmitting}
+                  onClick={() => void handleSubmitFeedback()}
                   className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#f6c445] via-[#f59e0b] to-[#f97316] hover:brightness-105 text-slate-900 font-black text-sm shadow-md transition disabled:opacity-45 disabled:cursor-not-allowed"
                 >
-                  피드백 보내기
+                  {inquirySubmitting ? "전송 중..." : "피드백 보내기"}
                 </button>
               </div>
             </div>
@@ -1656,10 +1687,11 @@ export function SupportCenterModal({
 
                 <button
                   type="button"
-                  onClick={handleSubmitReview}
-                  className="w-full py-3.5 rounded-full font-black text-sm transition bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white shadow-md"
+                  disabled={inquirySubmitting}
+                  onClick={() => void handleSubmitReview()}
+                  className="w-full py-3.5 rounded-full font-black text-sm transition bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white shadow-md disabled:opacity-45"
                 >
-                  리뷰 등록하기
+                  {inquirySubmitting ? "등록 중..." : "리뷰 등록하기"}
                 </button>
               </div>
             </div>
@@ -2007,13 +2039,15 @@ export function SupportCenterModal({
 
                 <button
                   type="button"
-                  disabled={!canSubmitRefund}
-                  onClick={handleSubmitRefund}
+                  disabled={!canSubmitRefund || inquirySubmitting}
+                  onClick={() => void handleSubmitRefund()}
                   className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white font-black text-sm shadow-md transition disabled:opacity-45 disabled:cursor-not-allowed"
                 >
-                  {isSelectionBlockedByExpiry
-                    ? "7일 경과 결제건은 환불 불가"
-                    : "환불 요청 제출하기"}
+                  {inquirySubmitting
+                    ? "환불 요청 접수 중..."
+                    : isSelectionBlockedByExpiry
+                      ? "7일 경과 결제건은 환불 불가"
+                      : "환불 요청 제출하기"}
                 </button>
 
                 <p className="text-[11px] text-slate-400 text-center break-keep">

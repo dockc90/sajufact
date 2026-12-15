@@ -12,7 +12,6 @@ import {
   Copy,
   HelpCircle,
   Receipt,
-  Send,
   Star,
   Ticket,
   Trash2,
@@ -99,6 +98,10 @@ const HISTORY_BADGE_MAP: Record<
     label: "카드 뽑기",
     cls: "bg-amber-50 text-amber-800 border-amber-200",
   },
+  unlock: {
+    label: "리포트 열기",
+    cls: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  },
   refund: {
     label: "환불",
     cls: "bg-slate-100 text-slate-700 border-slate-300",
@@ -182,15 +185,6 @@ export function MyPageDrawer({
       setGiftQty(1);
     });
   }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -456,18 +450,8 @@ export function MyPageDrawer({
                     </div>
                     <div className="flex items-center gap-2">
                       <strong className="text-base font-black text-slate-900">
-                        {wallet.coins}
+                        {wallet.coins}개
                       </strong>
-                      <button
-                        type="button"
-                        onClick={() => setView("gift")}
-                        aria-label="당근 선물하기"
-                        title="당근 선물하기"
-                        className="min-h-[36px] px-2.5 rounded-full border border-violet-200 bg-violet-50 hover:bg-violet-100 text-[#4e3a8f] text-xs font-extrabold inline-flex items-center gap-1 transition"
-                      >
-                        <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>선물</span>
-                      </button>
                     </div>
                   </div>
 
@@ -644,7 +628,8 @@ export function MyPageDrawer({
                 return (
                   item.kind === "exchange" ||
                   item.kind === "gift" ||
-                  item.kind === "redraw"
+                  item.kind === "redraw" ||
+                  item.kind === "unlock"
                 );
               }
               return item.kind === "refund";

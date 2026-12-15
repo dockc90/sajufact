@@ -477,18 +477,39 @@ export async function updateWalletFields(
   }>,
   options?: {
     expectedCoins?: number;
+    expectedFollowUpCredits?: number;
+    expectedFreeChatTickets?: number;
   }
 ): Promise<WalletDbRow | null> {
   const { supabaseUrl, supabaseKey } = getSupabaseConfig();
   if (!supabaseUrl || !supabaseKey) return null;
 
-  const expectedCoinsFilter =
+  const casFilters: string[] = [];
+  if (
     typeof options?.expectedCoins === "number" &&
     Number.isFinite(options.expectedCoins)
-      ? `&coins=eq.${Math.max(0, Math.trunc(options.expectedCoins))}`
-      : "";
+  ) {
+    casFilters.push(`coins=eq.${Math.max(0, Math.trunc(options.expectedCoins))}`);
+  }
+  if (
+    typeof options?.expectedFollowUpCredits === "number" &&
+    Number.isFinite(options.expectedFollowUpCredits)
+  ) {
+    casFilters.push(
+      `chat_follow_up_credits=eq.${Math.max(0, Math.trunc(options.expectedFollowUpCredits))}`
+    );
+  }
+  if (
+    typeof options?.expectedFreeChatTickets === "number" &&
+    Number.isFinite(options.expectedFreeChatTickets)
+  ) {
+    casFilters.push(
+      `free_chat_tickets=eq.${Math.max(0, Math.trunc(options.expectedFreeChatTickets))}`
+    );
+  }
+  const casQuery = casFilters.length > 0 ? `&${casFilters.join("&")}` : "";
 
-  const url = `${supabaseUrl}/rest/v1/saju_wallets?wallet_id=eq.${encodeURIComponent(walletId)}${expectedCoinsFilter}`;
+  const url = `${supabaseUrl}/rest/v1/saju_wallets?wallet_id=eq.${encodeURIComponent(walletId)}${casQuery}`;
   const nowIso = new Date().toISOString();
 
   let res = await fetch(url, {
@@ -582,6 +603,14 @@ export async function mutateWalletWithOptimisticLock<
     }
     latest = current;
     const expectedCoins = Math.max(0, Math.trunc(Number(current.coins ?? 0)));
+    const expectedFollowUpCredits =
+      typeof current.chat_follow_up_credits === "number"
+        ? Math.max(0, Math.trunc(current.chat_follow_up_credits))
+        : undefined;
+    const expectedFreeChatTickets =
+      typeof current.free_chat_tickets === "number"
+        ? Math.max(0, Math.trunc(current.free_chat_tickets))
+        : undefined;
     const decision = decide(current);
     if (!decision.proceed) {
       return {
@@ -594,6 +623,14 @@ export async function mutateWalletWithOptimisticLock<
 
     const updated = await updateWalletFields(walletId, decision.patch, {
       expectedCoins,
+      ...(typeof decision.patch.chat_follow_up_credits === "number" &&
+      expectedFollowUpCredits !== undefined
+        ? { expectedFollowUpCredits }
+        : {}),
+      ...(typeof decision.patch.free_chat_tickets === "number" &&
+      expectedFreeChatTickets !== undefined
+        ? { expectedFreeChatTickets }
+        : {}),
     });
     if (updated) {
       return {
@@ -921,7 +958,9 @@ export async function hasProcessedGrobleEvent(
     `${supabaseUrl}/rest/v1/groble_webhook_events?idempotency_key=eq.${encodeURIComponent(idempotencyKey.trim())}&select=idempotency_key&limit=1`,
     { headers: authHeaders(supabaseKey), cache: "no-store" }
   );
-  if (!res.ok) return false;
+  if (!res.ok) {
+    throw new Error(`groble_webhook_events lookup failed (HTTP ${res.status})`);
+  }
   const rows = (await res.json()) as Array<{ idempotency_key: string }>;
   return rows.length > 0;
 }
@@ -945,7 +984,7 @@ export async function claimGrobleWebhookEvent(params: {
   eventType: string;
   refCode?: string;
   grobleOrderId?: string;
-}): Promise<"claimed" | "duplicate" | "unconfigured"> {
+}): Promise<"claimed" | "duplicate" | "unconfigured" | "db_error"> {
   const key = params.idempotencyKey.trim();
   if (!key) return "unconfigured";
 
@@ -985,9 +1024,11 @@ export async function claimGrobleWebhookEvent(params: {
     if (res.ok) {
       return "claimed";
     }
-    return "unconfigured";
+    IN_FLIGHT_GROBLE_KEYS.delete(key);
+    return "db_error";
   } catch {
-    return "unconfigured";
+    IN_FLIGHT_GROBLE_KEYS.delete(key);
+    return "db_error";
   }
 }
 

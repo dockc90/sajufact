@@ -16,7 +16,9 @@ import {
   sanitizeTextForOverseasAi,
 } from "@/lib/ai-utils";
 import { scheduleAiUsageLog } from "@/lib/ai-usage-db";
+import { withParticle } from "@/lib/korean";
 import { buildNatureStory } from "@/lib/nature-story";
+import { getTodayKstInfo } from "@/lib/saju-constants";
 import { generateSajuReport } from "@/lib/saju-engine";
 import type { ChatPersonaId, SajuReport } from "@/lib/saju-types";
 import {
@@ -225,7 +227,7 @@ function buildIntentAwareFallbackReply(
         strategistLead: `${name}님(${calc.dayIlju}) 2027년 리스크 방어 월별 브리핑입니다.`,
         coreBody:
           `1순위 주의할 달은 **${report.criticalMistake2027.dangerMonth}** (운세 ${worst1.score}점 · '${worst1.tag}')이고, 2순위는 **${worst2.label}** (${worst2.score}점 · '${worst2.tag}')입니다.\n` +
-          `원국에서 ${dom}(${domPct}%) 기운이 강하고 ${miss}이 비어 있는 상태에서 [${seunRel}] 압력이 겹쳐, 이 시기에는 '${report.criticalMistake2027.title}' 위험이 커집니다. (${worst1.note})\n` +
+          `원국에서 ${dom}(${domPct}%) 기운이 강하고 ${withParticle(miss, "이/가")} 비어 있는 상태에서 [${seunRel}] 압력이 겹쳐, 이 시기에는 '${report.criticalMistake2027.title}' 위험이 커집니다. (${worst1.note})\n` +
           `반대로 **${best1.label}(${best1.score}점)**과 **${best2.label}(${best2.score}점)**에는 운기가 크게 반등하니, 이직·계약·큰 지출은 꼭 이 달로 넘기세요.`,
         actionTail: report.criticalMistake2027.actionRule,
       }),
@@ -475,7 +477,7 @@ export async function generateSajuChatReply(
     };
   }
 
-  const calcCacheKey = `${profile.name}|${profile.gender}|${profile.birthDate}|${profile.calendarType}|${profile.birthHour}|${profile.birthRegion}`;
+  const calcCacheKey = `${profile.name}|${profile.gender}|${profile.birthDate}|${profile.calendarType}|${profile.birthHour}|${profile.birthRegion}|${getTodayKstInfo().dateKey}`;
   let cachedSaju = SAJU_CALC_CACHE.get(calcCacheKey);
   if (!cachedSaju) {
     const calc = calculateDetailedSaju({

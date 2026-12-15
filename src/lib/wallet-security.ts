@@ -13,7 +13,7 @@ export function buildPhoneWalletId(phoneDigits: string): string {
 }
 
 export function isPhoneWalletId(walletId?: string | null): boolean {
-  return Boolean(walletId && /^wp_\d{10,11}$/.test(walletId));
+  return Boolean(walletId && /^wp_\d{6,15}$/.test(walletId));
 }
 
 export function isGuestPendingWalletId(walletId?: string | null): boolean {

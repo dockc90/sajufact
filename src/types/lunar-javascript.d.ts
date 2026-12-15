@@ -1,4 +1,22 @@
 declare module "lunar-javascript" {
+  export class DaYun {
+    getStartYear(): number;
+    getEndYear(): number;
+    getStartAge(): number;
+    getEndAge(): number;
+    getIndex(): number;
+    getGanZhi(): string;
+  }
+
+  export class Yun {
+    getGender(): number;
+    getStartYear(): number;
+    getStartMonth(): number;
+    getStartDay(): number;
+    isForward(): boolean;
+    getDaYun(n?: number): DaYun[];
+  }
+
   export class EightChar {
     getYear(): string;
     getMonth(): string;
@@ -16,6 +34,13 @@ declare module "lunar-javascript" {
     getDayZhi(): string;
     getTimeGan(): string;
     getTimeZhi(): string;
+    getYun(gender: number, sect?: number): Yun;
+  }
+
+  export class LunarMonth {
+    static fromYm(lunarYear: number, lunarMonth: number): LunarMonth | null;
+    getDayCount(): number;
+    isLeap(): boolean;
   }
 
   export class Lunar {
@@ -29,6 +54,7 @@ declare module "lunar-javascript" {
     ): Lunar;
     getEightChar(): EightChar;
     getSolar(): Solar;
+    getYear(): number;
     getMonth(): number;
     getDay(): number;
     getDayInGanZhi(): string;
@@ -44,6 +70,9 @@ declare module "lunar-javascript" {
       second?: number
     ): Solar;
     getLunar(): Lunar;
+    getYear(): number;
+    getMonth(): number;
+    getDay(): number;
     getWeek(): number;
   }
 }

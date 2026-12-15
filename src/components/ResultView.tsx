@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   Activity,
@@ -16,6 +16,7 @@ import {
   Lock,
   RotateCcw,
   ShieldAlert,
+  Sparkles,
   Sun,
 } from "lucide-react";
 import {
@@ -27,7 +28,7 @@ import {
 } from "@/lib/saju-constants";
 import { ELEMENT_BADGE_STYLES } from "@/lib/elementVisuals";
 import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
-import type { PaymentPlan, SajuReport } from "@/lib/saju-types";
+import type { ElementKey, PaymentPlan, SajuReport } from "@/lib/saju-types";
 import { preventKoreanWidow } from "@/lib/text-balance";
 import { upsertLocalArchive } from "@/lib/client-storage";
 import { FiveElementRadarSvg, TalismanSealSvg } from "./OrientalArtSvg";
@@ -35,6 +36,7 @@ import { InteractiveReflectionCut } from "./InteractiveReflectionCut";
 import { buildOrderAuthHeaders } from "@/lib/order-client";
 import { withParticle } from "@/lib/korean";
 import { LEGAL_NOTICES } from "@/lib/legal";
+import { LOCKED_PREVIEW_NOTICE } from "@/lib/paywall-policy";
 
 const ShareCardStudio = dynamic(
   () => import("./ShareCardStudio").then((m) => m.ShareCardStudio),
@@ -87,6 +89,14 @@ interface ResultViewProps {
   onGoDeepTab?: () => void;
 }
 
+const TAEKIL_OPTIMAL_TIME_BY_ELEMENT: Record<ElementKey, string> = {
+  wood: "오전 09:00 ~ 11:00",
+  fire: "오전 11:00 ~ 오후 13:00",
+  earth: "오후 13:00 ~ 15:00",
+  metal: "오후 15:00 ~ 17:00",
+  water: "오후 17:00 ~ 19:00",
+};
+
 type MainTab = "deep" | "today" | "core" | "card" | "flow";
 type DeepSubTab =
   | "risk"
@@ -121,23 +131,80 @@ export function ResultView({
   onResetHome,
   onGoDeepTab,
 }: ResultViewProps) {
-  const [compatOverride, setCompatOverride] = useState<
-    SajuReport["compatibility"] | undefined
-  >(undefined);
+  const [pendingCompatState, setPendingCompatState] = useState<{
+    preview: NonNullable<SajuReport["compatibility"]>;
+    awaitingAi: boolean;
+    baselineCompat: SajuReport["compatibility"] | undefined;
+  } | null>(null);
+  const persistedCompatRef = useRef<SajuReport["compatibility"] | undefined>(
+    initialReport.compatibility
+  );
+
+  const hasFreshServerCompat = Boolean(
+    pendingCompatState &&
+      initialReport.compatibility &&
+      initialReport.compatibility !== pendingCompatState.baselineCompat
+  );
+  const compatAiPending = Boolean(
+    pendingCompatState?.awaitingAi && !hasFreshServerCompat
+  );
+  const activeCompatOverride =
+    pendingCompatState && !hasFreshServerCompat
+      ? pendingCompatState.preview
+      : undefined;
+
+  // 서버 AI 정밀 궁합(unlock_compat)이 도착해 initialReport.compatibility가 갱신되면 주문 DB에 반영
+  useEffect(() => {
+    const nextCompat = initialReport.compatibility;
+    if (
+      hasFreshServerCompat &&
+      nextCompat &&
+      nextCompat !== persistedCompatRef.current
+    ) {
+      persistedCompatRef.current = nextCompat;
+      if (existingOrderCode) {
+        void fetch(`/api/orders/${encodeURIComponent(existingOrderCode)}`, {
+          method: "PATCH",
+          headers: buildOrderAuthHeaders(existingOrderCode, {
+            "Content-Type": "application/json",
+          }),
+          credentials: "include",
+          body: JSON.stringify({ compatibility: nextCompat }),
+        }).catch(() => {});
+      }
+    }
+  }, [hasFreshServerCompat, initialReport.compatibility, existingOrderCode]);
+
   const report = useMemo<SajuReport>(
     () =>
-      compatOverride
-        ? { ...initialReport, compatibility: compatOverride }
+      activeCompatOverride
+        ? { ...initialReport, compatibility: activeCompatOverride }
         : initialReport,
-    [initialReport, compatOverride]
+    [initialReport, activeCompatOverride]
   );
   const [localPaidPlan, setLocalPaidPlan] = useState<PaymentPlan | null>(null);
   const paidPlan = onPaidPlanChange
     ? initialPaidPlan
     : (localPaidPlan ?? initialPaidPlan);
+  const hasRedactedContent = Boolean(
+    report.compatibility?.dynamicRole === LOCKED_PREVIEW_NOTICE ||
+      report.criticalMistake2027.detail === LOCKED_PREVIEW_NOTICE ||
+      report.daeunReport?.headline === LOCKED_PREVIEW_NOTICE ||
+      report.examReport?.headline === LOCKED_PREVIEW_NOTICE ||
+      report.taekilReport?.avoidDatesNote === LOCKED_PREVIEW_NOTICE
+  );
+  const isAwaitingAiUnlock = Boolean(paidPlan && hasRedactedContent);
   void _initialTodayCardUnlocked;
   const [keeperPhone] = useState<string>(initialPhone);
   const [collectionSyncKey, setCollectionSyncKey] = useState(0);
+  const unlockingGuardRef = useRef(false);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const getInitialSubTab = (): DeepSubTab => {
     switch (initialReport.input.menu) {
@@ -162,9 +229,26 @@ export function ResultView({
     }
   };
 
-  const activeTab: MainTab =
+  const reportTabKey = `${initialReport.id}:${initialReport.input.menu}`;
+  const defaultMainTab: MainTab =
     initialTab ?? (report.input.menu === "today" ? "today" : "deep");
-  const [deepSubTab, setDeepSubTab] = useState<DeepSubTab>(getInitialSubTab);
+  const primarySubTab = getInitialSubTab();
+  const [tabOverride, setTabOverride] = useState<{
+    reportKey: string;
+    mainTab: MainTab;
+    subTab: DeepSubTab;
+  } | null>(null);
+  const activeTab: MainTab =
+    tabOverride?.reportKey === reportTabKey
+      ? tabOverride.mainTab
+      : defaultMainTab;
+  const deepSubTab: DeepSubTab =
+    tabOverride?.reportKey === reportTabKey
+      ? tabOverride.subTab
+      : primarySubTab;
+  const selectResultView = (mainTab: MainTab, subTab: DeepSubTab = primarySubTab) => {
+    setTabOverride({ reportKey: reportTabKey, mainTab, subTab });
+  };
   const [selectedMonth, setSelectedMonth] = useState<number>(4);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -196,8 +280,29 @@ export function ResultView({
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 2800);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToastMsg(null);
+      toastTimerRef.current = null;
+    }, 2800);
   };
+
+  const renderPreviewSafe = (
+    text: string | undefined,
+    lockedHint = "전체 열기 시 AI 맞춤 상세 풀이가 공개됩니다."
+  ) => {
+    if (!paidPlan && text === LOCKED_PREVIEW_NOTICE) {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-lg bg-violet-100/80 text-[#5c489b] px-2 py-0.5 text-[11px] font-bold">
+          🔒 {lockedHint}
+        </span>
+      );
+    }
+    return text ?? "";
+  };
+
+  const taekilLuckyTime =
+    TAEKIL_OPTIMAL_TIME_BY_ELEMENT[report.weakestElement] ?? "오전 09:00 ~ 11:00";
 
   const getTodayKstDateKey = (): string => {
     const kst = new Date(Date.now() + 9 * 3600000);
@@ -227,6 +332,7 @@ export function ResultView({
   };
 
   const handleUnlockByCoins = () => {
+    if (unlockingGuardRef.current || paidPlan) return;
     const unlockKey =
       report.input.menu === "today" ? `unlock_today_${report.id}` : report.id;
     if (!onUnlockWithCoins || walletCoins < coinCost) {
@@ -236,23 +342,36 @@ export function ResultView({
       onOpenChargeModal?.(coinCost, "정밀 사주 전체 열람");
       return;
     }
+    unlockingGuardRef.current = true;
     const unlocked = onUnlockWithCoins(unlockKey, coinCost, report);
     if (!unlocked) {
+      unlockingGuardRef.current = false;
       onOpenChargeModal?.(coinCost, "정밀 사주 전체 열람");
       return;
     }
     setLocalPaidPlan("allinone");
     onPaidPlanChange?.("allinone", keeperPhone || undefined);
-    upsertLocalArchive(report, "allinone", keeperPhone || undefined);
+    // 서버 AI 원문이 아직 도착하지 않은 마스킹 본문은 로컬에 allinone으로 덮어쓰지 않음 (도착 시 page.tsx에서 저장)
+    if (!hasRedactedContent) {
+      upsertLocalArchive(report, "allinone", keeperPhone || undefined);
+    }
     showToast(
       `🥕 당근 ${coinCost}개로 전체 리포트 잠금이 해제되었습니다! (보관함 전체 기록에 저장됨)`
     );
+    setTimeout(() => {
+      unlockingGuardRef.current = false;
+    }, 1500);
   };
 
   const handleRunCompatWithCoins = async () => {
+    if (compatAiPending) return;
     const cleanPartner = extraPartnerName.trim();
     if (!cleanPartner) {
       showToast("상대방 이름을 입력해 주세요.");
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(extraPartnerBirth)) {
+      showToast("상대방 생년월일을 정확히 입력해 주세요.");
       return;
     }
     if (walletCoins < 1) {
@@ -261,8 +380,19 @@ export function ResultView({
       return;
     }
     const compatKey = `compat-${report.id}-${cleanPartner}-${extraPartnerBirth}${extraPartnerBirthHour !== "unknown" ? `-${extraPartnerBirthHour}` : ""}`;
+    const compatInputReport: SajuReport = {
+      ...report,
+      input: {
+        ...report.input,
+        menu: "compatibility",
+        partnerName: cleanPartner,
+        partnerBirthDate: extraPartnerBirth,
+        partnerBirthHour: extraPartnerBirthHour,
+        partnerRelation: "연인",
+      },
+    };
     if (onUnlockWithCoins) {
-      const ok = onUnlockWithCoins(compatKey, 1);
+      const ok = onUnlockWithCoins(compatKey, 1, compatInputReport);
       if (!ok) {
         onOpenChargeModal?.(1, "인연 궁합 스캔");
         return;
@@ -281,9 +411,13 @@ export function ResultView({
       report.dayBranchHanja
     );
     const nextReport = { ...report, compatibility: compat };
-    setCompatOverride(compat);
+    setPendingCompatState({
+      preview: compat,
+      awaitingAi: Boolean(onUnlockWithCoins),
+      baselineCompat: initialReport.compatibility,
+    });
     upsertLocalArchive(nextReport, paidPlan, keeperPhone || undefined);
-    if (existingOrderCode) {
+    if (existingOrderCode && !onUnlockWithCoins) {
       void fetch(`/api/orders/${encodeURIComponent(existingOrderCode)}`, {
         method: "PATCH",
         headers: buildOrderAuthHeaders(existingOrderCode, {
@@ -293,8 +427,12 @@ export function ResultView({
         body: JSON.stringify({ compatibility: compat }),
       }).catch(() => {});
     }
-    setDeepSubTab("compat");
-    showToast(`🥕 당근 1개로 ${compat.partnerName}님과의 오행 보완 궁합 스캔 완료!`);
+    selectResultView("deep", "compat");
+    showToast(
+      onUnlockWithCoins
+        ? `🥕 당근 1개로 ${compat.partnerName}님과의 AI 정밀 궁합 스캔을 시작했어요!`
+        : `🥕 당근 1개로 ${compat.partnerName}님과의 오행 보완 궁합 스캔 완료!`
+    );
   };
 
   const activeMonthObj =
@@ -307,7 +445,6 @@ export function ResultView({
     !paidPlan && report.input.menu !== "today"
       ? report.subHook.split(dayPillarLabel).join(nature.stemShortName)
       : report.subHook;
-  const primarySubTab = getInitialSubTab();
   const isPrimarySubTab = deepSubTab === primarySubTab;
 
   return (
@@ -568,9 +705,75 @@ export function ResultView({
           </section>
           )}
 
+          {/* ② 결과지 섹션 스위처 (핵심 풀이 · 사주 원국 · 12개월 흐름 · 개운 부적) */}
+          {report.input.menu !== "today" &&
+            activeTab !== "today" &&
+            activeTab !== "card" && (
+              <nav
+                aria-label="결과지 섹션 선택"
+                className="grid grid-cols-4 gap-1 p-1.5 rounded-2xl bg-white/90 backdrop-blur-xl border border-[#e9dff2] shadow-[0_6px_18px_rgba(42,29,79,0.06)]"
+              >
+                {(
+                  [
+                    {
+                      id: "primary",
+                      label: "핵심 풀이",
+                      active: activeTab === "deep" && deepSubTab === primarySubTab,
+                      onClick: () => selectResultView("deep", primarySubTab),
+                    },
+                    {
+                      id: "core",
+                      label: "사주 원국",
+                      active: activeTab === "core",
+                      onClick: () => selectResultView("core", primarySubTab),
+                    },
+                    {
+                      id: "flow",
+                      label: "12개월 흐름",
+                      active: activeTab === "flow",
+                      onClick: () => selectResultView("flow", primarySubTab),
+                    },
+                    {
+                      id: "talisman",
+                      label: "개운·부적",
+                      active: activeTab === "deep" && deepSubTab === "talisman",
+                      onClick: () => selectResultView("deep", "talisman"),
+                    },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={item.onClick}
+                    aria-current={item.active ? "page" : undefined}
+                    className={`min-h-[38px] rounded-xl px-1.5 py-2 text-[11px] sm:text-xs font-extrabold transition whitespace-nowrap ${
+                      item.active
+                        ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white shadow-xs"
+                        : "text-[#4c435e] hover:bg-violet-50/80 hover:text-[#261e3c]"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </nav>
+            )}
+
           {/* ③ 탭별 콘텐츠 영역 */}
           {activeTab === "deep" && (
             <div className="space-y-4">
+              {isAwaitingAiUnlock ? (
+                <section className="glass-card rounded-3xl p-6 sm:p-7 border border-violet-200/85 text-center space-y-3">
+                  <Sparkles className="w-7 h-7 text-[#6d42c7] mx-auto animate-spin" />
+                  <p className="font-serif text-base font-black text-[#261e3c]">
+                    {report.input.menu === "compatibility"
+                      ? "달토 AI가 두 분의 정밀 궁합 해설을 작성하고 있어요..."
+                      : "달토 AI가 정밀 사주 해설을 작성하고 있어요..."}
+                  </p>
+                  <p className="text-xs text-[#6a5f7d] leading-relaxed break-keep">
+                    사주 원국·일간 오행·상생/상극 흐름을 대조해 맞춤 풀이를 불러오는 중이에요. 잠시만 기다려 주세요!
+                  </p>
+                </section>
+              ) : (
               <div className="space-y-3">
                 {/* 실제 전체 콘텐츠 렌더링 — 미해제 시 상단 ~30%는 선명하게, 아래 ~70%는 블러 처리 */}
                 <div
@@ -584,17 +787,26 @@ export function ResultView({
                 >
                   <div
                     className={
-                      !paidPlan ? "space-y-3 select-none" : "space-y-3"
+                      !paidPlan
+                        ? "space-y-3 select-none pointer-events-none"
+                        : "space-y-3"
                     }
                   >
 
                   {deepSubTab === "daeun" && report.daeunReport && (
                     <section className="glass-card rounded-3xl p-5 space-y-3.5 text-left">
                       <h3 className="font-serif text-base font-black text-slate-900">
-                        🌌 인생 10년 대운 흐름 · 황금기 {report.daeunReport.goldenAge}
+                        🌌 인생 10년 대운 흐름 · 황금기{" "}
+                        {!paidPlan &&
+                        report.daeunReport.goldenAge.includes("잠금 해제 후 공개")
+                          ? "🔒"
+                          : report.daeunReport.goldenAge}
                       </h3>
                       <p className="text-xs font-semibold text-amber-900 bg-amber-50 p-3 rounded-xl border border-amber-200 leading-relaxed">
-                        {report.daeunReport.headline}
+                        {renderPreviewSafe(
+                          report.daeunReport.headline,
+                          "10년 대운 핵심 흐름 요약은 전체 열기 후 공개됩니다."
+                        )}
                       </p>
                       <div className="space-y-2">
                         {report.daeunReport.decades.map((d) => (
@@ -607,11 +819,11 @@ export function ResultView({
                                 {d.ageRange} · {d.ganZhi} ({d.elementKo})
                               </span>
                               <span className="rounded-full bg-slate-900 text-amber-200 px-2 py-0.5 text-[10px]">
-                                {d.keyword} {d.score}점
+                                {d.keyword} {d.score > 0 ? `${d.score}점` : "🔒"}
                               </span>
                             </div>
                             <p className="text-xs text-slate-600 leading-relaxed">
-                              {d.summary}
+                              {renderPreviewSafe(d.summary)}
                             </p>
                           </div>
                         ))}
@@ -623,7 +835,7 @@ export function ResultView({
                         <p className="text-slate-700 leading-relaxed break-keep">
                           황금 대운({report.daeunReport.goldenAge})이 열릴 때 기회를 온전히 내 자산으로 굳히려면, 지금 부족한{" "}
                           <strong className="text-slate-900">{nature.missingNameKo}({nature.missingPct}%)</strong> 기운을{" "}
-                          {nature.missingCarryShort}와 숫자 {nature.missingNumbers} 루틴으로 미리 채워 두세요.
+                          {withParticle(nature.missingCarryShort, "과/와")} 숫자 {nature.missingNumbers} 루틴으로 미리 채워 두세요.
                         </p>
                       </div>
 
@@ -714,11 +926,13 @@ export function ResultView({
                         <CalendarCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                         <span className="text-balance">중요 계약·이직·연애 대박 길일</span>
                       </h3>
-                      <p className="text-xs text-slate-600 leading-relaxed">{report.taekilReport.headline}</p>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        {renderPreviewSafe(report.taekilReport.headline)}
+                      </p>
                       <div className="space-y-2.5">
-                        {report.taekilReport.recommendedDates.map((item) => (
+                        {report.taekilReport.recommendedDates.map((item, idx) => (
                           <div
-                            key={item.dateLabel}
+                            key={`${item.dateLabel}-${idx}`}
                             className="rounded-2xl bg-emerald-50/75 border border-emerald-200 p-3.5 space-y-1"
                           >
                             <div className="flex items-center justify-between text-xs font-extrabold">
@@ -730,17 +944,21 @@ export function ResultView({
                               </span>
                             </div>
                             <p className="text-xs text-slate-700 leading-relaxed">
-                              {item.reason}
+                              {renderPreviewSafe(item.reason)}
                             </p>
                           </div>
                         ))}
                       </div>
                       <p className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-bold text-rose-900">
-                        ⚠️ 피할 날: {report.taekilReport.avoidDatesNote}
+                        ⚠️ 피할 날: {renderPreviewSafe(report.taekilReport.avoidDatesNote)}
                       </p>
                       <button
                         type="button"
                         onClick={() => {
+                          if (!paidPlan) {
+                            handleUnlockByCoins();
+                            return;
+                          }
                           void import("@/lib/ics-generator").then(
                             ({ downloadTaekilDatesIcs }) => {
                               downloadTaekilDatesIcs(report);
@@ -757,7 +975,7 @@ export function ResultView({
                           📋 길일 당일 실행 체크리스트
                         </p>
                         <p className="text-slate-700 leading-relaxed break-keep">
-                          길일 당일에는 {nature.missingColorShort} 컬러 포인트나 {withParticle(nature.missingCarryShort, "을/를")} 몸에 지니고, 가장 좋은 시간({liveToday.luckyTime})에 첫 메일·계약·고백 메시지를 보내면 운의 체결력이 배가됩니다.
+                          길일 당일에는 {nature.missingColorShort} 컬러 포인트나 {withParticle(nature.missingCarryShort, "을/를")} 몸에 지니고, 가장 좋은 시간({taekilLuckyTime})에 첫 메일·계약·고백 메시지를 보내면 운의 체결력이 배가됩니다.
                         </p>
                       </div>
 
@@ -766,8 +984,8 @@ export function ResultView({
                           ⏰ 목적별 길일 실전 활용 가이드
                         </p>
                         <ul className="space-y-1.5 text-slate-700 leading-relaxed break-keep">
-                          <li>• <strong className="text-emerald-800">계약·이직·협상:</strong> 서명·이력서 제출은 오전에 초안을 정리하고 {liveToday.luckyTime}에 최종 발송하면 유리한 조건을 이끌어냅니다.</li>
-                          <li>• <strong className="text-rose-700">고백·만남·연락:</strong> {liveToday.luckyDirection} 방향의 밝은 공간이나 산책 코스에서 먼저 가볍게 말을 꺼내면 호감도가 높아집니다.</li>
+                          <li>• <strong className="text-emerald-800">계약·이직·협상:</strong> 서명·이력서 제출은 오전에 초안을 정리하고 {taekilLuckyTime}에 최종 발송하면 유리한 조건을 이끌어냅니다.</li>
+                          <li>• <strong className="text-rose-700">고백·만남·연락:</strong> {report.talisman.luckyDirection} 방향의 밝은 공간이나 산책 코스에서 먼저 가볍게 말을 꺼내면 호감도가 높아집니다.</li>
                           <li>• <strong className="text-indigo-700">금전·결제·큰 지출:</strong> 피할 날에는 계약금 이체를 하루 미루고, 길일에 맞춰 결제·청약을 진행하는 것이 안전합니다.</li>
                         </ul>
                       </div>
@@ -785,10 +1003,17 @@ export function ResultView({
                       </p>
                       <p className="text-[13px] text-slate-700 leading-relaxed">
                         <strong className="text-slate-900">📅 도화 타이밍:</strong>{" "}
-                        {report.loveReport.goldenTiming}
+                        {renderPreviewSafe(
+                          report.loveReport.goldenTiming,
+                          "도화·인연 피크 시기는 전체 열기 후 공개됩니다."
+                        )}
                       </p>
                       <div className="rounded-xl bg-pink-50 border border-pink-200 p-3 text-xs font-bold text-rose-900 leading-relaxed">
-                        💌 달토의 연애 처방: {report.loveReport.lovePrescription}
+                        💌 달토의 연애 처방:{" "}
+                        {renderPreviewSafe(
+                          report.loveReport.lovePrescription,
+                          "맞춤 연애 처방전은 전체 열기 후 공개됩니다."
+                        )}
                       </div>
                       <div className="rounded-2xl bg-white/90 border border-pink-100 p-3.5 space-y-1 text-xs">
                         <p className="font-extrabold text-pink-700">
@@ -810,7 +1035,7 @@ export function ResultView({
                           </div>
                           <div className="rounded-xl bg-violet-50/70 p-3 space-y-0.5">
                             <span className="font-extrabold text-violet-700 block">💓 썸 · 짝사랑</span>
-                            <p>밀당보다 솔직한 호감 표현이 승률이 높아요. {report.loveReport.goldenTiming}에 먼저 가벼운 약속을 제안해 보세요.</p>
+                            <p>밀당보다 솔직한 호감 표현이 승률이 높아요. 도화·인연 피크 시기에 맞춰 먼저 가벼운 약속을 제안해 보세요.</p>
                           </div>
                           <div className="rounded-xl bg-amber-50/70 p-3 space-y-0.5">
                             <span className="font-extrabold text-amber-800 block">💑 연애 중 · 장기</span>
@@ -851,7 +1076,10 @@ export function ResultView({
                       </div>
 
                       <p className="text-xs font-semibold text-sky-950 bg-sky-50/90 p-3 rounded-xl border border-sky-200 leading-relaxed break-keep">
-                        {report.examReport.headline}
+                        {renderPreviewSafe(
+                          report.examReport.headline,
+                          "맞춤 시험·합격 전략 요약은 전체 열기 후 공개됩니다."
+                        )}
                       </p>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -868,7 +1096,7 @@ export function ResultView({
                             📅 2027 합격 피크 타이밍
                           </span>
                           <p className="text-xs text-slate-700 leading-relaxed break-keep">
-                            {report.examReport.bestExamMonths}
+                            {renderPreviewSafe(report.examReport.bestExamMonths)}
                           </p>
                         </div>
                       </div>
@@ -878,7 +1106,7 @@ export function ResultView({
                           ⚠️ 시험 직전·당일 꼭 피할 실수 함정
                         </p>
                         <p className="text-slate-700 leading-relaxed break-keep">
-                          {report.examReport.cautionTrap}
+                          {renderPreviewSafe(report.examReport.cautionTrap)}
                         </p>
                       </div>
 
@@ -887,7 +1115,7 @@ export function ResultView({
                           🧭 집중력·운기 끌어올리는 개운 공부 환경
                         </p>
                         <p className="text-slate-700 leading-relaxed break-keep">
-                          {report.examReport.luckyStudySetup}
+                          {renderPreviewSafe(report.examReport.luckyStudySetup)}
                         </p>
                       </div>
 
@@ -926,10 +1154,17 @@ export function ResultView({
                           {report.criticalMistake2027.title}
                         </h3>
                         <p className="text-[13px] text-slate-700 leading-relaxed">
-                          {report.criticalMistake2027.detail}
+                          {renderPreviewSafe(
+                            report.criticalMistake2027.detail,
+                            "리스크 상세 원인 분석은 전체 열기 후 공개됩니다."
+                          )}
                         </p>
                         <div className="rounded-xl bg-rose-50 border border-rose-200/80 p-3 text-xs font-bold text-rose-900 leading-relaxed">
-                          💡 {report.criticalMistake2027.actionRule}
+                          💡{" "}
+                          {renderPreviewSafe(
+                            report.criticalMistake2027.actionRule,
+                            "맞춤 방어 행동 가이드는 전체 열기 후 공개됩니다."
+                          )}
                         </div>
                         <div className="rounded-2xl bg-white/90 border border-rose-100 p-3.5 space-y-1.5 text-xs">
                           <p className="font-extrabold text-rose-800">
@@ -1139,6 +1374,12 @@ export function ResultView({
 
                   {deepSubTab === "compat" && report.compatibility && (
                     <section className="glass-card rounded-3xl p-5 border border-[#b54872]/30 space-y-4 text-left">
+                      {compatAiPending && (
+                        <div className="rounded-2xl bg-violet-50/90 border border-violet-200 px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold text-[#4c3787]">
+                          <Sparkles className="w-4 h-4 text-[#6d42c7] shrink-0 animate-spin" />
+                          <span>달토 AI가 두 분의 사주 원국으로 정밀 궁합 해설을 업데이트하고 있어요...</span>
+                        </div>
+                      )}
                       <div className="flex items-start justify-between gap-2 flex-wrap">
                         <div className="space-y-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
@@ -1378,6 +1619,8 @@ export function ResultView({
                                 selectedMonth={selectedMonth}
                                 onSelectMonth={setSelectedMonth}
                                 badgeText="월을 눌러 상세 보기"
+                                isPaid={Boolean(paidPlan)}
+                                onRequireUnlock={handleUnlockByCoins}
                               />
 
                               <div className="rounded-2xl moonlight-atelier-bg text-white p-4 sm:p-5 text-left space-y-2 border border-violet-300/20">
@@ -1633,12 +1876,15 @@ export function ResultView({
                             </select>
                             <button
                               type="button"
+                              disabled={compatAiPending}
                               onClick={handleRunCompatWithCoins}
-                              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#9f2d5e] to-[#b54872] hover:brightness-105 text-white text-xs font-extrabold transition shadow-sm"
+                              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#9f2d5e] to-[#b54872] hover:brightness-105 text-white text-xs font-extrabold transition shadow-sm disabled:opacity-60"
                             >
-                              {walletCoins >= 1
-                                ? `🥕 당근 1개로 오행 보완 궁합 스캔하기`
-                                : "🥕 당근 충전하고 인연 궁합 스캔하기"}
+                              {compatAiPending
+                                ? "AI 정밀 궁합 분석 중..."
+                                : walletCoins >= 1
+                                  ? `🥕 당근 1개로 오행 보완 궁합 스캔하기`
+                                  : "🥕 당근 충전하고 인연 궁합 스캔하기"}
                             </button>
                           </section>
                         </div>
@@ -1679,10 +1925,23 @@ export function ResultView({
                 )}
               </div>
             </div>
+              )}
             </div>
           )}
 
-          {activeTab === "flow" && (
+          {activeTab === "flow" && isAwaitingAiUnlock && (
+            <section className="glass-card rounded-3xl p-6 sm:p-7 border border-violet-200/85 text-center space-y-3">
+              <Sparkles className="w-7 h-7 text-[#6d42c7] mx-auto animate-spin" />
+              <p className="font-serif text-base font-black text-[#261e3c]">
+                달토 AI가 12개월 정밀 운세 흐름을 작성하고 있어요...
+              </p>
+              <p className="text-xs text-[#6a5f7d] leading-relaxed break-keep">
+                월별 핵심 포인트와 실행 가이드를 불러오는 중이에요. 잠시만 기다려 주세요!
+              </p>
+            </section>
+          )}
+
+          {activeTab === "flow" && !isAwaitingAiUnlock && (
             (() => {
               const bestMonthObj = [...report.monthlyFlow].sort(
                 (a, b) => b.score - a.score
@@ -1780,7 +2039,9 @@ export function ResultView({
                     report={report}
                     selectedMonth={selectedMonth}
                     onSelectMonth={setSelectedMonth}
-                    badgeText="무료 공개 · 월을 눌러 확인"
+                    badgeText={paidPlan ? "월을 눌러 상세 보기" : "무료 공개 · 월을 눌러 확인"}
+                    isPaid={Boolean(paidPlan)}
+                    onRequireUnlock={handleUnlockByCoins}
                   />
 
                   {/* 부분유료 영역: 월별 상세 브리핑 · 분기별 요약 · 전체 타임라인 */}
@@ -1794,7 +2055,7 @@ export function ResultView({
                     <div
                       className={
                         !paidPlan
-                          ? "space-y-4 select-none"
+                          ? "space-y-4 select-none pointer-events-none"
                           : "space-y-4"
                       }
                     >
@@ -1808,7 +2069,10 @@ export function ResultView({
                           </span>
                         </div>
                         <p className="text-xs text-slate-100 leading-relaxed">
-                          {activeMonthObj.note}
+                          {renderPreviewSafe(
+                            activeMonthObj.note,
+                            "월별 상세 해설은 전체 열기 후 공개됩니다."
+                          )}
                         </p>
                         <p className="text-[11px] text-amber-200/95 bg-white/10 rounded-xl px-3 py-2 leading-relaxed">
                           💡 <strong>실행 가이드:</strong> {selectedActionRule}
@@ -2076,7 +2340,19 @@ export function ResultView({
             </section>
           )}
 
-          {activeTab === "core" && (
+          {activeTab === "core" && isAwaitingAiUnlock && (
+            <section className="glass-card rounded-3xl p-6 sm:p-7 border border-violet-200/85 text-center space-y-3">
+              <Sparkles className="w-7 h-7 text-[#6d42c7] mx-auto animate-spin" />
+              <p className="font-serif text-base font-black text-[#261e3c]">
+                달토 AI가 사주 원국 정밀 풀이를 작성하고 있어요...
+              </p>
+              <p className="text-xs text-[#6a5f7d] leading-relaxed break-keep">
+                만세력 4기둥과 오행 균형 분석을 불러오는 중이에요. 잠시만 기다려 주세요!
+              </p>
+            </section>
+          )}
+
+          {activeTab === "core" && !isAwaitingAiUnlock && (
             <div
               className={
                 !paidPlan

@@ -3,13 +3,22 @@
  * "을(를)", "이(가)" 같은 기계적 표기를 제거한다.
  */
 
+function stripTrailingAnnotations(word: string): string {
+  // '목(木)', '(숫자 4 · 9)', "'성과급'" 등 끝부분 괄호·따옴표를 제거해 실제 발음되는 끝 글자 판별
+  return (word || "")
+    .trim()
+    .replace(/(?:\s*\([^()]*\))+$/g, "")
+    .replace(/['"’”」』\])]+$/g, "")
+    .trim();
+}
+
 export function hasBatchim(word: string): boolean {
-  const trimmed = (word || "").trim();
-  if (!trimmed) return false;
+  const cleaned = stripTrailingAnnotations(word) || (word || "").trim();
+  if (!cleaned) return false;
 
   // 끝에서부터 한글 음절 또는 숫자/영문 탐색
-  for (let i = trimmed.length - 1; i >= 0; i--) {
-    const ch = trimmed[i];
+  for (let i = cleaned.length - 1; i >= 0; i--) {
+    const ch = cleaned[i];
     const code = ch.charCodeAt(0);
 
     // 한글 완성형 음절 (가 ~ 힣)
@@ -41,14 +50,14 @@ export type ParticlePair =
   | "이야/야";
 
 function endsWithRieulBatchim(word: string): boolean {
-  const trimmed = (word || "").trim();
-  for (let i = trimmed.length - 1; i >= 0; i--) {
-    const code = trimmed.charCodeAt(i);
+  const cleaned = stripTrailingAnnotations(word) || (word || "").trim();
+  for (let i = cleaned.length - 1; i >= 0; i--) {
+    const code = cleaned.charCodeAt(i);
     if (code >= 0xac00 && code <= 0xd7a3) {
       return (code - 0xac00) % 28 === 8; // ㄹ 받침
     }
     if (code >= 0x30 && code <= 0x39) {
-      return trimmed[i] === "1" || trimmed[i] === "7" || trimmed[i] === "8";
+      return cleaned[i] === "1" || cleaned[i] === "7" || cleaned[i] === "8";
     }
   }
   return false;

@@ -98,6 +98,21 @@ export function checkAndRecordIpSendLimit(ip: string): {
   }
 
   timestamps.push(now);
+  if (MEMORY_IP_WINDOW.size >= 5000 && !MEMORY_IP_WINDOW.has(cleanIp)) {
+    for (const [k, list] of MEMORY_IP_WINDOW.entries()) {
+      const alive = list.filter((t) => t > hourAgo);
+      if (alive.length === 0) {
+        MEMORY_IP_WINDOW.delete(k);
+      } else {
+        MEMORY_IP_WINDOW.set(k, alive);
+      }
+      if (MEMORY_IP_WINDOW.size < 4000) break;
+    }
+    if (MEMORY_IP_WINDOW.size >= 5000) {
+      const firstKey = MEMORY_IP_WINDOW.keys().next().value;
+      if (firstKey) MEMORY_IP_WINDOW.delete(firstKey);
+    }
+  }
   MEMORY_IP_WINDOW.set(cleanIp, timestamps);
   return { allowed: true, retryAfterSeconds: 0 };
 }
@@ -252,7 +267,22 @@ export async function prepareOtpIssue(
 }
 
 export async function rollbackOtpIssue(phoneDigits: string): Promise<void> {
-  await deleteOtpRow(phoneDigits);
+  // 발송 실패 시 오늘 누적 발송 횟수(send_count_today)는 보존하되
+  // 발급된 코드는 만료 처리하고 재시도 쿨다운만 해제
+  const existing = await fetchOtpRow(phoneDigits);
+  if (!existing) return;
+  const restoredCount = Math.max(0, Number(existing.send_count_today || 1) - 1);
+  if (restoredCount === 0) {
+    await deleteOtpRow(phoneDigits);
+    return;
+  }
+  await upsertOtpRow({
+    ...existing,
+    expires_at: new Date(0).toISOString(),
+    send_count_today: restoredCount,
+    last_sent_at: new Date(0).toISOString(),
+    updated_at: new Date().toISOString(),
+  });
 }
 
 export async function verifyAndConsumeOtp(

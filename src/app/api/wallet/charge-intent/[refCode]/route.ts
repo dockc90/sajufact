@@ -144,6 +144,17 @@ export async function GET(
               wallet: null,
             });
           }
+          const isIntentFinalized =
+            claimedIntent.status === "completed" ||
+            claimedIntent.status === "partial_refunded" ||
+            claimedIntent.status === "refunded";
+          if (!isIntentFinalized) {
+            return NextResponse.json({
+              ok: true,
+              intent: formatIntentResponse(claimedIntent),
+              wallet: null,
+            });
+          }
           const claimedWallet = await findWalletById(claimedIntent.wallet_id);
           if (claimedWallet) {
             return buildClaimedSuccessResponse(req, claimedIntent, claimedWallet);
@@ -230,7 +241,16 @@ export async function GET(
     );
   }
 
-  if (hasValidClaim && auth.via !== "phone_session" && auth.via !== "admin") {
+  const isIntentFinalized =
+    intent.status === "completed" ||
+    intent.status === "partial_refunded" ||
+    intent.status === "refunded";
+  if (
+    hasValidClaim &&
+    isIntentFinalized &&
+    auth.via !== "phone_session" &&
+    auth.via !== "admin"
+  ) {
     return buildClaimedSuccessResponse(req, intent, wallet);
   }
 

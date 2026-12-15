@@ -64,12 +64,16 @@ import { createProfileId } from "@/lib/client-storage";
 export { createProfileId };
 
 function mapExactTimeToBirthHour(timeStr: string): string {
-  const [hRaw] = timeStr.split(":");
+  const [hRaw, mRaw] = timeStr.split(":");
   const h = Number(hRaw);
+  const m = Number(mRaw ?? 0);
   if (Number.isNaN(h)) return "12";
-  if (h >= 23 || h < 1) return "0";
-  const evenHour = Math.floor((h + 1) / 2) * 2;
-  return String(Math.min(22, Math.max(0, evenHour)));
+  const safeMin = Number.isNaN(m) ? 0 : Math.min(59, Math.max(0, m));
+  const totalMin = ((h % 24) + 24) % 24 * 60 + safeMin;
+  // 한국 12시진 경계 (진태양시 ~30분 반영): 23:30~01:29 자시("0"), 01:30~03:29 축시("2") ...
+  if (totalMin >= 23 * 60 + 30 || totalMin < 1 * 60 + 30) return "0";
+  const slot = Math.floor((totalMin - 90) / 120);
+  return String(Math.min(22, Math.max(2, (slot + 1) * 2)));
 }
 
 function formatBirthDateInput(raw: string): string {
@@ -79,10 +83,15 @@ function formatBirthDateInput(raw: string): string {
   return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
 }
 
-function isValidBirthDate(dateStr: string): boolean {
+function isValidBirthDate(
+  dateStr: string,
+  calendarType: CalendarType = "solar"
+): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
   const [y, m, d] = dateStr.split("-").map(Number);
-  if (y < 1900 || y > 2030 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  if (y < 1900 || y > 2030 || m < 1 || m > 12 || d < 1) return false;
+  if (calendarType === "lunar") return d <= 30;
+  if (d > 31) return false;
   const dt = new Date(y, m - 1, d);
   return (
     dt.getFullYear() === y &&
@@ -94,8 +103,11 @@ function isValidBirthDate(dateStr: string): boolean {
 /**
  * 만 14세 미만 여부 판별 (개인정보보호법 제22조의2 준수, KST 기준 만 나이)
  */
-function isUnder14YearsOld(dateStr: string): boolean {
-  if (!isValidBirthDate(dateStr)) return false;
+function isUnder14YearsOld(
+  dateStr: string,
+  calendarType: CalendarType = "solar"
+): boolean {
+  if (!isValidBirthDate(dateStr, calendarType)) return false;
   const [y, m, d] = dateStr.split("-").map(Number);
   const nowKst = new Date(Date.now() + 9 * 60 * 60 * 1000);
   const curY = nowKst.getUTCFullYear();
@@ -162,8 +174,18 @@ export function ProfileManagerModal({
       if (initialOpenForm || profiles.length === 0) {
         setFormOpen(true);
         setEditingId(null);
+        setName("");
+        setRelation(profiles.length === 0 ? "본인" : "연인");
+        setCustomRelation("");
+        setGender("female");
         setBirthDate("");
-        setRelation(profiles.length === 0 ? "본인" : "가족");
+        setCalendarType("solar");
+        setKnowsTime(false);
+        setKnowsExactTime(true);
+        setExactTime("13:00");
+        setBirthHour("12");
+        setBirthCity("서울");
+        setGuardianConsent(false);
       } else {
         setFormOpen(false);
         setEditingId(null);
@@ -182,7 +204,7 @@ export function ProfileManagerModal({
   const livePillars = useMemo(
     () =>
       previewFourPillars(
-        isValidBirthDate(birthDate) ? birthDate : "1996-05-14",
+        isValidBirthDate(birthDate, calendarType) ? birthDate : "1996-05-14",
         calendarType,
         knowsTime && knowsExactTime ? exactTime : resolvedBirthHour,
         birthCity
@@ -250,7 +272,7 @@ export function ProfileManagerModal({
     setFormOpen(true);
   };
 
-  const isChildBirth = isUnder14YearsOld(birthDate);
+  const isChildBirth = isUnder14YearsOld(birthDate, calendarType);
 
   const handleOpenConfirm = (e: React.FormEvent) => {
     e.preventDefault();
@@ -258,7 +280,7 @@ export function ProfileManagerModal({
       setFormError("이름(닉네임)을 입력해 주세요.");
       return;
     }
-    if (!isValidBirthDate(birthDate)) {
+    if (!isValidBirthDate(birthDate, calendarType)) {
       setFormError("생년월일 8자리를 정확히 입력해 주세요. (예: 1996-05-14)");
       return;
     }
@@ -337,7 +359,11 @@ export function ProfileManagerModal({
               </button>
             )}
             <h3 id="profile-manager-title" className="font-serif text-base font-black text-[#261e3c] break-keep">
-              {formOpen ? "새로운 사주 추가" : "🐇 내 사주 프로필 수첩"}
+              {formOpen
+                ? editingId
+                  ? "사주 정보 수정"
+                  : "새로운 사주 추가"
+                : "🐇 내 사주 프로필 수첩"}
             </h3>
           </div>
 

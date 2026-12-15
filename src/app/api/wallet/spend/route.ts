@@ -29,7 +29,6 @@ import {
   isPlaceholderWalletProfile,
   mutateWalletWithOptimisticLock,
   sanitizeWalletRow,
-  updateWalletFields,
   type WalletDbRow,
 } from "@/lib/wallet-db";
 import {
@@ -62,6 +61,18 @@ interface SpendRequestBody {
   report?: SajuReport;
   utm?: Partial<UtmAttribution> | null;
 }
+
+const VALID_SPEND_ACTIONS = new Set<SpendAction>([
+  "unlock_report",
+  "unlock_today_card",
+  "unlock_compat",
+  "redraw_card",
+  "exchange_chat",
+  "spend_chat",
+]);
+
+const VALID_TODAY_CARD_UNLOCK_KEY_RE =
+  /^today_card_\d{4}-\d{2}-\d{2}_[A-Za-z0-9_-]{3,80}$/;
 
 function normalizeSajuInputFromSpend(
   body: SpendRequestBody,
@@ -157,11 +168,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = (await req.json()) as SpendRequestBody;
-    const action = body.action;
-    if (!action) {
+    let body: SpendRequestBody;
+    try {
+      body = (await req.json()) as SpendRequestBody;
+    } catch {
       return NextResponse.json(
-        { ok: false, error: "차감 액션이 필요합니다." },
+        { ok: false, error: "당근 사용 요청 본문(JSON)이 올바르지 않습니다." },
+        { status: 400 }
+      );
+    }
+    const action = body.action;
+    if (!action || !VALID_SPEND_ACTIONS.has(action)) {
+      return NextResponse.json(
+        { ok: false, error: "유효한 차감 액션이 필요합니다." },
         { status: 400 }
       );
     }
@@ -184,12 +203,44 @@ export async function POST(req: NextRequest) {
       wallet.phone_digits || wallet.keeper_phone || phoneSession?.phoneDigits
     );
 
-    // unlock_report는 서버에서 입력값으로 표준 report.id와 unlockKey를 재산출해
-    // 기존 unlockKey 재사용으로 타 리포트 무제한 생성 우회를 원천 차단합니다.
-    const canonicalInput =
-      action === "unlock_report"
+    // unlock_report / unlock_compat는 서버에서 입력값으로 표준 사주·궁합 리포트를 재산출해
+    // AI 정밀 해설 생성 및 기존 unlockKey 재사용 우회를 안전하게 처리합니다.
+    const rawCanonicalInput =
+      action === "unlock_report" || action === "unlock_compat"
         ? normalizeSajuInputFromSpend(body, wallet)
         : null;
+    const canonicalInput: SajuInput | null =
+      rawCanonicalInput && action === "unlock_compat"
+        ? { ...rawCanonicalInput, menu: "compatibility" }
+        : rawCanonicalInput;
+
+    if (action === "unlock_report" && !canonicalInput) {
+      return NextResponse.json(
+        { ok: false, error: "리포트 해금에 필요한 사주 입력 정보가 누락되었습니다." },
+        { status: 400 }
+      );
+    }
+
+    // 1당근 액션(unlock_today_card / unlock_compat)에 임의 sf-* 키를 주입해
+    // 2당근 대운 리포트를 1당근으로 우회 해금하는 공격 원천 차단
+    const rawUnlockKey = body.unlockKey?.trim();
+    if (action === "unlock_today_card") {
+      if (!rawUnlockKey || !VALID_TODAY_CARD_UNLOCK_KEY_RE.test(rawUnlockKey)) {
+        return NextResponse.json(
+          { ok: false, error: "유효한 오늘의 행운카드 해금 키가 필요합니다." },
+          { status: 400 }
+        );
+      }
+    }
+    if (action === "unlock_compat") {
+      if (rawUnlockKey && !rawUnlockKey.startsWith("compat-")) {
+        return NextResponse.json(
+          { ok: false, error: "유효한 인연 궁합 해금 키가 필요합니다." },
+          { status: 400 }
+        );
+      }
+    }
+
     const baseGeneratedReport = canonicalInput
       ? generateSajuReport(canonicalInput)
       : null;
@@ -197,7 +248,12 @@ export async function POST(req: NextRequest) {
     const effectiveUnlockKey =
       action === "unlock_report" && canonicalInput && baseGeneratedReport
         ? getCanonicalReportUnlockKey(canonicalInput, baseGeneratedReport.id)
-        : body.unlockKey?.trim() || undefined;
+        : action === "unlock_today_card"
+          ? rawUnlockKey
+          : action === "unlock_compat"
+            ? rawUnlockKey ||
+              (baseGeneratedReport ? `compat-${baseGeneratedReport.id}` : undefined)
+            : undefined;
 
     const generateFinalReportForUnlock = async (): Promise<SajuReport | null> => {
       if (!canonicalInput || !baseGeneratedReport) {
@@ -317,11 +373,21 @@ export async function POST(req: NextRequest) {
 
       const rows = (await insertRes.json()) as OrderDbRow[];
       const savedRow = rows[0] ?? (insertPayload as unknown as OrderDbRow);
+      // 동시 해금 경합으로 다른 리포트 해금 키가 유실되지 않도록 낙관적 락으로 orderCode만 안전하게 병합
       const syncUnlockedOrder = async () => {
-        await updateWalletFields(wallet.wallet_id, {
-          unlocked_themes: Array.from(
-            new Set([...unlockedThemesSnapshot, orderCode])
-          ),
+        await mutateWalletWithOptimisticLock(wallet.wallet_id, (cur) => {
+          const curThemes = Array.isArray(cur.unlocked_themes)
+            ? cur.unlocked_themes
+            : unlockedThemesSnapshot;
+          if (curThemes.includes(orderCode)) {
+            return { proceed: false, reason: "already_present" };
+          }
+          return {
+            proceed: true,
+            patch: {
+              unlocked_themes: Array.from(new Set([...curThemes, orderCode])),
+            },
+          };
         }).catch(() => {});
       };
       try {
@@ -444,12 +510,47 @@ export async function POST(req: NextRequest) {
         const targetMenu = canonicalInput.menu || "lifetime";
         const targetName = canonicalInput.name.slice(0, 20);
         const targetBirth = canonicalInput.birthDate || "";
-        const matchedRow = existingOrders.find(
-          (row) =>
-            row.menu === targetMenu &&
-            row.user_name === targetName &&
-            row.birth_date === targetBirth
-        );
+        const targetPartnerName = (canonicalInput.partnerName || "").trim();
+        const targetPartnerBirth = (canonicalInput.partnerBirthDate || "").trim();
+        const targetPartnerRel = (canonicalInput.partnerRelation || "연인").trim();
+        const matchedRow = existingOrders.find((row) => {
+          if (
+            row.menu !== targetMenu ||
+            row.user_name !== targetName ||
+            row.birth_date !== targetBirth ||
+            row.gender !== canonicalInput.gender ||
+            row.calendar_type !== canonicalInput.calendarType ||
+            (row.birth_hour || "unknown") !==
+              (canonicalInput.birthHour || "unknown")
+          ) {
+            return false;
+          }
+          if (targetMenu === "compatibility") {
+            const rowInput = row.report_json?.input;
+            const rowCompat = row.report_json?.compatibility;
+            const rowPartnerName = (
+              rowInput?.partnerName ||
+              rowCompat?.partnerName ||
+              ""
+            ).trim();
+            const rowPartnerBirth = (
+              rowInput?.partnerBirthDate ||
+              rowCompat?.partnerBirthDate ||
+              ""
+            ).trim();
+            const rowPartnerRel = (
+              rowInput?.partnerRelation ||
+              rowCompat?.relationLabel ||
+              "연인"
+            ).trim();
+            return (
+              rowPartnerName === targetPartnerName &&
+              rowPartnerBirth === targetPartnerBirth &&
+              rowPartnerRel === targetPartnerRel
+            );
+          }
+          return true;
+        });
         if (matchedRow) {
           const sanitized = sanitizeOrderRow(matchedRow);
           resolvedReport = sanitized.report;
@@ -464,13 +565,18 @@ export async function POST(req: NextRequest) {
         } else {
           const aiReport = await generateFinalReportForUnlock();
           if (aiReport) {
-            resolvedReport = aiReport;
             existingOrCreatedOrder = await createPersistedReportOrder(
               aiReport,
-              coinCost,
+              0,
               latestUnlocked
             );
+            resolvedReport = existingOrCreatedOrder?.order.report ?? aiReport;
           }
+        }
+      } else if (action === "unlock_compat" && canonicalInput) {
+        const aiCompatReport = await generateFinalReportForUnlock();
+        if (aiCompatReport) {
+          resolvedReport = aiCompatReport;
         }
       }
 
@@ -480,6 +586,9 @@ export async function POST(req: NextRequest) {
         isAdAccount: isAdFreeSession,
         wallet: buildClientWallet(latestWallet),
         ...(resolvedReport ? { report: resolvedReport } : {}),
+        ...(resolvedReport?.compatibility
+          ? { compatibility: resolvedReport.compatibility }
+          : {}),
         ...(existingOrCreatedOrder ? { order: existingOrCreatedOrder } : {}),
       });
     }
@@ -531,7 +640,9 @@ export async function POST(req: NextRequest) {
       order: ReturnType<typeof sanitizeOrderRow>;
     } | null = null;
 
-    if (action === "unlock_report" && (canonicalInput || body.report)) {
+    if (action === "unlock_compat" && canonicalInput) {
+      finalReport = await generateFinalReportForUnlock();
+    } else if (action === "unlock_report" && (canonicalInput || body.report)) {
       finalReport = await generateFinalReportForUnlock();
       if (finalReport) {
         const { supabaseUrl, supabaseKey } = getSupabaseConfig();
@@ -581,12 +692,17 @@ export async function POST(req: NextRequest) {
 
     pendingRollback = null;
 
+    const responseReport = createdOrder?.order.report ?? finalReport;
+
     return NextResponse.json({
       ok: true,
       spentCoins: isAdFreeSession ? 0 : coinCost,
       isAdAccount: isAdFreeSession,
       wallet: buildClientWallet(updated),
-      ...(finalReport ? { report: finalReport } : {}),
+      ...(responseReport ? { report: responseReport } : {}),
+      ...(responseReport?.compatibility
+        ? { compatibility: responseReport.compatibility }
+        : {}),
       ...(createdOrder ? { order: createdOrder } : {}),
     });
   } catch (err) {
@@ -623,8 +739,8 @@ export async function POST(req: NextRequest) {
       );
     }
     return NextResponse.json(
-      { ok: false, error: "당근 사용 요청을 처리할 수 없습니다." },
-      { status: 400 }
+      { ok: false, error: "당근 사용 요청 처리 중 서버 오류가 발생했습니다." },
+      { status: 500 }
     );
   }
 }

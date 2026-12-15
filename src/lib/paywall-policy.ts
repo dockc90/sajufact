@@ -3,7 +3,7 @@ import { stripRefundStepLabels } from "@/lib/refund-steps";
 import { stripSnsControlLabels } from "@/lib/sns-event";
 import type { MenuCategory, SajuInput, SajuReport } from "@/lib/saju-types";
 
-const LOCKED_PREVIEW_NOTICE =
+export const LOCKED_PREVIEW_NOTICE =
   "잠금 해제 후 내 사주 원국·오행 기준 AI 정밀 해설 전문을 확인하실 수 있어요.";
 
 const SAFE_DATA_IMAGE_RE =
@@ -70,8 +70,13 @@ export function redactReportForPreview(report: SajuReport): SajuReport {
       ? {
           daeunReport: {
             ...report.daeunReport,
+            goldenAge: "🔒 잠금 해제 후 공개",
+            headline: LOCKED_PREVIEW_NOTICE,
             decades: report.daeunReport.decades.map((d) => ({
               ...d,
+              ganZhi: "🔒 ??",
+              score: 0,
+              keyword: "잠금",
               summary: LOCKED_PREVIEW_NOTICE,
             })),
           },
@@ -95,6 +100,8 @@ export function redactReportForPreview(report: SajuReport): SajuReport {
             avoidDatesNote: LOCKED_PREVIEW_NOTICE,
             recommendedDates: report.taekilReport.recommendedDates.map((d) => ({
               ...d,
+              dateLabel: "🔒 잠금 해제 후 공개",
+              ganZhi: "??일",
               reason: LOCKED_PREVIEW_NOTICE,
             })),
           },
@@ -114,6 +121,9 @@ export function redactReportForPreview(report: SajuReport): SajuReport {
       ? {
           examReport: {
             ...report.examReport,
+            passScore: 0,
+            passGradeLabel: "🔒 잠금 해제 후 공개",
+            headline: LOCKED_PREVIEW_NOTICE,
             strengthStudyStyle: LOCKED_PREVIEW_NOTICE,
             bestExamMonths: LOCKED_PREVIEW_NOTICE,
             cautionTrap: LOCKED_PREVIEW_NOTICE,

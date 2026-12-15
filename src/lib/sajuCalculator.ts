@@ -1,5 +1,5 @@
-import { Lunar, Solar } from "lunar-javascript";
-import { applyTrueSolarTime, parseBirthTimeParts } from "@/lib/solar-time";
+import { withParticle } from "@/lib/korean";
+import { resolveEightCharFromBirth } from "@/lib/solar-time";
 
 export type ElementKey = "wood" | "fire" | "earth" | "metal" | "water";
 export type AuraTheme =
@@ -26,6 +26,7 @@ export interface SajuCalcInput {
   birthRegion?: string; // 출생 지역 (진태양시 보정용)
   partnerName?: string;
   partnerBirthDate?: string;
+  partnerCalendarType?: "solar" | "lunar";
   partnerBirthTime?: string;
   partnerGender?: "female" | "male";
 }
@@ -175,66 +176,13 @@ function computeEightChar(
   birthTime: string,
   birthRegion?: string
 ) {
-  const [yStr, mStr, dStr] = (birthDate || "1996-05-14").split("-");
-  const rawYear = Math.min(2026, Math.max(1940, Number(yStr) || 1996));
-  const rawMonth = Math.min(12, Math.max(1, Number(mStr) || 5));
-  const rawDay = Math.min(31, Math.max(1, Number(dStr) || 14));
-  const parsed = parseBirthTimeParts(birthTime);
-
-  const corrected =
-    parsed === "unknown"
-      ? { year: rawYear, month: rawMonth, day: rawDay, hour: 12, minute: 0 }
-      : applyTrueSolarTime(
-          rawYear,
-          rawMonth,
-          rawDay,
-          parsed.hour,
-          birthRegion,
-          parsed.minute
-        );
-
-  try {
-    if (calendarType === "lunar") {
-      return {
-        ec: Lunar.fromYmdHms(
-          corrected.year,
-          corrected.month,
-          Math.min(29, corrected.day),
-          corrected.hour,
-          corrected.minute,
-          0
-        ).getEightChar(),
-        isHourUnknown: parsed === "unknown",
-      };
-    }
-    return {
-      ec: Solar.fromYmdHms(
-        corrected.year,
-        corrected.month,
-        corrected.day,
-        corrected.hour,
-        corrected.minute,
-        0
-      )
-        .getLunar()
-        .getEightChar(),
-      isHourUnknown: parsed === "unknown",
-    };
-  } catch {
-    return {
-      ec: Solar.fromYmdHms(
-        corrected.year,
-        corrected.month,
-        Math.min(28, corrected.day),
-        corrected.hour,
-        corrected.minute,
-        0
-      )
-        .getLunar()
-        .getEightChar(),
-      isHourUnknown: parsed === "unknown",
-    };
-  }
+  const { ec, isHourUnknown } = resolveEightCharFromBirth({
+    birthDate,
+    calendarType,
+    birthTime,
+    birthRegion,
+  });
+  return { ec, isHourUnknown };
 }
 
 export function normalizeTheme(theme?: string): SajuTheme {
@@ -351,14 +299,16 @@ export function calculateDetailedSaju(input: SajuCalcInput): DetailedSajuResult 
     }
   });
 
-  // 일간 강약 (월지 득령 + 비겁·인성 비율)
+  // 일간 강약 (월지 득령 + 비겁·인성 비율 · 시주 미상 삼주 5글자 보정 포함)
   const myEl = CHAR_ELEMENT[dayStem] ?? "wood";
   const monthEl = CHAR_ELEMENT[monthBranch] ?? "earth";
   const isMonthSupport = monthEl === myEl || GENERATES[monthEl] === myEl;
   const supportScore =
     tenGodsCounts.bigyeop + tenGodsCounts.inseong + (isMonthSupport ? 1.5 : 0);
+  const maxSupportScore = isHourUnknown ? 6.5 : 8.5;
+  const supportRatio = supportScore / maxSupportScore;
   const strengthLabel: "신강" | "중화" | "신약" =
-    supportScore >= 4 ? "신강" : supportScore <= 2 ? "신약" : "중화";
+    supportRatio >= 0.47 ? "신강" : supportRatio <= 0.25 ? "신약" : "중화";
 
   const tenGodNotes: string[] = [];
   tenGodNotes.push(
@@ -437,7 +387,7 @@ export function calculateDetailedSaju(input: SajuCalcInput): DetailedSajuResult 
   if (input.partnerBirthDate) {
     const pCalc = computeEightChar(
       input.partnerBirthDate,
-      "solar",
+      input.partnerCalendarType === "lunar" ? "lunar" : "solar",
       input.partnerBirthTime || "unknown"
     );
     const pYearGz = pCalc.ec.getYear();
@@ -533,7 +483,7 @@ export function calculateDetailedSaju(input: SajuCalcInput): DetailedSajuResult 
   const yongsinLabel = ELEMENT_KO_LABEL[yongsinKey];
   const heesinLabel = ELEMENT_KO_LABEL[heesinKey];
   const gisinLabel = ELEMENT_KO_LABEL[gisinKey];
-  const yongsinSummary = `${strengthLabel} 사주 기준으로 핵심 용신은 ${yongsinLabel}(희신: ${heesinLabel}, 기신: ${gisinLabel})입니다. 과다한 ${ELEMENT_KO_LABEL[dominantKey]}(${five_elements_ratio[dominantKey]}%) 기운을 ${yongsinLabel}으로 순환·중화할 때 재물·직업·관계 운이 가장 크게 열립니다.`;
+  const yongsinSummary = `${strengthLabel} 사주 기준으로 핵심 용신은 ${yongsinLabel}(희신: ${heesinLabel}, 기신: ${gisinLabel})입니다. 과다한 ${ELEMENT_KO_LABEL[dominantKey]}(${five_elements_ratio[dominantKey]}%) 기운을 ${withParticle(yongsinLabel, "으로/로")} 순환·중화할 때 재물·직업·관계 운이 가장 크게 열립니다.`;
 
   return {
     saju_summary: {

@@ -643,7 +643,6 @@ export default function AdminPage() {
 
   const handleUnauthorized = useCallback(() => {
     setIsAuthorized(false);
-    inquiriesLoadedRef.current = false;
     setAnalytics(null);
     setInquiries([]);
     setAdminOrders([]);
@@ -776,6 +775,12 @@ export default function AdminPage() {
   );
 
   useEffect(() => {
+    if (!isAuthorized) {
+      inquiriesLoadedRef.current = false;
+    }
+  }, [isAuthorized]);
+
+  useEffect(() => {
     if (!inquiriesLoadedRef.current) {
       void loadAllData(periodDays);
     } else {
@@ -861,6 +866,11 @@ export default function AdminPage() {
           body: JSON.stringify({ newPin: resetNewPin }),
         }
       );
+      if (res.status === 401 || res.status === 403) {
+        setResetTargetOrder(null);
+        handleUnauthorized();
+        return;
+      }
       const data = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
         setResetPinError(data.error || "PIN 재설정에 실패했습니다.");
@@ -1173,6 +1183,8 @@ export default function AdminPage() {
       } else {
         showToast(data.error || "처리에 실패했습니다.");
       }
+    } catch {
+      showToast("네트워크 오류로 처리에 실패했습니다.");
     } finally {
       setSavingId(null);
     }
@@ -1247,6 +1259,8 @@ export default function AdminPage() {
       } else {
         showToast(data.error || "당근 지급에 실패했습니다.");
       }
+    } catch {
+      showToast("네트워크 오류로 당근 지급에 실패했습니다.");
     } finally {
       setRewardingSnsId(null);
     }
@@ -1259,21 +1273,39 @@ export default function AdminPage() {
     if (targets.length === 0) return;
     setSavingId(`all-${targetType}`);
     try {
-      await Promise.all(
-        targets.map((item) =>
-          fetch("/api/inquiries", {
+      const results = await Promise.all(
+        targets.map(async (item) => {
+          const res = await fetch("/api/inquiries", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id: item.id, status: "확인 완료" }),
-          })
-        )
+          });
+          return { id: item.id, status: res.status, ok: res.ok };
+        })
       );
-      setInquiries((prev) =>
-        prev.map((item) =>
-          item.type === targetType ? { ...item, status: "확인 완료" } : item
-        )
-      );
-      showToast(`${targets.length}건이 모두 확인 처리되었습니다.`);
+      if (results.some((r) => r.status === 401 || r.status === 403)) {
+        handleUnauthorized();
+        return;
+      }
+      const succeededIds = new Set(results.filter((r) => r.ok).map((r) => r.id));
+      if (succeededIds.size > 0) {
+        setInquiries((prev) =>
+          prev.map((item) =>
+            succeededIds.has(item.id) ? { ...item, status: "확인 완료" } : item
+          )
+        );
+      }
+      if (succeededIds.size === targets.length) {
+        showToast(`${targets.length}건이 모두 확인 처리되었습니다.`);
+      } else if (succeededIds.size > 0) {
+        showToast(
+          `${succeededIds.size}/${targets.length}건만 처리되었고 일부 실패했습니다.`
+        );
+      } else {
+        showToast("일괄 확인 처리에 실패했습니다.");
+      }
+    } catch {
+      showToast("네트워크 오류로 일괄 확인 처리에 실패했습니다.");
     } finally {
       setSavingId(null);
     }
@@ -1312,6 +1344,8 @@ export default function AdminPage() {
       } else {
         showToast(data.error || "저장에 실패했습니다.");
       }
+    } catch {
+      showToast("네트워크 오류로 저장에 실패했습니다.");
     } finally {
       setSavingId(null);
     }

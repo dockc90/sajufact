@@ -36,9 +36,10 @@ const WalletChargeModal = dynamic(
     import("@/components/WalletChargeModal").then((m) => m.WalletChargeModal),
   { ssr: false }
 );
-import type { ChatMessage, MenuCategory } from "@/lib/saju-types";
+import type { ChatMessage, MenuCategory, SajuReport } from "@/lib/saju-types";
 import type { SanitizedOrder } from "@/lib/order-db";
 import { buildWalletAuthHeaders } from "@/lib/wallet-client";
+import { withParticle } from "@/lib/korean";
 import {
   buildOrderAuthHeaders,
   removeOrderAccessToken,
@@ -211,6 +212,137 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
   }, [loadOrder]);
 
   useEffect(() => {
+    if (status !== "ready") return;
+    let cancelled = false;
+    void fetch("/api/wallet/me", {
+      method: "GET",
+      headers: buildWalletAuthHeaders(),
+      credentials: "include",
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          wallet?: { coins?: number };
+        };
+        if (!cancelled && data.ok && typeof data.wallet?.coins === "number") {
+          setWalletCoins(Math.max(0, Math.trunc(data.wallet.coins)));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [status]);
+
+  const [compatErrorSeq, setCompatErrorSeq] = useState(0);
+
+  const handleOrderUnlockWithCoins = (
+    unlockKey: string,
+    coinCost: number,
+    targetReport?: SajuReport
+  ): boolean => {
+    if (walletCoins < coinCost) return false;
+    const isCompat = unlockKey.startsWith("compat-");
+    const prevCoins = walletCoins;
+    setWalletCoins((c) => Math.max(0, c - coinCost));
+    void fetch("/api/wallet/spend", {
+      method: "POST",
+      headers: buildWalletAuthHeaders({ "Content-Type": "application/json" }),
+      credentials: "include",
+      body: JSON.stringify({
+        action: isCompat ? "unlock_compat" : "unlock_report",
+        cost: coinCost,
+        unlockKey,
+        ...(targetReport
+          ? { input: targetReport.input, report: targetReport }
+          : {}),
+      }),
+    })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          coins?: number;
+          wallet?: { coins?: number };
+          report?: SajuReport;
+          compatibility?: SajuReport["compatibility"];
+        };
+        if (!res.ok || !data.ok) {
+          setWalletCoins(
+            typeof data.coins === "number" ? Math.max(0, data.coins) : prevCoins
+          );
+          if (isCompat) setCompatErrorSeq((s) => s + 1);
+          if (res.status === 401 || res.status === 402) {
+            setChargeRequiredCoins(coinCost);
+            setChargeContextLabel("인연 궁합 스캔");
+            setChargeModalOpen(true);
+          }
+          return;
+        }
+        if (typeof data.wallet?.coins === "number") {
+          setWalletCoins(Math.max(0, Math.trunc(data.wallet.coins)));
+        }
+        const aiCompat = data.compatibility ?? data.report?.compatibility;
+        if (isCompat && aiCompat) {
+          setOrder((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  report: { ...prev.report, compatibility: aiCompat },
+                }
+              : prev
+          );
+        }
+      })
+      .catch(() => {
+        setWalletCoins(prevCoins);
+        if (isCompat) setCompatErrorSeq((s) => s + 1);
+      });
+    return true;
+  };
+
+  const handleOrderRedrawCard = (
+    _kind: "today" | "saju",
+    cost = 1
+  ): boolean => {
+    if (walletCoins < cost) return false;
+    const prevCoins = walletCoins;
+    setWalletCoins((c) => Math.max(0, c - cost));
+    void fetch("/api/wallet/spend", {
+      method: "POST",
+      headers: buildWalletAuthHeaders({ "Content-Type": "application/json" }),
+      credentials: "include",
+      body: JSON.stringify({ action: "redraw_card", cost }),
+    })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          coins?: number;
+          wallet?: { coins?: number };
+        };
+        if (!res.ok || !data.ok) {
+          setWalletCoins(
+            typeof data.coins === "number" ? Math.max(0, data.coins) : prevCoins
+          );
+          if (res.status === 401 || res.status === 402) {
+            setChargeRequiredCoins(cost);
+            setChargeContextLabel("사주 카드 다시 뽑기");
+            setChargeModalOpen(true);
+          }
+          return;
+        }
+        if (typeof data.wallet?.coins === "number") {
+          setWalletCoins(Math.max(0, Math.trunc(data.wallet.coins)));
+        }
+      })
+      .catch(() => {
+        setWalletCoins(prevCoins);
+      });
+    return true;
+  };
+
+  useEffect(() => {
     if (lockedSeconds <= 0) return;
     const timer = setInterval(() => {
       setLockedSeconds((s) => (s > 1 ? s - 1 : 0));
@@ -293,8 +425,13 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
     setTimeout(() => setCopiedUrl(false), 2000);
   };
 
-  const handleCrossSellOrder = async (targetMenu: MenuCategory) => {
+  const handleCrossSellOrder = async (targetItem: {
+    id: MenuCategory;
+    title: string;
+    coinCost: number;
+  }) => {
     if (!order || crossSellLoadingMenu) return;
+    const targetMenu = targetItem.id;
     setCrossSellLoadingMenu(targetMenu);
     setCrossSellError(null);
     try {
@@ -323,6 +460,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
         requiresPin?: boolean;
         requiresWalletAuth?: boolean;
         insufficientCoins?: boolean;
+        requiredCoins?: number;
         coins?: number;
         error?: string;
       };
@@ -337,8 +475,8 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
         setCrossSellError(
           data.error || "바로 당근을 충전하거나 기존 지갑을 불러온 뒤 이용해 주세요."
         );
-        setChargeRequiredCoins(pendingCrossSell?.coinCost ?? 1);
-        setChargeContextLabel(pendingCrossSell?.title);
+        setChargeRequiredCoins(targetItem.coinCost);
+        setChargeContextLabel(targetItem.title);
         setChargeModalOpen(true);
         return;
       }
@@ -348,8 +486,8 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
         setCrossSellError(
           data.error || "보유 당근이 부족해요. 당근을 충전해 주세요."
         );
-        setChargeRequiredCoins(pendingCrossSell?.coinCost ?? 1);
-        setChargeContextLabel(pendingCrossSell?.title);
+        setChargeRequiredCoins(data.requiredCoins ?? targetItem.coinCost);
+        setChargeContextLabel(targetItem.title);
         setChargeModalOpen(true);
         return;
       }
@@ -648,7 +786,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
               className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 px-3 py-1.5 text-[11px] font-extrabold text-white shadow-xs transition whitespace-nowrap"
             >
               <MessageCircle className="w-3.5 h-3.5" />
-              1:1 상담 ({persistedMessages.length})
+              1:1 상담 ({persistedMessages.filter((m) => m.role === "user").length}/20)
             </button>
           </div>
         </div>
@@ -656,14 +794,21 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
 
       {/* 본문 사주 결과지 */}
       <ResultView
-        key={order.orderCode}
+        key={`${order.orderCode}-${compatErrorSeq}`}
         initialReport={order.report}
         initialPaidPlan={order.paidPlan ?? "allinone"}
         initialTodayCardUnlocked
         initialPhone={order.keeperPhone}
         existingOrderCode={order.orderCode}
-        walletCoins={0}
+        walletCoins={walletCoins}
         freeChatTickets={1}
+        onUnlockWithCoins={handleOrderUnlockWithCoins}
+        onRedrawCard={handleOrderRedrawCard}
+        onOpenChargeModal={(required, label) => {
+          setChargeRequiredCoins(required ?? 1);
+          setChargeContextLabel(label ?? "인연 궁합 스캔");
+          setChargeModalOpen(true);
+        }}
         onOpenChat={(ctx) => {
           setChatContext(ctx);
           setChatOpen(true);
@@ -742,8 +887,11 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
             birthRegion: order.report?.input?.birthRegion || "서울",
           }}
           coins={walletCoins}
-          freeChatTickets={1}
-          followUpCredits={20}
+          freeChatTickets={0}
+          followUpCredits={Math.max(
+            0,
+            20 - persistedMessages.filter((m) => m.role === "user").length
+          )}
           initialContext={chatContext}
           activeReport={order.report}
           onClose={() => setChatOpen(false)}
@@ -779,7 +927,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
                 당근 사용 확인
               </span>
               <h3 className="font-serif text-base font-black text-[#261e3c]">
-                {pendingCrossSell.title}을(를) 열까요?
+                {withParticle(pendingCrossSell.title, "을/를")} 열까요?
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed break-keep">
                 보유 중인{" "}
@@ -806,7 +954,7 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
               <button
                 type="button"
                 onClick={() => {
-                  const target = pendingCrossSell.id;
+                  const target = pendingCrossSell;
                   setPendingCrossSell(null);
                   void handleCrossSellOrder(target);
                 }}

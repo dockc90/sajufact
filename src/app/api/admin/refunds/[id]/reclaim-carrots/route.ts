@@ -14,6 +14,7 @@ import {
   type RefundStepId,
 } from "@/lib/refund-steps";
 import {
+  creditWalletCoins,
   deductWalletCoinsForRefund,
   findChargeIntentByRef,
   findWalletById,
@@ -328,9 +329,19 @@ export async function POST(
     // 2) 실제 지갑 당근 차감
     const { wallet: updatedWallet, actualDeducted } =
       await deductWalletCoinsForRefund(wallet.wallet_id, requestedCoins);
+    if (!updatedWallet || actualDeducted <= 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "동시 사용 또는 잔액 부족으로 당근 선회수를 완료하지 못했습니다. 최신 지갑 잔액을 다시 확인해 주세요.",
+        },
+        { status: 409 }
+      );
+    }
     const walletCoinsAfter = Math.max(
       0,
-      Number(updatedWallet?.coins ?? walletCoinsBefore - actualDeducted)
+      Number(updatedWallet.coins ?? walletCoinsBefore - actualDeducted)
     );
 
     // 3) 실제 회수된 당근 수량(actualDeducted) 기준으로 그로블 환불액 최종 확정
@@ -374,12 +385,24 @@ export async function POST(
         targetIntent.raw_payload && typeof targetIntent.raw_payload === "object"
           ? { ...targetIntent.raw_payload }
           : {};
-      await updateChargeIntent(targetIntent.ref_code, {
+      const intentUpdated = await updateChargeIntent(targetIntent.ref_code, {
         raw_payload: {
           ...existingRaw,
           adminPreReclaim: reclaimRecord,
         },
       });
+      if (!intentUpdated) {
+        // 선회수 기록 실패 시 그로블 웹훅 이중 차감을 막기 위해 차감한 당근을 즉시 원복
+        await creditWalletCoins(wallet.wallet_id, actualDeducted).catch(() => {});
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              "충전 내역에 선회수 기록을 저장하지 못해 차감한 당근을 자동 복구했습니다. 다시 시도해 주세요.",
+          },
+          { status: 500 }
+        );
+      }
     }
 
     // 5) saju_inquiries에 Step 2(carrot_synced) 완료 + 선회수 요약 영구 저장

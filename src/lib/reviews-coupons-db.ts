@@ -274,6 +274,14 @@ async function isMissingTableError(res: Response): Promise<boolean> {
   );
 }
 
+async function isMissingRpcError(res: Response): Promise<boolean> {
+  if (res.status === 404) return true;
+  const text = await res.clone().text().catch(() => "");
+  return (
+    text.includes("PGRST202") || text.includes("Could not find the function")
+  );
+}
+
 export function mapCouponReasonToMessage(reason: CouponRedeemFailureReason): string {
   switch (reason) {
     case "invalid_code":
@@ -475,6 +483,19 @@ export async function submitReviewWithReward(params: {
         message: "지갑 정보를 찾을 수 없습니다.",
       };
     }
+    if (data.reason && data.reason !== "rpc_missing") {
+      return {
+        ok: false,
+        reason: "server_error",
+        message: "후기 저장 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+      };
+    }
+  } else if (rpcRes && !(await isMissingRpcError(rpcRes))) {
+    return {
+      ok: false,
+      reason: "server_error",
+      message: "후기 저장 처리 중 서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+    };
   }
 
   // 2) Fallback path when RPC is not yet created (or in mocked PostgREST tests)
@@ -588,6 +609,20 @@ export async function submitReviewWithReward(params: {
     if (creditRes.ok) {
       finalWallet = creditRes.wallet;
       rewardedCoins = 1;
+    } else if (inserted?.id) {
+      // 지갑 보상 지급 실패 시 reward_coins=0으로 되돌려 사용자가 향후 보상을 영구 상실하지 않도록 보호
+      await fetch(
+        `${supabaseUrl}/rest/v1/saju_reviews?id=eq.${encodeURIComponent(inserted.id)}`,
+        {
+          method: "PATCH",
+          headers: authHeaders(supabaseKey, {
+            "Content-Type": "application/json",
+            Prefer: "return=minimal",
+          }),
+          body: JSON.stringify({ reward_coins: 0 }),
+          cache: "no-store",
+        }
+      ).catch(() => {});
     }
   }
 

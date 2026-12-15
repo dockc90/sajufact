@@ -144,6 +144,27 @@ export async function sendOtpViaSolapi(
       };
     }
 
+    // Solapi v4 send-many/detail은 부분 실패 시에도 HTTP 200 + failedMessageList를 반환할 수 있음
+    const parsedBody = (await res.json().catch(() => null)) as {
+      failedMessageList?: Array<{ statusMessage?: string; statusCode?: string }>;
+    } | null;
+    if (
+      Array.isArray(parsedBody?.failedMessageList) &&
+      parsedBody.failedMessageList.length > 0
+    ) {
+      console.error(
+        "[Solapi] Partial send failure (HTTP 200):",
+        JSON.stringify(parsedBody.failedMessageList).slice(0, 300)
+      );
+      return {
+        ok: false,
+        channel: useAlimtalk ? "alimtalk" : "sms",
+        error: useAlimtalk
+          ? "인증번호 알림톡 발송이 거부되었습니다. 휴대폰 번호를 확인해 주세요."
+          : "인증번호 문자 발송이 거부되었습니다. 휴대폰 번호를 확인해 주세요.",
+      };
+    }
+
     return {
       ok: true,
       channel: useAlimtalk ? "alimtalk" : "sms",

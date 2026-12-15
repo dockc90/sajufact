@@ -1,9 +1,10 @@
-import { Lunar, Solar } from "lunar-javascript";
+import { Solar } from "lunar-javascript";
+import { withParticle } from "./korean";
 import {
   applyTrueSolarTime,
   BIRTH_REGION_OPTIONS,
-  parseBirthTimeParts,
   REGION_CORRECTION_MINUTES,
+  resolveEightCharFromBirth,
 } from "./solar-time";
 import {
   BENCHMARK_REVIEWS,
@@ -118,6 +119,7 @@ function toHangul(hanja: string): string {
 }
 
 function calculatePillars(input: SajuInput): {
+  ec: ReturnType<typeof resolveEightCharFromBirth>["ec"];
   pillars: PillarInfo[];
   dayMasterHanja: string;
   dayMasterHangul: string;
@@ -127,62 +129,15 @@ function calculatePillars(input: SajuInput): {
   dominantElement: ElementKey;
   weakestElement: ElementKey;
 } {
-  const [yStr, mStr, dStr] = (input.birthDate || "1996-05-14").split("-");
-  const rawYear = Math.min(2026, Math.max(1940, Number(yStr) || 1996));
-  const rawMonth = Math.min(12, Math.max(1, Number(mStr) || 5));
-  const rawDay = Math.min(31, Math.max(1, Number(dStr) || 14));
-  const parsedTime = parseBirthTimeParts(input.birthHour);
-
-  const corrected =
-    parsedTime === "unknown"
-      ? { year: rawYear, month: rawMonth, day: rawDay, hour: 12, minute: 0 }
-      : applyTrueSolarTime(
-          rawYear,
-          rawMonth,
-          rawDay,
-          parsedTime.hour,
-          input.birthRegion,
-          parsedTime.minute
-        );
-
-  let ec;
-  try {
-    if (input.calendarType === "lunar") {
-      ec = Lunar.fromYmdHms(
-        corrected.year,
-        corrected.month,
-        Math.min(29, corrected.day),
-        corrected.hour,
-        corrected.minute,
-        0
-      ).getEightChar();
-    } else {
-      ec = Solar.fromYmdHms(
-        corrected.year,
-        corrected.month,
-        corrected.day,
-        corrected.hour,
-        corrected.minute,
-        0
-      )
-        .getLunar()
-        .getEightChar();
-    }
-  } catch {
-    ec = Solar.fromYmdHms(
-      corrected.year,
-      corrected.month,
-      Math.min(28, corrected.day),
-      corrected.hour,
-      corrected.minute,
-      0
-    )
-      .getLunar()
-      .getEightChar();
-  }
+  const { ec, isHourUnknown } = resolveEightCharFromBirth({
+    birthDate: input.birthDate,
+    calendarType: input.calendarType,
+    birthTime: input.birthHour,
+    birthRegion: input.birthRegion,
+  });
 
   const rawPillars = [
-    { label: "시주", hanja: parsedTime === "unknown" ? "미상" : ec.getTime() },
+    { label: "시주", hanja: isHourUnknown ? "미상" : ec.getTime() },
     { label: "일주", hanja: ec.getDay() },
     { label: "월주", hanja: ec.getMonth() },
     { label: "연주", hanja: ec.getYear() },
@@ -264,6 +219,7 @@ function calculatePillars(input: SajuInput): {
   const dayBranchHanja = ec.getDay()[1] || "午";
 
   return {
+    ec,
     pillars,
     dayMasterHanja: dayHanja,
     dayMasterHangul: HANJA_TO_HANGUL[dayHanja] ?? "병",
@@ -700,7 +656,7 @@ const MISTAKE_ARCHETYPES: Array<{
     id: "burnout_drop",
     titleTemplate: (b) => `체력·멘탈 방전 경보 · ${b.nameKo} 리듬 붕괴로 인한 연쇄 실수`,
     detailTemplate: ({ name, dayIlju, weakKo, stemTrait, month }) =>
-      `2027년 정미년의 화기(火氣)가 강하게 들어오면 ${name}님(${dayIlju} 일주)에게 부족한 ${weakKo} 기운부터 바닥납니다. ${stemTrait.innerDrive} 성격 탓에 무리하다 ${month}월 전후 한 번에 집중력이 무너지면 다 잡은 계약·썸·평가에서 어이없는 실수를 저지릅니다.`,
+      `2027년 정미년의 화기(火氣)가 강하게 들어오면 ${name}님(${dayIlju} 일주)에게 부족한 ${weakKo} 기운부터 바닥납니다. '${stemTrait.innerDrive}' 기질 탓에 무리하다 ${month}월 전후 한 번에 집중력이 무너지면 다 잡은 계약·썸·평가에서 어이없는 실수를 저지릅니다.`,
     ruleTemplate: (month) =>
       `${month}월엔 신규 일정 수락을 평소 대비 30% 줄이고, 주 2회 이상 밤 11시 반 이전 취침으로 판단력을 사수하세요.`,
   },
@@ -708,7 +664,7 @@ const MISTAKE_ARCHETYPES: Array<{
     id: "doc_oversight",
     titleTemplate: () => `문서·약속 누락 · '대충 괜찮겠지' 하고 넘긴 조항의 역습`,
     detailTemplate: ({ name, dayIlju, branchTrait, stemTrait, month }) =>
-      `${name}님(${dayIlju})에게 2027년 ${month}월은 ${branchTrait.jeongMiRelationBadge} 영향권이라 세금·연봉·전월세·업무 R&R 같은 문서 이슈가 터지기 쉽습니다. 특히 ${stemTrait.relationTrigger}과의 구두 약속만 믿고 서류를 대충 훑으면 뒤늦게 손해를 떠안게 됩니다.`,
+      `${name}님(${dayIlju})에게 2027년 ${month}월은 ${branchTrait.jeongMiRelationBadge} 영향권이라 세금·연봉·전월세·업무 R&R 같은 문서 이슈가 터지기 쉽습니다. 특히 '${withParticle(stemTrait.relationTrigger, "과/와")}'의 구두 약속만 믿고 서류를 대충 훑으면 뒤늦게 손해를 떠안게 됩니다.`,
     ruleTemplate: (month, b) =>
       `${month}월(${b.jeongMiRelationBadge})의 모든 돈·일 약속은 크기가 작아도 '금액·기한·책임 범위' 3줄 메모를 카톡으로 남겨 증빙하세요.`,
   },
@@ -852,12 +808,25 @@ function buildMonthlyFlow(
 
     const score = Math.min(97, Math.max(38, rawScore));
     const variantIdx = (seed + idx) % 2;
+    const isDangerMonth = idx + 1 === branchTrait.dangerMonthOffset;
+    const tag =
+      isDangerMonth || score <= 58
+        ? isDangerMonth
+          ? "최대 주의 · 방어기"
+          : "템포 조절 · 주의"
+        : monthVariants[idx].tags[variantIdx];
+    const note =
+      isDangerMonth
+        ? `${branchTrait.jeongMiRelationBadge} 압력이 가장 크게 작용하는 달입니다. 무리한 계약·지출·감정적 결정을 피하고 한 박자 쉬어가며 리스크를 방어하세요.`
+        : score <= 58
+        ? "에너지 소모가 커지고 판단이 흐려지기 쉬운 구간입니다. 새로운 확장보다는 기존 일정과 현금을 지키는 데 집중하세요."
+        : monthVariants[idx].notes[variantIdx];
     return {
       month: idx + 1,
       label: `${idx + 1}월`,
       score,
-      tag: monthVariants[idx].tags[variantIdx],
-      note: monthVariants[idx].notes[variantIdx],
+      tag,
+      note,
     };
   });
 }
@@ -996,8 +965,10 @@ function buildDailyCompatItem(
   const sortedEls = [userEl, partnerEl].sort().join("-");
   const symmetricKey =
     pairKeyForScore || [userName, partnerName].sort().join("|");
+  // 날짜 자체가 오늘/내일을 구분하므로 offsetSeed를 제외해 '내일(D+1)' 점수가 다음날 '오늘(D+1)' 점수와 100% 일치하도록 보장
+  void offsetSeed;
   const daySeed = hashSeed(
-    `${kst.getUTCFullYear()}-${month}-${day}|${symmetricKey}|${relationLabel}|${sortedEls}|${offsetSeed}`
+    `${kst.getUTCFullYear()}-${month}-${day}|${symmetricKey}|${relationLabel}|${sortedEls}`
   );
   const score = 62 + (daySeed % 37); // 62~98
 
@@ -1079,16 +1050,19 @@ export function buildCompatibilityReport(
   partnerRelation = "연인",
   targetDate = new Date(),
   partnerBirthHour = "unknown",
-  userDayBranchHanja?: string
+  userDayBranchHanja?: string,
+  partnerCalendarType: CalendarType = "solar"
 ): CompatibilityReport {
   const partnerCleanName = partnerName.trim() || "상대방";
   const relationLabel = partnerRelation.trim() || "연인";
   const normalizedPartnerHour = partnerBirthHour || "unknown";
+  const normalizedPartnerCal: CalendarType =
+    partnerCalendarType === "lunar" ? "lunar" : "solar";
   const partnerInput: SajuInput = {
     name: partnerCleanName,
     gender: "male",
     birthDate: partnerBirth || "1995-08-20",
-    calendarType: "solar",
+    calendarType: normalizedPartnerCal,
     birthHour: normalizedPartnerHour,
     worry: "love",
     menu: "compatibility",
@@ -1252,7 +1226,7 @@ export function buildCompatibilityReport(
     headline = isWorkOrBiz
       ? `같은 ${userElKo} 기운끼리 척하면 척 통하지만, 결정권 정리가 필수인 쌍둥이 콤비`
       : `같은 ${userElKo} 기운으로 누구보다 빠르게 통하는 닮은꼴 자석 궁합`;
-    dynamicRole = `${userName}님과 ${partnerCleanName}님 모두 ${userElKo} 기운의 '${userProfile.style}'을 지녔습니다. 가치관과 감정 결이 비슷해 설명을 길게 하지 않아도 금방 통하는 동질감이 큰 장점인 반면, 두 사람 다 '${userProfile.pace}'를 고수해 한 번 엇갈리면 서로 물러서지 않으려는 특성이 있습니다.${branchNote}`;
+    dynamicRole = `${userName}님과 ${partnerCleanName}님 모두 ${userElKo} 기운의 '${userProfile.style}'을 지녔습니다. 가치관과 감정 결이 비슷해 설명을 길게 하지 않아도 금방 통하는 동질감이 큰 장점인 반면, 두 사람 다 ${withParticle(`'${userProfile.pace}'`, "을/를")} 고수해 한 번 엇갈리면 서로 물러서지 않으려는 특성이 있습니다.${branchNote}`;
     conflictPoint = isWorkOrBiz
       ? `두 사람 다 잘하는 영역과 고집 포인트가 겹쳐 '누가 최종 결정할 것인가'에서 은근한 신경전이 붙기 쉽습니다.`
       : `너무 닮았기 때문에 '나처럼 해주겠지' 하는 기대가 크고, 사소한 자존심 대결이 길어지기 쉽습니다. 둘 다 '${userProfile.hurtTrigger}'에 약해 한쪽이 차가워지면 똑같이 벽을 세우는 패턴을 조심해야 합니다.`;
@@ -1265,7 +1239,7 @@ export function buildCompatibilityReport(
     ? [
         {
           title: `1. ${partnerCleanName}님(${partnerElKo}) 페이스로 핵심 3줄 공유하기`,
-          reason: `${userElKo}의 '${userProfile.pace}'와 ${partnerElKo}의 '${partnerProfile.pace}' 차이를 줄여 오해를 막아줍니다.`,
+          reason: `${userElKo}의 ${withParticle(`'${userProfile.pace}'`, "과/와")} ${partnerElKo}의 '${partnerProfile.pace}' 차이를 줄여 오해를 막아줍니다.`,
           action: "구두 설명보다 핵심 안건 3줄을 먼저 메신저로 보내고, 상대 의견을 먼저 물어보세요.",
         },
         {
@@ -1286,7 +1260,7 @@ export function buildCompatibilityReport(
     ? [
         {
           title: `1. ${partnerCleanName}님 취향 저격 일상 링크 먼저 던지기`,
-          reason: `${userElKo}와 ${partnerElKo} 조합은 거창한 약속보다 서로의 리듬에 맞춘 가벼운 소통에서 텐션이 살아납니다.`,
+          reason: `${withParticle(userElKo, "과/와")} ${partnerElKo} 조합은 거창한 약속보다 서로의 리듬에 맞춘 가벼운 소통에서 텐션이 살아납니다.`,
           action: `오늘 생각난 맛집이나 웃긴 짤 1개와 함께 ${partnerCleanName}님 안부를 가볍게 물어보세요.`,
         },
         {
@@ -1312,7 +1286,7 @@ export function buildCompatibilityReport(
         {
           title: `2. ${partnerElKo} 상대를 웃게 하는 '${partnerProfile.sharedActivity}'`,
           reason: `${partnerCleanName}님의 ${partnerElKo} 기운이 기분 좋게 순환할 때 ${userName}님(${userElKo})에게 돌아오는 애정 표현도 배가 됩니다.`,
-          action: `이번 주엔 ${partnerProfile.sharedActivity}으로 두 사람만의 리프레시 시간을 잡아보세요.`,
+          action: `이번 주엔 ${withParticle(partnerProfile.sharedActivity, "으로/로")} 두 사람만의 리프레시 시간을 잡아보세요.`,
         },
         {
           title: "3. 혼자 삭히지 말고 10% 서운할 때 부드럽게 말하기",
@@ -1332,7 +1306,7 @@ export function buildCompatibilityReport(
         {
           title: `2. ${partnerCleanName}님(${partnerElKo}) 템포에 맞춘 '${partnerProfile.sharedActivity}'`,
           reason: `${userName}님의 속도가 빨라질수록 상대가 은근히 지칠 수 있어, 상대가 편한 리듬으로 쉬어가는 시간이 필요합니다.`,
-          action: `이번 주엔 재촉 없는 ${partnerProfile.sharedActivity}을 ${userName}님이 먼저 제안해 보세요.`,
+          action: `이번 주엔 재촉 없는 ${withParticle(partnerProfile.sharedActivity, "을/를")} ${userName}님이 먼저 제안해 보세요.`,
         },
         {
           title: `3. '${partnerProfile.hurtTrigger}' 피하는 쿠션 화법 쓰기`,
@@ -1348,9 +1322,9 @@ export function buildCompatibilityReport(
           action: "오늘 메뉴나 주말 일정은 수정·평가 없이 상대가 고른 대로 기분 좋게 따라가 보세요.",
         },
         {
-          title: `2. 지적 대신 '${partnerProfile.sharedActivity}'로 분위기 풀기`,
+          title: `2. 지적 대신 ${withParticle(`'${partnerProfile.sharedActivity}'`, "으로/로")} 분위기 풀기`,
           reason: `정면으로 마주 앉아 따지면 ${partnerElKo} 상대가 압박감을 느끼기 쉬워, 편안한 분위기에서 대화하는 게 훨씬 효과적입니다.`,
-          action: `하고 싶은 이야기가 있다면 ${partnerProfile.sharedActivity}을 즐기며 부드럽게 꺼내보세요.`,
+          action: `하고 싶은 이야기가 있다면 ${withParticle(partnerProfile.sharedActivity, "을/를")} 즐기며 부드럽게 꺼내보세요.`,
         },
         {
           title: "3. '왜 그렇게 했어?' 대신 '어떻게 하고 싶어?'로 질문 바꾸기",
@@ -1368,7 +1342,7 @@ export function buildCompatibilityReport(
         {
           title: `2. 둘 다 편해지는 '${partnerProfile.sharedActivity}' 함께하기`,
           reason: `긴장감을 풀고 같은 편이라는 감각을 되살릴 때 ${partnerElKo} 상대의 날카로움도 따뜻한 보호본능으로 바뀝니다.`,
-          action: `이번 주엔 ${partnerProfile.sharedActivity}으로 부담 없는 데이트를 잡아보세요.`,
+          action: `이번 주엔 ${withParticle(partnerProfile.sharedActivity, "으로/로")} 부담 없는 데이트를 잡아보세요.`,
         },
         {
           title: "3. 단호한 말투에 위축되지 말고 '의도 확인 질문' 던지기",
@@ -1385,7 +1359,7 @@ export function buildCompatibilityReport(
         {
           title: `2. 서로의 취향이 통하는 '${partnerProfile.sharedActivity}'`,
           reason: `같은 ${userElKo} 오행은 취향과 에너지 충전 방식이 비슷해 함께 즐기는 시간이 최고의 시너지를 냅니다.`,
-          action: `이번 주엔 둘 다 좋아할 ${partnerProfile.sharedActivity}으로 기분 전환을 해보세요.`,
+          action: `이번 주엔 둘 다 좋아할 ${withParticle(partnerProfile.sharedActivity, "으로/로")} 기분 전환을 해보세요.`,
         },
         {
           title: "3. '나도 그랬어' 경쟁 대신 상대 이야기 끝까지 듣기",
@@ -1424,6 +1398,7 @@ export function buildCompatibilityReport(
   return {
     partnerName: partnerCleanName,
     partnerBirthDate: partnerBirth || undefined,
+    partnerCalendarType: normalizedPartnerCal,
     partnerBirthHour:
       normalizedPartnerHour !== "unknown" ? normalizedPartnerHour : undefined,
     relationLabel,
@@ -1569,7 +1544,7 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
 
   const windfallDetails: Record<WorryTopic, string> = {
     wealth: `${cleanName}님(${dayIlju})은 ${stemTrait.jeongMi2027Note}. 특히 ${bestMonth.month}월엔 '${branchTrait.windfallStyle}' 루트에서 기대 이상의 현금 흐름이 열리니, 평소 다져둔 인맥·포트폴리오의 단가를 과감히 올리세요.`,
-    career: `직무·포지션 전환운이 가장 강한 ${bestMonth.month}월은 ${cleanName}님의 ${domTheme.nameKo} 강점이 시장에서 최고 대우를 받는 시점입니다. '${branchTrait.windfallStyle}'을 앞세워 연봉·직급 레버리지를 당기세요.`,
+    career: `직무·포지션 전환운이 가장 강한 ${bestMonth.month}월은 ${cleanName}님의 ${domTheme.nameKo} 강점이 시장에서 최고 대우를 받는 시점입니다. ${withParticle(`'${branchTrait.windfallStyle}'`, "을/를")} 앞세워 연봉·직급 레버리지를 당기세요.`,
     love: `${bestMonth.month}월엔 관계운이 돈과 연결되는 흐름입니다. ${dayIlju} 특유의 매력이 정점을 찍으면서 귀인형 파트너나 협업 제안이 동시에 들어오는 시너지 구간입니다.`,
     relationship: `사람으로 돈이 들어오는 ${bestMonth.month}월! 단, 쓸데없는 인맥 정리가 먼저 끝나야 '${branchTrait.windfallStyle}' 기회를 쥔 핵심 인물이 ${cleanName}님 쪽으로 붙습니다.`,
     health: `컨디션과 집중력이 최고치를 찍는 ${bestMonth.month}월엔 일 처리 효율이 2배로 뛰며 보너스·부가 수입까지 따라붙습니다. 상반기 체력 관리가 곧 하반기 잔고입니다.`,
@@ -1600,7 +1575,8 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
           input.partnerRelation || "연인",
           targetDate,
           input.partnerBirthHour || "unknown",
-          calc.dayBranchHanja
+          calc.dayBranchHanja,
+          input.partnerCalendarType || "solar"
         )
       : undefined;
 
@@ -1612,90 +1588,229 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
     health: todayReport.signals.condition.summary,
   };
 
+  // ① 실제 만세력 기반 10년 대운(大運) 산출: lunar-javascript getYun(성별) → 5개 대운
+  const evaluateGanZhiFlow = (gzHanja: string) => {
+    const stem = gzHanja[0] || "甲";
+    const branch = gzHanja[1] || "子";
+    const stemEl = CHAR_ELEMENT_MAP[stem] ?? "wood";
+    const branchEl = CHAR_ELEMENT_MAP[branch] ?? "earth";
+    const pairBr = `${calc.dayBranchHanja}${branch}`;
+    const isHarmony = COMPAT_BRANCH_HARMONY.has(pairBr);
+    const isSamhap = COMPAT_BRANCH_SAMHAP.has(pairBr);
+    const isClash = CLASH_PAIRS.has(pairBr);
+    const isWonjin = COMPAT_BRANCH_WONJIN.has(pairBr);
+
+    let flowScore = 74;
+    if (stemEl === calc.weakestElement) flowScore += 8;
+    if (branchEl === calc.weakestElement) flowScore += 9;
+    if (stemEl === calc.dominantElement && branchEl === calc.dominantElement) flowScore -= 6;
+    if (COMPAT_GENERATES[branchEl] === userDayMasterEl || COMPAT_GENERATES[stemEl] === userDayMasterEl) {
+      flowScore += 5;
+    }
+    if (COMPAT_GENERATES[userDayMasterEl] === stemEl) flowScore += 3;
+    if (COMPAT_CONTROLS[userDayMasterEl] === branchEl) flowScore += 4;
+    if (isHarmony) flowScore += 9;
+    else if (isSamhap) flowScore += 6;
+    if (isClash) flowScore -= 11;
+    else if (isWonjin) flowScore -= 7;
+
+    const clampedScore = Math.min(97, Math.max(52, flowScore));
+    const relationTag = isHarmony
+      ? "일지 육합 · 귀인 상승"
+      : isSamhap
+      ? "삼합 확장 · 기회 집중"
+      : isClash
+      ? "일지 충 · 변화와 리셋"
+      : isWonjin
+      ? "원진 주의 · 관계 정비"
+      : stemEl === calc.weakestElement || branchEl === calc.weakestElement
+      ? `부족한 ${weakTheme.nameKo} 보완`
+      : COMPAT_GENERATES[userDayMasterEl] === stemEl
+      ? "식상 발산 · 재능 수익화"
+      : COMPAT_CONTROLS[userDayMasterEl] === branchEl
+      ? "재성 진입 · 현금 확장"
+      : COMPAT_CONTROLS[stemEl] === userDayMasterEl
+      ? "관성 단련 · 지위 도약"
+      : "내공 축적 · 기반 다지기";
+
+    const elementLabel = `${ELEMENT_META[stemEl].nameKo}·${ELEMENT_META[branchEl].nameKo}`;
+    return {
+      stem,
+      branch,
+      stemEl,
+      branchEl,
+      elementLabel,
+      score: clampedScore,
+      relationTag,
+      isHarmony,
+      isSamhap,
+      isClash,
+      isWonjin,
+    };
+  };
+
+  const daeunDecades: DaeunDecadeItem[] = [];
+  try {
+    const yun = calc.ec.getYun(input.gender === "male" ? 1 : 0);
+    const rawDaYuns = yun.getDaYun(8);
+    for (const dy of rawDaYuns) {
+      const gz = dy.getGanZhi();
+      if (!gz || gz.length < 2) continue;
+      if (daeunDecades.length >= 5) break;
+      const startAge = dy.getStartAge();
+      const endAge = dy.getEndAge();
+      const decadeBucket = Math.max(10, Math.floor(startAge / 10) * 10);
+      const ageRange = `${decadeBucket}대 (${startAge}~${endAge}세)`;
+      const evalRes = evaluateGanZhiFlow(gz);
+      const ganZhiLabel = `${toHangul(gz)}(${gz})`;
+      const keyword =
+        evalRes.score >= 86
+          ? "황금 전성기"
+          : evalRes.score >= 78
+          ? "상승·확장기"
+          : evalRes.score >= 68
+          ? "기반·도약기"
+          : "변화·정비기";
+      const summary = evalRes.isClash
+        ? `${ganZhiLabel} 대운은 일지(${calc.dayBranchHanja})와 충돌이 걸려 직장·주거·인간관계의 판이 크게 바뀌는 전환기입니다. 기존 틀을 붙잡기보다 과감히 환경을 리셋할수록 새 수익 루트가 열립니다.`
+        : evalRes.isHarmony || evalRes.isSamhap
+        ? `${ganZhiLabel} 대운이 ${dayIlju} 일주와 합을 이루어 귀인과 결정적 기회가 한꺼번에 들어오는 10년입니다. ${withParticle(`'${branchTrait.windfallStyle}'`, "을/를")} 중심으로 몸값과 자산 규모를 확실히 키우세요.`
+        : evalRes.stemEl === calc.weakestElement || evalRes.branchEl === calc.weakestElement
+        ? `원국에 부족하던 ${weakTheme.nameKo} 기운이 ${ganZhiLabel} 대운에서 채워지며 막혀 있던 흐름이 시원하게 트입니다. 재물·건강·관계 균형이 안정되면서 장기 자산이 쌓이는 시기입니다.`
+        : `${ganZhiLabel}(${evalRes.elementLabel}) 대운은 '${evalRes.relationTag}' 흐름이 주도하는 10년입니다. ${stemTrait.symbol} 기질의 전문성을 한 분야에 깊게 쌓을수록 후반부로 갈수록 성과가 커집니다.`;
+
+      daeunDecades.push({
+        ageRange,
+        ganZhi: ganZhiLabel,
+        elementKo: `${ELEMENT_META[evalRes.branchEl].nameKo}(${ELEMENT_META[evalRes.branchEl].hanja})`,
+        score: evalRes.score,
+        keyword,
+        summary,
+      });
+    }
+  } catch {
+    // fallback handled below if empty
+  }
+
+  if (daeunDecades.length === 0) {
+    const fallbackGzs = ["甲午", "乙未", "丙申", "丁酉", "戊戌"];
+    fallbackGzs.forEach((gz, idx) => {
+      const startAge = 10 + idx * 10;
+      const evalRes = evaluateGanZhiFlow(gz);
+      const ganZhiLabel = `${toHangul(gz)}(${gz})`;
+      daeunDecades.push({
+        ageRange: `${startAge}대 (${startAge}~${startAge + 9}세)`,
+        ganZhi: ganZhiLabel,
+        elementKo: `${ELEMENT_META[evalRes.branchEl].nameKo}(${ELEMENT_META[evalRes.branchEl].hanja})`,
+        score: evalRes.score,
+        keyword: evalRes.score >= 85 ? "황금 전성기" : evalRes.score >= 75 ? "상승 기반" : "내공 축적",
+        summary: `${ganZhiLabel} 대운은 '${evalRes.relationTag}' 기운이 강해 ${dayIlju} 일주의 잠재력을 끌어올리는 10년입니다.`,
+      });
+    });
+  }
+  const bestDecade = [...daeunDecades].sort((a, b) => b.score - a.score)[0];
+
+  // ② 실제 3개년 세운(2026 병오 · 2027 정미 · 2028 무신) 간지 상호작용 기반 연운 산출
+  const yeonunDefs: Array<{ year: number; gz: string; label: string }> = [
+    { year: 2026, gz: "丙午", label: "병오(丙午)" },
+    { year: 2027, gz: "丁未", label: "정미(丁未)" },
+    { year: 2028, gz: "戊申", label: "무신(戊申)" },
+  ];
+  const yeonunYears: YeonunYearItem[] = yeonunDefs.map(({ year, gz, label }) => {
+    const ev = evaluateGanZhiFlow(gz);
+    const badge = year === 2027 ? branchTrait.jeongMiRelationBadge : ev.relationTag;
+    const summary =
+      year === 2027
+        ? `${stemTrait.jeongMi2027Note}. 특히 ${bestMonth.month}월(${bestMonth.score}점) 전후에 결정적 제안과 수익 기회가 집중되고, ${worstMonth.month}월엔 리스크 방어가 핵심입니다.`
+        : ev.isClash
+        ? `${year}년 ${label}년은 일지(${calc.dayBranchHanja})와 정면 충이 걸려 이직·이사·관계 재편 등 환경 변화 폭이 큰 해입니다. 무리한 투자보다 기존 비효율을 정리하고 새 판을 여는 데 유리합니다.`
+        : ev.isHarmony || ev.isSamhap
+        ? `${year}년 ${label}년은 ${dayIlju} 일주와 합을 이루어 협업·귀인·성과가 매끄럽게 이어지는 상승기입니다. 평소 준비한 프로젝트나 승부수를 과감하게 띄우기 좋습니다.`
+        : ev.stemEl === calc.weakestElement || ev.branchEl === calc.weakestElement
+        ? `${year}년 ${label}년은 원국에 부족한 ${weakTheme.nameKo} 기운이 보충되며 막혀 있던 일과 컨디션이 풀리는 안정·확장기입니다.`
+        : `${year}년 ${label}년은 '${ev.relationTag}' 흐름이 중심이 되어 ${cleanName}님의 실속과 전문성을 차근차근 자산으로 굳히는 해입니다.`;
+    return {
+      year,
+      ganZhi: label,
+      score: year === 2027 ? Math.round((ev.score + bestMonth.score) / 2) : ev.score,
+      badge,
+      summary,
+    };
+  });
+  const bestYeonun = [...yeonunYears].sort((a, b) => b.score - a.score)[0];
+
+  // ③ 향후 60일 만세력 전수 스캔 → 합·보완오행 점수 기반 길일 3선 (충/원진 제외, 최소 6일 간격)
+  const kstNowMs = (targetDate ? targetDate.getTime() : Date.now()) + 9 * 60 * 60 * 1000;
+  const purposes = [
+    "계약 · 연봉 협상 · 이직 지원",
+    "고백 · 소개팅 · 중요한 만남",
+    "목돈 정산 · 이사 · 새 프로젝트 시작",
+  ];
+  const taekilCandidates: Array<{
+    offsetDays: number;
+    dateLabel: string;
+    ganZhi: string;
+    score: number;
+    reason: string;
+  }> = [];
+  for (let offsetDays = 2; offsetDays <= 60; offsetDays += 1) {
+    const dObj = new Date(kstNowMs + offsetDays * 86400000);
+    const y = dObj.getUTCFullYear();
+    const m = dObj.getUTCMonth() + 1;
+    const d = dObj.getUTCDate();
+    const gz = Solar.fromYmdHms(y, m, d, 12, 0, 0).getLunar().getEightChar().getDay() || "丙寅";
+    const ev = evaluateGanZhiFlow(gz);
+    if (ev.isClash || ev.isWonjin) continue;
+    const gzLabel = `${toHangul(gz)}(${gz})일`;
+    const reason = ev.isHarmony
+      ? `${gzLabel}은 ${cleanName}님의 일지(${calc.dayBranchHanja})와 육합을 이루어 협상·만남의 체결력이 최고조에 달하는 날입니다.`
+      : ev.isSamhap
+      ? `${gzLabel}은 일주(${dayIlju})와 삼합 흐름을 만들어 새로운 시작·계약·귀인 연결에 강한 추진력을 보태줍니다.`
+      : ev.stemEl === calc.weakestElement || ev.branchEl === calc.weakestElement
+      ? `${gzLabel}은 원국에 부족한 ${weakTheme.nameKo} 기운을 직접 채워주어 판단이 또렷하고 실수 없는 결정을 내리기 좋습니다.`
+      : `${gzLabel}은 일주(${dayIlju})와 충돌 없이 '${ev.relationTag}' 흐름이 안정적으로 흐르는 실속 길일입니다.`;
+    taekilCandidates.push({
+      offsetDays,
+      dateLabel: `${y}년 ${m}월 ${d}일`,
+      ganZhi: gzLabel,
+      score: ev.score,
+      reason,
+    });
+  }
+  taekilCandidates.sort((a, b) => b.score - a.score || a.offsetDays - b.offsetDays);
+  const pickedTaekil: typeof taekilCandidates = [];
+  for (const cand of taekilCandidates) {
+    if (pickedTaekil.length >= 3) break;
+    if (pickedTaekil.every((p) => Math.abs(p.offsetDays - cand.offsetDays) >= 6)) {
+      pickedTaekil.push(cand);
+    }
+  }
+  pickedTaekil.sort((a, b) => a.offsetDays - b.offsetDays);
+  const recommendedDates: TaekilDateItem[] = pickedTaekil.map((item, idx) => ({
+    dateLabel: item.dateLabel,
+    ganZhi: item.ganZhi,
+    purpose: purposes[idx] ?? purposes[0],
+    reason: item.reason,
+  }));
+
   const oneLineByMenu: Record<MenuCategory, string> = {
     today: `[오늘 ${todayReport.todayGanZhiHangul}일진 ${todayReport.score}점] ${todayReport.relationBadge} — ${todayFocusLineByWorry[input.worry]}`,
     newyear2027: `[2027 ${branchTrait.jeongMiRelationBadge}] ${bestMonth.month}월 대운 상승 · ${worstMonth.month}월 주의 — ${baseOneLine}`,
     lifetime: `${dayIlju} 타고난 ${stemTrait.symbol} 팔자 — ${stemTrait.outerMask}, ${baseOneLine}`,
-    wealth: `${dayIlju} 재물·천직 스캔 — '${branchTrait.windfallStyle}'로 ${bestMonth.month}월 몸값 터지는 구조`,
+    wealth: `${dayIlju} 재물·천직 스캔 — ${withParticle(`'${branchTrait.windfallStyle}'`, "으로/로")} ${bestMonth.month}월 몸값 터지는 구조`,
     love: `${dayIlju} 연애 사주 — 겉으론 쿨해도 내 사람에겐 올인하다 상처받기 쉬운 팔자`,
     compatibility: `${cleanName} × ${compatibility?.partnerName || "상대방"} 궁합 ${compatibility?.score ?? 84}점 — ${compatibility?.gradeLabel || "끌림과 긴장이 공존하는 케미"}`,
-    daeun: `${cleanName}님의 황금 대운은 ${seed % 2 === 0 ? "30대 중반~40대" : "20대 후반~30대 후반"}에 정점을 찍습니다`,
-    yeonun: `2026~2028년 3년 운세 — 2027년 ${bestMonth.month}월을 기점으로 우상향 급등 구간 진입`,
+    daeun: `${cleanName}님의 황금 대운은 ${bestDecade.ageRange} ${bestDecade.ganZhi} 구간에 정점을 찍습니다`,
+    yeonun: `2026~2028년 3년 운세 — ${bestYeonun.year}년 ${bestYeonun.ganZhi}(${bestYeonun.score}점)이 가장 강한 상승 피크`,
     taekil: `${dayIlju} 맞춤 길일 스캔 완료 — 중요 계약·이직·고백에 딱 맞는 대박 날짜 3선`,
     exam: `${dayIlju} 합격운 스캔 — ${bestMonth.month}월 전후 문창·관운 집중, 실전 적중력 급상승 구간`,
     health: `${domTheme.nameKo} 과열·${weakTheme.nameKo} 결핍 체질 — ${pick(ONE_LINE_FACTS[calc.dominantElement].health, seed, 1)}`,
   };
   const oneLineFact = oneLineByMenu[input.menu] || `${stemTrait.symbol} 기질의 ${baseOneLine}`;
 
-  // 대운 / 연운 / 택일 / 연애 전용 리포트 생성
-  const ageLabels = ["10대 (12~21세)", "20대 (22~31세)", "30대 (32~41세)", "40대 (42~51세)", "50대 (52~61세)"];
-  const daeunGanZhis = ["갑자(甲子)", "을축(乙丑)", "병인(丙寅)", "정묘(丁卯)", "무진(戊辰)", "기사(己巳)", "경오(庚午)", "신미(辛未)"];
-  const daeunElements = ["수(水)", "토(土)", "목(木)", "목(木)", "토(土)", "토(土)", "화(火)", "토(土)"];
-  const daeunDecades: DaeunDecadeItem[] = ageLabels.map((ageRange, idx) => {
-    const gzIdx = (seed + idx) % daeunGanZhis.length;
-    const score = Math.min(96, Math.max(58, 70 + (((seed >> idx) % 24) - 6) + (idx === 2 ? 10 : 0)));
-    return {
-      ageRange,
-      ganZhi: daeunGanZhis[gzIdx],
-      elementKo: daeunElements[gzIdx],
-      score,
-      keyword: score >= 85 ? "황금 대운" : score >= 75 ? "상승 기반" : "내공 축적",
-      summary:
-        score >= 85
-          ? `${daeunGanZhis[gzIdx]} 대운으로 ${branchTrait.windfallStyle} 기회가 크게 열리며 자산과 커리어 급이 달라지는 시기입니다.`
-          : `${stemTrait.outerMask} 기질이 단단해지며 사람·경력을 걸러내고 다음 도약을 준비하는 10년입니다.`,
-    };
-  });
-  const bestDecade = [...daeunDecades].sort((a, b) => b.score - a.score)[0];
-
-  const yeonunYears: YeonunYearItem[] = [
-    {
-      year: 2026,
-      ganZhi: "병오(丙午)",
-      score: Math.min(92, Math.max(62, 74 + (seed % 14) - 5)),
-      badge: "판 짜기 · 준비",
-      summary: "변화의 전조가 들어오며 기존 관계·직무에서 비효율을 걷어내고 새 무대를 고르는 해입니다.",
-    },
-    {
-      year: 2027,
-      ganZhi: "정미(丁未)",
-      score: bestMonth.score,
-      badge: branchTrait.jeongMiRelationBadge,
-      summary: `${stemTrait.jeongMi2027Note} 특히 ${bestMonth.month}월 전후 결정적 제안과 수익 기회가 집중됩니다.`,
-    },
-    {
-      year: 2028,
-      ganZhi: "무신(戊申)",
-      score: Math.min(96, Math.max(68, 81 + (seed % 12) - 3)),
-      badge: "결실 · 확장",
-      summary: "2027년에 뿌린 씨앗이 안정적 캐시카우와 명예·지위 상승으로 굳어지는 수확기입니다.",
-    },
-  ];
-
-  // 실제 KST 기준 향후 60일 중 만세력 길일 3개 선별
-  const kstNowMs = (targetDate ? targetDate.getTime() : Date.now()) + 9 * 60 * 60 * 1000;
-  const recommendedDates: TaekilDateItem[] = [];
-  const purposes = ["계약 · 연봉 협상 · 이직 지원", "고백 · 소개팅 · 중요한 만남", "목돈 정산 · 이사 · 새 프로젝트 시작"];
-  for (let offsetDays = 3; offsetDays <= 55 && recommendedDates.length < 3; offsetDays += 11) {
-    const dObj = new Date(kstNowMs + offsetDays * 86400000);
-    const y = dObj.getUTCFullYear();
-    const m = dObj.getUTCMonth() + 1;
-    const d = dObj.getUTCDate();
-    const gz = Solar.fromYmdHms(y, m, d, 12, 0, 0).getLunar().getEightChar().getDay() || "丙寅";
-    if (!CLASH_PAIRS.has(`${calc.dayBranchHanja}${gz[1]}`)) {
-      const idx = recommendedDates.length;
-      recommendedDates.push({
-        dateLabel: `${y}년 ${m}월 ${d}일`,
-        ganZhi: `${toHangul(gz)}(${gz})일`,
-        purpose: purposes[idx],
-        reason: `${cleanName}님의 일주(${dayIlju})와 충돌 없이 ${domTheme.nameKo}·${weakTheme.nameKo} 균형을 보태주는 길일입니다.`,
-      });
-    }
-  }
-
   const loveReport: LoveReport = {
     patternTitle: `${dayIlju} 일주의 연애 본성: '${stemTrait.outerMask}'`,
-    attractionTrigger: `겉으로는 무덤덤해 보여도, 내 ${stemTrait.innerDrive} 기질을 알아봐 주고 말 한마디를 섬세하게 기억해 주는 상대에게 무장해제됩니다.`,
+    attractionTrigger: `겉으로는 무덤덤해 보여도, '${stemTrait.innerDrive}' 기질을 알아봐 주고 말 한마디를 섬세하게 기억해 주는 상대에게 무장해제됩니다.`,
     goldenTiming: `2027년 ${bestMonth.month}월과 ${((bestMonth.month + 4) % 12) + 1}월에 도화·인연운이 가장 강하게 열립니다.`,
     lovePrescription: `상대방 비위를 맞추다 지쳐 혼자 잠수 타는 습관만 버리세요. 서운함은 다음 날 낮 1시 전에 담백한 1문장으로 말해야 오래 갑니다.`,
   };
@@ -1733,7 +1848,7 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
     strengthStudyStyle: studyStyleByEl[calc.dominantElement],
     bestExamMonths: `최적 응시·발표 골든타임은 2027년 ${bestMonth.month}월(${bestMonth.score}점) & ${secondBestMonth.month}월(${secondBestMonth.score}점)입니다. 최종 면접·실기·원서 접수 일정도 이 상승 구간에 맞추면 승률이 높습니다.`,
     cautionTrap: `${worstMonth.month}월 전후엔 ${weakTheme.nameKo} 기운 결핍으로 막판 컨디션 난조와 '알던 문제 고쳐 틀리기' 실수가 잦아집니다. 시험 2주 전부터 새 교재 추가를 멈추고 기출 오답만 반복하세요.`,
-    luckyStudySetup: `최고 몰입 시간대는 ${studySlotByEl[calc.dominantElement]}입니다. 책상 배치나 좌석은 ${talismanBase.luckyDirection}을 바라보고, ${talismanBase.luckyColor} 필기구·${talismanBase.luckyItem}을 곁에 두면 긴장 완화와 문창운 상승에 좋습니다.`,
+    luckyStudySetup: `최고 몰입 시간대는 ${studySlotByEl[calc.dominantElement]}입니다. 책상 배치나 좌석은 ${talismanBase.luckyDirection}을 바라보고, ${talismanBase.luckyColor} 필기구·${withParticle(talismanBase.luckyItem, "을/를")} 곁에 두면 긴장 완화와 문창운 상승에 좋습니다.`,
     dDayChecklist: [
       "D-7: 새로운 요약서나 모의고사 욕심을 끊고, 기존 오답 노트 1권만 3회독하며 감각 잠그기",
       "D-1: 평소 취침 루틴 그대로 밤 11시 전 소등하고, 낯선 보양식·고카페인 대신 미지근한 물 챙기기",
@@ -1770,7 +1885,7 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
       detail: windfallDetails[input.worry],
     },
     coreFactReport: {
-      temperament: `${cleanName}님은 ${dayIlju} 일주로 '${stemTrait.outerMask}' 성향과 ${branchTrait.nameKo} 특유의 '${branchTrait.innerEngine}'이 결합된 타입입니다. ${pick(CORE_TEMPERAMENT_ENDINGS, seed, 3)}`,
+      temperament: `${cleanName}님은 ${dayIlju} 일주로 '${stemTrait.outerMask}' 성향과 ${branchTrait.nameKo} 특유의 ${withParticle(`'${branchTrait.innerEngine}'`, "이/가")} 결합된 타입입니다. ${pick(CORE_TEMPERAMENT_ENDINGS, seed, 3)}`,
       moneyLeakHabit: `${stemTrait.moneyHabitAngle} 패턴이 반복되는 가운데, 특히 ${weakTheme.nameKo} 기운이 허해지는 ${worstMonth.month}월 전후엔 기준 없이 결제 금액이 커집니다. 월급일 다음날 선저축 자동이체부터 잠가야 잔고가 쌓입니다.`,
       toxicRelationWarning: `${cleanName}님이 가장 피해야 할 상극 유형은 '${stemTrait.relationTrigger}'입니다. ${pick(TOXIC_ACTION_ADVICE, seed, 5)}`,
     },
@@ -1786,7 +1901,7 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
       decades: daeunDecades,
     },
     yeonunReport: {
-      headline: "2026년 준비 → 2027년 정미년 돌파 → 2028년 결실로 이어지는 3개년 운세 곡선입니다.",
+      headline: `${cleanName}님의 2026~2028 3년 세운 중 ${bestYeonun.year}년 ${bestYeonun.ganZhi}(${bestYeonun.score}점)이 가장 강한 상승 구간입니다.`,
       years: yeonunYears,
     },
     taekilReport: {

@@ -343,33 +343,30 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const [, result] = await Promise.all([
-      authorizedOrderCode
-        ? insertOrderChatMessage({
-            orderCode: authorizedOrderCode,
-            personaId,
-            role: "user",
-            content: message,
-          })
-        : Promise.resolve(null),
-      generateSajuChatReply({
-        message,
-        history: body.history,
-        profile: resolvedProfile,
-        reportContext: body.reportContext,
-        reportMenu: resolvedReportMenu,
-        personaId,
-        topicCategory: body.topicCategory,
-        topicDetail: body.topicDetail,
-        orderCode: authorizedOrderCode || undefined,
-        chatTier: resolvedChatTier,
-      }),
-    ]);
+    // AI 응답 성공 후 주문 대화 기록 저장 (오류 시 유료 20턴 차감 방지)
+    const result = await generateSajuChatReply({
+      message,
+      history: body.history,
+      profile: resolvedProfile,
+      reportContext: body.reportContext,
+      reportMenu: resolvedReportMenu,
+      personaId,
+      topicCategory: body.topicCategory,
+      topicDetail: body.topicDetail,
+      orderCode: authorizedOrderCode || undefined,
+      chatTier: resolvedChatTier,
+    });
 
     // 응답 성공 후 롤백 델타 해제
     rollbackDelta = null;
 
     if (authorizedOrderCode) {
+      await insertOrderChatMessage({
+        orderCode: authorizedOrderCode,
+        personaId,
+        role: "user",
+        content: message,
+      });
       await insertOrderChatMessage({
         orderCode: authorizedOrderCode,
         personaId,

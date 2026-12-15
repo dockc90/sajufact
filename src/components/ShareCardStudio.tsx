@@ -359,6 +359,7 @@ export function ShareCardStudio({
   const [sajuFrame, setSajuFrame] = useState<SajuFrameId>("personalColor");
   const [showLockClock, setShowLockClock] = useState(false);
   const [downloading, setDownloading] = useState<CardRatio | null>(null);
+  const [isRedrawing, setIsRedrawing] = useState(false);
   const [savedToast, setSavedToast] = useState<string | null>(null);
   const [savePreview, setSavePreview] = useState<SavePreviewState | null>(null);
   const [shareHint, setShareHint] = useState<string | null>(null);
@@ -498,14 +499,19 @@ export function ShareCardStudio({
   const hasAllTodayVariants =
     collectedTodayVariants.length >= LUCKY_RANK_VARIANTS.length;
 
-  const pickNextVariant = () => {
+  const pickNextVariant = (options?: { preferHidden?: boolean }) => {
     const unseen = STEM_BG_VARIANTS.filter(
       (v) => !collectedSajuVariants.includes(v)
     );
+    const unseenHidden = unseen.filter(
+      (v) => STEM_BG_VARIANT_META[v].tier === "hidden"
+    );
     const pool =
-      unseen.length > 0
-        ? unseen
-        : STEM_BG_VARIANTS.filter((v) => v !== sajuImageVariant);
+      options?.preferHidden && unseenHidden.length > 0
+        ? unseenHidden
+        : unseen.length > 0
+          ? unseen
+          : STEM_BG_VARIANTS.filter((v) => v !== sajuImageVariant);
     const next = pool[Math.floor(Math.random() * pool.length)] ?? 1;
     const nextCollected = collectedSajuVariants.includes(next)
       ? collectedSajuVariants
@@ -525,14 +531,19 @@ export function ShareCardStudio({
     );
   };
 
-  const pickNextTodayVariant = () => {
+  const pickNextTodayVariant = (options?: { preferHidden?: boolean }) => {
     const unseen = LUCKY_RANK_VARIANTS.filter(
       (v) => !collectedTodayVariants.includes(v)
     );
+    const unseenHidden = unseen.filter(
+      (v) => LUCKY_RANK_VARIANT_META[v].tier === "hidden"
+    );
     const pool =
-      unseen.length > 0
-        ? unseen
-        : LUCKY_RANK_VARIANTS.filter((v) => v !== todayImageVariant);
+      options?.preferHidden && unseenHidden.length > 0
+        ? unseenHidden
+        : unseen.length > 0
+          ? unseen
+          : LUCKY_RANK_VARIANTS.filter((v) => v !== todayImageVariant);
     const next = pool[Math.floor(Math.random() * pool.length)] ?? 1;
     const nextCollected = collectedTodayVariants.includes(next)
       ? collectedTodayVariants
@@ -550,6 +561,70 @@ export function ShareCardStudio({
           : `✨ 행운카드 새 일러스트 #${next} '${meta.label}' 적용! (보유 ${nextCollected.length}/${LUCKY_RANK_VARIANTS.length})`
         : `✨ 보유 중인 행운카드 일러스트 #${next} '${meta.label}'로 전환했어요!`
     );
+  };
+
+  const buildInviteShareUrl = (): string => {
+    const params = new URLSearchParams({
+      inviter: report.input.name,
+      inviterBirth: report.input.birthDate,
+    });
+    return `https://www.daltosaju.com/?${params.toString()}`;
+  };
+
+  const handleShareInvite = async () => {
+    const shareUrl = buildInviteShareUrl();
+    const shareText = `${report.input.name}님의 사주 한 줄: "${report.oneLineFact}" ✨ 너도 사주 뽑고 나랑 궁합 비교해보기!`;
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: "달토사주 · 너도 사주 뽑고 나랑 궁합 비교해보기",
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") {
+          return;
+        }
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
+      showToast("초대 링크가 복사되었어요! 친구에게 공유해 보세요 💌");
+    } catch {
+      showToast(`공유 링크: ${shareUrl}`);
+    }
+  };
+
+  const triggerPaidRedraw = (
+    kind: "today" | "saju",
+    preferHidden = false
+  ) => {
+    if (isRedrawing) return;
+    if (walletCoins < 1) {
+      onOpenChargeModal?.();
+      return;
+    }
+    if (!onRedrawCard) {
+      showToast("지갑 연결 상태를 확인한 뒤 다시 시도해 주세요.");
+      onOpenChargeModal?.();
+      return;
+    }
+    setIsRedrawing(true);
+    try {
+      const ok = onRedrawCard(kind, 1);
+      if (ok) {
+        if (kind === "today") {
+          pickNextTodayVariant({ preferHidden });
+        } else {
+          pickNextVariant({ preferHidden });
+        }
+      } else {
+        onOpenChargeModal?.();
+      }
+    } finally {
+      setTimeout(() => setIsRedrawing(false), 600);
+    }
   };
 
   const stemVisual = resolveStemVisual(
@@ -736,7 +811,7 @@ export function ShareCardStudio({
               ? isTodayCardLocked
                 ? `${todayStory.todayDateShort} · 잠금됨`
                 : `${todayStory.todayDateShort} · ${todayRank.titleKo}`
-              : `${nature.stemEmoji} ${nature.stemShortName} · ${theme.nameKo} 기운`}
+              : `${nature.stemEmoji} ${nature.stemShortName} · 원국 ${theme.nameKo} ${nature.dominantPct}%`}
           </span>
         </div>
         <h3 className="font-serif text-base sm:text-lg font-black text-slate-900 leading-snug break-keep text-balance">
@@ -980,17 +1055,9 @@ export function ShareCardStudio({
             <div className="space-y-2">
               <button
                 type="button"
-                onClick={() => {
-                  if (walletCoins < 1) {
-                    onOpenChargeModal?.();
-                    return;
-                  }
-                  const ok = onRedrawCard ? onRedrawCard("today", 1) : true;
-                  if (ok !== false) {
-                    pickNextTodayVariant();
-                  }
-                }}
-                className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#1b1334] via-[#4e3a8f] to-[#b54872] hover:brightness-105 text-[#fef08a] text-xs font-black flex items-center justify-center gap-1.5 shadow-md transition"
+                disabled={isRedrawing}
+                onClick={() => triggerPaidRedraw("today", true)}
+                className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#1b1334] via-[#4e3a8f] to-[#b54872] hover:brightness-105 text-[#fef08a] text-xs font-black flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60"
               >
                 <Crown className="w-3.5 h-3.5 shrink-0" />
                 <span>
@@ -1032,28 +1099,7 @@ export function ShareCardStudio({
 
           <button
             type="button"
-            onClick={async () => {
-              const shareUrl = "https://www.daltosaju.com";
-              const shareText = `${report.input.name}님의 사주 한 줄: "${report.oneLineFact}" ✨ 너도 사주 뽑고 나랑 궁합 비교해보기!`;
-              if (typeof navigator !== "undefined" && navigator.share) {
-                try {
-                  await navigator.share({
-                    title: "달토사주 · 너도 사주 뽑고 나랑 궁합 비교해보기",
-                    text: shareText,
-                    url: shareUrl,
-                  });
-                  return;
-                } catch {
-                  // 사용자가 취소한 경우 무시
-                }
-              }
-              try {
-                await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
-                setSavedToast("초대 링크가 복사되었어요! 친구에게 공유해 보세요 💌");
-              } catch {
-                setSavedToast("공유 링크: https://www.daltosaju.com");
-              }
-            }}
+            onClick={() => void handleShareInvite()}
             className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#fdf4fc] to-[#fff9f3] hover:brightness-98 border border-violet-200/90 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs transition"
           >
             <Share2 className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" />
@@ -1064,21 +1110,15 @@ export function ShareCardStudio({
 
           <button
             type="button"
-            onClick={async () => {
+            disabled={isRedrawing}
+            onClick={() => {
               if (hasAllTodayVariants) {
                 pickNextTodayVariant();
                 return;
               }
-              if (walletCoins < 1) {
-                onOpenChargeModal?.();
-                return;
-              }
-              const ok = onRedrawCard ? onRedrawCard("today", 1) : true;
-              if (ok !== false) {
-                pickNextTodayVariant();
-              }
+              triggerPaidRedraw("today", false);
             }}
-            className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#4e3a8f] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition"
+            className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#4e3a8f] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition disabled:opacity-60"
           >
             <RefreshCw className="w-3.5 h-3.5 shrink-0 text-[#6d42c7]" />
             <span>
@@ -1248,17 +1288,9 @@ export function ShareCardStudio({
             <div className="space-y-2">
               <button
                 type="button"
-                onClick={() => {
-                  if (walletCoins < 1) {
-                    onOpenChargeModal?.();
-                    return;
-                  }
-                  const ok = onRedrawCard ? onRedrawCard("saju", 1) : true;
-                  if (ok !== false) {
-                    pickNextVariant();
-                  }
-                }}
-                className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#1b1334] via-[#4e3a8f] to-[#b54872] hover:brightness-105 text-[#fef08a] text-xs font-black flex items-center justify-center gap-1.5 shadow-md transition"
+                disabled={isRedrawing}
+                onClick={() => triggerPaidRedraw("saju", true)}
+                className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#1b1334] via-[#4e3a8f] to-[#b54872] hover:brightness-105 text-[#fef08a] text-xs font-black flex items-center justify-center gap-1.5 shadow-md transition disabled:opacity-60"
               >
                 <Crown className="w-3.5 h-3.5 shrink-0" />
                 <span>
@@ -1300,28 +1332,7 @@ export function ShareCardStudio({
 
           <button
             type="button"
-            onClick={async () => {
-              const shareUrl = "https://www.daltosaju.com";
-              const shareText = `${report.input.name}님의 사주 한 줄: "${report.oneLineFact}" ✨ 너도 사주 뽑고 나랑 궁합 비교해보기!`;
-              if (typeof navigator !== "undefined" && navigator.share) {
-                try {
-                  await navigator.share({
-                    title: "달토사주 · 너도 사주 뽑고 나랑 궁합 비교해보기",
-                    text: shareText,
-                    url: shareUrl,
-                  });
-                  return;
-                } catch {
-                  // 사용자가 취소한 경우 무시
-                }
-              }
-              try {
-                await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
-                setSavedToast("초대 링크가 복사되었어요! 친구에게 공유해 보세요 💌");
-              } catch {
-                setSavedToast("공유 링크: https://www.daltosaju.com");
-              }
-            }}
+            onClick={() => void handleShareInvite()}
             className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#fdf4fc] to-[#fff9f3] hover:brightness-98 border border-violet-200/90 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs transition"
           >
             <Share2 className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0" />
@@ -1332,21 +1343,15 @@ export function ShareCardStudio({
 
           <button
             type="button"
-            onClick={async () => {
+            disabled={isRedrawing}
+            onClick={() => {
               if (hasAllSajuVariants) {
                 pickNextVariant();
                 return;
               }
-              if (walletCoins < 1) {
-                onOpenChargeModal?.();
-                return;
-              }
-              const ok = onRedrawCard ? onRedrawCard("saju", 1) : true;
-              if (ok !== false) {
-                pickNextVariant();
-              }
+              triggerPaidRedraw("saju", false);
             }}
-            className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#4e3a8f] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition"
+            className="w-full py-2.5 px-3.5 rounded-2xl bg-[#faf5ff] hover:bg-[#f3e8ff]/70 border border-[#e9d5ff] text-[#4e3a8f] text-xs font-extrabold flex items-center justify-center gap-2 shadow-2xs transition disabled:opacity-60"
           >
             <RefreshCw className="w-3.5 h-3.5 shrink-0 text-[#6d42c7]" />
             <span>

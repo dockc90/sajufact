@@ -70,9 +70,24 @@ function syncWalletToLocalStorage(wallet: SanitizedWallet) {
   }
 }
 
+function sanitizeReturnPath(raw?: string | null): string {
+  if (!raw || typeof raw !== "string") return "/";
+  const trimmed = raw.trim();
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("/charge/complete")
+  ) {
+    return "/";
+  }
+  return trimmed;
+}
+
 export function ChargeCompleteClient() {
   const searchParams = useSearchParams();
   const [refCode, setRefCode] = useState<string>("");
+  const [returnPath, setReturnPath] = useState<string>("/");
+  const [rechecking, setRechecking] = useState(false);
   const [phase, setPhase] = useState<
     "checking" | "completed" | "pending" | "needs_auth" | "error"
   >("checking");
@@ -214,20 +229,22 @@ export function ChargeCompleteClient() {
       "";
     const pending = loadPendingChargeRef();
     const resolvedRef = queryRef || pending?.refCode || "";
+    const resolvedReturnPath = sanitizeReturnPath(pending?.returnPath);
 
     queueMicrotask(() => {
       if (cancelled) return;
       setRefCode(resolvedRef);
+      setReturnPath(resolvedReturnPath);
 
       let attempts = 0;
       const runPoll = async () => {
         if (cancelled) return;
         const result = await checkStatus(resolvedRef);
         attempts += 1;
-        if (!cancelled && result === "pending" && attempts < 8) {
+        if (!cancelled && result === "pending" && attempts < 20) {
           pollTimer = setTimeout(() => {
             void runPoll();
-          }, 1500);
+          }, 2000);
         }
       };
       void runPoll();
@@ -340,11 +357,13 @@ export function ChargeCompleteClient() {
             </p>
 
             <Link
-              href="/"
+              href={returnPath}
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-sm font-black shadow-md flex items-center justify-center gap-1.5 transition"
             >
               <Sparkles className="w-4 h-4 text-amber-200" />
-              사주 · 수다 바로 이용하러 가기
+              {returnPath.startsWith("/result/")
+                ? "보던 결과지로 돌아가기"
+                : "사주 · 수다 바로 이용하러 가기"}
             </Link>
           </div>
         )}
@@ -369,18 +388,31 @@ export function ChargeCompleteClient() {
             <div className="flex flex-col gap-2">
               <button
                 type="button"
-                onClick={() => void checkStatus(refCode)}
-                className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white text-sm font-black flex items-center justify-center gap-1.5 shadow-sm"
+                disabled={rechecking}
+                onClick={async () => {
+                  if (rechecking) return;
+                  setRechecking(true);
+                  try {
+                    await checkStatus(refCode);
+                  } finally {
+                    setRechecking(false);
+                  }
+                }}
+                className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white text-sm font-black flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60 transition"
               >
-                <RefreshCw className="w-4 h-4" />
-                충전 상태 다시 확인하기
+                <RefreshCw
+                  className={rechecking ? "w-4 h-4 animate-spin" : "w-4 h-4"}
+                />
+                {rechecking ? "충전 상태 확인 중..." : "충전 상태 다시 확인하기"}
               </button>
               <Link
-                href="/"
+                href={returnPath}
                 className="w-full py-2.5 rounded-2xl bg-white border border-violet-200 text-xs font-bold text-[#4c3787] flex items-center justify-center gap-1"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                홈으로 돌아가기
+                {returnPath.startsWith("/result/")
+                  ? "보던 결과지로 돌아가기"
+                  : "홈으로 돌아가기"}
               </Link>
               <a
                 href={BUSINESS_INFO.emailInquiryHref}
@@ -424,19 +456,32 @@ export function ChargeCompleteClient() {
             {refCode && (
               <button
                 type="button"
-                onClick={() => void checkStatus(refCode)}
-                className="w-full py-2.5 rounded-2xl bg-white border border-violet-200 text-xs font-bold text-[#4c3787] flex items-center justify-center gap-1.5"
+                disabled={rechecking}
+                onClick={async () => {
+                  if (rechecking) return;
+                  setRechecking(true);
+                  try {
+                    await checkStatus(refCode);
+                  } finally {
+                    setRechecking(false);
+                  }
+                }}
+                className="w-full py-2.5 rounded-2xl bg-white border border-violet-200 text-xs font-bold text-[#4c3787] flex items-center justify-center gap-1.5 disabled:opacity-60"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                충전 상태 다시 확인하기
+                <RefreshCw
+                  className={rechecking ? "w-3.5 h-3.5 animate-spin" : "w-3.5 h-3.5"}
+                />
+                {rechecking ? "충전 상태 확인 중..." : "충전 상태 다시 확인하기"}
               </button>
             )}
             <Link
-              href="/"
+              href={returnPath}
               className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white text-sm font-black flex items-center justify-center gap-1.5"
             >
               <ArrowLeft className="w-4 h-4" />
-              홈으로 돌아가기
+              {returnPath.startsWith("/result/")
+                ? "보던 결과지로 돌아가기"
+                : "홈으로 돌아가기"}
             </Link>
             <a
               href={BUSINESS_INFO.emailInquiryHref}

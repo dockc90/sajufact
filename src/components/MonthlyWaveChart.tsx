@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarPlus, Check, TrendingUp } from "lucide-react";
+import { CalendarPlus, Check, Lock, TrendingUp } from "lucide-react";
 import type { SajuReport } from "@/lib/saju-types";
 import { download2027FortuneIcs } from "@/lib/ics-generator";
 import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
@@ -11,6 +11,8 @@ interface MonthlyWaveChartProps {
   selectedMonth: number;
   onSelectMonth: (month: number) => void;
   badgeText?: string;
+  isPaid?: boolean;
+  onRequireUnlock?: () => void;
 }
 
 function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
@@ -38,6 +40,8 @@ export function MonthlyWaveChart({
   selectedMonth,
   onSelectMonth,
   badgeText = "월을 눌러 상세 보기",
+  isPaid = true,
+  onRequireUnlock,
 }: MonthlyWaveChartProps) {
   const [icsDownloaded, setIcsDownloaded] = useState(false);
 
@@ -77,6 +81,10 @@ export function MonthlyWaveChart({
       : "";
 
   const handleDownloadIcs = () => {
+    if (!isPaid) {
+      onRequireUnlock?.();
+      return;
+    }
     const count = download2027FortuneIcs(report);
     if (count > 0) {
       setIcsDownloaded(true);
@@ -273,7 +281,12 @@ export function MonthlyWaveChart({
         onClick={handleDownloadIcs}
         className="w-full py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-[#fff4e8] via-[#fdf3fa] to-[#f5efff] hover:brightness-98 border border-violet-200/90 text-[#4c3787] text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-2xs transition"
       >
-        {icsDownloaded ? (
+        {!isPaid ? (
+          <>
+            <Lock className="w-3.5 h-3.5 text-[#7c5cb8] shrink-0" />
+            <span>🔒 전체 열기 후 2027 황금달·주의달 캘린더(.ics) 원터치 등록</span>
+          </>
+        ) : icsDownloaded ? (
           <>
             <Check className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>캘린더 파일(.ics) 저장 완료! 열어 일정에 바로 추가하세요</span>

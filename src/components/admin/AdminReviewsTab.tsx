@@ -261,18 +261,29 @@ export function AdminReviewsTab({
   };
 
   const handleDeleteManual = async (id: string) => {
+    if (!window.confirm("이 후기 카드를 삭제하시겠습니까?")) return;
     setSavingId(id);
     try {
       const res = await fetch(`/api/admin/reviews/${encodeURIComponent(id)}`, {
         method: "DELETE",
         credentials: "include",
       });
-      if (res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        onUnauthorized();
+        return;
+      }
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+      };
+      if (res.ok && data.ok !== false) {
         setReviews((prev) => prev.filter((r) => r.id !== id));
         onToast("후기 카드가 삭제되었습니다.");
+      } else {
+        onToast(data.error || "삭제에 실패했습니다.");
       }
     } catch {
-      onToast("삭제에 실패했습니다.");
+      onToast("네트워크 오류로 삭제에 실패했습니다.");
     } finally {
       setSavingId(null);
     }

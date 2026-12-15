@@ -111,6 +111,26 @@ export async function POST(
     const phoneDigits = normalizePhoneDigits(row.phone_digits || row.keeper_phone);
     if (phoneDigits) {
       resetTasks.push(resetPinAttempts(phoneAttemptScope(phoneDigits)));
+      // 동일 휴대폰 번호로 등록된 타 주문들의 PIN도 동기화해 휴대폰 통합 조회 단절 방지
+      resetTasks.push(
+        fetch(
+          `${supabaseUrl}/rest/v1/saju_reports?phone_digits=eq.${encodeURIComponent(phoneDigits)}&pin_hash=neq.otp_protected`,
+          {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: supabaseKey,
+              Authorization: `Bearer ${supabaseKey}`,
+              Prefer: "return=minimal",
+            },
+            body: JSON.stringify({
+              pin_hash: newPinHash,
+              updated_at: new Date().toISOString(),
+            }),
+            cache: "no-store",
+          }
+        ).catch(() => {})
+      );
       const linkedWallet = await findWalletByPhoneDigits(phoneDigits);
       if (linkedWallet) {
         resetTasks.push(

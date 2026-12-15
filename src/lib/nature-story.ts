@@ -398,8 +398,8 @@ export function buildNatureStory(report: SajuReport): NatureStoryProfile {
     stem.objectName
   );
 
-  const cardStorySub = `${domEl.nameKo}(${domPct}%)이 강한 '${stem.shortName}' 사주예요. ${balanceStory}`;
-  const cardDeepStory = `${stem.strengthNote} ${balanceStory} 평소 ${weakEl.luckyColorShort} 계열의 ${weakEl.carryItemsShort}(숫자 ${weakEl.luckyNumbers})을 가까이 두면 흐름이 한결 부드럽고 단단하게 풀려요.`;
+  const cardStorySub = `${withParticle(`${domEl.nameKo}(${domPct}%)`, "이/가")} 강한 '${stem.shortName}' 사주예요. ${balanceStory}`;
+  const cardDeepStory = `${stem.strengthNote} ${balanceStory} 평소 ${weakEl.luckyColorShort} 계열의 ${withParticle(`${weakEl.carryItemsShort}(숫자 ${weakEl.luckyNumbers})`, "을/를")} 가까이 두면 흐름이 한결 부드럽고 단단하게 풀려요.`;
 
   // 사주 카드 4대 욕구(재물·건강·연애/귀인·개운처방) 요약 추출
   const bestMonthShort =

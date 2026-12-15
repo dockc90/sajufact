@@ -21,6 +21,7 @@ export interface PendingChargeRef {
   expectedCoins: number;
   expectedAmount: number;
   createdAt: string;
+  returnPath?: string;
 }
 
 export function loadWalletSession(): StoredWalletSession | null {
@@ -105,6 +106,12 @@ export function loadPendingChargeRef(): PendingChargeRef | null {
       expectedCoins: Number(parsed.expectedCoins ?? 0),
       expectedAmount: Number(parsed.expectedAmount ?? 0),
       createdAt: parsed.createdAt || new Date().toISOString(),
+      returnPath:
+        typeof parsed.returnPath === "string" &&
+        parsed.returnPath.startsWith("/") &&
+        !parsed.returnPath.startsWith("//")
+          ? parsed.returnPath
+          : undefined,
     };
   } catch {
     return null;

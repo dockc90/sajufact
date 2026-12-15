@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildCompatibilityReport, generateSajuReport } from "@/lib/saju-engine";
+import { withParticle } from "@/lib/korean";
 import type { SajuInput } from "@/lib/saju-types";
 
 const BASE_INPUT: SajuInput = {
@@ -270,5 +271,129 @@ describe("buildCompatibilityReport", () => {
     expect(husbandView.compatibility?.cheatKeys?.reconcileSignal).not.toBe(
       wifeView.compatibility?.cheatKeys?.reconcileSignal
     );
+  });
+});
+
+describe("Full-audit Saju & Korean particle regression suite", () => {
+  it("handles lunar day-30 dates safely without throwing and applies true solar time after lunar->solar conversion", () => {
+    const lunar30 = generateSajuReport(
+      {
+        ...BASE_INPUT,
+        birthDate: "1996-02-30",
+        calendarType: "lunar",
+        birthHour: "12:00",
+        menu: "lifetime",
+      },
+      FIXED_DATE
+    );
+    expect(lunar30.pillars).toHaveLength(4);
+    expect(lunar30.dayMasterHanja).toHaveLength(1);
+
+    const lunarMidnight = generateSajuReport(
+      {
+        ...BASE_INPUT,
+        birthDate: "1995-03-01",
+        calendarType: "lunar",
+        birthHour: "00:15",
+        birthRegion: "서울",
+        menu: "lifetime",
+      },
+      FIXED_DATE
+    );
+    const lunarNoon = generateSajuReport(
+      {
+        ...BASE_INPUT,
+        birthDate: "1995-03-01",
+        calendarType: "lunar",
+        birthHour: "12:00",
+        birthRegion: "서울",
+        menu: "lifetime",
+      },
+      FIXED_DATE
+    );
+    // 00:15 서울(-32분 진태양시)은 전날 23:43 → 일주가 정오와 달라야 함
+    const midnightDay = lunarMidnight.pillars.find((p) => p.label === "일주")?.hanja;
+    const noonDay = lunarNoon.pillars.find((p) => p.label === "일주")?.hanja;
+    expect(midnightDay).toBeDefined();
+    expect(midnightDay).not.toBe(noonDay);
+  });
+
+  it("does not shift day pillar across regions when 12-shijin code '0' (자시) is selected", () => {
+    const seoul = generateSajuReport(
+      { ...BASE_INPUT, birthHour: "0", birthRegion: "서울", menu: "lifetime" },
+      FIXED_DATE
+    );
+    const busan = generateSajuReport(
+      { ...BASE_INPUT, birthHour: "0", birthRegion: "부산", menu: "lifetime" },
+      FIXED_DATE
+    );
+    expect(seoul.pillars.find((p) => p.label === "일주")?.hanja).toBe(
+      busan.pillars.find((p) => p.label === "일주")?.hanja
+    );
+  });
+
+  it("computes real non-duplicate 5-decade daeun, real 3-year yeonun, and 60-day taekil", () => {
+    const daeun = generateSajuReport({ ...BASE_INPUT, menu: "daeun" }, FIXED_DATE);
+    expect(daeun.daeunReport).toBeDefined();
+    expect(daeun.daeunReport!.decades).toHaveLength(5);
+    const ganZhis = new Set(daeun.daeunReport!.decades.map((d) => d.ganZhi));
+    expect(ganZhis.size).toBe(5);
+    expect(daeun.oneLineFact).toContain(daeun.daeunReport!.goldenAge);
+
+    const yeonun = generateSajuReport({ ...BASE_INPUT, menu: "yeonun" }, FIXED_DATE);
+    expect(yeonun.yeonunReport?.years.map((y) => y.year)).toEqual([2026, 2027, 2028]);
+    expect(yeonun.yeonunReport?.years.map((y) => y.ganZhi)).toEqual([
+      "병오(丙午)",
+      "정미(丁未)",
+      "무신(戊申)",
+    ]);
+
+    const taekil = generateSajuReport({ ...BASE_INPUT, menu: "taekil" }, FIXED_DATE);
+    expect(taekil.taekilReport?.recommendedDates).toHaveLength(3);
+    const taekilReasons = new Set(
+      taekil.taekilReport?.recommendedDates.map((d) => d.reason)
+    );
+    expect(taekilReasons.size).toBe(3);
+  });
+
+  it("keeps tomorrow compatibility consistent with next day's today compatibility", () => {
+    const day1 = generateSajuReport(
+      {
+        ...BASE_INPUT,
+        menu: "compatibility",
+        partnerName: "박토끼",
+        partnerBirthDate: "1995-08-20",
+        partnerRelation: "연인",
+      },
+      new Date("2026-12-08T03:00:00Z")
+    );
+    const day2 = generateSajuReport(
+      {
+        ...BASE_INPUT,
+        menu: "compatibility",
+        partnerName: "박토끼",
+        partnerBirthDate: "1995-08-20",
+        partnerRelation: "연인",
+      },
+      new Date("2026-12-09T03:00:00Z")
+    );
+    expect(day1.compatibility?.tomorrowCompat?.score).toBe(
+      day2.compatibility?.todayCompat?.score
+    );
+    expect(day1.compatibility?.tomorrowCompat?.keyword).toBe(
+      day2.compatibility?.todayCompat?.keyword
+    );
+  });
+
+  it("never tags the danger month as positive windfall and selects particles accurately across annotations", () => {
+    const report = generateSajuReport(BASE_INPUT, FIXED_DATE);
+    const dangerMonthNum = parseInt(report.criticalMistake2027.dangerMonth, 10);
+    const dangerEntry = report.monthlyFlow.find((m) => m.month === dangerMonthNum);
+    expect(dangerEntry?.tag).not.toBe("횡재수 도래");
+
+    expect(withParticle("목(木)", "과/와")).toBe("목(木)과");
+    expect(withParticle("화(火)", "과/와")).toBe("화(火)와");
+    expect(withParticle("물(수)", "을/를")).toBe("물(수)을");
+    expect(withParticle("'성과급'", "은/는")).toBe("'성과급'은");
   });
 });

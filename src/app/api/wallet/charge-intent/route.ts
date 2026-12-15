@@ -163,8 +163,8 @@ export async function POST(req: NextRequest) {
         ? body.policyVersion.trim().slice(0, 32)
         : POLICY_VERSION;
 
-    // 30분 이상 방치된 미결제 pending 인텐트 백그라운드 정리
-    void cleanupExpiredPendingChargeIntents(30);
+    // 24시간 이상 방치된 미결제 pending 인텐트 백그라운드 정리 (결제창 지연 오판 방지)
+    void cleanupExpiredPendingChargeIntents(1440);
 
     const consentedAt = new Date().toISOString();
     const consentSnapshot = {

@@ -62,6 +62,8 @@ export function PhoneOtpAuthBox({
   const [channelLabel, setChannelLabel] = useState<string>("문자(SMS)");
   const [expiresLeft, setExpiresLeft] = useState(0);
   const [cooldownLeft, setCooldownLeft] = useState(0);
+  const [expiresAtMs, setExpiresAtMs] = useState(0);
+  const [cooldownUntilMs, setCooldownUntilMs] = useState(0);
 
   const [sending, setSending] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -184,13 +186,29 @@ export function PhoneOtpAuthBox({
   }, []);
 
   useEffect(() => {
-    if (expiresLeft <= 0 && cooldownLeft <= 0) return;
-    const timer = setInterval(() => {
-      setExpiresLeft((v) => (v > 0 ? v - 1 : 0));
-      setCooldownLeft((v) => (v > 0 ? v - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [expiresLeft, cooldownLeft]);
+    if (expiresAtMs <= 0 && cooldownUntilMs <= 0) return;
+    const syncTimers = () => {
+      const now = Date.now();
+      const nextExp = expiresAtMs > now ? Math.ceil((expiresAtMs - now) / 1000) : 0;
+      const nextCool =
+        cooldownUntilMs > now ? Math.ceil((cooldownUntilMs - now) / 1000) : 0;
+      setExpiresLeft(nextExp);
+      setCooldownLeft(nextCool);
+      if (nextExp === 0 && nextCool === 0) {
+        setExpiresAtMs(0);
+        setCooldownUntilMs(0);
+      }
+    };
+    const timer = setInterval(syncTimers, 500);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") syncTimers();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [expiresAtMs, cooldownUntilMs]);
 
   const handlePhoneChange = (raw: string) => {
     const formatted = formatKoreanPhoneInput(raw);
@@ -236,7 +254,9 @@ export function PhoneOtpAuthBox({
 
       if (!res.ok || !data.ok) {
         if (res.status === 429 && data.retryAfterSeconds) {
-          setCooldownLeft(Math.min(60, data.retryAfterSeconds));
+          const coolSec = Math.min(60, data.retryAfterSeconds);
+          setCooldownLeft(coolSec);
+          setCooldownUntilMs(Date.now() + coolSec * 1000);
         }
         setErrorMsg(data.error || "인증번호를 발송하지 못했습니다.");
         return;
@@ -244,11 +264,16 @@ export function PhoneOtpAuthBox({
 
       const chText =
         data.channel === "alimtalk" ? "카카오 알림톡/문자" : "문자(SMS)";
+      const expSec = data.expiresInSeconds ?? 180;
+      const coolSec = data.cooldownSeconds ?? 60;
+      const now = Date.now();
       setChannelLabel(chText);
       setCodeSent(true);
       setCode("");
-      setExpiresLeft(data.expiresInSeconds ?? 180);
-      setCooldownLeft(data.cooldownSeconds ?? 60);
+      setExpiresLeft(expSec);
+      setCooldownLeft(coolSec);
+      setExpiresAtMs(now + expSec * 1000);
+      setCooldownUntilMs(now + coolSec * 1000);
       setInfoMsg(
         `${data.phoneMasked || phone}로 6자리 인증번호를 ${chText} 발송했습니다. 키보드 위 자동완성으로 바로 입력할 수 있어요.`
       );
@@ -498,8 +523,16 @@ export function PhoneOtpAuthBox({
                 {verifying ? "확인 중..." : submitLabel}
               </button>
             </div>
-            <p className="text-[10.5px] text-slate-500 break-keep">
-              {channelLabel}로 전송된 6자리 숫자를 입력해 주세요. (유효시간 3분 · 하루 최대 5회)
+            <p
+              className={`text-[10.5px] break-keep ${
+                expiresLeft === 0
+                  ? "text-rose-600 font-bold"
+                  : "text-slate-500"
+              }`}
+            >
+              {expiresLeft === 0
+                ? "인증번호 유효시간이 만료되었어요. 위 '재발송' 버튼을 눌러 새 인증번호를 받아주세요."
+                : `${channelLabel}로 전송된 6자리 숫자를 입력해 주세요. (유효시간 3분 · 하루 최대 5회)`}
             </p>
           </div>
         )}

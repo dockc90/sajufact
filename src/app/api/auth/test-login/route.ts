@@ -9,6 +9,7 @@ import {
 import { findOrdersByPhoneDigits, sanitizeOrderRow } from "@/lib/order-db";
 import { createOrderAccessToken, maskPhoneNumber } from "@/lib/order-security";
 import {
+  clearChargeClaimCookie,
   clearPhoneSessionCookie,
   setPhoneSessionCookie,
 } from "@/lib/phone-session";
@@ -159,5 +160,6 @@ export async function DELETE(req: NextRequest) {
   const res = NextResponse.json({ ok: true, authenticated: false });
   res.cookies.delete(AD_ACCOUNT_COOKIE_NAME);
   clearPhoneSessionCookie(res, req);
+  clearChargeClaimCookie(res, req);
   return res;
 }

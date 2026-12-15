@@ -152,7 +152,7 @@ export function createProfileId(): string {
 
 export interface PaymentHistoryRecord {
   id: string;
-  kind: "charge" | "exchange" | "gift" | "coupon" | "redraw" | "refund";
+  kind: "charge" | "exchange" | "gift" | "coupon" | "redraw" | "refund" | "unlock";
   title: string;
   amountText: string;
   detail: string;

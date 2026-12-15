@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
 
     // 보안 원칙: 휴대폰+PIN 지갑(wp_*)의 당근 잔액은 오직 그로블 웹훅(/api/webhooks/groble)과
     // 인증된 차감 API(/api/wallet/spend)에서만 변경할 수 있습니다.
-    if (isPhoneWalletId(body.walletId)) {
+    if (isPhoneWalletId(body.walletId) || body.walletId.startsWith("wp_")) {
       return NextResponse.json(
         {
           ok: false,
@@ -145,7 +145,7 @@ export async function POST(req: NextRequest) {
         "Content-Type": "application/json",
         apikey: supabaseKey,
         Authorization: `Bearer ${supabaseKey}`,
-        Prefer: "resolution=merge-duplicates,return=minimal",
+        Prefer: "resolution=ignore-duplicates,return=minimal",
       },
       body: JSON.stringify({
         wallet_id: body.walletId,

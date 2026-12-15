@@ -16,6 +16,9 @@
     "src/app/api/wallet/spend/route.ts": {
       "maxDuration": 90
     },
+    "src/app/api/orders/route.ts": {
+      "maxDuration": 90
+    },
     "src/app/api/orders/[orderCode]/cross-sell/route.ts": {
       "maxDuration": 90
     },

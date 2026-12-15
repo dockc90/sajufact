@@ -32,6 +32,7 @@ export interface SajuInput {
   menu: MenuCategory;
   partnerName?: string;
   partnerBirthDate?: string;
+  partnerCalendarType?: CalendarType;
   partnerBirthHour?: string;
   partnerGender?: GenderType;
   partnerRelation?: string;
@@ -111,6 +112,7 @@ export interface CompatibilityCheatKeys {
 export interface CompatibilityReport {
   partnerName: string;
   partnerBirthDate?: string;
+  partnerCalendarType?: CalendarType;
   partnerBirthHour?: string;
   relationLabel?: string;
   userElementKo?: string;

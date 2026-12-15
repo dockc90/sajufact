@@ -1,4 +1,5 @@
 import { calculateTodayFortune } from "@/lib/saju-constants";
+import { buildCompatibilityReport, getDayMasterElement } from "@/lib/saju-engine";
 import type { ChatMessage, ChatPersonaId, PaymentPlan, SajuReport } from "@/lib/saju-types";
 import { maskPhoneNumber, normalizePhoneDigits } from "@/lib/order-security";
 
@@ -72,13 +73,44 @@ export function getSupabaseConfig() {
 
 export function refreshReportDaily(report: SajuReport): SajuReport {
   try {
+    const now = new Date();
     const todayReport = calculateTodayFortune(
       report.input,
       report.dayMasterHanja,
       report.dayBranchHanja || "午",
-      report.weakestElement
+      report.weakestElement,
+      now
     );
-    return { ...report, todayReport };
+    let nextCompatibility = report.compatibility;
+    if (report.compatibility) {
+      const freshCompat = buildCompatibilityReport(
+        report.input.name || "회원",
+        report.input.birthDate || "1996-05-14",
+        report.compatibility.partnerName || report.input.partnerName || "상대방",
+        report.compatibility.partnerBirthDate ||
+          report.input.partnerBirthDate ||
+          "1995-08-20",
+        getDayMasterElement(report.dayMasterHanja, report.dominantElement),
+        report.compatibility.relationLabel ||
+          report.input.partnerRelation ||
+          "연인",
+        now,
+        report.compatibility.partnerBirthHour ||
+          report.input.partnerBirthHour ||
+          "unknown",
+        report.dayBranchHanja
+      );
+      nextCompatibility = {
+        ...report.compatibility,
+        todayCompat: freshCompat.todayCompat,
+        tomorrowCompat: freshCompat.tomorrowCompat,
+      };
+    }
+    return {
+      ...report,
+      todayReport,
+      ...(nextCompatibility ? { compatibility: nextCompatibility } : {}),
+    };
   } catch {
     return report;
   }

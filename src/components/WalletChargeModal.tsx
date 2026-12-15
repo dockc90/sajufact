@@ -370,6 +370,10 @@ export function WalletChargeModal({
       }
 
       if (data.refCode) {
+        const currentPath =
+          typeof window !== "undefined"
+            ? `${window.location.pathname}${window.location.search}`
+            : "/";
         savePendingChargeRef({
           refCode: data.refCode,
           packId: selectedPack.id,
@@ -377,6 +381,12 @@ export function WalletChargeModal({
           expectedCoins: selectedPack.totalCoins,
           expectedAmount: selectedPack.price,
           createdAt: new Date().toISOString(),
+          returnPath:
+            currentPath.startsWith("/") &&
+            !currentPath.startsWith("//") &&
+            !currentPath.startsWith("/charge/complete")
+              ? currentPath
+              : "/",
         });
       }
 

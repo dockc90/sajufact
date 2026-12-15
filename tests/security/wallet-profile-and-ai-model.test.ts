@@ -9,14 +9,51 @@ import { enhanceSajuReportWithAi } from "@/lib/saju-ai-report";
 import { generateSajuChatReply } from "@/lib/saju-chat-service";
 import type { SajuInput } from "@/lib/saju-types";
 import * as walletMeRoute from "@/app/api/wallet/me/route";
+import { POST as postAnalyze } from "@/app/api/analyze/route";
 import { POST as postChargeIntent } from "@/app/api/wallet/charge-intent/route";
 import { POST as postWalletSpend } from "@/app/api/wallet/spend/route";
+import { LOCKED_PREVIEW_NOTICE } from "@/lib/paywall-policy";
 import { createJsonRequest } from "../helpers/http";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json" },
+  });
+}
+
+function makeGeminiCompatSuccessResponse(tag = "AI") {
+  const fields = {
+    headline: `[${tag}] 목(木) 일간이 화(火) 일간을 살려주는 상생 커플`,
+    dynamicRole: `[${tag}] 김갑수님의 목(木) 기운이 김수연님의 화(火) 기운을 자연스럽게 북돋아 주는 목생화 상생 구도입니다. 서로의 장점이 맞물릴수록 추진력이 크게 살아납니다.`,
+    conflictPoint: `[${tag}] 김갑수님이 혼자 배려하다 지칠 때 표현이 늦어지면 김수연님이 무관심으로 오해할 수 있으니 미리 속마음을 나누세요.`,
+    solutionTip: `[${tag}] 주 1회 짧은 산책이나 식사 자리에서 고마웠던 일 1가지와 바라는 점 1가지를 가볍게 나누면 갈등이 빠르게 풀립니다.`,
+    mission1Title: "1. 서로의 수고 한 줄 칭찬 나누기",
+    mission1Reason: "목생화 구도에서는 주는 쪽과 받는 쪽의 균형 인식이 가장 중요합니다.",
+    mission1Action: "오늘 저녁 식사 후 상대가 챙겨준 사소한 배려 1가지를 구체적으로 칭찬해 보세요.",
+    mission2Title: "2. 리듬 맞추는 주말 브런치 데이트",
+    mission2Reason: "화 기운의 빠른 속도와 목 기운의 꾸준한 호흡이 자연스럽게 어우러집니다.",
+    mission2Action: "이번 주말엔 평소 가고 싶던 카페나 전시회에 여유 있게 함께 다녀오세요.",
+    mission3Title: "3. 서운함은 그날 안에 부드럽게 풀기",
+    mission3Reason: "작은 오해를 묵히면 자존심 싸움으로 커지기 쉬우니 즉시 온도를 맞추는 게 좋습니다.",
+    mission3Action: "마음이 걸리는 일이 생기면 1시간 안에 '나는 이렇게 느껴졌어'라고 담백하게 말해보세요.",
+    charmLine: `[${tag}] 화(火) 기운의 김수연님은 즉각적이고 따뜻한 리액션에 크게 감동하니 "오늘 너 덕분에 진짜 즐거웠어!"라고 바로 표현해 주세요.`,
+    reconcileSignal: `[${tag}] 어색할 땐 침묵으로 끌지 말고 1시간 안에 먼저 다정한 안부를 건네며 가벼운 미소로 분위기를 풀어보세요.`,
+  };
+  return jsonResponse({
+    candidates: [
+      {
+        content: {
+          parts: [{ text: JSON.stringify(fields) }],
+        },
+      },
+    ],
+    usageMetadata: {
+      promptTokenCount: 380,
+      candidatesTokenCount: 420,
+      thoughtsTokenCount: 40,
+      totalTokenCount: 840,
+    },
   });
 }
 
@@ -522,6 +559,266 @@ describe("Wallet Profile Auto-Sync & Gemini-4-Hydrogen Primary Routing", () => {
 
       expect(calledModels[0]).toBe("gemini-4-hydrogen");
       expect(res.engine).toBe("gemini-4-hydrogen");
+    });
+  });
+
+  describe("Paid Compatibility AI Activation Across All Endpoints", () => {
+    it("runs Gemini AI for unlock_report with compatibility menu and persists AI fields", async () => {
+      const dbWallet = makePlaceholderWalletRow({
+        user_name: "김갑수",
+        birth_date: "1988-09-07",
+        gender: "male",
+        coins: 3,
+      });
+      const calledModels: string[] = [];
+
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+        const urlStr = String(url);
+        const match = urlStr.match(/\/models\/([^/:]+):generateContent/);
+        if (match) {
+          calledModels.push(match[1]);
+          return makeGeminiCompatSuccessResponse("UNLOCK_REPORT");
+        }
+        const parsed = new URL(urlStr);
+        const method = (init?.method || "GET").toUpperCase();
+        if (parsed.pathname.endsWith("/rest/v1/saju_wallets") && method === "GET") {
+          return jsonResponse([{ ...dbWallet }]);
+        }
+        if (parsed.pathname.endsWith("/rest/v1/saju_wallets") && method === "PATCH") {
+          const patch = JSON.parse(String(init?.body || "{}")) as Partial<typeof dbWallet>;
+          Object.assign(dbWallet, patch);
+          return jsonResponse([{ ...dbWallet }]);
+        }
+        if (parsed.pathname.endsWith("/rest/v1/saju_reports") && method === "POST") {
+          const row = JSON.parse(String(init?.body || "{}"));
+          return jsonResponse([row]);
+        }
+        return jsonResponse([]);
+      });
+
+      const phoneCookie = createPhoneSessionCookieToken("01033973500");
+      const req = createJsonRequest(
+        "http://localhost/api/wallet/spend",
+        {
+          action: "unlock_report",
+          input: {
+            name: "김갑수",
+            gender: "male",
+            birthDate: "1988-09-07",
+            calendarType: "solar",
+            birthHour: "16",
+            worry: "love",
+            menu: "compatibility",
+            partnerName: "김수연",
+            partnerBirthDate: "1989-05-12",
+            partnerRelation: "연인",
+          },
+        },
+        { cookies: { [PHONE_SESSION_COOKIE_NAME]: phoneCookie } }
+      );
+
+      const res = await postWalletSpend(req);
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as {
+        ok?: boolean;
+        report?: { compatibility?: { headline?: string; cheatKeys?: { charmLine?: string } } };
+      };
+      expect(data.ok).toBe(true);
+      expect(calledModels[0]).toBe("gemini-4-hydrogen");
+      expect(data.report?.compatibility?.headline).toContain("[UNLOCK_REPORT]");
+      expect(data.report?.compatibility?.cheatKeys?.charmLine).toContain("[UNLOCK_REPORT]");
+    });
+
+    it("runs Gemini AI for in-report unlock_compat and returns AI compatibility", async () => {
+      const dbWallet = makePlaceholderWalletRow({
+        user_name: "김갑수",
+        birth_date: "1988-09-07",
+        gender: "male",
+        coins: 2,
+      });
+      const calledModels: string[] = [];
+
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+        const urlStr = String(url);
+        const match = urlStr.match(/\/models\/([^/:]+):generateContent/);
+        if (match) {
+          calledModels.push(match[1]);
+          return makeGeminiCompatSuccessResponse("UNLOCK_COMPAT");
+        }
+        const parsed = new URL(urlStr);
+        const method = (init?.method || "GET").toUpperCase();
+        if (parsed.pathname.endsWith("/rest/v1/saju_wallets") && method === "GET") {
+          return jsonResponse([{ ...dbWallet }]);
+        }
+        if (parsed.pathname.endsWith("/rest/v1/saju_wallets") && method === "PATCH") {
+          const patch = JSON.parse(String(init?.body || "{}")) as Partial<typeof dbWallet>;
+          Object.assign(dbWallet, patch);
+          return jsonResponse([{ ...dbWallet }]);
+        }
+        return jsonResponse([]);
+      });
+
+      const phoneCookie = createPhoneSessionCookieToken("01033973500");
+      const req = createJsonRequest(
+        "http://localhost/api/wallet/spend",
+        {
+          action: "unlock_compat",
+          unlockKey: "compat-sf-abc-김수연-1989-05-12",
+          input: {
+            name: "김갑수",
+            gender: "male",
+            birthDate: "1988-09-07",
+            calendarType: "solar",
+            birthHour: "16",
+            worry: "love",
+            menu: "compatibility",
+            partnerName: "김수연",
+            partnerBirthDate: "1989-05-12",
+            partnerRelation: "연인",
+          },
+        },
+        { cookies: { [PHONE_SESSION_COOKIE_NAME]: phoneCookie } }
+      );
+
+      const res = await postWalletSpend(req);
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as {
+        ok?: boolean;
+        compatibility?: { headline?: string; cheatKeys?: { reconcileSignal?: string } };
+      };
+      expect(data.ok).toBe(true);
+      expect(calledModels[0]).toBe("gemini-4-hydrogen");
+      expect(data.compatibility?.headline).toContain("[UNLOCK_COMPAT]");
+      expect(data.compatibility?.cheatKeys?.reconcileSignal).toContain("[UNLOCK_COMPAT]");
+    });
+
+    it("keeps unpaid /api/analyze compatibility preview locked without calling AI and masks cheatKeys", async () => {
+      const aiCalls: string[] = [];
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+        aiCalls.push(String(url));
+        return makeGeminiCompatSuccessResponse("SHOULD_NOT_RUN");
+      });
+
+      const req = createJsonRequest("http://localhost/api/analyze", {
+        name: "김갑수",
+        gender: "male",
+        birthDate: "1988-09-07",
+        calendarType: "solar",
+        birthHour: "16",
+        worry: "love",
+        menu: "compatibility",
+        partnerName: "김수연",
+        partnerBirthDate: "1989-05-12",
+        partnerRelation: "연인",
+      });
+
+      const res = await postAnalyze(req);
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as {
+        locked?: boolean;
+        aiEnhanced?: boolean;
+        report?: {
+          compatibility?: {
+            dynamicRole?: string;
+            cheatKeys?: { charmLine?: string; reconcileSignal?: string };
+          };
+        };
+      };
+      expect(data.locked).toBe(true);
+      expect(data.aiEnhanced).toBe(false);
+      expect(aiCalls).toHaveLength(0);
+      expect(data.report?.compatibility?.dynamicRole).toBe(LOCKED_PREVIEW_NOTICE);
+      expect(data.report?.compatibility?.cheatKeys?.charmLine).toBe(LOCKED_PREVIEW_NOTICE);
+      expect(data.report?.compatibility?.cheatKeys?.reconcileSignal).toBe(LOCKED_PREVIEW_NOTICE);
+    });
+
+    it("blocks 2-carrot daeun paywall bypass via unlock_today_card with sf-* unlockKey", async () => {
+      const dbWallet = makePlaceholderWalletRow({
+        user_name: "민수",
+        birth_date: "1990-10-06",
+        gender: "male",
+        coins: 5,
+      });
+
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+        const parsed = new URL(String(url));
+        const method = (init?.method || "GET").toUpperCase();
+        if (parsed.pathname.endsWith("/rest/v1/saju_wallets") && method === "GET") {
+          return jsonResponse([{ ...dbWallet }]);
+        }
+        return jsonResponse([]);
+      });
+
+      const phoneCookie = createPhoneSessionCookieToken("01033973500");
+      const req = createJsonRequest(
+        "http://localhost/api/wallet/spend",
+        {
+          action: "unlock_today_card",
+          unlockKey: "sf-daeun-bypass-attempt",
+        },
+        { cookies: { [PHONE_SESSION_COOKIE_NAME]: phoneCookie } }
+      );
+
+      const res = await postWalletSpend(req);
+      expect(res.status).toBe(400);
+      expect(dbWallet.coins).toBe(5);
+    });
+
+    it("rejects unknown spend actions and preserves specialized daeun paywall redaction on /api/analyze", async () => {
+      const dbWallet = makePlaceholderWalletRow({
+        user_name: "민수",
+        birth_date: "1990-10-06",
+        gender: "male",
+        coins: 5,
+      });
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+        const parsed = new URL(String(url));
+        const method = (init?.method || "GET").toUpperCase();
+        if (parsed.pathname.endsWith("/rest/v1/saju_wallets") && method === "GET") {
+          return jsonResponse([{ ...dbWallet }]);
+        }
+        return jsonResponse([]);
+      });
+
+      const phoneCookie = createPhoneSessionCookieToken("01033973500");
+      const badActionReq = createJsonRequest(
+        "http://localhost/api/wallet/spend",
+        {
+          action: "hack_free_unlock",
+          unlockKey: "sf-abc",
+        },
+        { cookies: { [PHONE_SESSION_COOKIE_NAME]: phoneCookie } }
+      );
+      const badActionRes = await postWalletSpend(badActionReq);
+      expect(badActionRes.status).toBe(400);
+
+      const analyzeReq = createJsonRequest("http://localhost/api/analyze", {
+        name: "김달토",
+        gender: "female",
+        birthDate: "1996-05-14",
+        calendarType: "solar",
+        birthHour: "14:30",
+        worry: "career",
+        menu: "daeun",
+      });
+      const analyzeRes = await postAnalyze(analyzeReq);
+      expect(analyzeRes.status).toBe(200);
+      const analyzeData = (await analyzeRes.json()) as {
+        locked?: boolean;
+        report?: {
+          daeunReport?: {
+            goldenAge?: string;
+            headline?: string;
+            decades?: Array<{ score?: number; summary?: string }>;
+          };
+        };
+      };
+      expect(analyzeData.locked).toBe(true);
+      expect(analyzeData.report?.daeunReport?.goldenAge).toContain("잠금 해제 후 공개");
+      expect(analyzeData.report?.daeunReport?.headline).toBe(LOCKED_PREVIEW_NOTICE);
+      expect(analyzeData.report?.daeunReport?.decades?.[0]?.summary).toBe(
+        LOCKED_PREVIEW_NOTICE
+      );
     });
   });
 });
