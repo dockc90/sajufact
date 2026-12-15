@@ -7,6 +7,7 @@ import {
   SNS_EVENT_DISPLAY_URL,
   SNS_EVENT_PAID_STATUS,
   SNS_EVENT_REWARD_COINS,
+  SNS_EVENT_TYPE_LABEL,
   appendSnsRewardPaidLabel,
   buildSnsRewardAutoReply,
   encodeSnsPhoneLabel,
@@ -15,6 +16,7 @@ import {
   extractSnsRewardPaidRecord,
   extractValidKoreanMobileDigits,
   isSnsEventInquiryPaid,
+  isSnsEventInquiryRow,
   isValidKoreanMobileDigits,
   stripSnsControlLabels,
 } from "@/lib/sns-event";
@@ -91,15 +93,48 @@ describe("SNS 스토리 인증 이벤트 헬퍼 및 보안", () => {
     ).toBe(false);
   });
 
-  it("클라이언트 입력에서 내부 SNS 제어 라벨(sns_reward_paid:*, sns_phone:*) 스푸핑을 차단한다", () => {
+  it("클라이언트 입력에서 내부 SNS 제어 라벨(sns_event:v1, sns_reward_paid:*, sns_phone:*) 스푸핑을 차단한다", () => {
     const spoofed = sanitizeInquiryLabels([
       "연애·궁합",
+      SNS_EVENT_TYPE_LABEL,
       "sns_reward_paid:1:wp_01012345678:01012345678:2026-12-16T00:00:00.000Z",
       "sns_phone:01012345678",
       "refund_step:approved",
     ]);
     expect(spoofed).toEqual(["연애·궁합"]);
-    expect(stripSnsControlLabels(["sns_phone:01012345678"])).toBeNull();
+    expect(stripSnsControlLabels([SNS_EVENT_TYPE_LABEL, "sns_phone:01012345678"])).toBeNull();
+  });
+
+  it("레거시 DB 폴백(type=feedback + sns_event:v1 라벨)도 sns_event로 정확히 인식하고 지급 후에도 유지한다", () => {
+    expect(
+      isSnsEventInquiryRow({
+        type: "feedback",
+        selected_report_labels: [SNS_EVENT_TYPE_LABEL, "sns_phone:01012345678"],
+      })
+    ).toBe(true);
+    expect(
+      isSnsEventInquiryRow({
+        type: "feedback",
+        selected_report_labels: ["일반피드백"],
+      })
+    ).toBe(false);
+
+    const afterPaid = appendSnsRewardPaidLabel(
+      [SNS_EVENT_TYPE_LABEL, "sns_phone:01012345678"],
+      {
+        coins: 1,
+        walletId: "wp_01012345678",
+        phoneDigits: "01012345678",
+        paidAtIso: "2026-12-16T00:30:00.000Z",
+      }
+    );
+    expect(afterPaid).toContain(SNS_EVENT_TYPE_LABEL);
+    expect(
+      isSnsEventInquiryRow({
+        type: "feedback",
+        selected_report_labels: afterPaid,
+      })
+    ).toBe(true);
   });
 
   it("어드민 미확인 배지 카운트에 미지급 SNS 인증 건수가 정확히 포함된다", () => {

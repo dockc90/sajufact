@@ -10,6 +10,7 @@ import {
   extractPhoneDigitsForSnsReward,
   extractValidKoreanMobileDigits,
   isSnsEventInquiryPaid,
+  isSnsEventInquiryRow,
 } from "@/lib/sns-event";
 import {
   createPhoneWallet,
@@ -281,6 +282,7 @@ export async function POST(req: NextRequest) {
       ok: true,
       inquiry: {
         ...updatedRow,
+        type: isSnsEventInquiryRow(updatedRow) ? "sns_event" : updatedRow.type,
         sns_reward_paid: rewardRecord,
         sns_phone_digits: phoneDigits,
       },

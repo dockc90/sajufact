@@ -7,6 +7,7 @@ export const SNS_EVENT_BANNER_TEXT =
   "🥕 인스타 스토리 인증하면 당근 1개 무료 지급!";
 export const SNS_EVENT_BANNER_CTA = "참여하기 →";
 export const SNS_EVENT_PAID_STATUS = "지급 완료";
+export const SNS_EVENT_TYPE_LABEL = "sns_event:v1";
 export const SNS_EVENT_REWARD_LABEL_PREFIX = "sns_reward_paid:";
 export const SNS_EVENT_PHONE_LABEL_PREFIX = "sns_phone:";
 
@@ -90,25 +91,46 @@ export function stripSnsControlLabels(
   const cleaned = labels.filter(
     (label) =>
       typeof label === "string" &&
+      label !== SNS_EVENT_TYPE_LABEL &&
       !label.startsWith(SNS_EVENT_REWARD_LABEL_PREFIX) &&
       !label.startsWith(SNS_EVENT_PHONE_LABEL_PREFIX)
   );
   return cleaned.length > 0 ? cleaned : null;
 }
 
+export function isSnsEventInquiryRow(row: {
+  type?: string | null;
+  selected_report_labels?: unknown;
+}): boolean {
+  if (row.type === "sns_event") return true;
+  if (Array.isArray(row.selected_report_labels)) {
+    return row.selected_report_labels.includes(SNS_EVENT_TYPE_LABEL);
+  }
+  return false;
+}
+
 export function appendSnsRewardPaidLabel(
   existingLabels: string[] | null | undefined,
   record: SnsRewardPaidRecord
 ): string[] {
+  const hasSnsEventTypeMarker =
+    Array.isArray(existingLabels) &&
+    existingLabels.includes(SNS_EVENT_TYPE_LABEL);
   const base = Array.isArray(existingLabels)
     ? existingLabels.filter(
         (label) =>
           typeof label === "string" &&
+          label !== SNS_EVENT_TYPE_LABEL &&
           !label.startsWith(SNS_EVENT_REWARD_LABEL_PREFIX) &&
           !label.startsWith(SNS_EVENT_PHONE_LABEL_PREFIX)
       )
     : [];
-  const next = [...base, encodeSnsPhoneLabel(record.phoneDigits), encodeSnsRewardPaidLabel(record)];
+  const next = [
+    ...base,
+    ...(hasSnsEventTypeMarker ? [SNS_EVENT_TYPE_LABEL] : []),
+    encodeSnsPhoneLabel(record.phoneDigits),
+    encodeSnsRewardPaidLabel(record),
+  ];
   return next;
 }
 

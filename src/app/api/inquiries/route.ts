@@ -24,11 +24,13 @@ import {
   stripRefundStepLabels,
 } from "@/lib/refund-steps";
 import {
+  SNS_EVENT_TYPE_LABEL,
   encodeSnsPhoneLabel,
   extractPhoneDigitsForSnsReward,
   extractSnsRewardPaidRecord,
   extractValidKoreanMobileDigits,
   isSnsEventInquiryPaid,
+  isSnsEventInquiryRow,
   isValidKoreanMobileDigits,
   stripSnsControlLabels,
 } from "@/lib/sns-event";
@@ -315,7 +317,12 @@ export async function GET(req: NextRequest) {
       const labels = Array.isArray(row.selected_report_labels)
         ? (row.selected_report_labels as string[])
         : null;
-      if (row.type === "sns_event" || row.type === "feedback") {
+      const effectiveType = isSnsEventInquiryRow(row)
+        ? "sns_event"
+        : typeof row.type === "string"
+          ? row.type
+          : "feedback";
+      if (effectiveType === "sns_event" || effectiveType === "feedback") {
         const snsRewardPaid = extractSnsRewardPaidRecord(labels);
         const snsPhoneDigits = extractPhoneDigitsForSnsReward({
           contact: typeof row.contact === "string" ? row.contact : null,
@@ -325,6 +332,7 @@ export async function GET(req: NextRequest) {
         });
         return {
           ...row,
+          type: effectiveType,
           sns_reward_paid: snsRewardPaid,
           sns_phone_digits: snsPhoneDigits,
         };
@@ -529,9 +537,11 @@ export async function GET(req: NextRequest) {
     const rawLabels = Array.isArray(row.selected_report_labels)
       ? (row.selected_report_labels as string[])
       : null;
+    const effectiveType = isSnsEventInquiryRow(row) ? "sns_event" : row.type;
     const withoutRefund = stripRefundStepLabels(rawLabels);
     return {
       ...row,
+      type: effectiveType,
       selected_report_labels: stripSnsControlLabels(withoutRefund),
       content:
         typeof row.content === "string"
@@ -892,7 +902,7 @@ export async function POST(req: NextRequest) {
             );
           }
 
-          if (row.type === "sns_event" && row.status !== "확인 완료") {
+          if (isSnsEventInquiryRow(row) && row.status !== "확인 완료") {
             return NextResponse.json(
               {
                 ok: false,
@@ -926,7 +936,11 @@ export async function POST(req: NextRequest) {
 
     const baseLabels = sanitizeInquiryLabels(body.selectedReportLabels);
     const finalLabels = snsPhoneDigits
-      ? [...(baseLabels ?? []), encodeSnsPhoneLabel(snsPhoneDigits)]
+      ? [
+          ...(baseLabels ?? []),
+          SNS_EVENT_TYPE_LABEL,
+          encodeSnsPhoneLabel(snsPhoneDigits),
+        ]
       : baseLabels;
 
     const payload = {
@@ -952,7 +966,7 @@ export async function POST(req: NextRequest) {
       images: sanitizedImages,
     };
 
-    const res = await fetch(`${supabaseUrl}/rest/v1/saju_inquiries`, {
+    let res = await fetch(`${supabaseUrl}/rest/v1/saju_inquiries`, {
       method: "POST",
       headers: {
         apikey: serviceKey,
@@ -963,6 +977,30 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify(payload),
     });
 
+    // 레거시 DB의 saju_inquiries_type_check 제약(error/feedback/review/refund) 호환 폴백:
+    // sns_event:v1 제어 라벨을 유지한 채 DB type='feedback'으로 안전 저장하고 응답/조회 시 sns_event로 복원
+    if (!res.ok && body.type === "sns_event" && res.status === 400) {
+      const errText = await res.text().catch(() => "");
+      if (
+        errText.includes("23514") ||
+        errText.includes("saju_inquiries_type_check")
+      ) {
+        res = await fetch(`${supabaseUrl}/rest/v1/saju_inquiries`, {
+          method: "POST",
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            "Content-Type": "application/json",
+            Prefer: "return=representation",
+          },
+          body: JSON.stringify({
+            ...payload,
+            type: "feedback",
+          }),
+        });
+      }
+    }
+
     if (!res.ok) {
       return NextResponse.json(
         { ok: false, error: "문의 저장에 실패했습니다." },
@@ -971,9 +1009,18 @@ export async function POST(req: NextRequest) {
     }
 
     const inserted = (await res.json()) as Array<Record<string, unknown>>;
+    const insertedRow = inserted[0] ?? null;
+    const normalizedInserted = insertedRow
+      ? {
+          ...insertedRow,
+          type: isSnsEventInquiryRow(insertedRow)
+            ? "sns_event"
+            : insertedRow.type,
+        }
+      : null;
     return NextResponse.json({
       ok: true,
-      inquiry: inserted[0] ?? null,
+      inquiry: normalizedInserted,
       refundReview,
     });
   } catch {
