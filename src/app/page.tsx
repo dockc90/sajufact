@@ -369,8 +369,10 @@ export default function HomePage() {
   const lastSyncedServerProfileKeyRef = useRef<string>("");
   const serverProfileIsPlaceholderRef = useRef<boolean>(false);
   const [countdownLabel, setCountdownLabel] = useState("");
-  const [homeTab, setHomeTab] = useState<"today" | "reports" | "reviews" | "faq">("today");
+  const [homeTab, setHomeTab] = useState<"today" | "reports" | "faq">("today");
+  const [homeReviewBoardOpen, setHomeReviewBoardOpen] = useState(false);
   const [reviewMarqueeVersion, setReviewMarqueeVersion] = useState(0);
+  const bottomReviewSectionRef = useRef<HTMLDivElement | null>(null);
   const [heroPreview, setHeroPreview] = useState<HeroPreviewSelection | null>(null);
 
   useEffect(() => {
@@ -397,9 +399,21 @@ export default function HomePage() {
   const previewLuckyRank = getLuckyRankByScore(previewLuckyScore);
   const previewLuckyVariantMeta = LUCKY_RANK_VARIANT_META[previewLuckyVariant];
   const previewStemVariantMeta = STEM_BG_VARIANT_META[previewStemVariant];
-  const selectHomeTab = (tab: "today" | "reports" | "reviews" | "faq") => {
+  const selectHomeTab = (tab: "today" | "reports" | "faq") => {
     setHomeTab(tab);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const openAndScrollToBottomReviews = () => {
+    setHomeReviewBoardOpen(true);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        bottomReviewSectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
+    });
   };
   const [catalogFilter, setCatalogFilter] = useState<
     "all" | "basic" | "love" | "timing"
@@ -2126,19 +2140,18 @@ export default function HomePage() {
             homeTab === "reports" ? "space-y-3.5 sm:space-y-4" : "space-y-6"
           }`}
         >
-          {/* 홈 화면 4탭 네비게이션 */}
+          {/* 홈 화면 3탭 네비게이션 */}
           <div className="sticky top-[62px] z-30">
             <div
               role="tablist"
               aria-label="홈 화면 탭"
-              className="grid grid-cols-4 gap-1 p-1.5 rounded-2xl bg-white/92 backdrop-blur-xl border border-violet-100/95 shadow-[0_6px_20px_rgba(42,29,79,0.08)]"
+              className="grid grid-cols-3 gap-1 p-1.5 rounded-2xl bg-white/92 backdrop-blur-xl border border-violet-100/95 shadow-[0_6px_20px_rgba(42,29,79,0.08)]"
             >
               {(
                 [
-                  { id: "today", label: "오늘의 달토", shortLabel: "오늘의 달토" },
-                  { id: "reports", label: "정밀 사주", shortLabel: "정밀 사주" },
-                  { id: "reviews", label: "후기", shortLabel: "후기" },
-                  { id: "faq", label: "자주 묻는 질문", shortLabel: "FAQ" },
+                  { id: "today", label: "오늘의 달토" },
+                  { id: "reports", label: "정밀 사주" },
+                  { id: "faq", label: "자주 묻는 질문" },
                 ] as const
               ).map((tab) => {
                 const isActive = homeTab === tab.id;
@@ -2149,14 +2162,13 @@ export default function HomePage() {
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => selectHomeTab(tab.id)}
-                    className={`relative min-h-[42px] flex items-center justify-center gap-1 py-2.5 px-1.5 sm:px-2.5 rounded-xl text-[11.5px] sm:text-[13px] font-extrabold transition whitespace-nowrap ${
+                    className={`relative min-h-[42px] flex items-center justify-center gap-1.5 py-2.5 px-2.5 rounded-xl text-xs sm:text-[13px] font-extrabold transition whitespace-nowrap ${
                       isActive
                         ? "bg-gradient-to-r from-[#291c4d] to-[#4e3a8f] text-white shadow-sm"
                         : "text-[#4c435e] hover:bg-violet-50/80 hover:text-[#261e3c]"
                     }`}
                   >
-                    <span className="sm:hidden">{tab.shortLabel}</span>
-                    <span className="hidden sm:inline">{tab.label}</span>
+                    <span>{tab.label}</span>
                     {tab.id === "reports" && Boolean(inviterBanner) && !isActive && (
                       <span
                         className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"
@@ -2579,35 +2591,6 @@ export default function HomePage() {
             </>
           )}
 
-          {homeTab === "reviews" && (
-            <ReviewBoardSection
-              authenticatedPhoneMasked={authenticatedPhoneMasked}
-              defaultAuthorName={activeProfile?.name || wallet.profile.name}
-              profile={
-                activeProfile
-                  ? {
-                      name: activeProfile.name,
-                      birthDate: activeProfile.birthDate,
-                      gender: activeProfile.gender,
-                      calendarType: activeProfile.calendarType,
-                      birthHour: activeProfile.birthHour,
-                    }
-                  : wallet.profile
-              }
-              onWalletSynced={(serverWallet, phoneMasked) => {
-                if (phoneMasked) {
-                  authPhoneRef.current = phoneMasked;
-                  setAuthenticatedPhoneMasked(phoneMasked);
-                }
-                applyServerWallet(serverWallet);
-              }}
-              onReviewSubmitted={() =>
-                setReviewMarqueeVersion((prev) => prev + 1)
-              }
-              onOpenCouponModal={openCouponModal}
-            />
-          )}
-
           {homeTab === "faq" && (
             <>
               {/* ⑥ 자주 묻는 질문 (FAQ 아코디언) */}
@@ -2696,11 +2679,49 @@ export default function HomePage() {
             </>
           )}
 
-          {/* 사주아이 스타일 홈 하단 별 5개 슬라이딩 후기 마키 바 */}
-          <HomeReviewMarquee
-            onWriteReview={() => selectHomeTab("reviews")}
-            refreshKey={reviewMarqueeVersion}
-          />
+          {/* 사주아이 스타일 홈 하단 별 5개 슬라이딩 후기 마키 바 + 하단 비공개 후기 게시판 */}
+          <div ref={bottomReviewSectionRef} className="space-y-4 scroll-mt-32">
+            <HomeReviewMarquee
+              isBoardOpen={homeReviewBoardOpen}
+              onWriteReview={() => {
+                if (homeReviewBoardOpen) {
+                  setHomeReviewBoardOpen(false);
+                } else {
+                  openAndScrollToBottomReviews();
+                }
+              }}
+              refreshKey={reviewMarqueeVersion}
+            />
+
+            {homeReviewBoardOpen && (
+              <ReviewBoardSection
+                authenticatedPhoneMasked={authenticatedPhoneMasked}
+                defaultAuthorName={activeProfile?.name || wallet.profile.name}
+                profile={
+                  activeProfile
+                    ? {
+                        name: activeProfile.name,
+                        birthDate: activeProfile.birthDate,
+                        gender: activeProfile.gender,
+                        calendarType: activeProfile.calendarType,
+                        birthHour: activeProfile.birthHour,
+                      }
+                    : wallet.profile
+                }
+                onWalletSynced={(serverWallet, phoneMasked) => {
+                  if (phoneMasked) {
+                    authPhoneRef.current = phoneMasked;
+                    setAuthenticatedPhoneMasked(phoneMasked);
+                  }
+                  applyServerWallet(serverWallet);
+                }}
+                onReviewSubmitted={() =>
+                  setReviewMarqueeVersion((prev) => prev + 1)
+                }
+                onOpenCouponModal={openCouponModal}
+              />
+            )}
+          </div>
 
           {/* 달토사주 무로그인 선결제 · 휴대폰 번호 기반 180일 자동 보관 안내 카드 (콤팩트) */}
           <section className="glass-card rounded-[28px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 text-left">
@@ -3279,7 +3300,7 @@ export default function HomePage() {
           onClose={() => setSupportOpen(false)}
           onOpenReviewBoard={() => {
             setPhase("home");
-            selectHomeTab("reviews");
+            openAndScrollToBottomReviews();
           }}
         />
       )}
@@ -3312,6 +3333,9 @@ export default function HomePage() {
           }
           applyServerWallet(restoredWallet);
         }}
+        onReviewSubmitted={() =>
+          setReviewMarqueeVersion((prev) => prev + 1)
+        }
         onSessionCleared={handleSessionCleared}
         onClearDeviceCache={handleClearDeviceCache}
       />

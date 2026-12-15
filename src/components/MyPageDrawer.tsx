@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { CouponRedeemPanel } from "@/components/CouponRedeemPanel";
+import { ReviewBoardSection } from "@/components/ReviewBoardSection";
 import type { SavedSajuProfile, WalletState } from "@/lib/saju-types";
 import type { SanitizedWallet } from "@/lib/wallet-db";
 import { buildWalletAuthHeaders } from "@/lib/wallet-client";
@@ -41,7 +42,13 @@ export {
   type PaymentHistoryRecord,
 };
 
-type MyPageView = "main" | "payments" | "gift" | "coupon" | "exchange";
+type MyPageView =
+  | "main"
+  | "payments"
+  | "gift"
+  | "coupon"
+  | "reviews"
+  | "exchange";
 
 interface MyPageDrawerProps {
   open: boolean;
@@ -62,6 +69,7 @@ interface MyPageDrawerProps {
   ) => string | null;
   onRedeemCoupon: (code: string) => { ok: boolean; message: string };
   onWalletRestored?: (wallet: SanitizedWallet, phoneMasked?: string) => void;
+  onReviewSubmitted?: () => void;
   onSessionCleared?: () => void;
   onClearDeviceCache: () => void;
   onOpenPolicy?: (type: "terms" | "privacy") => void;
@@ -112,6 +120,7 @@ export function MyPageDrawer({
   onGiftCarrots,
   onRedeemCoupon,
   onWalletRestored,
+  onReviewSubmitted,
   onSessionCleared,
   onClearDeviceCache,
 }: MyPageDrawerProps) {
@@ -282,6 +291,7 @@ export function MyPageDrawer({
     payments: "결제내역",
     gift: "선물하기",
     coupon: "쿠폰 등록하기",
+    reviews: "후기 작성 · 내 후기",
     exchange: "당근-수다 교환하기",
   };
 
@@ -548,6 +558,18 @@ export function MyPageDrawer({
 
                 <button
                   type="button"
+                  onClick={() => setView("reviews")}
+                  className="w-full px-4 py-3.5 hover:bg-amber-50/40 flex items-center justify-between text-xs sm:text-[13px] font-bold text-[#925b0c] transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Star className="w-4 h-4 fill-amber-400 text-amber-500 shrink-0" />
+                    <span>후기 작성 · 내 후기 (첫 1회 🥕 1개)</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-amber-500" />
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setView("coupon")}
                   className="w-full px-4 py-3.5 hover:bg-violet-50/40 flex items-center justify-between text-xs sm:text-[13px] font-bold text-[#4e3a8f] transition"
                 >
@@ -808,6 +830,38 @@ export function MyPageDrawer({
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* 후기 작성 · 내 후기 뷰 */}
+          {view === "reviews" && (
+            <div className="p-4 text-left">
+              <ReviewBoardSection
+                authenticatedPhoneMasked={authenticatedPhoneMasked}
+                defaultAuthorName={activeProfile?.name || wallet.profile.name}
+                profile={
+                  activeProfile
+                    ? {
+                        name: activeProfile.name,
+                        birthDate: activeProfile.birthDate,
+                        gender: activeProfile.gender,
+                        calendarType: activeProfile.calendarType,
+                        birthHour: activeProfile.birthHour,
+                      }
+                    : wallet.profile
+                }
+                onWalletSynced={(restoredWallet, phoneMasked) => {
+                  onWalletRestored?.(restoredWallet, phoneMasked);
+                  setHistoryList(
+                    buildScopedHistory(
+                      restoredWallet.walletId,
+                      serverHistoryItems
+                    )
+                  );
+                }}
+                onReviewSubmitted={onReviewSubmitted}
+                onOpenCouponModal={() => setView("coupon")}
+              />
             </div>
           )}
 

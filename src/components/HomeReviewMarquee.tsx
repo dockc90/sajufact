@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, MessageSquareHeart, Star } from "lucide-react";
+import { ArrowRight, ChevronUp, MessageSquareHeart, Star } from "lucide-react";
 import type { PublicFeaturedReview } from "@/lib/reviews-coupons-db";
 
 interface HomeReviewMarqueeProps {
   onWriteReview: () => void;
+  isBoardOpen?: boolean;
   refreshKey?: number;
 }
 
 export function HomeReviewMarquee({
   onWriteReview,
+  isBoardOpen = false,
   refreshKey = 0,
 }: HomeReviewMarqueeProps) {
   const [reviews, setReviews] = useState<PublicFeaturedReview[]>([]);
@@ -96,10 +98,20 @@ export function HomeReviewMarquee({
         <button
           type="button"
           onClick={onWriteReview}
+          aria-expanded={isBoardOpen}
           className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full bg-[#fff4e8] hover:bg-orange-100/80 border border-orange-200/80 px-3.5 py-1.5 text-xs font-black text-[#c2410c] transition shrink-0"
         >
-          <span>후기 쓰고 🥕 당근 받기</span>
-          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          {isBoardOpen ? (
+            <>
+              <span>후기 작성창 접기</span>
+              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+            </>
+          ) : (
+            <>
+              <span>후기 쓰고 🥕 당근 받기</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </>
+          )}
         </button>
       </div>
 

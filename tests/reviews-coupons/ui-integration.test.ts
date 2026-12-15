@@ -24,14 +24,14 @@ describe("Task 4 UI integration: Home 4-tab review board, 5-star marquee, and du
     }
   });
 
-  it("wires 4 home tabs including 'reviews' and renders HomeReviewMarquee on HomePage", () => {
+  it("keeps top home navigation as 3 tabs (no 'reviews' top tab) and renders HomeReviewMarquee + bottom ReviewBoardSection on HomePage", () => {
     const pageSrc = readRepoFile("src/app/page.tsx");
-    expect(pageSrc).toContain('{ id: "reviews"');
-    expect(pageSrc).toContain("ReviewBoardSection");
+    expect(pageSrc).not.toContain('{ id: "reviews"');
     expect(pageSrc).toContain("HomeReviewMarquee");
+    expect(pageSrc).toContain("ReviewBoardSection");
   });
 
-  it("exposes coupon input tab in both WalletChargeModal and MyPageDrawer", () => {
+  it("exposes both coupon input tab and review board view in MyPageDrawer, plus coupon tab in WalletChargeModal", () => {
     const chargeSrc = readRepoFile("src/components/WalletChargeModal.tsx");
     expect(chargeSrc).toContain("CouponRedeemPanel");
     expect(chargeSrc).toContain("쿠폰 입력");
@@ -40,6 +40,8 @@ describe("Task 4 UI integration: Home 4-tab review board, 5-star marquee, and du
     expect(myPageSrc).toContain("CouponRedeemPanel");
     expect(myPageSrc).toContain("쿠폰 등록하기");
     expect(myPageSrc).toContain('setView("coupon")');
+    expect(myPageSrc).toContain("ReviewBoardSection");
+    expect(myPageSrc).toContain('setView("reviews")');
   });
 
   it("never leaks real active coupon codes (such as DALTO2027) in user-facing UI placeholders or copy", () => {
