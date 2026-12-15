@@ -37,6 +37,14 @@ import {
   writeAdminTabSeenState,
   type AdminTabSeenState,
 } from "@/lib/admin-tab-badges";
+import { formatPhoneNumber } from "@/lib/order-security";
+import {
+  extractPhoneDigitsForSnsReward,
+  extractSnsRewardPaidRecord,
+  isSnsEventInquiryPaid,
+  isValidKoreanMobileDigits,
+  type SnsRewardPaidRecord,
+} from "@/lib/sns-event";
 
 const AdminWalletsTab = dynamic(
   () =>
@@ -65,7 +73,7 @@ const AdminReviewsTab = dynamic(
   { ssr: false }
 );
 
-type InquiryType = "error" | "feedback" | "review" | "refund";
+type InquiryType = "error" | "feedback" | "review" | "refund" | "sns_event";
 type AdminTab =
   | "orders"
   | "analytics"
@@ -177,6 +185,8 @@ interface AdminInquiry {
   pre_reclaim?: RefundPreReclaimRecord | null;
   matched_wallet_id?: string | null;
   linked_charge?: LinkedRefundCharge | null;
+  sns_reward_paid?: SnsRewardPaidRecord | null;
+  sns_phone_digits?: string | null;
 }
 
 interface NameCount {
@@ -371,6 +381,10 @@ const TYPE_LABEL: Record<InquiryType, { label: string; cls: string }> = {
     label: "환불 요청",
     cls: "bg-sky-50 text-sky-700 border-sky-200",
   },
+  sns_event: {
+    label: "SNS 인증",
+    cls: "bg-[#fff4e8] text-[#c2410c] border-orange-200",
+  },
 };
 
 const MENU_KR: Record<string, string> = {
@@ -542,6 +556,8 @@ export default function AdminPage() {
   const [inquiryQuery, setInquiryQuery] = useState("");
   const [worryQuery, setWorryQuery] = useState("");
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [rewardingSnsId, setRewardingSnsId] = useState<string | null>(null);
+  const [previewImageSrc, setPreviewImageSrc] = useState<string | null>(null);
   const [savingRefundStepKey, setSavingRefundStepKey] = useState<string | null>(
     null
   );
@@ -888,6 +904,12 @@ export default function AdminPage() {
       } else if (resolutionFilter === "resolved") {
         list = list.filter((i) => i.status === "답변 완료");
       }
+    } else if (filterType === "sns_event") {
+      if (resolutionFilter === "unresolved") {
+        list = list.filter((i) => !isSnsEventInquiryPaid(i));
+      } else if (resolutionFilter === "resolved") {
+        list = list.filter((i) => isSnsEventInquiryPaid(i));
+      }
     }
     const q = inquiryQuery.trim().toLowerCase();
     if (q) {
@@ -944,6 +966,7 @@ export default function AdminPage() {
       unresolvedError: unconfirmed.unresolvedError,
       feedback: unconfirmed.unconfirmedFeedback,
       review: unconfirmed.unconfirmedReview,
+      snsEvent: unconfirmed.unconfirmedSnsEvent,
       unresolvedAll: unconfirmed.unresolvedAll,
       refund: inquiries.filter((i) => i.type === "refund").length,
       pendingRefund: inquiries.filter((i) => {
@@ -1152,6 +1175,80 @@ export default function AdminPage() {
       }
     } finally {
       setSavingId(null);
+    }
+  };
+
+  const handleGrantSnsReward = async (item: AdminInquiry) => {
+    const detectedPhone =
+      item.sns_phone_digits ||
+      extractPhoneDigitsForSnsReward({
+        contact: item.contact,
+        content: item.content,
+        userEmail: item.user_email,
+        selectedReportLabels: item.selected_report_labels,
+      });
+
+    let phoneOverride: string | undefined;
+    if (detectedPhone && isValidKoreanMobileDigits(detectedPhone)) {
+      const ok = window.confirm(
+        `${formatPhoneNumber(detectedPhone)} 지갑에 인스타 스토리 인증 무상 당근 1개를 지급할까요?\n(계정당 1회 한정 · 환불 제외 프로모션 당근)`
+      );
+      if (!ok) return;
+    } else {
+      const entered = window.prompt(
+        "게시글에서 휴대폰 번호를 찾지 못했습니다.\n당근 1개를 지급할 고객 휴대폰 번호를 입력해 주세요 (예: 010-1234-5678):"
+      );
+      if (!entered || !entered.trim()) return;
+      phoneOverride = entered.trim();
+    }
+
+    setRewardingSnsId(item.id);
+    try {
+      const res = await fetch("/api/inquiries/sns-reward", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          inquiryId: item.id,
+          ...(phoneOverride ? { phoneOverride } : {}),
+        }),
+      });
+      if (res.status === 401 || res.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        message?: string;
+        inquiry?: Partial<AdminInquiry>;
+      };
+      if (res.ok && data.ok) {
+        setInquiries((prev) =>
+          prev.map((row) =>
+            row.id === item.id
+              ? {
+                  ...row,
+                  status: data.inquiry?.status || "지급 완료",
+                  admin_reply:
+                    data.inquiry?.admin_reply ?? row.admin_reply,
+                  contact: data.inquiry?.contact ?? row.contact,
+                  selected_report_labels:
+                    data.inquiry?.selected_report_labels ??
+                    row.selected_report_labels,
+                  sns_reward_paid:
+                    data.inquiry?.sns_reward_paid ?? row.sns_reward_paid,
+                  sns_phone_digits:
+                    data.inquiry?.sns_phone_digits ?? row.sns_phone_digits,
+                }
+              : row
+          )
+        );
+        showToast(data.message || "당근 1개가 지급되었습니다 🥕");
+      } else {
+        showToast(data.error || "당근 지급에 실패했습니다.");
+      }
+    } finally {
+      setRewardingSnsId(null);
     }
   };
 
@@ -2950,6 +3047,10 @@ export default function AdminPage() {
                       label: formatUnseenTabLabel("전체", counts.unresolvedAll),
                     },
                     {
+                      key: "sns_event",
+                      label: formatUnseenTabLabel("SNS 인증", counts.snsEvent),
+                    },
+                    {
                       key: "error",
                       label: formatUnseenTabLabel(
                         "오류 문의",
@@ -3021,13 +3122,21 @@ export default function AdminPage() {
               </div>
             </div>
 
-            {(filterType === "error" || filterType === "refund") && (
+            {(filterType === "error" ||
+              filterType === "refund" ||
+              filterType === "sns_event") && (
               <div className="mb-4 flex items-center gap-1.5">
                 {(
                   [
                     { key: "all", label: "전체" },
-                    { key: "unresolved", label: "미해결" },
-                    { key: "resolved", label: "해결" },
+                    {
+                      key: "unresolved",
+                      label: filterType === "sns_event" ? "미지급" : "미해결",
+                    },
+                    {
+                      key: "resolved",
+                      label: filterType === "sns_event" ? "지급완료" : "해결",
+                    },
                   ] as const
                 ).map((sub) => (
                   <button
@@ -3137,19 +3246,31 @@ export default function AdminPage() {
                       {item.images && item.images.length > 0 && (
                         <div className="mt-3 flex flex-wrap gap-2">
                           {item.images.map((src, idx) => (
-                            // eslint-disable-next-line @next/next/no-img-element -- base64 data URL attachment preview
-                            <img
+                            <button
                               key={idx}
-                              src={src}
-                              alt={`첨부 이미지 ${idx + 1}`}
-                              data-allow-save="true"
-                              className="h-24 w-24 rounded-2xl border border-violet-100 object-cover"
-                            />
+                              type="button"
+                              onClick={() => setPreviewImageSrc(src)}
+                              title="클릭하여 원본 크기로 보기"
+                              className="group relative overflow-hidden rounded-2xl border border-violet-200/80 hover:border-violet-400 transition"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element -- base64 data URL attachment preview */}
+                              <img
+                                src={src}
+                                alt={`첨부 이미지 ${idx + 1}`}
+                                data-allow-save="true"
+                                className="h-28 w-24 object-cover group-hover:scale-105 transition"
+                              />
+                              <span className="absolute inset-x-0 bottom-0 bg-black/55 py-0.5 text-[10px] font-bold text-white opacity-0 group-hover:opacity-100 transition">
+                                크게 보기
+                              </span>
+                            </button>
                           ))}
                         </div>
                       )}
 
-                      {item.type === "feedback" || item.type === "review" ? (
+                      {item.type === "feedback" ||
+                      item.type === "review" ||
+                      item.type === "sns_event" ? (
                         <div className="mt-4 space-y-3 border-t border-violet-100/80 pt-3">
                           {item.type === "review" &&
                             (() => {
@@ -3197,7 +3318,67 @@ export default function AdminPage() {
                                 </div>
                               );
                             })()}
-                          <div className="flex items-center justify-end gap-2">
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            {(item.type === "sns_event" ||
+                              item.type === "feedback") &&
+                              (() => {
+                                const paidRecord =
+                                  item.sns_reward_paid ??
+                                  extractSnsRewardPaidRecord(
+                                    item.selected_report_labels
+                                  );
+                                const isPaid = isSnsEventInquiryPaid(item);
+                                const targetPhoneDigits =
+                                  paidRecord?.phoneDigits ||
+                                  item.sns_phone_digits ||
+                                  extractPhoneDigitsForSnsReward({
+                                    contact: item.contact,
+                                    content: item.content,
+                                    userEmail: item.user_email,
+                                    selectedReportLabels:
+                                      item.selected_report_labels,
+                                  });
+
+                                if (isPaid) {
+                                  return (
+                                    <>
+                                      <span className="rounded-xl border border-orange-200 bg-[#fff4e8] px-3 py-1.5 text-xs font-extrabold text-[#c2410c]">
+                                        🥕 당근 1개 지급 완료
+                                        {paidRecord?.phoneDigits
+                                          ? ` (${formatPhoneNumber(paidRecord.phoneDigits)})`
+                                          : ""}
+                                      </span>
+                                      {targetPhoneDigits && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setWalletSearchSeed(targetPhoneDigits);
+                                            setActiveTab("wallets");
+                                          }}
+                                          className="rounded-xl border border-violet-200 bg-white px-3 py-1.5 text-xs font-bold text-[#4e3a8f] hover:bg-violet-50"
+                                        >
+                                          지갑 보기
+                                        </button>
+                                      )}
+                                    </>
+                                  );
+                                }
+
+                                return (
+                                  <button
+                                    type="button"
+                                    disabled={rewardingSnsId === item.id}
+                                    onClick={() =>
+                                      void handleGrantSnsReward(item)
+                                    }
+                                    className="rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs hover:brightness-110 disabled:opacity-50"
+                                  >
+                                    {rewardingSnsId === item.id
+                                      ? "지급 중..."
+                                      : "🥕 당근 1개 지급"}
+                                  </button>
+                                );
+                              })()}
                             {item.type === "review" && (
                               <button
                                 type="button"
@@ -3237,7 +3418,8 @@ export default function AdminPage() {
                                   : "후기 카드 복사"}
                               </button>
                             )}
-                            {item.status === "확인 완료" ? (
+                            {item.status === "지급 완료" ? null : item.status ===
+                              "확인 완료" ? (
                               <span className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
                                 ✓ 확인 완료
                               </span>
@@ -3638,6 +3820,34 @@ export default function AdminPage() {
             setReplyDrafts((prev) => ({ ...prev, [id]: adminReply }));
           }}
         />
+      )}
+      {previewImageSrc && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPreviewImageSrc(null)}
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[90vh] max-w-[92vw] rounded-3xl bg-white p-2 shadow-2xl"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- admin full-size attachment inspection */}
+            <img
+              src={previewImageSrc}
+              alt="첨부 이미지 원본 보기"
+              data-allow-save="true"
+              className="max-h-[82vh] max-w-[86vw] rounded-2xl object-contain"
+            />
+            <button
+              type="button"
+              onClick={() => setPreviewImageSrc(null)}
+              className="mt-2 w-full rounded-xl bg-[#261e3c] py-2 text-xs font-extrabold text-white hover:brightness-110"
+            >
+              닫기
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

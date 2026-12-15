@@ -422,7 +422,7 @@ export function ResultView({
                   onClick={onOpenNewCompat}
                   className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#9f2d5e] to-[#b54872] hover:brightness-105 text-white px-3 py-1 text-[11px] font-extrabold shadow-xs transition whitespace-nowrap"
                 >
-                  💕 다른 상대 궁합 보기 · 🥕 1
+                  💕 다른 상대 궁합 보기
                 </button>
               )}
             </div>

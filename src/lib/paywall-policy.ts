@@ -1,5 +1,6 @@
 import { MENU_ITEMS } from "@/lib/saju-constants";
 import { stripRefundStepLabels } from "@/lib/refund-steps";
+import { stripSnsControlLabels } from "@/lib/sns-event";
 import type { MenuCategory, SajuInput, SajuReport } from "@/lib/saju-types";
 
 const LOCKED_PREVIEW_NOTICE =
@@ -164,7 +165,7 @@ export function redactReportForPreview(report: SajuReport): SajuReport {
 }
 
 /**
- * 고객 문의 접수 시 selected_report_labels에서 내부 제어 태그(refund_step:*, refund_reclaim:*) 제거
+ * 고객 문의 접수 시 selected_report_labels에서 내부 제어 태그(refund_step:*, refund_reclaim:*, sns_reward_paid:*, sns_phone:*) 제거
  */
 export function sanitizeInquiryLabels(raw: unknown): string[] | null {
   if (!Array.isArray(raw)) return null;
@@ -172,7 +173,8 @@ export function sanitizeInquiryLabels(raw: unknown): string[] | null {
     .filter((item): item is string => typeof item === "string")
     .map((item) => item.trim())
     .filter(Boolean);
-  const stripped = (stripRefundStepLabels(strings) ?? [])
+  const withoutRefund = stripRefundStepLabels(strings) ?? [];
+  const stripped = (stripSnsControlLabels(withoutRefund) ?? [])
     .map((s) => s.slice(0, 80))
     .slice(0, 10);
   return stripped.length > 0 ? stripped : null;

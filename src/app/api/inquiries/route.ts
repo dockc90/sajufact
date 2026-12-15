@@ -24,6 +24,15 @@ import {
   stripRefundStepLabels,
 } from "@/lib/refund-steps";
 import {
+  encodeSnsPhoneLabel,
+  extractPhoneDigitsForSnsReward,
+  extractSnsRewardPaidRecord,
+  extractValidKoreanMobileDigits,
+  isSnsEventInquiryPaid,
+  isValidKoreanMobileDigits,
+  stripSnsControlLabels,
+} from "@/lib/sns-event";
+import {
   findChargeIntentByRef,
   findChargeIntentsByRefCodes,
   findWalletById,
@@ -303,6 +312,23 @@ export async function GET(req: NextRequest) {
     }
 
     const enrichedRows = rows.map((row) => {
+      const labels = Array.isArray(row.selected_report_labels)
+        ? (row.selected_report_labels as string[])
+        : null;
+      if (row.type === "sns_event" || row.type === "feedback") {
+        const snsRewardPaid = extractSnsRewardPaidRecord(labels);
+        const snsPhoneDigits = extractPhoneDigitsForSnsReward({
+          contact: typeof row.contact === "string" ? row.contact : null,
+          content: typeof row.content === "string" ? row.content : null,
+          userEmail: typeof row.user_email === "string" ? row.user_email : null,
+          selectedReportLabels: labels,
+        });
+        return {
+          ...row,
+          sns_reward_paid: snsRewardPaid,
+          sns_phone_digits: snsPhoneDigits,
+        };
+      }
       if (row.type !== "refund" || typeof row.id !== "string") return row;
       const contentStr = typeof row.content === "string" ? row.content : "";
       const refCode = rowRefMap.get(row.id);
@@ -499,18 +525,20 @@ export async function GET(req: NextRequest) {
     return false;
   });
 
-  const sanitizedRows = ownedRows.map((row) => ({
-    ...row,
-    selected_report_labels: stripRefundStepLabels(
-      Array.isArray(row.selected_report_labels)
-        ? (row.selected_report_labels as string[])
-        : null
-    ),
-    content:
-      typeof row.content === "string"
-        ? row.content.split("\n\n[약관 자동 검토:")[0]
-        : row.content,
-  }));
+  const sanitizedRows = ownedRows.map((row) => {
+    const rawLabels = Array.isArray(row.selected_report_labels)
+      ? (row.selected_report_labels as string[])
+      : null;
+    const withoutRefund = stripRefundStepLabels(rawLabels);
+    return {
+      ...row,
+      selected_report_labels: stripSnsControlLabels(withoutRefund),
+      content:
+        typeof row.content === "string"
+          ? row.content.split("\n\n[약관 자동 검토:")[0]
+          : row.content,
+    };
+  });
   return NextResponse.json({ ok: true, inquiries: sanitizedRows });
 }
 
@@ -543,7 +571,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = (await req.json()) as {
-      type: "error" | "feedback" | "review" | "refund";
+      type: "error" | "feedback" | "review" | "refund" | "sns_event";
       title: string;
       content: string;
       rating?: number;
@@ -557,7 +585,14 @@ export async function POST(req: NextRequest) {
       remainingCoins?: number;
     };
 
-    if (!body.type || !body.title || !body.content) {
+    const allowedTypes = new Set([
+      "error",
+      "feedback",
+      "review",
+      "refund",
+      "sns_event",
+    ]);
+    if (!body.type || !allowedTypes.has(body.type) || !body.title || !body.content) {
       return NextResponse.json(
         { ok: false, error: "필수 항목이 누락되었습니다." },
         { status: 400 }
@@ -779,13 +814,107 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const resolvedContact =
-      body.contact?.trim() ||
-      (phoneSession ? formatPhoneNumber(phoneSession.phoneDigits) : "");
-    const contactRefSuffix =
-      resolvedChargeRefCode ||
-      body.orderCode ||
-      (authedWallet ? authedWallet.wallet_id : "");
+    const sanitizedImages = sanitizeInquiryImages(body.images);
+    let snsPhoneDigits: string | null = null;
+
+    if (body.type === "sns_event") {
+      const candidatePhone =
+        extractValidKoreanMobileDigits(body.contact) ||
+        (phoneSession && isValidKoreanMobileDigits(phoneSession.phoneDigits)
+          ? normalizePhoneDigits(phoneSession.phoneDigits)
+          : null) ||
+        (authedWallet && isValidKoreanMobileDigits(authedWallet.phone_digits)
+          ? normalizePhoneDigits(authedWallet.phone_digits)
+          : null);
+
+      if (!candidatePhone) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "당근을 받으실 휴대폰 번호(010-0000-0000)를 정확히 입력해 주세요.",
+          },
+          { status: 400 }
+        );
+      }
+
+      if (!sanitizedImages || sanitizedImages.length === 0) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              "daltosaju.com 링크가 포함된 인스타 스토리 캡처 이미지를 1장 이상 첨부해 주세요.",
+          },
+          { status: 400 }
+        );
+      }
+
+      snsPhoneDigits = candidatePhone;
+
+      // 계정(휴대폰 번호)당 1회 참여/지급 중복 검사
+      const existingRes = await fetch(
+        `${supabaseUrl}/rest/v1/saju_inquiries?type=in.(sns_event,feedback)&select=id,type,status,contact,content,user_email,selected_report_labels&order=created_at.desc&limit=500`,
+        {
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+          },
+          cache: "no-store",
+        }
+      ).catch(() => null);
+
+      if (existingRes && existingRes.ok) {
+        const existingRows = (await existingRes.json()) as Array<{
+          id: string;
+          type: string;
+          status: string;
+          contact?: string | null;
+          content?: string | null;
+          user_email?: string | null;
+          selected_report_labels?: string[] | null;
+        }>;
+        for (const row of existingRows) {
+          const rowPhone = extractPhoneDigitsForSnsReward({
+            contact: row.contact,
+            content: row.content,
+            userEmail: row.user_email,
+            selectedReportLabels: row.selected_report_labels,
+          });
+          if (rowPhone !== snsPhoneDigits) continue;
+
+          if (isSnsEventInquiryPaid(row)) {
+            return NextResponse.json(
+              {
+                ok: false,
+                error:
+                  "해당 휴대폰 번호는 이미 인스타 스토리 인증 당근 1개를 지급받으셨어요. (계정당 1회 한정)",
+              },
+              { status: 409 }
+            );
+          }
+
+          if (row.type === "sns_event" && row.status !== "확인 완료") {
+            return NextResponse.json(
+              {
+                ok: false,
+                error:
+                  "이미 접수된 인스타 스토리 인증 건이 확인 대기 중이에요! 확인 후 지갑으로 지급해 드릴게요.",
+              },
+              { status: 409 }
+            );
+          }
+        }
+      }
+    }
+
+    const resolvedContact = snsPhoneDigits
+      ? formatPhoneNumber(snsPhoneDigits)
+      : body.contact?.trim() ||
+        (phoneSession ? formatPhoneNumber(phoneSession.phoneDigits) : "");
+    const contactRefSuffix = snsPhoneDigits
+      ? `wp_${snsPhoneDigits}`
+      : resolvedChargeRefCode ||
+        body.orderCode ||
+        (authedWallet ? authedWallet.wallet_id : "");
 
     const resolvedUserEmail = isAdAccountSession
       ? `${authedWallet?.user_name || "달토회원"} (무제한계정 · ${authedWallet?.wallet_id || "wp_01000009998"})`
@@ -794,6 +923,11 @@ export async function POST(req: NextRequest) {
         : body.userLabel
           ? body.userLabel.slice(0, 120)
           : null;
+
+    const baseLabels = sanitizeInquiryLabels(body.selectedReportLabels);
+    const finalLabels = snsPhoneDigits
+      ? [...(baseLabels ?? []), encodeSnsPhoneLabel(snsPhoneDigits)]
+      : baseLabels;
 
     const payload = {
       user_id: null,
@@ -814,8 +948,8 @@ export async function POST(req: NextRequest) {
         : contactRefSuffix
           ? contactRefSuffix.slice(0, 200)
           : null,
-      selected_report_labels: sanitizeInquiryLabels(body.selectedReportLabels),
-      images: sanitizeInquiryImages(body.images),
+      selected_report_labels: finalLabels,
+      images: sanitizedImages,
     };
 
     const res = await fetch(`${supabaseUrl}/rest/v1/saju_inquiries`, {

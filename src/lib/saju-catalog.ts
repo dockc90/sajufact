@@ -22,6 +22,9 @@ export const PINNED_CATALOG_MENU_IDS = [
   "newyear2027",
 ] as const satisfies readonly MenuCategory[];
 
+/** 고정 카드를 제외한 구매량 상위 카드 중 '인기' 배지를 부착할 개수 */
+export const POPULAR_CATALOG_BADGE_COUNT = 2;
+
 export const SAJU_CATALOG_ITEMS: readonly SajuCatalogItem[] = [
   {
     id: "lifetime",
@@ -55,7 +58,6 @@ export const SAJU_CATALOG_ITEMS: readonly SajuCatalogItem[] = [
     title: "너와 나의 오행 궁합",
     subtitle: "상대방·관계별 궁합 점수, 오늘·내일 케미 & 추천 행동",
     coinCost: 1,
-    badge: "인기",
     image: "/mascot/dalto-compat-v3.webp",
   },
   {
@@ -118,15 +120,41 @@ export function parseContentRangeCount(headerValue: string | null): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
+function withPopularBadges<
+  T extends { id: MenuCategory; badge?: "BEST" | "NEW" | "인기" },
+>(remaining: T[], markPopular: boolean): T[] {
+  return remaining.map((item, idx) => {
+    if (markPopular && idx < POPULAR_CATALOG_BADGE_COUNT) {
+      return { ...item, badge: "인기" as const };
+    }
+    if (item.badge === "인기") {
+      const next = { ...item };
+      delete next.badge;
+      return next;
+    }
+    return item;
+  });
+}
+
+export function getPopularCatalogMenuIds(
+  orderedMenuIds: readonly MenuCategory[]
+): MenuCategory[] {
+  return orderedMenuIds
+    .filter((id) => !PINNED_SET.has(id))
+    .slice(0, POPULAR_CATALOG_BADGE_COUNT);
+}
+
 /**
  * 고정 카드(990원 사주, 2027 정미년 신년운세)는 현재 순서를 유지하고,
  * 나머지 카드는 누적 구매량 내림차순(동률 시 기본 정의 순서 유지)으로 정렬합니다.
+ * 고정 카드를 제외한 구매량 상위 2개 카드에는 '인기' 배지를 부여합니다.
  */
 export function sortCatalogItemsByPurchaseCounts<
-  T extends { id: MenuCategory },
+  T extends { id: MenuCategory; badge?: "BEST" | "NEW" | "인기" },
 >(
   items: readonly T[],
-  purchaseCounts: Partial<Record<MenuCategory, number>>
+  purchaseCounts: Partial<Record<MenuCategory, number>>,
+  options?: { markPopular?: boolean }
 ): T[] {
   const byId = new Map<MenuCategory, T>();
   const defaultIndex = new Map<MenuCategory, number>();
@@ -149,20 +177,33 @@ export function sortCatalogItemsByPurchaseCounts<
     return (defaultIndex.get(a.id) ?? 0) - (defaultIndex.get(b.id) ?? 0);
   });
 
-  return [...pinned, ...remaining];
+  const badgedRemaining = withPopularBadges(
+    remaining,
+    options?.markPopular !== false
+  );
+
+  return [...pinned, ...badgedRemaining];
 }
 
 /**
  * 서버에서 받은 정렬된 메뉴 ID 배열을 카탈로그 아이템에 안전하게 적용합니다.
  * - 고정 카드(990원 사주, 2027 정미년 신년운세)는 항상 맨 앞 고정 순서를 보장합니다.
+ * - 고정 카드를 제외한 상위 2개 카드에는 '인기' 배지를 부여합니다.
  * - 응답에 누락된 카드는 기본 순서대로 뒤에 이어 붙입니다.
  */
-export function applyCatalogMenuOrder<T extends { id: MenuCategory }>(
+export function applyCatalogMenuOrder<
+  T extends { id: MenuCategory; badge?: "BEST" | "NEW" | "인기" },
+>(
   items: readonly T[],
-  orderedMenuIds?: readonly string[] | null
+  orderedMenuIds?: readonly string[] | null,
+  options?: { markPopular?: boolean }
 ): T[] {
+  const markPopular = options?.markPopular !== false;
+
   if (!Array.isArray(orderedMenuIds) || orderedMenuIds.length === 0) {
-    return [...items];
+    const pinned = items.filter((item) => PINNED_SET.has(item.id));
+    const remaining = items.filter((item) => !PINNED_SET.has(item.id));
+    return [...pinned, ...withPopularBadges(remaining, markPopular)];
   }
 
   const byId = new Map<MenuCategory, T>();
@@ -195,5 +236,5 @@ export function applyCatalogMenuOrder<T extends { id: MenuCategory }>(
     return (defaultIndex.get(a.id) ?? 0) - (defaultIndex.get(b.id) ?? 0);
   });
 
-  return [...pinned, ...remaining];
+  return [...pinned, ...withPopularBadges(remaining, markPopular)];
 }

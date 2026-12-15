@@ -87,13 +87,15 @@ describe("Admin tab unseen / unconfirmed badge helpers", () => {
     ).toBe(1);
   });
 
-  it("counts only unconfirmed/unresolved inquiries across error, feedback, and review", () => {
+  it("counts only unconfirmed/unresolved inquiries across error, feedback, review, and sns_event", () => {
     const result = computeUnconfirmedInquiryCounts([
       { type: "error", status: "답변 완료" },
       { type: "error", status: "접수됨" },
       { type: "feedback", status: "확인 완료" },
       { type: "feedback", status: "접수됨" },
       { type: "review", status: "확인 완료" },
+      { type: "sns_event", status: "지급 완료" },
+      { type: "sns_event", status: "접수 완료" },
       { type: "refund", status: "접수됨" },
     ]);
 
@@ -101,7 +103,8 @@ describe("Admin tab unseen / unconfirmed badge helpers", () => {
       unresolvedError: 1,
       unconfirmedFeedback: 1,
       unconfirmedReview: 0,
-      unresolvedAll: 2,
+      unconfirmedSnsEvent: 1,
+      unresolvedAll: 3,
     });
   });
 });

@@ -12,6 +12,7 @@ export async function GET(req: NextRequest) {
       ok: true,
       orderedMenuIds: snapshot.orderedMenuIds,
       pinnedMenuIds: snapshot.pinnedMenuIds,
+      popularMenuIds: snapshot.popularMenuIds,
       updatedAt: snapshot.updatedAt,
     },
     {

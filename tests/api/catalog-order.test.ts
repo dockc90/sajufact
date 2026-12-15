@@ -51,6 +51,18 @@ describe("Precision Saju catalog ordering (pinned top 2 + remaining by purchase 
       "daeun",
       "taekil",
     ]);
+
+    // Pinned 2 keep their original badges; top 2 non-pinned get '인기'; rest do not have '인기'
+    expect(sorted.map((item) => ({ id: item.id, badge: item.badge }))).toEqual([
+      { id: "lifetime", badge: "BEST" },
+      { id: "newyear2027", badge: "NEW" },
+      { id: "compatibility", badge: "인기" },
+      { id: "exam", badge: "인기" },
+      { id: "yeonun", badge: undefined },
+      { id: "love", badge: undefined },
+      { id: "daeun", badge: undefined },
+      { id: "taekil", badge: undefined },
+    ]);
   });
 
   it("preserves default order as deterministic tie-breaker and sanitizes invalid counts", () => {
@@ -95,10 +107,47 @@ describe("Precision Saju catalog ordering (pinned top 2 + remaining by purchase 
       "daeun",
       "yeonun",
     ]);
+    expect(applied.map((item) => ({ id: item.id, badge: item.badge }))).toEqual(
+      [
+        { id: "lifetime", badge: "BEST" },
+        { id: "newyear2027", badge: "NEW" },
+        { id: "exam", badge: "인기" },
+        { id: "taekil", badge: "인기" },
+        { id: "love", badge: undefined },
+        { id: "compatibility", badge: undefined },
+        { id: "daeun", badge: undefined },
+        { id: "yeonun", badge: undefined },
+      ]
+    );
 
+    // When exam is outside top 2, it retains its NEW badge and only top 2 non-pinned get '인기'
+    const nonExamTop = applyCatalogMenuOrder(SAJU_CATALOG_ITEMS, [
+      "lifetime",
+      "newyear2027",
+      "compatibility",
+      "yeonun",
+      "taekil",
+      "love",
+      "daeun",
+      "exam",
+    ]);
+    expect(nonExamTop.find((i) => i.id === "compatibility")?.badge).toBe("인기");
+    expect(nonExamTop.find((i) => i.id === "yeonun")?.badge).toBe("인기");
+    expect(nonExamTop.find((i) => i.id === "exam")?.badge).toBe("NEW");
     expect(
-      applyCatalogMenuOrder(SAJU_CATALOG_ITEMS, null).map((i) => i.id)
-    ).toEqual(SAJU_CATALOG_ITEMS.map((i) => i.id));
+      nonExamTop.filter((i) => i.badge === "인기").map((i) => i.id)
+    ).toEqual(["compatibility", "yeonun"]);
+
+    // markPopular: false suppresses dynamic '인기' badges while loading
+    const loadingState = applyCatalogMenuOrder(SAJU_CATALOG_ITEMS, null, {
+      markPopular: false,
+    });
+    expect(loadingState.map((i) => i.id)).toEqual(
+      SAJU_CATALOG_ITEMS.map((i) => i.id)
+    );
+    expect(loadingState.filter((i) => i.badge === "인기")).toHaveLength(0);
+    expect(loadingState.find((i) => i.id === "lifetime")?.badge).toBe("BEST");
+    expect(loadingState.find((i) => i.id === "newyear2027")?.badge).toBe("NEW");
   });
 
   it("parses PostgREST Content-Range headers accurately", () => {
@@ -152,6 +201,7 @@ describe("Precision Saju catalog ordering (pinned top 2 + remaining by purchase 
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.ok).toBe(true);
     expect(body.pinnedMenuIds).toEqual([...PINNED_CATALOG_MENU_IDS]);
+    expect(body.popularMenuIds).toEqual(["compatibility", "daeun"]);
     expect(body.orderedMenuIds).toEqual([
       "lifetime",
       "newyear2027",

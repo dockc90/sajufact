@@ -94,19 +94,31 @@ export function computeUnconfirmedInquiryCounts(
   unresolvedError: number;
   unconfirmedFeedback: number;
   unconfirmedReview: number;
+  unconfirmedSnsEvent: number;
   unresolvedAll: number;
 } {
   let unresolvedError = 0;
   let unconfirmedFeedback = 0;
   let unconfirmedReview = 0;
+  let unconfirmedSnsEvent = 0;
 
   for (const item of inquiries) {
     if (item.type === "error" && item.status !== "답변 완료") {
       unresolvedError += 1;
-    } else if (item.type === "feedback" && item.status !== "확인 완료") {
+    } else if (
+      item.type === "feedback" &&
+      item.status !== "확인 완료" &&
+      item.status !== "지급 완료"
+    ) {
       unconfirmedFeedback += 1;
     } else if (item.type === "review" && item.status !== "확인 완료") {
       unconfirmedReview += 1;
+    } else if (
+      item.type === "sns_event" &&
+      item.status !== "지급 완료" &&
+      item.status !== "확인 완료"
+    ) {
+      unconfirmedSnsEvent += 1;
     }
   }
 
@@ -114,7 +126,12 @@ export function computeUnconfirmedInquiryCounts(
     unresolvedError,
     unconfirmedFeedback,
     unconfirmedReview,
-    unresolvedAll: unresolvedError + unconfirmedFeedback + unconfirmedReview,
+    unconfirmedSnsEvent,
+    unresolvedAll:
+      unresolvedError +
+      unconfirmedFeedback +
+      unconfirmedReview +
+      unconfirmedSnsEvent,
   };
 }
 

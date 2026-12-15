@@ -8,7 +8,9 @@ import {
   Check,
   ChevronRight,
   Copy,
+  Gift,
   ImagePlus,
+  Link2,
   Mail,
   MessageSquare,
   RefreshCw,
@@ -18,7 +20,13 @@ import {
   X,
 } from "lucide-react";
 import { BUSINESS_INFO } from "@/lib/legal";
+import { formatPhoneNumber, normalizePhoneDigits } from "@/lib/order-security";
 import { MENU_ITEMS } from "@/lib/saju-constants";
+import {
+  SNS_EVENT_DISPLAY_URL,
+  SNS_EVENT_SITE_URL,
+  isValidKoreanMobileDigits,
+} from "@/lib/sns-event";
 import {
   buildOrderAuthHeaders,
   loadOrderDraft,
@@ -32,8 +40,28 @@ import {
 import { buildWalletAuthHeaders } from "@/lib/wallet-client";
 import type { ServerChargeHistoryItem } from "@/app/api/wallet/charges/route";
 
-export type SupportInquiryType = "error" | "feedback" | "review" | "refund";
-type SupportView = "hub" | "error" | "feedback" | "review" | "refund" | "detail" | "payments";
+export type SupportInquiryType =
+  | "error"
+  | "feedback"
+  | "review"
+  | "refund"
+  | "sns_event";
+export type SupportInitialView =
+  | "hub"
+  | "error"
+  | "feedback"
+  | "review"
+  | "refund"
+  | "sns_event";
+type SupportView =
+  | "hub"
+  | "error"
+  | "feedback"
+  | "review"
+  | "refund"
+  | "sns_event"
+  | "detail"
+  | "payments";
 
 export interface SupportInquiryRecord {
   id: string;
@@ -71,6 +99,10 @@ const TYPE_META: Record<
   refund: {
     label: "환불 요청",
     badgeCls: "bg-sky-50 text-sky-700 border-sky-200",
+  },
+  sns_event: {
+    label: "SNS 인증",
+    badgeCls: "bg-[#fff4e8] text-[#c2410c] border-orange-200",
   },
 };
 
@@ -258,6 +290,8 @@ function ScreenshotUploader({
 
 interface SupportCenterModalProps {
   open: boolean;
+  initialView?: SupportInitialView;
+  defaultPhone?: string;
   walletCoins: number;
   unlockedReportIds: string[];
   onClose: () => void;
@@ -267,13 +301,15 @@ interface SupportCenterModalProps {
 
 export function SupportCenterModal({
   open,
+  initialView = "hub",
+  defaultPhone,
   walletCoins,
   unlockedReportIds,
   onClose,
   onReviewReward,
   onOpenReviewBoard,
 }: SupportCenterModalProps) {
-  const [view, setView] = useState<SupportView>("hub");
+  const [view, setView] = useState<SupportView>(initialView);
   const [inquiryTab, setInquiryTab] = useState<SupportInquiryType>("error");
   const [reviewRewardPopupOpen, setReviewRewardPopupOpen] = useState(false);
   const [inquiries, setInquiries] = useState<SupportInquiryRecord[]>([]);
@@ -282,6 +318,7 @@ export function SupportCenterModal({
     useState<SupportInquiryRecord | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [copiedSiteUrl, setCopiedSiteUrl] = useState(false);
 
   // 오류 문의 상태
   const [reportQuery, setReportQuery] = useState("");
@@ -291,7 +328,15 @@ export function SupportCenterModal({
 
   // 피드백 상태
   const [feedbackText, setFeedbackText] = useState("");
+  const [feedbackContact, setFeedbackContact] = useState("");
   const [feedbackImages, setFeedbackImages] = useState<string[]>([]);
+
+  // 인스타 스토리 SNS 인증 이벤트 상태
+  const [snsPhone, setSnsPhone] = useState("");
+  const [snsNote, setSnsNote] = useState("");
+  const [snsImages, setSnsImages] = useState<string[]>([]);
+  const [snsSubmitting, setSnsSubmitting] = useState(false);
+  const [snsError, setSnsError] = useState<string | null>(null);
 
   // 리뷰 남기기 상태
   const [rating, setRating] = useState(5);
@@ -338,9 +383,15 @@ export function SupportCenterModal({
           "0"
         )}-${String(kst.getUTCDate()).padStart(2, "0")}`
       );
-      setView("hub");
-      setInquiryTab("error");
+      setView(initialView);
+      setInquiryTab(initialView === "sns_event" ? "sns_event" : "error");
       setReviewRewardPopupOpen(false);
+      setSnsError(null);
+      const seedPhone = (defaultPhone || loadOrderDraft().phone || "").trim();
+      if (seedPhone) {
+        setSnsPhone((prev) => prev || formatPhoneNumber(seedPhone));
+        setFeedbackContact((prev) => prev || formatPhoneNumber(seedPhone));
+      }
       const localList = loadInquiries();
       setInquiries(localList);
       const reports = loadLocalArchive();
@@ -478,11 +529,22 @@ export function SupportCenterModal({
         } catch {}
       })();
     });
-  }, [open]);
+  }, [open, initialView, defaultPhone]);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(null), 3200);
+  };
+
+  const handleCopySiteUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(SNS_EVENT_SITE_URL);
+      setCopiedSiteUrl(true);
+      showToast(`${SNS_EVENT_DISPLAY_URL} 링크가 복사되었어요!`);
+      window.setTimeout(() => setCopiedSiteUrl(false), 2000);
+    } catch {
+      showToast(`링크를 직접 입력해 주세요: ${SNS_EVENT_DISPLAY_URL}`);
+    }
   };
 
   const handleCopySupportEmail = async () => {
@@ -544,6 +606,8 @@ export function SupportCenterModal({
       i.status !== "답변 완료" &&
       i.status !== "해결 완료" &&
       i.status !== "등록완료" &&
+      i.status !== "확인 완료" &&
+      i.status !== "지급 완료" &&
       i.status !== "환불 완료" &&
       i.status !== "환불 불가" &&
       i.status !== "처리 완료"
@@ -653,6 +717,7 @@ export function SupportCenterModal({
   const handleSubmitFeedback = () => {
     const clean = feedbackText.trim();
     if (!clean) return;
+    const cleanContact = feedbackContact.trim();
     appendInquiry(
       {
         id: `inq-${Date.now()}`,
@@ -661,12 +726,95 @@ export function SupportCenterModal({
         content: clean,
         createdAt: new Date().toISOString(),
         status: "등록완료",
+        contact: cleanContact || undefined,
         images: feedbackImages,
       },
       "소중한 피드백이 달토 팀에 전달되었어요!"
     );
     setFeedbackText("");
     setFeedbackImages([]);
+  };
+
+  const handleSubmitSnsEvent = async () => {
+    const phoneDigits = normalizePhoneDigits(snsPhone);
+    if (!isValidKoreanMobileDigits(phoneDigits)) {
+      setSnsError("당근을 받으실 휴대폰 번호(010-0000-0000)를 정확히 입력해 주세요.");
+      return;
+    }
+    if (snsImages.length === 0) {
+      setSnsError("daltosaju.com 링크가 포함된 인스타 스토리 캡처 이미지를 첨부해 주세요.");
+      return;
+    }
+
+    setSnsSubmitting(true);
+    setSnsError(null);
+
+    const formattedPhone = formatPhoneNumber(phoneDigits);
+    const cleanNote = snsNote.trim();
+    const contentText = cleanNote
+      ? `[인스타 스토리 인증 · ${formattedPhone}]\n${cleanNote}`
+      : `[인스타 스토리 인증 · ${formattedPhone}]\ndaltosaju.com 링크가 포함된 인스타 스토리 인증샷을 제출합니다.`;
+    const titleText = `[인스타 스토리 인증] ${formattedPhone}`;
+
+    try {
+      const latestOrder = loadRecentOrderBookmarks()[0];
+      const userLabel = latestOrder?.userName
+        ? `${latestOrder.userName} (SNS 이벤트)`
+        : "인스타 스토리 이벤트 참여자";
+
+      const postRes = await fetch("/api/inquiries", {
+        method: "POST",
+        headers: buildWalletAuthHeaders({
+          "Content-Type": "application/json",
+        }),
+        credentials: "include",
+        body: JSON.stringify({
+          type: "sns_event",
+          title: titleText,
+          content: contentText,
+          contact: formattedPhone,
+          userLabel,
+          images: snsImages,
+          remainingCoins: serverWalletCoins ?? walletCoins,
+        }),
+      });
+
+      const postData = (await postRes.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        inquiry?: { id?: string; status?: string; created_at?: string };
+      };
+
+      if (!postRes.ok || !postData.ok) {
+        setSnsError(
+          postData.error || "인증 접수 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요."
+        );
+        return;
+      }
+
+      const savedRec: SupportInquiryRecord = {
+        id: postData.inquiry?.id || `inq-${Date.now()}`,
+        type: "sns_event",
+        title: titleText,
+        content: contentText,
+        createdAt: postData.inquiry?.created_at || new Date().toISOString(),
+        status: postData.inquiry?.status || "접수 완료",
+        contact: formattedPhone,
+        images: snsImages,
+      };
+      const next = [savedRec, ...inquiries];
+      setInquiries(next);
+      saveInquiries(next);
+      setSnsNote("");
+      setSnsImages([]);
+      setInquiryTab("sns_event");
+      setView("hub");
+      showToast("인스타 스토리 인증이 접수되었어요! 확인 후 당근 1개를 지급해 드릴게요 🥕");
+    } catch {
+      setSnsError("네트워크 연결이 불안정해요. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setSnsSubmitting(false);
+    }
   };
 
   const handleSubmitReview = () => {
@@ -752,6 +900,7 @@ export function SupportCenterModal({
     feedback: "피드백",
     review: "리뷰 남기기",
     refund: "환불 요청",
+    sns_event: "인스타 스토리 인증",
     detail: "문의 상세 내역",
     payments: "결제 내역 · 환불 현황",
   };
@@ -813,6 +962,13 @@ export function SupportCenterModal({
 
               {(
                 [
+                  {
+                    id: "sns_event" as const,
+                    icon: Gift,
+                    iconCls: "text-[#c2410c]",
+                    title: "인스타 스토리 인증 (🥕 1개 무료)",
+                    sub: "결과 화면 + daltosaju.com 링크 올리고 당근 1개 받기 (1인 1회)",
+                  },
                   {
                     id: "error" as const,
                     icon: AlertTriangle,
@@ -925,10 +1081,11 @@ export function SupportCenterModal({
                   </span>
                 )}
               </div>
-              <div className="grid grid-cols-4 gap-1 bg-violet-50/90 p-1.5 border-b border-violet-100/70">
+              <div className="grid grid-cols-5 gap-1 bg-violet-50/90 p-1.5 border-b border-violet-100/70">
                 {(
                   [
-                    { id: "error", label: "오류문의" },
+                    { id: "sns_event", label: "SNS인증" },
+                    { id: "error", label: "오류" },
                     { id: "feedback", label: "피드백" },
                     { id: "review", label: "리뷰" },
                     { id: "refund", label: "환불" },
@@ -938,7 +1095,7 @@ export function SupportCenterModal({
                     key={tab.id}
                     type="button"
                     onClick={() => setInquiryTab(tab.id)}
-                    className={`py-1.5 rounded-xl text-[11px] font-black transition ${
+                    className={`py-1.5 rounded-xl text-[10.5px] font-black transition ${
                       inquiryTab === tab.id
                         ? "bg-white text-violet-900 shadow-xs"
                         : "text-slate-500 hover:text-slate-800"
@@ -1173,6 +1330,143 @@ export function SupportCenterModal({
             </div>
           )}
 
+          {view === "sns_event" && (
+            <div className="space-y-4">
+              <div className="moonlight-atelier-bg px-4 py-4 text-center border-b border-violet-300/20 space-y-1 text-white">
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/15 border border-amber-200/40 px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#f7d78c]">
+                  🥕 계정(휴대폰 번호)당 1회 한정
+                </span>
+                <p className="font-serif text-sm sm:text-[15px] font-black text-white break-keep text-balance">
+                  인스타 스토리 인증하면 당근 1개 무료 지급!
+                </p>
+                <p className="text-[11.5px] font-medium text-violet-100/90 break-keep text-balance">
+                  사주·궁합 결과 화면과 <strong className="text-[#f7d78c]">{SNS_EVENT_DISPLAY_URL}</strong> 링크 스티커를 함께 올려주세요.
+                </p>
+              </div>
+
+              <div className="px-4 pb-5 space-y-4 text-left">
+                {/* 3단계 참여 안내 + daltosaju.com 원클릭 복사 */}
+                <div className="glass-card rounded-2xl p-3.5 space-y-2.5 border border-orange-200/70">
+                  <p className="text-xs font-black text-[#261e3c]">
+                    ✨ 30초 참여 방법
+                  </p>
+                  <ol className="space-y-1.5 text-[11.5px] text-[#4c435e] leading-relaxed break-keep">
+                    <li>
+                      <strong className="text-[#4e3a8f]">1.</strong> 달토사주 결과 화면(사주·신년운세·궁합 등)을 캡처해 주세요.
+                    </li>
+                    <li>
+                      <strong className="text-[#4e3a8f]">2.</strong> 인스타 스토리에{" "}
+                      <strong className="text-[#c2410c]">{SNS_EVENT_DISPLAY_URL}</strong> 링크 스티커를 붙여 업로드해 주세요.
+                    </li>
+                    <li>
+                      <strong className="text-[#4e3a8f]">3.</strong> 올린 스토리 캡처와 당근 받을 휴대폰 번호를 아래에 제출해 주세요!
+                    </li>
+                  </ol>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopySiteUrl()}
+                    className="w-full py-2 px-3 rounded-xl bg-[#fff4e8] hover:bg-orange-100/80 border border-orange-200/90 text-[#c2410c] text-xs font-extrabold transition flex items-center justify-center gap-1.5"
+                  >
+                    {copiedSiteUrl ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span>{SNS_EVENT_DISPLAY_URL} 복사 완료! 스토리 링크에 붙여넣으세요</span>
+                      </>
+                    ) : (
+                      <>
+                        <Link2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>{SNS_EVENT_DISPLAY_URL} 링크 복사하기</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {/* 휴대폰 번호 입력 (필수) */}
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="sns-event-phone-input"
+                    className="block text-xs font-black text-[#261e3c]"
+                  >
+                    당근 받으실 휴대폰 번호 <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    id="sns-event-phone-input"
+                    type="tel"
+                    inputMode="tel"
+                    value={snsPhone}
+                    onChange={(e) => {
+                      setSnsPhone(e.target.value);
+                      if (snsError) setSnsError(null);
+                    }}
+                    placeholder="010-1234-5678"
+                    className="w-full rounded-2xl bg-white border border-violet-200/80 px-3.5 py-3 text-xs sm:text-[13px] font-semibold text-slate-900 outline-none focus:border-violet-500 shadow-2xs"
+                  />
+                  <p className="text-[11px] text-[#6a5f7d]">
+                    입력하신 번호의 달토 당근 지갑으로 지급되며, 번호당 1회만 참여할 수 있어요.
+                  </p>
+                </div>
+
+                {/* 스토리 캡처 첨부 (필수) */}
+                <div className="space-y-1.5">
+                  <p className="text-xs font-black text-[#261e3c]">
+                    인스타 스토리 캡처 이미지 <span className="text-rose-600">*</span>
+                  </p>
+                  <ScreenshotUploader
+                    images={snsImages}
+                    onAddImages={(urls) => {
+                      setSnsImages((prev) => [...prev, ...urls].slice(0, 3));
+                      if (snsError) setSnsError(null);
+                    }}
+                    onRemoveImage={(idx) =>
+                      setSnsImages((prev) => prev.filter((_, i) => i !== idx))
+                    }
+                  />
+                </div>
+
+                {/* 선택 메모 / 인스타 아이디 */}
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="sns-event-note-input"
+                    className="block text-xs font-black text-[#261e3c]"
+                  >
+                    인스타 아이디 또는 짧은 한마디{" "}
+                    <span className="text-[#6a5f7d] font-semibold">(선택)</span>
+                  </label>
+                  <textarea
+                    id="sns-event-note-input"
+                    rows={2}
+                    maxLength={250}
+                    value={snsNote}
+                    onChange={(e) => setSnsNote(e.target.value)}
+                    placeholder="예) @my_insta / 궁합 결과 재밌어서 스토리 올렸어요!"
+                    className="w-full rounded-2xl bg-white border border-violet-200/80 p-3 text-xs sm:text-[13px] text-slate-900 leading-relaxed outline-none focus:border-violet-500 resize-none shadow-2xs"
+                  />
+                </div>
+
+                {snsError && (
+                  <div className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700 leading-relaxed break-keep">
+                    {snsError}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={snsSubmitting}
+                  onClick={() => void handleSubmitSnsEvent()}
+                  className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white font-black text-sm shadow-md transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {snsSubmitting
+                    ? "인증 접수 중..."
+                    : "인스타 스토리 인증하고 당근 1개 신청하기"}
+                </button>
+
+                <p className="text-[10.5px] text-center text-[#6a5f7d] leading-relaxed break-keep">
+                  확인 후 영업일 기준 24시간 내 지갑에 지급됩니다. 무상 프로모션 당근은 환불 대상에서 제외되며, 링크 미포함·삭제된 스토리는 지급이 제한될 수 있어요.
+                </p>
+              </div>
+            </div>
+          )}
+
           {view === "feedback" && (
             <div className="space-y-4">
               <div className="bg-gradient-to-r from-[#fff3d6] via-[#ffe9df] to-[#fce7f3] px-4 py-4 text-center border-b border-amber-200/70 space-y-0.5">
@@ -1193,6 +1487,24 @@ export function SupportCenterModal({
                   placeholder="예) 재회운을 추가해주세요!"
                   className="w-full rounded-2xl bg-white border border-violet-200/80 p-3.5 text-xs sm:text-[13px] text-slate-900 leading-relaxed outline-none focus:border-violet-400 resize-none shadow-2xs"
                 />
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="feedback-contact-input"
+                    className="block text-[11.5px] font-bold text-[#4c435e]"
+                  >
+                    연락처 (휴대폰 번호 · 이벤트/답변 확인용, 선택)
+                  </label>
+                  <input
+                    id="feedback-contact-input"
+                    type="tel"
+                    inputMode="tel"
+                    value={feedbackContact}
+                    onChange={(e) => setFeedbackContact(e.target.value)}
+                    placeholder="010-1234-5678"
+                    className="w-full rounded-2xl bg-white border border-violet-200/80 px-3.5 py-2.5 text-xs sm:text-[13px] text-slate-900 outline-none focus:border-violet-400 shadow-2xs"
+                  />
+                </div>
 
                 <ScreenshotUploader
                   images={feedbackImages}

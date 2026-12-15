@@ -41,6 +41,11 @@ import {
   applyCatalogMenuOrder,
 } from "@/lib/saju-catalog";
 import { BUSINESS_INFO } from "@/lib/legal";
+import {
+  SNS_EVENT_BANNER_CTA,
+  SNS_EVENT_BANNER_TEXT,
+} from "@/lib/sns-event";
+import type { SupportInitialView } from "@/components/SupportCenterModal";
 import { HomeReviewMarquee } from "@/components/HomeReviewMarquee";
 import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -340,9 +345,13 @@ export default function HomePage() {
   const [catalogMenuOrder, setCatalogMenuOrder] = useState<
     MenuCategory[] | null
   >(null);
+  const [catalogOrderLoaded, setCatalogOrderLoaded] = useState(false);
   const orderedCatalogItems = useMemo(
-    () => applyCatalogMenuOrder(SAJU_CATALOG_ITEMS, catalogMenuOrder),
-    [catalogMenuOrder]
+    () =>
+      applyCatalogMenuOrder(SAJU_CATALOG_ITEMS, catalogMenuOrder, {
+        markPopular: catalogOrderLoaded,
+      }),
+    [catalogMenuOrder, catalogOrderLoaded]
   );
 
   useEffect(() => {
@@ -365,6 +374,8 @@ export default function HomePage() {
         }
       } catch {
         // silent fallback to default catalog order
+      } finally {
+        if (active) setCatalogOrderLoaded(true);
       }
     })();
     return () => {
@@ -444,6 +455,12 @@ export default function HomePage() {
   const [dailyDraw, setDailyDraw] = useState<DailyCatcherDraw | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(null);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [supportInitialView, setSupportInitialView] =
+    useState<SupportInitialView>("hub");
+  const openSupportModal = (view: SupportInitialView = "hub") => {
+    setSupportInitialView(view);
+    setSupportOpen(true);
+  };
   const [menuOpen, setMenuOpen] = useState(false);
 
   const uiDepth =
@@ -1231,7 +1248,9 @@ export default function HomePage() {
         setIsRestoringUrl(true);
         router.replace(`/result/${encodeURIComponent(savedId)}`);
       } else if (supportParam === "1") {
-        setSupportOpen(true);
+        openSupportModal("hub");
+      } else if (supportParam === "sns") {
+        openSupportModal("sns_event");
       } else if (startParam) {
         const resolvedStart = resolveStartDeepLink(startParam);
         if (resolvedStart?.kind === "mypage") {
@@ -1977,7 +1996,7 @@ export default function HomePage() {
             </button>
             <button
               type="button"
-              onClick={() => setSupportOpen(true)}
+              onClick={() => openSupportModal("hub")}
               aria-label="문의하기"
               title="문의하기 · 오류·피드백·리뷰·환불"
               className="hidden sm:flex w-10 h-10 rounded-full bg-white hover:bg-violet-50 border border-[#e9dff2] items-center justify-center text-[#4e3a8f] transition shrink-0"
@@ -2098,12 +2117,27 @@ export default function HomePage() {
 
       {phase === "home" && (
         <div
-          className={`max-w-4xl mx-auto w-full px-4 sm:px-6 pt-4 sm:pt-5 pb-28 relative ${
-            homeTab === "reports" ? "space-y-3.5 sm:space-y-4" : "space-y-6"
+          className={`max-w-4xl mx-auto w-full px-4 sm:px-6 pt-3 sm:pt-4 pb-28 relative ${
+            homeTab === "reports" ? "space-y-3.5 sm:space-y-4" : "space-y-5 sm:space-y-6"
           }`}
         >
-          {/* 홈 화면 3탭 네비게이션 */}
-          <div>
+          {/* 상단 1줄 인스타 스토리 인증 이벤트 배너 + 홈 3탭 네비게이션 */}
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={() => openSupportModal("sns_event")}
+              aria-label="인스타 스토리 인증 이벤트 참여하기"
+              className="group w-full flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-gradient-to-r from-[#fff4e8] via-[#fdf2f8] to-[#f4edff] hover:brightness-[0.99] border border-orange-200/85 shadow-[0_4px_14px_rgba(42,29,79,0.06)] transition text-left"
+            >
+              <span className="text-[11.5px] min-[390px]:text-xs sm:text-[13px] font-extrabold text-[#261e3c] truncate">
+                {SNS_EVENT_BANNER_TEXT}
+              </span>
+              <span className="shrink-0 inline-flex items-center rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-2.5 sm:px-3 py-1 text-[10.5px] sm:text-[11.5px] font-black text-white shadow-2xs group-hover:brightness-110 transition whitespace-nowrap">
+                {SNS_EVENT_BANNER_CTA}
+              </span>
+            </button>
+
+            {/* 홈 화면 3탭 네비게이션 */}
             <div
               role="tablist"
               aria-label="홈 화면 탭"
@@ -2386,7 +2420,7 @@ export default function HomePage() {
                   </a>
                   <button
                     type="button"
-                    onClick={() => setSupportOpen(true)}
+                    onClick={() => openSupportModal("hub")}
                     className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] to-[#6d42c7] hover:brightness-105 text-white px-4 py-2 text-xs font-extrabold shadow-xs transition shrink-0"
                   >
                     1:1 문의하기
@@ -2471,7 +2505,7 @@ export default function HomePage() {
           </section>
 
           {/* 결제 심사용 사업자 정보 & 약관 푸터 (단일 진실 원천 /terms · /privacy 직결) */}
-          <SiteFooter onOpenSupport={() => setSupportOpen(true)} />
+          <SiteFooter onOpenSupport={() => openSupportModal("hub")} />
 
           {/* PC·모바일 공통 풀폭 라벨 하단 네비게이션 (430px 앱 셸 폭 정렬 · 56px 안전영역 · 11.5px 이상 가독 라벨) */}
           <nav
@@ -3017,6 +3051,8 @@ export default function HomePage() {
       {supportOpen && (
         <SupportCenterModal
           open={supportOpen}
+          initialView={supportInitialView}
+          defaultPhone={keeperPhone}
           walletCoins={wallet.coins}
           unlockedReportIds={wallet.unlockedReportIds}
           onClose={() => setSupportOpen(false)}
@@ -3043,7 +3079,7 @@ export default function HomePage() {
           setChargeInitialTab("charge");
           setChargeOpen(true);
         }}
-        onOpenSupport={() => setSupportOpen(true)}
+        onOpenSupport={() => openSupportModal("hub")}
         onOpenArchive={() => setArchiveOpen(true)}
         onExchangeCarrotForChats={handleExchangeCarrotForChats}
         onGiftCarrots={handleGiftCarrots}

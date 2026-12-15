@@ -3,6 +3,7 @@ import {
   PINNED_CATALOG_MENU_IDS,
   SAJU_CATALOG_ITEMS,
   SORTABLE_CATALOG_MENU_IDS,
+  getPopularCatalogMenuIds,
   parseContentRangeCount,
   sortCatalogItemsByPurchaseCounts,
 } from "@/lib/saju-catalog";
@@ -11,6 +12,7 @@ import type { MenuCategory } from "@/lib/saju-types";
 export interface CatalogOrderSnapshot {
   orderedMenuIds: MenuCategory[];
   pinnedMenuIds: MenuCategory[];
+  popularMenuIds: MenuCategory[];
   updatedAt: string;
   fromDb: boolean;
 }
@@ -127,9 +129,11 @@ export async function getOrderedCatalogMenuIds(options?: {
     counts
   );
 
+  const orderedMenuIds = sortedItems.map((item) => item.id);
   const snapshot: CatalogOrderSnapshot = {
-    orderedMenuIds: sortedItems.map((item) => item.id),
+    orderedMenuIds,
     pinnedMenuIds: [...PINNED_CATALOG_MENU_IDS],
+    popularMenuIds: getPopularCatalogMenuIds(orderedMenuIds),
     updatedAt: new Date(now).toISOString(),
     fromDb,
   };
