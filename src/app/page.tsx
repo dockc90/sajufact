@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -36,6 +36,10 @@ import {
   BIRTH_HOUR_OPTIONS,
   getKst23ResetCycleKey,
 } from "@/lib/saju-constants";
+import {
+  SAJU_CATALOG_ITEMS,
+  applyCatalogMenuOrder,
+} from "@/lib/saju-catalog";
 import { BUSINESS_INFO } from "@/lib/legal";
 import { HomeReviewMarquee } from "@/components/HomeReviewMarquee";
 import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
@@ -159,85 +163,6 @@ const PAYWALL_SCHEMA_VERSION = 2;
 const PROFILES_STORAGE_KEY = "sajufact_saved_profiles_v1";
 const ACTIVE_PROFILE_STORAGE_KEY = "sajufact_active_profile_id_v1";
 const DAILY_DRAW_STORAGE_KEY = "sajufact_daily_draw_v1";
-
-const SAJU_CATALOG_ITEMS: Array<{
-  id: MenuCategory;
-  category: "basic" | "love" | "timing";
-  title: string;
-  subtitle: string;
-  coinCost: number;
-  image: string;
-  badge?: "BEST" | "NEW" | "인기";
-}> = [
-  {
-    id: "lifetime",
-    category: "basic",
-    title: "990원 사주",
-    subtitle: "타고난 자연 물상 · 기질 · 재물 · 개운 사물 총정리",
-    coinCost: 1,
-    badge: "BEST",
-    image: "/mascot/dalto-basic-v3.webp",
-  },
-  {
-    id: "newyear2027",
-    category: "basic",
-    title: "2027 정미년 신년운세",
-    subtitle: "월별 상승·주의 흐름과 올해 황금 타이밍",
-    coinCost: 1,
-    badge: "NEW",
-    image: "/mascot/dalto-newyear2027-v3.webp",
-  },
-  {
-    id: "love",
-    category: "love",
-    title: "연애·도화살 운세",
-    subtitle: "끌리는 인연 유형, 썸·결혼·재회 흐름",
-    coinCost: 1,
-    image: "/mascot/dalto-love-v3.webp",
-  },
-  {
-    id: "compatibility",
-    category: "love",
-    title: "너와 나의 오행 궁합",
-    subtitle: "상대방·관계별 궁합 점수, 오늘·내일 케미 & 추천 행동",
-    coinCost: 1,
-    badge: "인기",
-    image: "/mascot/dalto-compat-v3.webp",
-  },
-  {
-    id: "daeun",
-    category: "timing",
-    title: "인생 10년 대운",
-    subtitle: "10년 주기 인생 전성기와 전환점 스캔",
-    coinCost: 2,
-    image: "/mascot/dalto-daeun-v3.webp",
-  },
-  {
-    id: "yeonun",
-    category: "timing",
-    title: "2026~2028 3년 흐름",
-    subtitle: "3개년 커리어·재물 상승곡선 비교",
-    coinCost: 1,
-    image: "/mascot/dalto-yeonun-v3.webp",
-  },
-  {
-    id: "taekil",
-    category: "timing",
-    title: "계약·이직·고백 길일",
-    subtitle: "내 일주와 합이 맞는 대박 날짜 3선",
-    coinCost: 1,
-    image: "/mascot/dalto-taekil-v3.webp",
-  },
-  {
-    id: "exam",
-    category: "timing",
-    title: "시험·합격운",
-    subtitle: "수능·자격증·공무원·이직 면접 합격 타이밍 스캔",
-    coinCost: 1,
-    badge: "NEW",
-    image: "/mascot/dalto-exam-v3.webp",
-  },
-];
 
 const HOME_FAQ_ITEMS = [
   {
@@ -412,6 +337,40 @@ export default function HomePage() {
   const [catalogFilter, setCatalogFilter] = useState<
     "all" | "basic" | "love" | "timing"
   >("all");
+  const [catalogMenuOrder, setCatalogMenuOrder] = useState<
+    MenuCategory[] | null
+  >(null);
+  const orderedCatalogItems = useMemo(
+    () => applyCatalogMenuOrder(SAJU_CATALOG_ITEMS, catalogMenuOrder),
+    [catalogMenuOrder]
+  );
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const res = await fetch("/api/catalog/order");
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          ok?: boolean;
+          orderedMenuIds?: MenuCategory[];
+        };
+        if (
+          active &&
+          data.ok &&
+          Array.isArray(data.orderedMenuIds) &&
+          data.orderedMenuIds.length > 0
+        ) {
+          setCatalogMenuOrder(data.orderedMenuIds);
+        }
+      } catch {
+        // silent fallback to default catalog order
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [report, setReport] = useState<SajuReport | null>(null);
   const [paidPlan, setPaidPlan] = useState<PaymentPlan | null>(null);
@@ -2144,7 +2103,7 @@ export default function HomePage() {
           }`}
         >
           {/* 홈 화면 3탭 네비게이션 */}
-          <div className="sticky top-[62px] z-30">
+          <div>
             <div
               role="tablist"
               aria-label="홈 화면 탭"
@@ -2294,7 +2253,7 @@ export default function HomePage() {
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5 sm:gap-5">
-              {SAJU_CATALOG_ITEMS.filter(
+              {orderedCatalogItems.filter(
                 (item) =>
                   catalogFilter === "all" || item.category === catalogFilter
               ).map((item) => (
