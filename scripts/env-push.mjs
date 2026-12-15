@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -59,6 +60,79 @@ function isIgnoredKey(key) {
   return IGNORED_PREFIXES.some((prefix) => key === prefix || key.startsWith(`${prefix}_`) || key.startsWith(prefix));
 }
 
+const CACHE_REL_PATH = path.join(".vercel", ".env-sync-cache.json");
+
+function computeEnvKeyHash(key, value) {
+  const clean = String(value ?? "").replace(/\r\n/g, "\n").replace(/\r/g, "");
+  return createHash("sha256").update(`${key}\0${clean}`, "utf8").digest("hex");
+}
+
+function readProjectBinding() {
+  const p = path.join(ROOT_DIR, ".vercel", "project.json");
+  if (fs.existsSync(p)) {
+    try {
+      const j = JSON.parse(fs.readFileSync(p, "utf8"));
+      if (j?.projectId) return `${j.orgId || ""}:${j.projectId}`;
+    } catch {
+      // fall through
+    }
+  }
+  const repoPath = path.join(ROOT_DIR, ".vercel", "repo.json");
+  if (fs.existsSync(repoPath)) {
+    try {
+      const r = JSON.parse(fs.readFileSync(repoPath, "utf8"));
+      return `${r?.orgId || VERCEL_SCOPE}:${VERCEL_PROJECT}`;
+    } catch {
+      return `${VERCEL_SCOPE}:${VERCEL_PROJECT}`;
+    }
+  }
+  return null;
+}
+
+function readEnvHashCache() {
+  const binding = readProjectBinding();
+  if (!binding) return null;
+  const cachePath = path.join(ROOT_DIR, CACHE_REL_PATH);
+  if (!fs.existsSync(cachePath)) return null;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(cachePath, "utf8"));
+    if (
+      parsed?.version === 1 &&
+      parsed?.projectBinding === binding &&
+      parsed?.envFile === ".env.local" &&
+      parsed?.keyHashes &&
+      typeof parsed.keyHashes === "object"
+    ) {
+      return parsed.keyHashes;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function writeEnvHashCache(keyHashes) {
+  const binding = readProjectBinding();
+  if (!binding) return;
+  const cachePath = path.join(ROOT_DIR, CACHE_REL_PATH);
+  fs.mkdirSync(path.dirname(cachePath), { recursive: true });
+  fs.writeFileSync(
+    cachePath,
+    `${JSON.stringify(
+      {
+        version: 1,
+        projectBinding: binding,
+        envFile: ".env.local",
+        updatedAt: new Date().toISOString(),
+        keyHashes,
+      },
+      null,
+      2
+    )}\n`,
+    { encoding: "utf8", mode: 0o600 }
+  );
+}
+
 function ensureVercelReady() {
   const whoami = run("npx", ["vercel", "whoami"], { stdio: "pipe" });
   if (whoami.status !== 0) {
@@ -96,6 +170,29 @@ const localEnvPath = path.join(ROOT_DIR, ".env.local");
 if (!fs.existsSync(localEnvPath)) {
   console.error("❌ .env.local 파일이 없습니다.");
   process.exit(1);
+}
+
+const forcePush = process.argv.includes("--force");
+const localEnv = parseEnvFile(localEnvPath);
+const candidateEntries = [];
+const localHashes = {};
+for (const [key, val] of localEnv.entries()) {
+  if (isIgnoredKey(key) || val.length === 0) continue;
+  candidateEntries.push([key, val]);
+  localHashes[key] = computeEnvKeyHash(key, val);
+}
+
+if (!forcePush && candidateEntries.length > 0) {
+  const cachedHashes = readEnvHashCache();
+  if (
+    cachedHashes &&
+    candidateEntries.every(([key]) => cachedHashes[key] && cachedHashes[key] === localHashes[key])
+  ) {
+    console.log(
+      `✓ [빠른 통과] .env.local 변경된 환경변수 없음 (캐시 ${candidateEntries.length}개 키 일치 — Vercel 업로드 생략)`
+    );
+    process.exit(0);
+  }
 }
 
 console.log("=== 로컬 .env.local → Vercel Development 동기화 ===\n");
@@ -139,11 +236,11 @@ try {
   }
 }
 
-const localEnv = parseEnvFile(localEnvPath);
 let addedCount = 0;
 let updatedCount = 0;
 let unchangedCount = 0;
 let skippedProtectedCount = 0;
+const nextCacheHashes = { ...(readEnvHashCache() || {}) };
 
 function buildEnvAddArgs(key, { force = false } = {}) {
   const args = ["vercel", "env", "add", key, "--environment", "development"];
@@ -168,8 +265,9 @@ for (const [key, localValue] of localEnv.entries()) {
   if (isIgnoredKey(key) || localValue.length === 0) continue;
 
   const hasRemote = remoteEnv.has(key);
-  if (hasRemote && remoteEnv.get(key) === localValue) {
+  if (!forcePush && hasRemote && remoteEnv.get(key) === localValue) {
     unchangedCount += 1;
+    nextCacheHashes[key] = localHashes[key];
     continue;
   }
 
@@ -185,6 +283,7 @@ for (const [key, localValue] of localEnv.entries()) {
     }
     console.log(`➕ ${key}: Vercel Development에 새로 추가됨`);
     addedCount += 1;
+    nextCacheHashes[key] = localHashes[key];
     continue;
   }
 
@@ -202,6 +301,7 @@ for (const [key, localValue] of localEnv.entries()) {
       `⚠️  ${key}: Vercel에서 Production/Preview와 함께 묶여 있어 자동 덮어쓰기를 건너뛰었습니다. (운영 키 보호)`
     );
     skippedProtectedCount += 1;
+    delete nextCacheHashes[key];
     continue;
   }
 
@@ -216,7 +316,10 @@ for (const [key, localValue] of localEnv.entries()) {
   }
   console.log(`🔄 ${key}: Vercel Development 값 업데이트 완료`);
   updatedCount += 1;
+  nextCacheHashes[key] = localHashes[key];
 }
+
+writeEnvHashCache(nextCacheHashes);
 
 console.log(
   `\n✅ 완료 — 추가 ${addedCount}개 / 업데이트 ${updatedCount}개 / 변동 없음 ${unchangedCount}개` +

@@ -150,6 +150,60 @@ if (pullEnvRes.status !== 0) {
 }
 
 const syncedKeys = listNonEmptyEnvKeys(path.join(ROOT_DIR, ".env.local"));
+try {
+  const linkFile = path.join(ROOT_DIR, ".vercel", "project.json");
+  const repoFile = path.join(ROOT_DIR, ".vercel", "repo.json");
+  const envLocalPath = path.join(ROOT_DIR, ".env.local");
+  if ((fs.existsSync(linkFile) || fs.existsSync(repoFile)) && fs.existsSync(envLocalPath)) {
+    let projectBinding = null;
+    if (fs.existsSync(linkFile)) {
+      const info = JSON.parse(fs.readFileSync(linkFile, "utf8"));
+      if (info?.projectId) projectBinding = `${info.orgId || ""}:${info.projectId}`;
+    } else if (fs.existsSync(repoFile)) {
+      const r = JSON.parse(fs.readFileSync(repoFile, "utf8"));
+      projectBinding = `${r?.orgId || VERCEL_SCOPE}:${VERCEL_PROJECT}`;
+    }
+    if (projectBinding) {
+      const ignored = ["VERCEL", "NX_", "TURBO_"];
+      const keyHashes = {};
+      for (const rawLine of fs.readFileSync(envLocalPath, "utf8").split(/\r?\n/)) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith("#")) continue;
+        const eqIndex = line.indexOf("=");
+        if (eqIndex <= 0) continue;
+        const key = line.slice(0, eqIndex).trim();
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+        if (ignored.some((p) => key === p || key.startsWith(`${p}_`) || key.startsWith(p))) continue;
+        let val = line.slice(eqIndex + 1).trim();
+        if (val.startsWith('"') && val.endsWith('"') && val.length >= 2) {
+          val = val.slice(1, -1).replace(/\\([nr"\\])/g, (_, ch) => (ch === "n" ? "\n" : ch === "r" ? "\r" : ch));
+        } else if (val.startsWith("'") && val.endsWith("'") && val.length >= 2) {
+          val = val.slice(1, -1);
+        }
+        val = val.replace(/\r\n/g, "\n").replace(/\r/g, "");
+        if (!val) continue;
+        keyHashes[key] = crypto.createHash("sha256").update(`${key}\0${val}`, "utf8").digest("hex");
+      }
+      fs.writeFileSync(
+        path.join(ROOT_DIR, ".vercel", ".env-sync-cache.json"),
+        `${JSON.stringify(
+          {
+            version: 1,
+            projectBinding,
+            envFile: ".env.local",
+            updatedAt: new Date().toISOString(),
+            keyHashes,
+          },
+          null,
+          2
+        )}\n`,
+        { encoding: "utf8", mode: 0o600 }
+      );
+    }
+  }
+} catch {
+  // non-fatal
+}
 console.log(`✓ .env.local 동기화 완료 (유효 변수 ${syncedKeys.length}개 확인)\n`);
 
 if (hadGitWarning) {
