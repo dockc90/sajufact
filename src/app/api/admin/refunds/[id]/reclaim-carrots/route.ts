@@ -19,6 +19,7 @@ import {
   findWalletById,
   findWalletByPhoneDigits,
   getEffectiveIntentRefundState,
+  getRefundableWalletCoins,
   listChargeIntentsByWalletId,
   updateChargeIntent,
   type ChargeIntentDbRow,
@@ -273,8 +274,9 @@ export async function POST(
     }
 
     const walletCoinsBefore = Math.max(0, Number(wallet.coins ?? 0));
+    const refundableCoinsBefore = getRefundableWalletCoins(wallet);
 
-    // 1) 차감 전 시점 기준 약관 환불 예정액 산출
+    // 1) 차감 전 시점 기준 약관 환불 예정액 산출 (무상 쿠폰·후기 보상 당근 제외)
     const computeEstimateForCoins = (effectiveWalletCoins: number) => {
       if (targetIntent) {
         const state = getEffectiveIntentRefundState(targetIntent);
@@ -299,14 +301,14 @@ export async function POST(
       return null;
     };
 
-    const baseEstimate = computeEstimateForCoins(walletCoinsBefore);
+    const baseEstimate = computeEstimateForCoins(refundableCoinsBefore);
 
     const requestedCoins =
       typeof body.coinsToReclaim === "number" &&
       Number.isFinite(body.coinsToReclaim) &&
       body.coinsToReclaim > 0
-        ? Math.min(walletCoinsBefore, Math.trunc(body.coinsToReclaim))
-        : Math.min(walletCoinsBefore, baseEstimate?.coinsToDeduct ?? 0);
+        ? Math.min(refundableCoinsBefore, Math.trunc(body.coinsToReclaim))
+        : Math.min(refundableCoinsBefore, baseEstimate?.coinsToDeduct ?? 0);
 
     if (requestedCoins <= 0) {
       return NextResponse.json(
@@ -315,7 +317,9 @@ export async function POST(
           error:
             walletCoinsBefore <= 0
               ? "현재 유저 지갑에 보유 당근이 0개라 회수할 당근이 없습니다."
-              : "회수할 당근 수량을 1개 이상 입력해 주세요.",
+              : refundableCoinsBefore <= 0
+                ? "현재 보유 중인 당근은 무상 쿠폰·후기 보상으로 지급된 당근이라 유료 환불 회수 대상이 아닙니다."
+                : "회수할 당근 수량을 1개 이상 입력해 주세요.",
         },
         { status: 400 }
       );

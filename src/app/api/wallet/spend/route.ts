@@ -21,8 +21,11 @@ import { enhanceSajuReportWithAi } from "@/lib/saju-ai-report";
 import { generateSajuReport } from "@/lib/saju-engine";
 import {
   buildSafeWalletProfilePatch,
+  computeCoinRollbackPatch,
+  computeCoinSpendWithPromoFirst,
   findWalletById,
   findWalletByPhoneDigits,
+  getWalletPromoCoins,
   isPlaceholderWalletProfile,
   mutateWalletWithOptimisticLock,
   sanitizeWalletRow,
@@ -109,6 +112,13 @@ function resolveServerSpendCost(
 }
 
 export async function POST(req: NextRequest) {
+  let pendingRollback: {
+    walletId: string;
+    coinCost: number;
+    spentPromoCoins: number;
+    unlockKey: string | null;
+  } | null = null;
+
   try {
     let wallet: WalletDbRow | null = null;
 
@@ -338,6 +348,7 @@ export async function POST(req: NextRequest) {
       alreadyUnlocked?: boolean;
       coins?: number;
       nextUnlocked?: string[];
+      spentPromoCoins?: number;
     }>(wallet.wallet_id, (latestWallet) => {
       const latestCoins = Math.max(0, Math.trunc(Number(latestWallet.coins ?? 0)));
       const latestUnlocked = Array.isArray(latestWallet.unlocked_themes)
@@ -370,7 +381,15 @@ export async function POST(req: NextRequest) {
         };
       }
 
-      const nextCoins = isAdFreeSession ? latestCoins : latestCoins - coinCost;
+      const spentCalc = isAdFreeSession
+        ? {
+            nextCoins: latestCoins,
+            nextPromoCoins: getWalletPromoCoins(latestWallet),
+            spentPromoCoins: 0,
+            spentPaidCoins: 0,
+          }
+        : computeCoinSpendWithPromoFirst(latestWallet, coinCost);
+      const nextCoins = spentCalc.nextCoins;
       const nextUnlocked =
         effectiveUnlockKey &&
         (action === "unlock_report" ||
@@ -400,11 +419,12 @@ export async function POST(req: NextRequest) {
         proceed: true,
         patch: {
           coins: nextCoins,
+          promo_coins: spentCalc.nextPromoCoins,
           unlocked_themes: nextUnlocked,
           chat_follow_up_credits: nextFollowUp,
           ...(backfillProfilePatch ?? {}),
         },
-        meta: { nextUnlocked },
+        meta: { nextUnlocked, spentPromoCoins: spentCalc.spentPromoCoins },
       };
     });
 
@@ -497,6 +517,15 @@ export async function POST(req: NextRequest) {
     const updated = spendAttempt.wallet;
     const nextUnlocked = spendAttempt.meta?.nextUnlocked ?? currentUnlocked;
 
+    if (!isAdFreeSession && coinCost > 0) {
+      pendingRollback = {
+        walletId: wallet.wallet_id,
+        coinCost,
+        spentPromoCoins: spendAttempt.meta?.spentPromoCoins ?? 0,
+        unlockKey: effectiveUnlockKey || null,
+      };
+    }
+
     // 정밀 사주 리포트 해금 시 서버에서 AI 정밀 해설을 생성해 영구 주문(saju_reports)에 저장
     let finalReport: SajuReport | null = null;
     let createdOrder: {
@@ -517,18 +546,24 @@ export async function POST(req: NextRequest) {
           );
           if (!createdOrder) {
             // DB 주문 저장 실패 시 낙관적 락으로 차감 당근(+coinCost) 복구 및 해금 키 제거 (동시 충전분 보존)
-            if (!isAdFreeSession) {
-              await mutateWalletWithOptimisticLock(wallet.wallet_id, (cur) => {
-                const curCoins = Math.max(0, Math.trunc(Number(cur.coins ?? 0)));
+            if (pendingRollback) {
+              const rb = pendingRollback;
+              pendingRollback = null;
+              await mutateWalletWithOptimisticLock(rb.walletId, (cur) => {
+                const coinRollback = computeCoinRollbackPatch(
+                  cur,
+                  rb.coinCost,
+                  rb.spentPromoCoins
+                );
                 const curThemes = Array.isArray(cur.unlocked_themes)
                   ? cur.unlocked_themes
                   : [];
                 return {
                   proceed: true,
                   patch: {
-                    coins: curCoins + coinCost,
-                    unlocked_themes: effectiveUnlockKey
-                      ? curThemes.filter((k) => k !== effectiveUnlockKey)
+                    ...coinRollback,
+                    unlocked_themes: rb.unlockKey
+                      ? curThemes.filter((k) => k !== rb.unlockKey)
                       : curThemes,
                   },
                 };
@@ -547,6 +582,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    pendingRollback = null;
+
     return NextResponse.json({
       ok: true,
       spentCoins: isAdFreeSession ? 0 : coinCost,
@@ -557,6 +594,37 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     console.error("[Wallet Spend POST] Unhandled error:", err);
+    if (pendingRollback) {
+      const rb = pendingRollback;
+      pendingRollback = null;
+      await mutateWalletWithOptimisticLock(rb.walletId, (cur) => {
+        const coinRollback = computeCoinRollbackPatch(
+          cur,
+          rb.coinCost,
+          rb.spentPromoCoins
+        );
+        const curThemes = Array.isArray(cur.unlocked_themes)
+          ? cur.unlocked_themes
+          : [];
+        return {
+          proceed: true,
+          patch: {
+            ...coinRollback,
+            unlocked_themes: rb.unlockKey
+              ? curThemes.filter((k) => k !== rb.unlockKey)
+              : curThemes,
+          },
+        };
+      }).catch(() => {});
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "처리 중 예외가 발생해 차감된 당근을 자동으로 복구했습니다. 잠시 후 다시 시도해 주세요.",
+        },
+        { status: 500 }
+      );
+    }
     return NextResponse.json(
       { ok: false, error: "당근 사용 요청을 처리할 수 없습니다." },
       { status: 400 }

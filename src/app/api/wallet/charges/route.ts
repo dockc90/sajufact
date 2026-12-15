@@ -10,6 +10,7 @@ import {
   findWalletById,
   findWalletByPhoneDigits,
   getEffectiveIntentRefundState,
+  getRefundableWalletCoins,
   listChargeIntentsByWalletId,
   type WalletDbRow,
 } from "@/lib/wallet-db";
@@ -88,6 +89,7 @@ export async function GET(req: NextRequest) {
 
   const intents = await listChargeIntentsByWalletId(wallet.wallet_id, 30);
   const walletCoins = Math.max(0, Number(wallet.coins ?? 0));
+  const refundableWalletCoins = getRefundableWalletCoins(wallet);
 
   const charges: ServerChargeHistoryItem[] = intents
     .map((intent): ServerChargeHistoryItem | null => {
@@ -104,7 +106,7 @@ export async function GET(req: NextRequest) {
         packId: intent.pack_id,
         paidAmount: state.paidAmount,
         totalCoins: state.creditedCoins,
-        walletCoins,
+        walletCoins: refundableWalletCoins,
         paidAtIso: intent.completed_at || intent.created_at,
         alreadyRefundedAmount: state.refundedAmount,
         alreadyRefundedCoins: state.refundedCoins,

@@ -221,10 +221,12 @@ export function AdminRefundDetailModal({
     } else {
       setPartialAmountInput("");
     }
+    const maxRefundableWalletCoins =
+      data.wallet?.refundableCoins ?? data.wallet?.coins ?? 0;
     if (est && est.coinsToDeduct > 0) {
       setReclaimCoinsInput(String(est.coinsToDeduct));
-    } else if (data.wallet && data.wallet.coins > 0) {
-      setReclaimCoinsInput(String(data.wallet.coins));
+    } else if (maxRefundableWalletCoins > 0) {
+      setReclaimCoinsInput(String(maxRefundableWalletCoins));
     } else {
       setReclaimCoinsInput("");
     }
@@ -355,9 +357,14 @@ export function AdminRefundDetailModal({
       return;
     }
     const currentCoins = detail.wallet?.coins ?? 0;
-    const actualPlanned = Math.min(currentCoins, requestedQty);
+    const refundableCap = detail.wallet?.refundableCoins ?? currentCoins;
+    const actualPlanned = Math.min(refundableCap, requestedQty);
     if (actualPlanned <= 0) {
-      onToast("현재 유저 지갑에 보유 당근이 0개입니다.");
+      onToast(
+        currentCoins > 0
+          ? "현재 보유 당근은 무상 쿠폰·후기 보상분이라 유료 환불 회수 대상이 아닙니다."
+          : "현재 유저 지갑에 보유 당근이 0개입니다."
+      );
       return;
     }
     const ok = window.confirm(

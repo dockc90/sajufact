@@ -54,6 +54,16 @@ const AdminRefundDetailModal = dynamic(
     ),
   { ssr: false }
 );
+const AdminCouponsTab = dynamic(
+  () =>
+    import("@/components/admin/AdminCouponsTab").then((m) => m.AdminCouponsTab),
+  { ssr: false }
+);
+const AdminReviewsTab = dynamic(
+  () =>
+    import("@/components/admin/AdminReviewsTab").then((m) => m.AdminReviewsTab),
+  { ssr: false }
+);
 
 type InquiryType = "error" | "feedback" | "review" | "refund";
 type AdminTab =
@@ -62,6 +72,8 @@ type AdminTab =
   | "sales"
   | "utm"
   | "wallets"
+  | "coupons"
+  | "reviews"
   | "insights"
   | "inquiries"
   | "refunds";
@@ -3288,6 +3300,20 @@ export default function AdminPage() {
               </div>
             )}
           </>
+        ) : activeTab === "coupons" ? (
+          <AdminCouponsTab
+            onToast={showToast}
+            onUnauthorized={handleUnauthorized}
+            onJumpToWallet={(walletSearch) => {
+              setWalletSearchSeed(walletSearch);
+              setActiveTab("wallets");
+            }}
+          />
+        ) : activeTab === "reviews" ? (
+          <AdminReviewsTab
+            onToast={showToast}
+            onUnauthorized={handleUnauthorized}
+          />
         ) : (
           <div className="space-y-4">
             {/* 그로블 전액·부분 환불 운영 가이드 배너 + 바로가기 */}

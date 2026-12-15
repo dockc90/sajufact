@@ -261,6 +261,7 @@ interface SupportCenterModalProps {
   unlockedReportIds: string[];
   onClose: () => void;
   onReviewReward?: () => void;
+  onOpenReviewBoard?: () => void;
 }
 
 export function SupportCenterModal({
@@ -269,6 +270,7 @@ export function SupportCenterModal({
   unlockedReportIds,
   onClose,
   onReviewReward,
+  onOpenReviewBoard,
 }: SupportCenterModalProps) {
   const [view, setView] = useState<SupportView>("hub");
   const [inquiryTab, setInquiryTab] = useState<SupportInquiryType>("error");
@@ -812,8 +814,8 @@ export function SupportCenterModal({
                     id: "review" as const,
                     icon: Star,
                     iconCls: "text-amber-500",
-                    title: "리뷰 남기기",
-                    sub: "소중한 후기를 남겨주세요.",
+                    title: "리뷰 남기기 (첫 1회 🥕 1개)",
+                    sub: "비공개 후기 게시판에서 당근 1개를 받아보세요.",
                   },
                   {
                     id: "refund" as const,
@@ -829,7 +831,14 @@ export function SupportCenterModal({
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setView(item.id)}
+                    onClick={() => {
+                      if (item.id === "review" && onOpenReviewBoard) {
+                        onClose();
+                        onOpenReviewBoard();
+                        return;
+                      }
+                      setView(item.id);
+                    }}
                     className="w-full px-5 py-4 bg-white hover:bg-[#fdfaff] transition flex items-center justify-between gap-3 text-left"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">

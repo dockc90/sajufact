@@ -36,6 +36,7 @@ import {
   findWalletById,
   findWalletByPhoneDigits,
   getEffectiveIntentRefundState,
+  getRefundableWalletCoins,
   hasProcessedGrobleEvent,
   isPlaceholderWalletProfile,
   recordGrobleWebhookEvent,
@@ -354,7 +355,7 @@ async function ensureRefundInquiryForCancelRequest(params: {
       packId: params.intent.pack_id,
       paidAmount: refundState.paidAmount,
       totalCoins: refundState.creditedCoins,
-      walletCoins: wallet?.coins ?? 0,
+      walletCoins: getRefundableWalletCoins(wallet),
       paidAtIso: params.intent.completed_at || params.intent.created_at,
       alreadyRefundedAmount: refundState.refundedAmount,
       alreadyRefundedCoins: refundState.refundedCoins,
@@ -936,7 +937,7 @@ export async function POST(req: NextRequest) {
             (paidAmount > 0 && nextTotalRefundedAmount >= paidAmount);
 
           const currentWallet = await findWalletById(matchedIntent.wallet_id);
-          const currentWalletCoins = Math.max(0, Number(currentWallet?.coins ?? 0));
+          const currentWalletCoins = getRefundableWalletCoins(currentWallet);
 
           let targetDeductCoins = 0;
           if (isNowFullyRefunded && !isPartialEvent) {

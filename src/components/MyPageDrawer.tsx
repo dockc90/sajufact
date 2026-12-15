@@ -14,9 +14,11 @@ import {
   Receipt,
   Send,
   Star,
+  Ticket,
   Trash2,
   X,
 } from "lucide-react";
+import { CouponRedeemPanel } from "@/components/CouponRedeemPanel";
 import type { SavedSajuProfile, WalletState } from "@/lib/saju-types";
 import type { SanitizedWallet } from "@/lib/wallet-db";
 import { buildWalletAuthHeaders } from "@/lib/wallet-client";
@@ -133,13 +135,6 @@ export function MyPageDrawer({
   );
   const [copiedGiftCode, setCopiedGiftCode] = useState(false);
 
-  // 쿠폰 등록 상태
-  const [couponInput, setCouponInput] = useState("");
-  const [couponResult, setCouponResult] = useState<{
-    ok: boolean;
-    message: string;
-  } | null>(null);
-
   const buildScopedHistory = useCallback(
     (walletId: string | null, serverItems: PaymentHistoryRecord[]) => {
       if (!walletId) return [];
@@ -174,8 +169,6 @@ export function MyPageDrawer({
       setToastMsg(null);
       setGeneratedGiftCode(null);
       setCopiedGiftCode(false);
-      setCouponInput("");
-      setCouponResult(null);
       setExchangeQty(1);
       setGiftQty(1);
     });
@@ -330,15 +323,7 @@ export function MyPageDrawer({
     }
   };
 
-  const handleCouponSubmit = () => {
-    if (!couponInput.trim()) return;
-    const res = onRedeemCoupon(couponInput);
-    setCouponResult(res);
-    if (res.ok) {
-      setCouponInput("");
-      setHistoryList(buildScopedHistory(authenticatedWalletId, serverHistoryItems));
-    }
-  };
+  void onRedeemCoupon;
 
   return (
     <div
@@ -559,6 +544,18 @@ export function MyPageDrawer({
                     <span>보관함</span>
                   </span>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setView("coupon")}
+                  className="w-full px-4 py-3.5 hover:bg-violet-50/40 flex items-center justify-between text-xs sm:text-[13px] font-bold text-[#4e3a8f] transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Ticket className="w-4 h-4 text-[#6d42c7] shrink-0" />
+                    <span>쿠폰 등록하기</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-violet-400" />
                 </button>
 
                 <button
@@ -814,52 +811,37 @@ export function MyPageDrawer({
             </div>
           )}
 
-          {/* 쿠폰 등록하기 뷰 */}
+          {/* 쿠폰 등록하기 뷰 (서버 원장 연동) */}
           {view === "coupon" && (
-            <div className="p-4 space-y-4 text-left">
-              <div className="rounded-2xl bg-gradient-to-r from-[#fff3d6] via-[#ffe9df] to-[#fce7f3] border border-amber-200/70 p-4 space-y-1">
-                <p className="text-sm font-black text-slate-900">
-                  🎫 쿠폰 · 선물 코드 등록
-                </p>
-                <p className="text-xs text-slate-600 leading-relaxed break-keep">
-                  이벤트 쿠폰이나 친구에게 선물받은 코드를 입력하면 당근 또는 수다가 즉시 지급됩니다.
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <input
-                  type="text"
-                  value={couponInput}
-                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                  placeholder="쿠폰 번호 입력 (예: DALTO2027, WELCOME9)"
-                  className="w-full rounded-xl bg-white border border-violet-200 px-3.5 py-3 text-base sm:text-sm font-bold text-slate-900 uppercase tracking-wider focus:border-[#6d42c7]"
-                />
-                <p className="text-[11px] text-slate-400">
-                  오픈 기념 코드: <strong className="text-violet-700">DALTO2027</strong> (당근 1개) ·{" "}
-                  <strong className="text-rose-600">WELCOME9</strong> (수다 3회)
-                </p>
-              </div>
-
-              {couponResult && (
-                <div
-                  className={`rounded-xl px-3.5 py-2.5 text-xs font-extrabold border ${
-                    couponResult.ok
-                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                      : "bg-rose-50 border-rose-200 text-rose-700"
-                  }`}
-                >
-                  {couponResult.message}
-                </div>
-              )}
-
-              <button
-                type="button"
-                disabled={!couponInput.trim()}
-                onClick={handleCouponSubmit}
-                className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#4e3a8f] to-[#b54872] hover:brightness-105 text-white text-sm font-black shadow-md transition disabled:opacity-45"
-              >
-                쿠폰 등록하기
-              </button>
+            <div className="p-4 text-left">
+              <CouponRedeemPanel
+                authenticatedPhoneMasked={authenticatedPhoneMasked}
+                profile={
+                  activeProfile
+                    ? {
+                        name: activeProfile.name,
+                        birthDate: activeProfile.birthDate,
+                        gender: activeProfile.gender,
+                        calendarType: activeProfile.calendarType,
+                        birthHour: activeProfile.birthHour,
+                      }
+                    : wallet.profile
+                }
+                onWalletSynced={(restoredWallet, phoneMasked) => {
+                  onWalletRestored?.(restoredWallet, phoneMasked);
+                  setHistoryList(
+                    buildScopedHistory(
+                      restoredWallet.walletId,
+                      serverHistoryItems
+                    )
+                  );
+                }}
+                onSuccessAction={() => {
+                  setView("main");
+                  onClose();
+                }}
+                successActionLabel="사주 보러 가기"
+              />
             </div>
           )}
 

@@ -24,7 +24,8 @@ import {
 } from "@/lib/order-db";
 import { getPhoneSessionFromRequest } from "@/lib/phone-session";
 import {
-  creditWalletCoins,
+  computeCoinRollbackPatch,
+  computeCoinSpendWithPromoFirst,
   findWalletById,
   findWalletByPhoneDigits,
   mutateWalletWithOptimisticLock,
@@ -129,6 +130,13 @@ export async function POST(
     );
   }
 
+  let pendingRollback: {
+    walletId: string;
+    requiredCoins: number;
+    spentPromoCoins: number;
+    unlockKeys: string[];
+  } | null = null;
+
   try {
     const body = (await req.json()) as {
       menu?: MenuCategory;
@@ -193,7 +201,10 @@ export async function POST(
     };
 
     // 서버 원장에서 낙관적 락으로 당근 선차감 + unlocked_themes 동기화
-    const spendRes = await mutateWalletWithOptimisticLock<{ coins?: number }>(
+    const spendRes = await mutateWalletWithOptimisticLock<{
+      coins?: number;
+      spentPromoCoins?: number;
+    }>(
       walletRow.wallet_id,
       (latest) => {
         const latestCoins = Math.max(0, Math.trunc(Number(latest.coins ?? 0)));
@@ -204,6 +215,7 @@ export async function POST(
             meta: { coins: latestCoins },
           };
         }
+        const spentCalc = computeCoinSpendWithPromoFirst(latest, requiredCoins);
         const nextUnlocked = Array.from(
           new Set([
             ...(Array.isArray(latest.unlocked_themes)
@@ -216,9 +228,11 @@ export async function POST(
         return {
           proceed: true,
           patch: {
-            coins: latestCoins - requiredCoins,
+            coins: spentCalc.nextCoins,
+            promo_coins: spentCalc.nextPromoCoins,
             unlocked_themes: nextUnlocked,
           },
+          meta: { spentPromoCoins: spentCalc.spentPromoCoins },
         };
       }
     );
@@ -244,6 +258,12 @@ export async function POST(
       );
     }
     const updatedWallet = spendRes.wallet;
+    pendingRollback = {
+      walletId: walletRow.wallet_id,
+      requiredCoins,
+      spentPromoCoins: spendRes.meta?.spentPromoCoins ?? 0,
+      unlockKeys: [generated.id, childOrderCode],
+    };
 
     const inheritedDigits = normalizePhoneDigits(
       walletRow.phone_digits ||
@@ -293,8 +313,20 @@ export async function POST(
     });
 
     if (!insertRes.ok) {
-      // 결과지 저장 실패 시 차감한 당근 낙관적 락으로 자동 환불 (동시 충전분 보존)
-      await creditWalletCoins(walletRow.wallet_id, requiredCoins).catch(() => {});
+      if (pendingRollback) {
+        const rb = pendingRollback;
+        pendingRollback = null;
+        await mutateWalletWithOptimisticLock(rb.walletId, (cur) => ({
+          proceed: true,
+          patch: {
+            ...computeCoinRollbackPatch(cur, rb.requiredCoins, rb.spentPromoCoins),
+            unlocked_themes: (Array.isArray(cur.unlocked_themes)
+              ? cur.unlocked_themes
+              : []
+            ).filter((k) => !rb.unlockKeys.includes(k)),
+          },
+        })).catch(() => {});
+      }
       return NextResponse.json(
         { ok: false, error: "추가 주문 생성에 실패해 당근을 자동 복구했습니다." },
         { status: 500 }
@@ -302,6 +334,7 @@ export async function POST(
     }
 
     const insertedRows = (await insertRes.json()) as OrderDbRow[];
+    pendingRollback = null;
     const savedRow =
       insertedRows[0] ?? (insertPayload as unknown as OrderDbRow);
 
@@ -319,6 +352,24 @@ export async function POST(
       { status: 201 }
     );
   } catch {
+    if (pendingRollback) {
+      const rb = pendingRollback;
+      pendingRollback = null;
+      await mutateWalletWithOptimisticLock(rb.walletId, (cur) => ({
+        proceed: true,
+        patch: {
+          ...computeCoinRollbackPatch(cur, rb.requiredCoins, rb.spentPromoCoins),
+          unlocked_themes: (Array.isArray(cur.unlocked_themes)
+            ? cur.unlocked_themes
+            : []
+          ).filter((k) => !rb.unlockKeys.includes(k)),
+        },
+      })).catch(() => {});
+      return NextResponse.json(
+        { ok: false, error: "추가 주문 처리 중 오류가 발생해 당근을 자동 복구했습니다." },
+        { status: 500 }
+      );
+    }
     return NextResponse.json(
       { ok: false, error: "추가 주문 요청을 처리할 수 없습니다." },
       { status: 400 }

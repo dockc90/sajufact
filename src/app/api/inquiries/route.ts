@@ -29,6 +29,7 @@ import {
   findWalletById,
   findWalletByPhoneDigits,
   getEffectiveIntentRefundState,
+  getRefundableWalletCoins,
   listChargeIntentsByWalletId,
   type ChargeIntentDbRow,
   type WalletDbRow,
@@ -274,7 +275,7 @@ export async function GET(req: NextRequest) {
         .map((id) => `"${id.replace(/"/g, "")}"`)
         .join(",");
       const wRes = await fetch(
-        `${supabaseUrl}/rest/v1/saju_wallets?wallet_id=in.(${encodeURIComponent(wInList)})&select=wallet_id,coins`,
+        `${supabaseUrl}/rest/v1/saju_wallets?wallet_id=in.(${encodeURIComponent(wInList)})&select=*`,
         {
           headers: {
             apikey: serviceKey,
@@ -287,9 +288,16 @@ export async function GET(req: NextRequest) {
         const wRows = (await wRes.json()) as Array<{
           wallet_id: string;
           coins: number | null;
+          promo_coins?: number | null;
         }>;
         for (const w of wRows) {
-          walletCoinsById.set(w.wallet_id, Math.max(0, Number(w.coins ?? 0)));
+          walletCoinsById.set(
+            w.wallet_id,
+            getRefundableWalletCoins({
+              coins: Number(w.coins ?? 0),
+              promo_coins: w.promo_coins ?? 0,
+            })
+          );
         }
       }
     }
@@ -649,7 +657,7 @@ export async function POST(req: NextRequest) {
         // 무제한 계정의 화면 표시 999개가 아니라 항상 DB 실제 지갑 잔액 기준
         const liveCoins =
           targetWallet && typeof targetWallet.coins === "number"
-            ? Math.max(0, targetWallet.coins)
+            ? getRefundableWalletCoins(targetWallet)
             : typeof body.remainingCoins === "number"
               ? Math.max(0, body.remainingCoins)
               : 0;
@@ -702,7 +710,7 @@ export async function POST(req: NextRequest) {
         // 2) 서버 충전 원장 미매칭 폴백: 인증 지갑 DB 잔액 + 본문 파싱 결과로 약관 계산기 적용
         const remainingCoins =
           targetWallet && typeof targetWallet.coins === "number"
-            ? Math.max(0, targetWallet.coins)
+            ? getRefundableWalletCoins(targetWallet)
             : typeof body.remainingCoins === "number"
               ? Math.max(0, Math.trunc(body.remainingCoins))
               : null;

@@ -76,6 +76,9 @@ create table if not exists public.saju_wallets (
   calendar_type text not null default 'solar',
   birth_hour text not null default '10',
   coins integer not null default 0 check (coins >= 0),
+  promo_coins integer not null default 0 check (promo_coins >= 0),
+  review_reward_claimed boolean not null default false,
+  review_reward_claimed_at timestamptz,
   free_chat_tickets integer not null default 1 check (free_chat_tickets >= 0),
   chat_follow_up_credits integer not null default 0 check (chat_follow_up_credits >= 0),
   last_free_reset_key text not null default '',
@@ -241,6 +244,69 @@ create table if not exists public.admin_audit_logs (
 create index if not exists idx_admin_audit_logs_created_at
   on public.admin_audit_logs (created_at desc);
 
+-- 5-4. 비공개 이용자 후기 및 홈 슬라이더 큐레이션 테이블
+create table if not exists public.saju_reviews (
+  id uuid primary key default gen_random_uuid(),
+  wallet_id text not null,
+  phone_digits text,
+  author_name text not null,
+  public_author text not null,
+  rating integer not null default 5 check (rating >= 1 and rating <= 5),
+  service_tag text not null default '종합 사주',
+  content text not null,
+  public_excerpt text,
+  marketing_agreed boolean not null default true,
+  reward_coins integer not null default 0 check (reward_coins >= 0),
+  is_featured boolean not null default false,
+  featured_order integer not null default 0,
+  admin_memo text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create unique index if not exists idx_saju_reviews_single_reward
+  on public.saju_reviews (wallet_id)
+  where reward_coins > 0;
+
+create index if not exists idx_saju_reviews_wallet_created
+  on public.saju_reviews (wallet_id, created_at desc);
+
+create index if not exists idx_saju_reviews_featured
+  on public.saju_reviews (is_featured, featured_order asc, created_at desc)
+  where is_featured = true;
+
+-- 5-5. 쿠폰 마스터 및 사용 이력 테이블
+create table if not exists public.saju_coupons (
+  code text primary key,
+  label text not null default '',
+  reward_coins integer not null default 3 check (reward_coins >= 1 and reward_coins <= 100),
+  max_uses integer check (max_uses is null or max_uses >= 0),
+  used_count integer not null default 0 check (used_count >= 0),
+  is_active boolean not null default true,
+  expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.saju_coupon_redemptions (
+  id uuid primary key default gen_random_uuid(),
+  coupon_code text not null references public.saju_coupons(code) on update cascade,
+  wallet_id text not null,
+  phone_digits text not null,
+  user_name text not null default '달토회원',
+  credited_coins integer not null check (credited_coins > 0),
+  redeemed_at timestamptz not null default now()
+);
+
+create unique index if not exists idx_coupon_redemptions_wallet
+  on public.saju_coupon_redemptions (coupon_code, wallet_id);
+
+create unique index if not exists idx_coupon_redemptions_phone
+  on public.saju_coupon_redemptions (coupon_code, phone_digits);
+
+create index if not exists idx_coupon_redemptions_code_time
+  on public.saju_coupon_redemptions (coupon_code, redeemed_at desc);
+
 -- 6. Row Level Security (RLS)
 -- 모든 테이블은 RLS 활성화 상태로 유지하고, Next.js 서버 API가 SUPABASE_SERVICE_ROLE_KEY로만 접근합니다.
 alter table public.saju_reports enable row level security;
@@ -253,6 +319,9 @@ alter table public.carrot_charge_intents enable row level security;
 alter table public.groble_webhook_events enable row level security;
 alter table public.phone_otp_codes enable row level security;
 alter table public.admin_audit_logs enable row level security;
+alter table public.saju_reviews enable row level security;
+alter table public.saju_coupons enable row level security;
+alter table public.saju_coupon_redemptions enable row level security;
 
 drop policy if exists "Allow anon read reports" on public.saju_reports;
 drop policy if exists "Allow anon upsert reports" on public.saju_reports;

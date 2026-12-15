@@ -23,6 +23,7 @@ import {
   PhoneOtpAuthBox,
   type OtpVerifiedPayload,
 } from "@/components/PhoneOtpAuthBox";
+import { CouponRedeemPanel } from "@/components/CouponRedeemPanel";
 import {
   CheckoutConsentBox,
   INITIAL_CHECKOUT_CONSENT,
@@ -40,6 +41,7 @@ import {
 
 interface WalletChargeModalProps {
   open: boolean;
+  initialTab?: "charge" | "coupon";
   initialPackId?: CarrotPackId;
   requiredCoins?: number;
   unlockContextLabel?: string;
@@ -63,6 +65,7 @@ const STARTER_PACKAGES = CARROT_PACKAGES.filter((p) => p.bonusCoins === 0);
 
 export function WalletChargeModal({
   open,
+  initialTab = "charge",
   initialPackId,
   requiredCoins,
   unlockContextLabel,
@@ -74,6 +77,7 @@ export function WalletChargeModal({
   onWalletSynced,
   onSessionCleared,
 }: WalletChargeModalProps) {
+  const [modalTab, setModalTab] = useState<"charge" | "coupon">(initialTab);
   const resolvedInitialPackId =
     initialPackId ??
     recommendCarrotPackId({
@@ -113,6 +117,7 @@ export function WalletChargeModal({
   const initialPhoneRef = useRef(authenticatedPhoneMasked);
   const sessionCheckedRef = useRef(sessionChecked);
   const initialPackIdRef = useRef(resolvedInitialPackId);
+  const initialTabRef = useRef(initialTab);
   const consentTrackedRef = useRef(false);
 
   useEffect(() => {
@@ -130,6 +135,10 @@ export function WalletChargeModal({
   useEffect(() => {
     initialPackIdRef.current = resolvedInitialPackId;
   }, [resolvedInitialPackId]);
+
+  useEffect(() => {
+    initialTabRef.current = initialTab;
+  }, [initialTab]);
 
   useEffect(() => {
     if (!open) return;
@@ -159,6 +168,7 @@ export function WalletChargeModal({
 
     queueMicrotask(() => {
       if (cancelled) return;
+      setModalTab(initialTabRef.current);
       setSelectedPackId(initialPackIdRef.current);
       consentTrackedRef.current = false;
       trackFunnelEvent("charge_modal_open", initialPackIdRef.current);
@@ -400,33 +410,86 @@ export function WalletChargeModal({
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-[470px] rounded-t-[32px] sm:rounded-[32px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] shadow-[0_24px_60px_rgba(42,29,79,0.28)] border border-white/90 max-h-[92dvh] flex flex-col overflow-hidden"
       >
-        {/* 고정 헤더 */}
-        <div className="shrink-0 px-5 pt-5 pb-3.5 flex items-center justify-between gap-2 border-b border-[#e9dff2]/80 bg-[#fffcf9]/85 backdrop-blur-md">
-          <div className="min-w-0 text-left">
-            <h3
-              id="wallet-charge-title"
-              className="font-serif text-lg font-black text-[#261e3c] leading-snug"
+        {/* 고정 헤더 + 충전/쿠폰 탭 스위처 */}
+        <div className="shrink-0 px-5 pt-5 pb-3.5 space-y-3 border-b border-[#e9dff2]/80 bg-[#fffcf9]/85 backdrop-blur-md">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0 text-left">
+              <h3
+                id="wallet-charge-title"
+                className="font-serif text-lg font-black text-[#261e3c] leading-snug"
+              >
+                {modalTab === "coupon" ? "달토 쿠폰 입력소" : "달토의 당근 충전소"}
+              </h3>
+              <p className="text-xs font-bold text-[#4c435e] mt-0.5 tabular-nums">
+                현재 보유{" "}
+                <span className="text-[#c2410c] font-black">
+                  🥕 {currentCoins}개
+                </span>{" "}
+                · 정밀 사주 1편 = 1당근 (수다 9회 교환)
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="닫기"
+              className="w-10 h-10 rounded-full glass-pill hover:bg-white flex items-center justify-center text-[#4e3a8f] transition shrink-0"
             >
-              달토의 당근 충전소
-            </h3>
-            <p className="text-xs font-bold text-[#4c435e] mt-0.5 tabular-nums">
-              현재 보유{" "}
-              <span className="text-[#c2410c] font-black">
-                🥕 {currentCoins}개
-              </span>{" "}
-              · 정밀 사주 1편 = 1당근 (수다 9회 교환)
-            </p>
+              <X className="w-5 h-5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="닫기"
-            className="w-10 h-10 rounded-full glass-pill hover:bg-white flex items-center justify-center text-[#4e3a8f] transition shrink-0"
+
+          <div
+            role="tablist"
+            aria-label="당근 충전 및 쿠폰 입력 탭"
+            className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#f5eefc]/90 border border-[#e9dff2]"
           >
-            <X className="w-5 h-5" />
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={modalTab === "charge"}
+              onClick={() => setModalTab("charge")}
+              className={`min-h-[38px] rounded-xl text-xs font-black transition ${
+                modalTab === "charge"
+                  ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white shadow-xs"
+                  : "text-[#4c435e] hover:text-[#261e3c]"
+              }`}
+            >
+              🥕 당근 충전
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={modalTab === "coupon"}
+              onClick={() => setModalTab("coupon")}
+              className={`min-h-[38px] rounded-xl text-xs font-black transition ${
+                modalTab === "coupon"
+                  ? "bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white shadow-xs"
+                  : "text-[#4c435e] hover:text-[#261e3c]"
+              }`}
+            >
+              🎫 쿠폰 입력
+            </button>
+          </div>
         </div>
 
+        {modalTab === "coupon" ? (
+          <div className="flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-6">
+            <CouponRedeemPanel
+              authenticatedPhoneMasked={sessionPhoneMasked}
+              profile={profile}
+              onWalletSynced={(wallet, phoneMasked) => {
+                if (phoneMasked) {
+                  setSessionPhoneMasked(phoneMasked);
+                  setShowChangePhone(false);
+                }
+                onWalletSynced?.(wallet, phoneMasked);
+              }}
+              onSuccessAction={onClose}
+              successActionLabel="닫고 사주 보러 가기"
+            />
+          </div>
+        ) : (
+        <>
         {/* 스크롤 본문 */}
         <div
           ref={scrollBodyRef}
@@ -845,6 +908,8 @@ export function WalletChargeModal({
             </span>
           </p>
         </div>
+        </>
+        )}
       </motion.div>
     </div>
   );

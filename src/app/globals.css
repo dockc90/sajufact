@@ -227,8 +227,17 @@
   animation: review-marquee 34s linear infinite;
 }
 
-.animate-marquee:hover {
+.animate-marquee:hover,
+.animate-marquee:active {
   animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dalto-review-marquee {
+    animation: none;
+    overflow-x: auto;
+    width: 100%;
+  }
 }
 
 .moonlight-atelier-bg {

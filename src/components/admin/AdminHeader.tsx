@@ -14,6 +14,8 @@ import {
   Megaphone,
   Receipt,
   RefreshCw,
+  Star,
+  Ticket,
   TrendingUp,
   Wallet,
 } from "lucide-react";
@@ -29,6 +31,8 @@ export type AdminHeaderTabKey =
   | "sales"
   | "utm"
   | "wallets"
+  | "coupons"
+  | "reviews"
   | "insights"
   | "inquiries"
   | "refunds";
@@ -211,6 +215,18 @@ export function AdminHeader({
           key: "wallets" as const,
           label: "유저 · 당근",
           icon: Wallet,
+          alertCount: 0,
+        },
+        {
+          key: "coupons" as const,
+          label: "쿠폰 관리",
+          icon: Ticket,
+          alertCount: 0,
+        },
+        {
+          key: "reviews" as const,
+          label: "후기 · 슬라이더",
+          icon: Star,
           alertCount: 0,
         },
         {

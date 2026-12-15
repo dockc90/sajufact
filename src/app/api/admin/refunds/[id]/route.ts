@@ -22,6 +22,8 @@ import {
   findWalletById,
   findWalletByPhoneDigits,
   getEffectiveIntentRefundState,
+  getRefundableWalletCoins,
+  getWalletPromoCoins,
   listChargeIntentsByWalletId,
   type ChargeIntentDbRow,
   type WalletDbRow,
@@ -95,6 +97,8 @@ export interface AdminRefundDetailPayload {
     gender: string;
     calendarType: string;
     coins: number;
+    promoCoins?: number;
+    refundableCoins?: number;
     freeChatTickets: number;
     chatFollowUpCredits: number;
     unlockedThemes: string[];
@@ -377,7 +381,7 @@ export async function GET(
           : undefined) || allIntents[0];
     }
 
-    const liveWalletCoins = wallet ? Math.max(0, Number(wallet.coins ?? 0)) : null;
+    const liveWalletCoins = wallet ? getRefundableWalletCoins(wallet) : null;
 
     const charges: AdminRefundChargeDetail[] = allIntents.map((intent) => {
       const state = getEffectiveIntentRefundState(intent);
@@ -580,6 +584,8 @@ export async function GET(
             gender: wallet.gender || "female",
             calendarType: wallet.calendar_type || "solar",
             coins: Math.max(0, Number(wallet.coins ?? 0)),
+            promoCoins: getWalletPromoCoins(wallet),
+            refundableCoins: getRefundableWalletCoins(wallet),
             freeChatTickets: Math.max(0, Number(wallet.free_chat_tickets ?? 0)),
             chatFollowUpCredits: Math.max(
               0,

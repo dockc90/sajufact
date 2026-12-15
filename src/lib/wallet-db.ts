@@ -21,6 +21,9 @@ export interface WalletDbRow {
   calendar_type: "solar" | "lunar";
   birth_hour: string;
   coins: number;
+  promo_coins?: number | null;
+  review_reward_claimed?: boolean | null;
+  review_reward_claimed_at?: string | null;
   free_chat_tickets: number;
   chat_follow_up_credits?: number | null;
   last_free_reset_key: string;
@@ -37,6 +40,8 @@ export interface SanitizedWallet {
   phoneMasked: string;
   hasPin: boolean;
   coins: number;
+  promoCoins?: number;
+  reviewRewardClaimed?: boolean;
   freeChatTickets: number;
   chatFollowUpCredits: number;
   lastFreeResetKey: string;
@@ -134,8 +139,70 @@ export function getEffectiveIntentRefundState(
   };
 }
 
-const WALLET_SELECT_COLS =
-  "wallet_id,user_name,birth_date,gender,calendar_type,birth_hour,coins,free_chat_tickets,chat_follow_up_credits,last_free_reset_key,unlocked_themes,phone_digits,keeper_phone,pin_hash,created_at,updated_at";
+const WALLET_SELECT_COLS = "*";
+
+export function getWalletPromoCoins(
+  row?: Pick<WalletDbRow, "coins" | "promo_coins"> | null
+): number {
+  if (!row) return 0;
+  const totalCoins = Math.max(0, Math.trunc(Number(row.coins ?? 0)));
+  const promoCoins = Math.max(0, Math.trunc(Number(row.promo_coins ?? 0)));
+  return Math.min(totalCoins, promoCoins);
+}
+
+export function getRefundableWalletCoins(
+  row?: Pick<WalletDbRow, "coins" | "promo_coins"> | null
+): number {
+  if (!row) return 0;
+  const totalCoins = Math.max(0, Math.trunc(Number(row.coins ?? 0)));
+  return Math.max(0, totalCoins - getWalletPromoCoins(row));
+}
+
+export function computeCoinSpendWithPromoFirst(
+  row: Pick<WalletDbRow, "coins" | "promo_coins">,
+  cost: number
+): {
+  nextCoins: number;
+  nextPromoCoins: number;
+  spentPromoCoins: number;
+  spentPaidCoins: number;
+} {
+  const safeCost = Math.max(0, Math.trunc(cost));
+  const prevCoins = Math.max(0, Math.trunc(Number(row.coins ?? 0)));
+  const prevPromo = getWalletPromoCoins(row);
+  const actualCost = Math.min(prevCoins, safeCost);
+  const spentPromoCoins = Math.min(prevPromo, actualCost);
+  const spentPaidCoins = Math.max(0, actualCost - spentPromoCoins);
+  const nextCoins = Math.max(0, prevCoins - actualCost);
+  const nextPromoCoins = Math.min(nextCoins, Math.max(0, prevPromo - spentPromoCoins));
+
+  return {
+    nextCoins,
+    nextPromoCoins,
+    spentPromoCoins,
+    spentPaidCoins,
+  };
+}
+
+export function computeCoinRollbackPatch(
+  row: Pick<WalletDbRow, "coins" | "promo_coins">,
+  restoreCoins: number,
+  restorePromoCoins = 0
+): { coins: number; promo_coins: number } {
+  const safeRestoreCoins = Math.max(0, Math.trunc(restoreCoins));
+  const safeRestorePromo = Math.min(
+    safeRestoreCoins,
+    Math.max(0, Math.trunc(restorePromoCoins))
+  );
+  const curCoins = Math.max(0, Math.trunc(Number(row.coins ?? 0)));
+  const curPromo = getWalletPromoCoins(row);
+  const nextCoins = curCoins + safeRestoreCoins;
+  const nextPromo = Math.min(nextCoins, curPromo + safeRestorePromo);
+  return {
+    coins: nextCoins,
+    promo_coins: nextPromo,
+  };
+}
 
 export function sanitizeWalletRow(row: WalletDbRow): SanitizedWallet {
   const currentCycle = getKst23ResetCycleKey();
@@ -146,6 +213,8 @@ export function sanitizeWalletRow(row: WalletDbRow): SanitizedWallet {
     phoneMasked: maskPhoneNumber(row.phone_digits || row.keeper_phone),
     hasPin: Boolean(row.pin_hash),
     coins: Math.max(0, Number(row.coins ?? 0)),
+    promoCoins: getWalletPromoCoins(row),
+    reviewRewardClaimed: Boolean(row.review_reward_claimed),
     freeChatTickets: needsReset
       ? Math.max(1, Number(row.free_chat_tickets ?? 0))
       : Math.max(0, Number(row.free_chat_tickets ?? 0)),
@@ -392,6 +461,9 @@ export async function updateWalletFields(
   walletId: string,
   patch: Partial<{
     coins: number;
+    promo_coins: number;
+    review_reward_claimed: boolean;
+    review_reward_claimed_at: string | null;
     free_chat_tickets: number;
     chat_follow_up_credits: number;
     last_free_reset_key: string;
@@ -416,21 +488,49 @@ export async function updateWalletFields(
       ? `&coins=eq.${Math.max(0, Math.trunc(options.expectedCoins))}`
       : "";
 
-  const res = await fetch(
-    `${supabaseUrl}/rest/v1/saju_wallets?wallet_id=eq.${encodeURIComponent(walletId)}${expectedCoinsFilter}`,
-    {
+  const url = `${supabaseUrl}/rest/v1/saju_wallets?wallet_id=eq.${encodeURIComponent(walletId)}${expectedCoinsFilter}`;
+  const nowIso = new Date().toISOString();
+
+  let res = await fetch(url, {
+    method: "PATCH",
+    headers: authHeaders(supabaseKey, {
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    }),
+    body: JSON.stringify({
+      ...patch,
+      updated_at: nowIso,
+    }),
+    cache: "no-store",
+  });
+
+  // promo_coins / review_reward_claimed 마이그레이션 미적용 DB 호환 폴백
+  if (
+    !res.ok &&
+    res.status === 400 &&
+    ("promo_coins" in patch ||
+      "review_reward_claimed" in patch ||
+      "review_reward_claimed_at" in patch)
+  ) {
+    const fallbackPatch = { ...patch };
+    delete fallbackPatch.promo_coins;
+    delete fallbackPatch.review_reward_claimed;
+    delete fallbackPatch.review_reward_claimed_at;
+
+    res = await fetch(url, {
       method: "PATCH",
       headers: authHeaders(supabaseKey, {
         "Content-Type": "application/json",
         Prefer: "return=representation",
       }),
       body: JSON.stringify({
-        ...patch,
-        updated_at: new Date().toISOString(),
+        ...fallbackPatch,
+        updated_at: nowIso,
       }),
       cache: "no-store",
-    }
-  );
+    });
+  }
+
   if (!res.ok) return null;
   const rows = (await res.json()) as WalletDbRow[];
   return rows[0] ?? null;
@@ -523,6 +623,26 @@ export async function creditWalletCoins(
   return res.ok ? res.wallet : null;
 }
 
+export async function creditPromoWalletCoins(
+  walletId: string,
+  deltaCoins: number
+): Promise<WalletDbRow | null> {
+  const safeDelta = Math.trunc(deltaCoins);
+  if (safeDelta <= 0) return findWalletById(walletId);
+  const res = await mutateWalletWithOptimisticLock(walletId, (current) => {
+    const prevCoins = Math.max(0, Math.trunc(Number(current.coins ?? 0)));
+    const prevPromo = getWalletPromoCoins(current);
+    return {
+      proceed: true,
+      patch: {
+        coins: prevCoins + safeDelta,
+        promo_coins: prevPromo + safeDelta,
+      },
+    };
+  });
+  return res.ok ? res.wallet : null;
+}
+
 export async function deductWalletCoinsForRefund(
   walletId: string,
   refundCoins: number
@@ -536,11 +656,13 @@ export async function deductWalletCoinsForRefund(
     walletId,
     (current) => {
       const prevCoins = Math.max(0, Math.trunc(Number(current.coins ?? 0)));
-      const nextCoins = Math.max(0, prevCoins - safeRefund);
-      const actualDeducted = Math.max(0, prevCoins - nextCoins);
+      const prevPromo = getWalletPromoCoins(current);
+      const refundablePaidCoins = Math.max(0, prevCoins - prevPromo);
+      const actualDeducted = Math.min(refundablePaidCoins, safeRefund);
+      const nextCoins = Math.max(prevPromo, prevCoins - actualDeducted);
       return {
         proceed: true,
-        patch: { coins: nextCoins },
+        patch: { coins: nextCoins, promo_coins: prevPromo },
         meta: { actualDeducted },
       };
     }

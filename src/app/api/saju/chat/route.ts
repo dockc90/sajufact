@@ -15,8 +15,11 @@ import { checkRateLimit, getClientIpFromRequest } from "@/lib/rate-limit";
 import { generateSajuChatReply } from "@/lib/saju-chat-service";
 import { getKst23ResetCycleKey } from "@/lib/saju-constants";
 import {
+  computeCoinRollbackPatch,
+  computeCoinSpendWithPromoFirst,
   findWalletById,
   findWalletByPhoneDigits,
+  getWalletPromoCoins,
   mutateWalletWithOptimisticLock,
   sanitizeWalletRow,
   type WalletDbRow,
@@ -56,6 +59,7 @@ interface ChatRequestBody {
 interface WalletRollbackDelta {
   walletId: string;
   coinDelta: number;
+  promoCoinDelta: number;
   ticketDelta: number;
   followUpDelta: number;
   prevResetKey: string;
@@ -190,11 +194,13 @@ export async function POST(req: NextRequest) {
           tier: "free" | "paid";
           coins?: number;
           coinDelta: number;
+          promoCoinDelta: number;
           ticketDelta: number;
           followUpDelta: number;
           prevResetKey: string;
         }>(wallet.wallet_id, (latest) => {
           const prevCoins = Math.max(0, Math.trunc(Number(latest.coins ?? 0)));
+          const prevPromo = getWalletPromoCoins(latest);
           const prevRawTickets = Math.max(
             0,
             Math.trunc(Number(latest.free_chat_tickets ?? 0))
@@ -210,10 +216,12 @@ export async function POST(req: NextRequest) {
             : prevRawTickets;
 
           let nextCoins = prevCoins;
+          let nextPromoCoins = prevPromo;
           let nextTickets = effectiveFreeTickets;
           let nextFollowUp = prevFollowUp;
           let tier: "free" | "paid" = "free";
           let coinDelta = 0;
+          let promoCoinDelta = 0;
           let ticketDelta = 0;
           let followUpDelta = 0;
 
@@ -234,9 +242,12 @@ export async function POST(req: NextRequest) {
             followUpDelta = -2;
             tier = "free";
           } else if (prevCoins >= 1) {
-            nextCoins = prevCoins - 1;
+            const spentCalc = computeCoinSpendWithPromoFirst(latest, 1);
+            nextCoins = spentCalc.nextCoins;
+            nextPromoCoins = spentCalc.nextPromoCoins;
             nextFollowUp = 8; // 당근 1개 = 이번 1회 + 추가 8회 (총 9회)
             coinDelta = 1;
+            promoCoinDelta = spentCalc.spentPromoCoins;
             followUpDelta = -8;
             tier = "paid";
           } else {
@@ -247,6 +258,7 @@ export async function POST(req: NextRequest) {
                 tier: "free",
                 coins: prevCoins,
                 coinDelta: 0,
+                promoCoinDelta: 0,
                 ticketDelta: 0,
                 followUpDelta: 0,
                 prevResetKey,
@@ -258,6 +270,7 @@ export async function POST(req: NextRequest) {
             proceed: true,
             patch: {
               coins: nextCoins,
+              promo_coins: nextPromoCoins,
               free_chat_tickets: nextTickets,
               chat_follow_up_credits: nextFollowUp,
               last_free_reset_key: currentCycle,
@@ -266,6 +279,7 @@ export async function POST(req: NextRequest) {
               tier,
               coins: nextCoins,
               coinDelta,
+              promoCoinDelta,
               ticketDelta,
               followUpDelta,
               prevResetKey,
@@ -298,6 +312,7 @@ export async function POST(req: NextRequest) {
         rollbackDelta = {
           walletId: wallet.wallet_id,
           coinDelta: deductAttempt.meta?.coinDelta ?? 0,
+          promoCoinDelta: deductAttempt.meta?.promoCoinDelta ?? 0,
           ticketDelta: deductAttempt.meta?.ticketDelta ?? 0,
           followUpDelta: deductAttempt.meta?.followUpDelta ?? 0,
           prevResetKey: deductAttempt.meta?.prevResetKey ?? "",
@@ -382,7 +397,7 @@ export async function POST(req: NextRequest) {
       await mutateWalletWithOptimisticLock(rb.walletId, (cur) => ({
         proceed: true,
         patch: {
-          coins: Math.max(0, Math.trunc(Number(cur.coins ?? 0)) + rb.coinDelta),
+          ...computeCoinRollbackPatch(cur, rb.coinDelta, rb.promoCoinDelta),
           free_chat_tickets: Math.max(
             0,
             Math.trunc(Number(cur.free_chat_tickets ?? 0)) + rb.ticketDelta

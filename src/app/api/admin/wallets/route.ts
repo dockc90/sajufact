@@ -3,6 +3,7 @@ import { getAdAccountCredentials } from "@/lib/ad-account";
 import { scheduleAdminAuditLog } from "@/lib/admin-audit";
 import { ADMIN_COOKIE_NAME, verifyAdminCookieToken } from "@/lib/admin-auth";
 import { normalizePhoneDigits } from "@/lib/order-security";
+import { getWalletPromoCoins, updateWalletFields } from "@/lib/wallet-db";
 
 function getSupabaseConfig() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -22,14 +23,14 @@ interface RawWalletRow {
   calendar_type: string | null;
   birth_hour: string | null;
   coins: number | null;
+  promo_coins?: number | null;
   free_chat_tickets: number | null;
   unlocked_themes: string[] | null;
   created_at: string;
   updated_at: string | null;
 }
 
-const WALLET_ADMIN_SELECT =
-  "wallet_id,phone_digits,keeper_phone,user_name,gender,birth_date,calendar_type,birth_hour,coins,free_chat_tickets,unlocked_themes,created_at,updated_at";
+const WALLET_ADMIN_SELECT = "*";
 
 function mapWallet(row: RawWalletRow) {
   const adPhone = getAdAccountCredentials()?.phoneDigits || "01000009998";
@@ -238,43 +239,35 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const nextCoins = Math.max(0, (current.coins ?? 0) + coinDelta);
+    const prevCoins = Math.max(0, current.coins ?? 0);
+    const prevPromo = getWalletPromoCoins({
+      coins: prevCoins,
+      promo_coins: current.promo_coins ?? 0,
+    });
+    const nextCoins = Math.max(0, prevCoins + coinDelta);
+    const nextPromoCoins =
+      coinDelta > 0
+        ? Math.min(nextCoins, prevPromo + coinDelta)
+        : Math.min(nextCoins, prevPromo);
     const nextTickets = Math.max(
       0,
       (current.free_chat_tickets ?? 0) + ticketDelta
     );
 
-    const patchRes = await fetch(
-      `${supabaseUrl}/rest/v1/saju_wallets?wallet_id=eq.${encodeURIComponent(walletId)}`,
-      {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: serviceKey,
-          Authorization: `Bearer ${serviceKey}`,
-          Prefer: "return=representation",
-        },
-        body: JSON.stringify({
-          coins: nextCoins,
-          free_chat_tickets: nextTickets,
-          updated_at: new Date().toISOString(),
-        }),
-      }
-    );
+    const updatedRow = await updateWalletFields(walletId, {
+      coins: nextCoins,
+      promo_coins: nextPromoCoins,
+      free_chat_tickets: nextTickets,
+    });
 
-    if (!patchRes.ok) {
+    if (!updatedRow) {
       return NextResponse.json(
         { ok: false, error: "지갑 업데이트에 실패했습니다." },
         { status: 502 }
       );
     }
 
-    const updatedRows = (await patchRes.json()) as RawWalletRow[];
-    const updated = updatedRows[0] ? mapWallet(updatedRows[0]) : {
-      ...mapWallet(current),
-      coins: nextCoins,
-      freeChatTickets: nextTickets,
-    };
+    const updated = mapWallet(updatedRow as unknown as RawWalletRow);
 
     return NextResponse.json({ ok: true, wallet: updated });
   } catch {
