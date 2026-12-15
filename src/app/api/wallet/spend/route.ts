@@ -203,10 +203,7 @@ export async function POST(req: NextRequest) {
       if (!canonicalInput || !baseGeneratedReport) {
         return body.report ?? null;
       }
-      if (
-        canonicalInput.menu === "today" ||
-        canonicalInput.menu === "compatibility"
-      ) {
+      if (canonicalInput.menu === "today") {
         return baseGeneratedReport;
       }
       const { report } = await enhanceSajuReportWithAi(

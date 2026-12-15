@@ -27,6 +27,62 @@ interface AiReportFields {
   todayHeadline?: string;
 }
 
+interface AiCompatibilityFields {
+  headline?: string;
+  dynamicRole?: string;
+  conflictPoint?: string;
+  solutionTip?: string;
+  mission1Title?: string;
+  mission1Reason?: string;
+  mission1Action?: string;
+  mission2Title?: string;
+  mission2Reason?: string;
+  mission2Action?: string;
+  mission3Title?: string;
+  mission3Reason?: string;
+  mission3Action?: string;
+  charmLine?: string;
+  reconcileSignal?: string;
+}
+
+const COMPAT_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  required: [
+    "headline",
+    "dynamicRole",
+    "conflictPoint",
+    "solutionTip",
+    "mission1Title",
+    "mission1Reason",
+    "mission1Action",
+    "mission2Title",
+    "mission2Reason",
+    "mission2Action",
+    "mission3Title",
+    "mission3Reason",
+    "mission3Action",
+    "charmLine",
+    "reconcileSignal",
+  ],
+  properties: {
+    headline: { type: "STRING" },
+    dynamicRole: { type: "STRING" },
+    conflictPoint: { type: "STRING" },
+    solutionTip: { type: "STRING" },
+    mission1Title: { type: "STRING" },
+    mission1Reason: { type: "STRING" },
+    mission1Action: { type: "STRING" },
+    mission2Title: { type: "STRING" },
+    mission2Reason: { type: "STRING" },
+    mission2Action: { type: "STRING" },
+    mission3Title: { type: "STRING" },
+    mission3Reason: { type: "STRING" },
+    mission3Action: { type: "STRING" },
+    charmLine: { type: "STRING" },
+    reconcileSignal: { type: "STRING" },
+  },
+};
+
 const REPORT_RESPONSE_SCHEMA = {
   type: "OBJECT",
   required: [
@@ -109,6 +165,333 @@ export async function enhanceSajuReportWithAi(
   });
 
   const nature = buildNatureStory(baseReport);
+
+  // 정밀 궁합 전용 AI 해설 파이프라인:
+  // A→B 와 B→A 의 시점·역할·오행 상생/상극 방향·일지 합충을 반영해 완전히 개인화된 궁합 리포트 생성
+  if (input.menu === "compatibility" && baseReport.compatibility) {
+    const compat = baseReport.compatibility;
+    const partnerName = compat.partnerName || input.partnerName || "상대방";
+    const relationLabel = compat.relationLabel || input.partnerRelation || "연인";
+    const userElKo = compat.userElementKo || detailedCalc.saju_summary.dominant_element;
+    const partnerElKo =
+      compat.partnerElementKo ||
+      detailedCalc.partnerSummary?.dominant_element ||
+      "화(火)";
+    const partnerPillars = detailedCalc.partnerSummary?.pillars || "미상";
+    const partnerDayMaster =
+      detailedCalc.partnerSummary?.day_master || `${partnerElKo} 일간`;
+    const interactionSummary =
+      detailedCalc.partnerSummary?.interactionSummary || "오행 상호작용 분석";
+
+    const compatPrompt = sanitizeTextForOverseasAi(
+      `달토사주(DaltoSaju) AI 궁합 명리 마스터로서, 반드시 '${baseReport.input.name}님(${userElKo})이 ${partnerName}님(${partnerElKo})을 대하는 1인칭 내담자 시점'으로 정밀 궁합 해설을 작성하라.
+관계 유형: ${relationLabel} | 궁합 점수: ${compat.score}점 (${compat.gradeLabel})
+[내담자(본인)] ${baseReport.input.name}님(${input.gender === "male" ? "남" : "여"}) | 본원(일간) 기운: ${userElKo} | 물상: ${nature.stemObjectName} | 원국: ${detailedCalc.saju_summary.pillars} | 일간: ${detailedCalc.saju_summary.day_master}(${detailedCalc.strengthLabel}) | 십성: ${detailedCalc.tenGodsSummary}
+[상대방] ${partnerName}님(${input.partnerGender === "male" ? "남" : input.partnerGender === "female" ? "여" : "미지정"}) | 본원(일간) 기운: ${partnerElKo} | 원국: ${partnerPillars} | 일간: ${partnerDayMaster}
+[두 사람 핵심 역학] ${interactionSummary}
+[중요 작성 규칙]
+1. ${baseReport.input.name}님의 기운은 반드시 '${userElKo}'로, ${partnerName}님의 기운은 반드시 '${partnerElKo}'로 일관되게 표기하라(사주 8글자 최다 오행과 혼동 금지).
+2. 상대방이 자기 프로필로 나를 조회했을 때와 내용·역할·미션·대화법이 절대 겹치지 않도록, 철저히 '${baseReport.input.name}님(${userElKo}) 입장에서 ${partnerName}님(${partnerElKo})을 다루고 이해하는 시점'으로 서술하라.
+3. "밤 11시 전 연락", "나란히 걷는 산책", "간식 건네며 바람 쐬기" 같은 뻔한 상투어 복붙을 금지하고, 두 사람의 실제 일간(${detailedCalc.saju_summary.day_master} × ${partnerDayMaster})과 일지 합충·관계(${relationLabel})에 딱 맞는 구체적 상황·행동·대사를 작성하라.
+4. mission1Title, mission2Title, mission3Title은 반드시 "1. ...", "2. ...", "3. ..." 번호로 시작하게 작성하라.`
+    );
+
+    const deepseekCompatPrompt = sanitizeTextForOverseasAi(
+      `달토사주(DaltoSaju) AI 궁합 명리 마스터로서, 반드시 '${AI_PSEUDONYM_LABEL}님(${userElKo})이 상대방님(${partnerElKo})을 대하는 시점'으로 정밀 궁합 해설을 작성하라. (본인 호칭은 '${AI_PSEUDONYM_LABEL}님', 파트너 호칭은 '상대방님'만 사용)
+관계 유형: ${relationLabel} | 궁합 점수: ${compat.score}점 (${compat.gradeLabel})
+[본인] ${AI_PSEUDONYM_LABEL}님(${input.gender === "male" ? "남" : "여"}) | 본원(일간) 기운: ${userElKo} | 물상: ${nature.stemObjectName} | 원국: ${detailedCalc.saju_summary.pillars} | 일간: ${detailedCalc.saju_summary.day_master}(${detailedCalc.strengthLabel})
+[상대방] 상대방님 | 본원(일간) 기운: ${partnerElKo} | 원국: ${partnerPillars} | 일간: ${partnerDayMaster}
+[두 사람 핵심 역학] ${interactionSummary}
+[작성 규칙]
+1. 본인 기운은 '${userElKo}', 상대방 기운은 '${partnerElKo}'로 일관 표기하라.
+2. '${AI_PSEUDONYM_LABEL}님' 시점에서 '상대방님'을 대하는 구체적 역학·갈등·솔루션·실천미션 3개(1. / 2. / 3.)·대화 치트키 2가지를 작성하라.`,
+      {
+        namesToMask: [baseReport.input.name, partnerName],
+        replaceNames: true,
+      }
+    );
+
+    const compatGeminiModels = getGeminiModelConfig();
+    type CompatCandidate = { provider: "deepseek" | "gemini"; model: string };
+    const compatRawCandidates: CompatCandidate[] = [
+      ...(geminiApiKey
+        ? [
+            { provider: "gemini" as const, model: compatGeminiModels.standard },
+            { provider: "gemini" as const, model: compatGeminiModels.lite },
+          ]
+        : []),
+      ...(deepseekApiKey
+        ? [{ provider: "deepseek" as const, model: deepseekModel }]
+        : []),
+    ];
+    const compatSeen = new Set<string>();
+    const compatCandidates = compatRawCandidates.filter((c) => {
+      const k = `${c.provider}:${c.model}`;
+      if (compatSeen.has(k)) return false;
+      compatSeen.add(k);
+      return true;
+    });
+
+    const compatSystemPrompt =
+      "모든 답변은 반드시 자연스러운 한국어로 작성하라. 두 사람의 사주 일간 오행·일지 합충·관계 유형을 근거로, 뻔한 덕담이나 일반론 없이 현실적이고 콕 집는 정밀 궁합 리포트를 JSON 스키마에 맞춰 생성하라. 이별·불행을 단정하거나 공포를 조장하지 말라.";
+    const deepseekCompatSystemPrompt = `${compatSystemPrompt}
+반드시 유효한 JSON 객체만 출력하라(마크다운 코드블록 금지). 중국어·일본어·영어 문장을 절대 섞지 말라.
+필수 JSON 키: headline, dynamicRole, conflictPoint, solutionTip, mission1Title, mission1Reason, mission1Action, mission2Title, mission2Reason, mission2Action, mission3Title, mission3Reason, mission3Action, charmLine, reconcileSignal (모두 문자열).`;
+
+    const validateCompatParsed = (
+      parsed: AiCompatibilityFields | null
+    ): string | null => {
+      if (!parsed) return "JSON 파싱 실패";
+      if (!parsed.headline?.trim() || parsed.headline.trim().length < 12) {
+        return "headline 누락/부족";
+      }
+      if (!parsed.dynamicRole?.trim() || parsed.dynamicRole.trim().length < 45) {
+        return "dynamicRole 분량 부족";
+      }
+      if (!parsed.conflictPoint?.trim() || parsed.conflictPoint.trim().length < 35) {
+        return "conflictPoint 분량 부족";
+      }
+      if (!parsed.solutionTip?.trim() || parsed.solutionTip.trim().length < 30) {
+        return "solutionTip 분량 부족";
+      }
+      if (
+        !parsed.mission1Title?.trim() ||
+        !parsed.mission1Reason?.trim() ||
+        !parsed.mission1Action?.trim() ||
+        !parsed.mission2Title?.trim() ||
+        !parsed.mission2Reason?.trim() ||
+        !parsed.mission2Action?.trim() ||
+        !parsed.mission3Title?.trim() ||
+        !parsed.mission3Reason?.trim() ||
+        !parsed.mission3Action?.trim()
+      ) {
+        return "추천 행동 미션 3종 누락";
+      }
+      if (
+        !parsed.charmLine?.trim() ||
+        parsed.charmLine.trim().length < 20 ||
+        !parsed.reconcileSignal?.trim() ||
+        parsed.reconcileSignal.trim().length < 20
+      ) {
+        return "대화 치트키 누락/부족";
+      }
+      const combined = [
+        parsed.headline,
+        parsed.dynamicRole,
+        parsed.conflictPoint,
+        parsed.solutionTip,
+        parsed.mission1Title,
+        parsed.mission1Action,
+        parsed.charmLine,
+        parsed.reconcileSignal,
+      ]
+        .filter(Boolean)
+        .join(" ");
+      if (hasForeignLeakage(combined)) {
+        return "외국어/한자 문장 누수 감지";
+      }
+      return null;
+    };
+
+    let compatAttempts = 0;
+    let compatCostUsd = 0;
+    let compatPrimaryRetried = false;
+    const compatBudgetMs = options?.totalBudgetMs ?? 45_000;
+    const compatDeadline = Date.now() + compatBudgetMs;
+    let compatBudgetOut = false;
+
+    for (let idx = 0; idx < compatCandidates.length && !compatBudgetOut; idx++) {
+      const { provider, model: modelName } = compatCandidates[idx];
+      const maxSubTries = idx === 0 && !compatPrimaryRetried ? 2 : 1;
+      let lastReason: string | null = null;
+
+      for (let subTry = 0; subTry < maxSubTries; subTry++) {
+        const remainingMs = compatDeadline - Date.now();
+        if (remainingMs < 4_000) {
+          compatBudgetOut = true;
+          break;
+        }
+        if (subTry === 1) compatPrimaryRetried = true;
+        compatAttempts += 1;
+
+        const promptBase =
+          provider === "deepseek" ? deepseekCompatPrompt : compatPrompt;
+        const effectivePrompt =
+          subTry === 1 && lastReason
+            ? `${promptBase}\n\n[이전 시도 오류 수정: ${lastReason}. 모든 필수 키를 자연스러운 순수 한국어로 충분히 채워 JSON만 출력하라.]`
+            : promptBase;
+        const effectiveTemp = subTry === 1 ? 0.55 : 0.8;
+        const perCallTimeoutMs = Math.min(22_000, remainingMs);
+
+        const callRes =
+          provider === "deepseek"
+            ? await callDeepSeekApi({
+                apiKey: deepseekApiKey,
+                model: modelName,
+                systemInstruction: deepseekCompatSystemPrompt,
+                userPrompt: effectivePrompt,
+                temperature: effectiveTemp,
+                maxTokens: 3200,
+                timeoutMs: perCallTimeoutMs,
+              })
+            : await callGeminiApi({
+                apiKey: geminiApiKey,
+                model: modelName,
+                systemInstruction: compatSystemPrompt,
+                userPrompt: effectivePrompt,
+                temperature: effectiveTemp,
+                maxOutputTokens: 4096,
+                responseSchema: COMPAT_RESPONSE_SCHEMA,
+                thinkingLevel: "LOW",
+                timeoutMs: perCallTimeoutMs,
+              });
+
+        compatCostUsd += callRes.costUsd;
+
+        if (!callRes.ok || !callRes.rawText) {
+          scheduleAiUsageLog({
+            operation,
+            provider,
+            model: modelName,
+            menu: input.menu,
+            orderCode,
+            userName: input.name,
+            attempt: compatAttempts,
+            status: "error",
+            ...callRes.usage,
+            estimatedCostUsd: callRes.costUsd,
+            latencyMs: callRes.latencyMs,
+            errorMessage: callRes.errorMessage || "Compat provider call failed",
+          });
+          break;
+        }
+
+        const parsed = extractJsonObject<AiCompatibilityFields>(callRes.rawText);
+        const validationError = validateCompatParsed(parsed);
+        if (validationError || !parsed) {
+          lastReason = validationError || "JSON 구조 오류";
+          scheduleAiUsageLog({
+            operation,
+            provider,
+            model: modelName,
+            menu: input.menu,
+            orderCode,
+            userName: input.name,
+            attempt: compatAttempts,
+            status: "validation_failed",
+            ...callRes.usage,
+            estimatedCostUsd: callRes.costUsd,
+            latencyMs: callRes.latencyMs,
+            errorMessage: lastReason,
+          });
+          continue;
+        }
+
+        const restoreCompat = (val?: string) => {
+          if (!val) return "";
+          if (provider !== "deepseek") return val.trim();
+          const withUser =
+            restorePseudonymName(val, baseReport.input.name) ?? val;
+          return withUser.replace(/상대방(?=님)/g, partnerName).trim();
+        };
+
+        const ensureNumberedTitle = (raw: string, num: number) => {
+          const clean = raw.trim();
+          return /^\d+\./.test(clean) ? clean : `${num}. ${clean}`;
+        };
+
+        baseReport.compatibility = {
+          ...compat,
+          headline: restoreCompat(parsed.headline) || compat.headline,
+          dynamicRole: restoreCompat(parsed.dynamicRole) || compat.dynamicRole,
+          conflictPoint:
+            restoreCompat(parsed.conflictPoint) || compat.conflictPoint,
+          solutionTip: restoreCompat(parsed.solutionTip) || compat.solutionTip,
+          actionMissions: [
+            {
+              title: ensureNumberedTitle(restoreCompat(parsed.mission1Title), 1),
+              reason: restoreCompat(parsed.mission1Reason),
+              action: restoreCompat(parsed.mission1Action),
+            },
+            {
+              title: ensureNumberedTitle(restoreCompat(parsed.mission2Title), 2),
+              reason: restoreCompat(parsed.mission2Reason),
+              action: restoreCompat(parsed.mission2Action),
+            },
+            {
+              title: ensureNumberedTitle(restoreCompat(parsed.mission3Title), 3),
+              reason: restoreCompat(parsed.mission3Reason),
+              action: restoreCompat(parsed.mission3Action),
+            },
+          ],
+          cheatKeys: {
+            charmLine:
+              restoreCompat(parsed.charmLine) || compat.cheatKeys?.charmLine || "",
+            reconcileSignal:
+              restoreCompat(parsed.reconcileSignal) ||
+              compat.cheatKeys?.reconcileSignal ||
+              "",
+          },
+        };
+
+        const estimatedCostUsd = Number(compatCostUsd.toFixed(6));
+        const estimatedCostKrw = usdToKrw(estimatedCostUsd);
+
+        (baseReport as SajuReport & { aiUsage?: Record<string, unknown> }).aiUsage =
+          {
+            provider,
+            model: modelName,
+            menu: input.menu,
+            promptTokens: callRes.usage.promptTokens,
+            outputTokens: callRes.usage.outputTokens,
+            thinkingTokens: callRes.usage.thinkingTokens,
+            cachedTokens: callRes.usage.cachedTokens,
+            totalTokens: callRes.usage.totalTokens,
+            estimatedCostUsd,
+            estimatedCostKrw,
+            attempts: compatAttempts,
+            loggedAt: new Date().toISOString(),
+          };
+
+        scheduleAiUsageLog({
+          operation,
+          provider,
+          model: modelName,
+          menu: input.menu,
+          orderCode,
+          userName: input.name,
+          attempt: compatAttempts,
+          status: "success",
+          ...callRes.usage,
+          estimatedCostUsd: callRes.costUsd,
+          latencyMs: callRes.latencyMs,
+        });
+
+        console.info(
+          `[Analyze Compat Usage] op=${operation} provider=${provider} model=${modelName} attempts=${compatAttempts} in=${callRes.usage.promptTokens} out=${callRes.usage.outputTokens} cost=$${estimatedCostUsd} (₩${estimatedCostKrw})`
+        );
+
+        return {
+          report: baseReport,
+          enhanced: true,
+          provider,
+          model: modelName,
+          attempts: compatAttempts,
+          estimatedCostKrw,
+        };
+      }
+    }
+
+    return {
+      report: baseReport,
+      enhanced: false,
+      provider: "fallback",
+      model: "manseryeok-compat-fallback",
+      attempts: compatAttempts,
+      estimatedCostKrw: usdToKrw(compatCostUsd),
+    };
+  }
+
   const topMonths = [...baseReport.monthlyFlow]
     .sort((a, b) => b.score - a.score)
     .slice(0, 2)

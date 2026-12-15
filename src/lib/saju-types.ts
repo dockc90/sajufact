@@ -103,6 +103,11 @@ export interface CompatibilityActionMission {
   action: string;
 }
 
+export interface CompatibilityCheatKeys {
+  charmLine: string;
+  reconcileSignal: string;
+}
+
 export interface CompatibilityReport {
   partnerName: string;
   partnerBirthDate?: string;
@@ -118,6 +123,7 @@ export interface CompatibilityReport {
   conflictPoint: string;
   solutionTip: string;
   actionMissions?: CompatibilityActionMission[];
+  cheatKeys?: CompatibilityCheatKeys;
   todayCompat?: CompatibilityDailyItem;
   tomorrowCompat?: CompatibilityDailyItem;
 }

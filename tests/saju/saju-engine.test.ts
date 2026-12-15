@@ -179,4 +179,96 @@ describe("buildCompatibilityReport", () => {
     expect(fallbackPartner.partnerName).toBe("상대방");
     expect(fallbackPartner.partnerBirthHour).toBeUndefined();
   });
+
+  it("uses day-master element instead of dominant 8-char element and differentiates A->B vs B->A perspectives", () => {
+    // 甲(목) 일간이지만 원국 내 금(金)이 최다인 날짜와 화(火) 일간 날짜를 탐색해 검증
+    let woodDayMasterWithMetalDominantDate = "";
+    let fireDayMasterDate = "";
+    for (let day = 1; day <= 31; day++) {
+      const birthDate = `1988-09-${String(day).padStart(2, "0")}`;
+      const sample = generateSajuReport(
+        {
+          ...BASE_INPUT,
+          name: "김갑수",
+          gender: "male",
+          birthDate,
+          birthHour: "16:00",
+          menu: "lifetime",
+        },
+        FIXED_DATE
+      );
+      if (
+        sample.dayMasterHanja === "甲" &&
+        sample.dominantElement === "metal" &&
+        !woodDayMasterWithMetalDominantDate
+      ) {
+        woodDayMasterWithMetalDominantDate = birthDate;
+      }
+      if (
+        (sample.dayMasterHanja === "丙" || sample.dayMasterHanja === "丁") &&
+        !fireDayMasterDate
+      ) {
+        fireDayMasterDate = birthDate;
+      }
+    }
+
+    expect(woodDayMasterWithMetalDominantDate).not.toBe("");
+    expect(fireDayMasterDate).not.toBe("");
+
+    const husbandView = generateSajuReport(
+      {
+        ...BASE_INPUT,
+        name: "김갑수",
+        gender: "male",
+        birthDate: woodDayMasterWithMetalDominantDate,
+        birthHour: "16:00",
+        menu: "compatibility",
+        partnerName: "김수연",
+        partnerBirthDate: fireDayMasterDate,
+        partnerRelation: "연인",
+      },
+      FIXED_DATE
+    );
+    const wifeView = generateSajuReport(
+      {
+        ...BASE_INPUT,
+        name: "김수연",
+        gender: "female",
+        birthDate: fireDayMasterDate,
+        birthHour: "unknown",
+        menu: "compatibility",
+        partnerName: "김갑수",
+        partnerBirthDate: woodDayMasterWithMetalDominantDate,
+        partnerRelation: "연인",
+      },
+      FIXED_DATE
+    );
+
+    // 본원(일간) 오행 기준 일관성: 甲 일간은 금(金) 최다여도 목(木) 기운으로 표기
+    expect(husbandView.dominantElement).toBe("metal");
+    expect(husbandView.compatibility?.userElementKo).toBe("목(木)");
+    expect(husbandView.compatibility?.partnerElementKo).toBe("화(火)");
+    expect(husbandView.compatibility?.dynamicRole).toContain("목(木)");
+    expect(husbandView.compatibility?.dynamicRole).not.toContain("금(金)");
+
+    // 배우자 시점(화 -> 목)에서는 본인/상대 오행이 정확히 반전되고 점수는 일관성 유지
+    expect(wifeView.compatibility?.userElementKo).toBe("화(火)");
+    expect(wifeView.compatibility?.partnerElementKo).toBe("목(木)");
+    expect(husbandView.compatibility?.score).toBe(wifeView.compatibility?.score);
+
+    // A->B 와 B->A 의 본문·미션·대화 치트키가 서로 다른 시점으로 생성됨
+    expect(husbandView.compatibility?.headline).not.toBe(wifeView.compatibility?.headline);
+    expect(husbandView.compatibility?.dynamicRole).not.toBe(wifeView.compatibility?.dynamicRole);
+    expect(husbandView.compatibility?.conflictPoint).not.toBe(wifeView.compatibility?.conflictPoint);
+    expect(husbandView.compatibility?.solutionTip).not.toBe(wifeView.compatibility?.solutionTip);
+    expect(husbandView.compatibility?.actionMissions?.[0]?.title).not.toBe(
+      wifeView.compatibility?.actionMissions?.[0]?.title
+    );
+    expect(husbandView.compatibility?.cheatKeys?.charmLine).not.toBe(
+      wifeView.compatibility?.cheatKeys?.charmLine
+    );
+    expect(husbandView.compatibility?.cheatKeys?.reconcileSignal).not.toBe(
+      wifeView.compatibility?.cheatKeys?.reconcileSignal
+    );
+  });
 });

@@ -186,7 +186,7 @@ export async function POST(
     const childOrderCode = generateOrderCode();
     const generated = generateSajuReport(childInput);
     const enhancedChild =
-      menu === "today" || menu === "compatibility"
+      menu === "today"
         ? generated
         : (
             await enhanceSajuReportWithAi(childInput, generated, {

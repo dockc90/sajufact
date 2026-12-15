@@ -142,6 +142,14 @@ export function redactReportForPreview(report: SajuReport): SajuReport {
                   })),
                 }
               : {}),
+            ...(report.compatibility.cheatKeys
+              ? {
+                  cheatKeys: {
+                    charmLine: LOCKED_PREVIEW_NOTICE,
+                    reconcileSignal: LOCKED_PREVIEW_NOTICE,
+                  },
+                }
+              : {}),
             ...(report.compatibility.todayCompat
               ? {
                   todayCompat: {

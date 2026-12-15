@@ -268,16 +268,17 @@ export function ResultView({
         return;
       }
     }
-    const { buildCompatibilityReport } = await import("@/lib/saju-engine");
+    const { buildCompatibilityReport, getDayMasterElement } = await import("@/lib/saju-engine");
     const compat = buildCompatibilityReport(
       report.input.name,
       report.input.birthDate,
       cleanPartner,
       extraPartnerBirth,
-      report.dominantElement,
+      getDayMasterElement(report.dayMasterHanja, report.dominantElement),
       "연인",
       new Date(),
-      extraPartnerBirthHour
+      extraPartnerBirthHour,
+      report.dayBranchHanja
     );
     const nextReport = { ...report, compatibility: compat };
     setCompatOverride(compat);
@@ -1260,8 +1261,16 @@ export function ResultView({
                             💬 {report.compatibility.partnerName}님과 바로 써먹는 대화 치트키
                           </p>
                           <ul className="space-y-1 text-slate-700 leading-relaxed break-keep">
-                            <li>• <strong className="text-rose-700">호감도 급상승 한마디:</strong> {report.compatibility.partnerElementKo ?? "상대방"} 기운은 결과보다 과정을 알아줄 때 마음이 열립니다. &ldquo;네가 신경 써준 거 다 알아, 고마워&rdquo;라고 구체적으로 말해보세요.</li>
-                            <li>• <strong className="text-violet-700">가장 빠른 화해 시그널:</strong> 어색해졌을 땐 긴 변명보다 상대가 좋아하는 간식·음료를 건네며 &ldquo;우리 잠깐 바람 쐴까?&rdquo;라고 먼저 손을 내미는 게 가장 효과적입니다.</li>
+                            <li>
+                              • <strong className="text-rose-700">호감도 급상승 한마디:</strong>{" "}
+                              {report.compatibility.cheatKeys?.charmLine ||
+                                `${report.compatibility.partnerElementKo ?? "상대방"} 기운은 진심 어린 인정을 받을 때 마음이 열립니다. 상대가 신경 쓴 과정을 구체적으로 짚어 고마움을 전해보세요.`}
+                            </li>
+                            <li>
+                              • <strong className="text-violet-700">가장 빠른 화해 시그널:</strong>{" "}
+                              {report.compatibility.cheatKeys?.reconcileSignal ||
+                                "어색해졌을 땐 긴 변명보다 상대의 입장을 먼저 한 문장으로 인정하며 부드럽게 대화를 여는 게 가장 효과적입니다."}
+                            </li>
                           </ul>
                         </div>
                       </div>

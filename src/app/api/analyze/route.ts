@@ -155,17 +155,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 정밀 궁합은 해금 확인 후 만세력 엔진 즉시 응답
-    if (input.menu === "compatibility") {
-      return NextResponse.json({
-        report: baseReport,
-        locked: false,
-        aiEnhanced: false,
-        savedToDb: supabaseConfigured,
-      });
-    }
-
-    // 3단계: 해금된 유료 리포트 LRU 캐시 조회
+    // 3단계: 해금된 유료 리포트(정밀 궁합 포함) LRU 캐시 조회
     const cachedReport = REPORT_CACHE.get(baseReport.id);
     if (cachedReport) {
       REPORT_CACHE.delete(baseReport.id);

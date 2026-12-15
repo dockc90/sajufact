@@ -79,6 +79,16 @@ const CHAR_ELEMENT_MAP: Record<string, ElementKey> = {
   亥: "water", 子: "water",
 };
 
+export function getDayMasterElement(
+  dayMasterHanja?: string | null,
+  fallback: ElementKey = "wood"
+): ElementKey {
+  if (dayMasterHanja && CHAR_ELEMENT_MAP[dayMasterHanja]) {
+    return CHAR_ELEMENT_MAP[dayMasterHanja];
+  }
+  return fallback;
+}
+
 const ELEMENT_META: Record<ElementKey, { nameKo: string; hanja: string }> = {
   wood: { nameKo: "목", hanja: "木" },
   fire: { nameKo: "화", hanja: "火" },
@@ -852,14 +862,129 @@ function buildMonthlyFlow(
   });
 }
 
+const COMPAT_GENERATES: Record<ElementKey, ElementKey> = {
+  wood: "fire",
+  fire: "earth",
+  earth: "metal",
+  metal: "water",
+  water: "wood",
+};
+
+const COMPAT_CONTROLS: Record<ElementKey, ElementKey> = {
+  wood: "earth",
+  earth: "water",
+  water: "fire",
+  fire: "metal",
+  metal: "wood",
+};
+
+const COMPAT_BRANCH_HARMONY = new Set([
+  "子丑", "丑子", "寅亥", "亥寅", "卯戌", "戌卯",
+  "辰酉", "酉辰", "巳申", "申巳", "午未", "未午",
+]);
+
+const COMPAT_BRANCH_SAMHAP = new Set([
+  "申子", "子申", "子辰", "辰子", "申辰", "辰申",
+  "寅午", "午寅", "午戌", "戌午", "寅戌", "戌寅",
+  "巳酉", "酉巳", "酉丑", "丑酉", "巳丑", "丑巳",
+  "亥卯", "卯亥", "卯未", "未卯", "亥未", "未亥",
+]);
+
+const COMPAT_BRANCH_WONJIN = new Set([
+  "子未", "未子", "丑午", "午丑", "寅酉", "酉寅",
+  "卯申", "申卯", "辰亥", "亥辰", "巳戌", "戌巳",
+]);
+
+type CompatDirection =
+  | "user_generates_partner"
+  | "partner_generates_user"
+  | "user_controls_partner"
+  | "partner_controls_user"
+  | "same_element";
+
+const COMPAT_ELEMENT_PROFILE: Record<
+  ElementKey,
+  {
+    style: string;
+    pace: string;
+    hurtTrigger: string;
+    charmLine: string;
+    reconcileSignal: string;
+    sharedActivity: string;
+  }
+> = {
+  wood: {
+    style: "목표와 방향을 세우고 묵묵히 앞장서는 추진형",
+    pace: "한번 정한 계획을 곧게 밀고 가는 직진 템포",
+    hurtTrigger: "자신의 노력이나 방향성을 무시당하거나 꺾이는 말투",
+    charmLine:
+      '목(木) 기운은 자신의 고민과 추진력을 인정받을 때 마음이 확 열립니다. "네가 먼저 방향 잡고 챙겨준 덕분에 든든해"처럼 주도한 과정을 꼭 짚어 말해보세요.',
+    reconcileSignal:
+      '자존심이 상하면 입을 닫는 편이니 따지기보다 "아까 내가 말투가 세었어, 네가 생각한 의도는 알았어"라고 체면을 먼저 세워주며 손을 내밀어 보세요.',
+    sharedActivity: "숲길·공원 산책이나 함께 새 계획을 세우는 브런치 데이트",
+  },
+  fire: {
+    style: "감정이 솔직하고 리액션과 온도가 빠른 직진형",
+    pace: "느낀 감정을 바로 표현하고 즉각 답을 원하는 속도감",
+    hurtTrigger: "진심 어린 표현에 무반응이거나 차갑게 넘기는 태도",
+    charmLine:
+      '화(火) 기운은 즉각적이고 따뜻한 리액션에 가장 크게 감동합니다. 속으로만 고마워하지 말고 "오늘 너 덕분에 기분 진짜 좋아졌어!"라고 바로 표현해 주세요.',
+    reconcileSignal:
+      '화가 금방 올라왔다가도 진심이 닿으면 빠르게 풀립니다. 침묵으로 방치하기보다 1시간 안에 먼저 연락해 좋아하는 간식이나 짧은 유머로 공기를 바꿔보세요.',
+    sharedActivity: "전시회·공연·분위기 좋은 야경 맛집처럼 생동감 있는 코스",
+  },
+  earth: {
+    style: "한번 마음을 주면 묵직하게 버티고 지켜주는 안정형",
+    pace: "신중하게 고민한 뒤 천천히 신뢰를 쌓는 꾸준한 리듬",
+    hurtTrigger: "갑자기 약속을 뒤집거나 묵묵한 헌신을 당연하게 여길 때",
+    charmLine:
+      '토(土) 기운은 화려한 말보다 한결같은 신뢰와 배려에 마음을 엽니다. "항상 내 편 되어줘서 고마워, 네가 있어서 마음이 놓여"처럼 안정감을 전해 주세요.',
+    reconcileSignal:
+      '서운함을 속에 쌓아두는 스타일이라 대충 넘기면 오래 갑니다. 조용한 식사 자리에서 "아까 그 일은 내가 미안해, 다음엔 이렇게 맞출게"라고 차분히 정리해 주세요.',
+    sharedActivity: "단골 맛집 식사·조용한 카페·집에서 함께 요리하는 편안한 시간",
+  },
+  metal: {
+    style: "기준과 선이 분명하고 핵심을 깔끔하게 짚는 원칙형",
+    pace: "감정보다 사실과 결론을 먼저 정리하는 명쾌한 리듬",
+    hurtTrigger: "두루뭉술한 변명, 약속 불이행, 감정적으로 몰아붙이는 말투",
+    charmLine:
+      '금(金) 기운은 빈말보다 핵심을 짚는 진심과 센스 있는 존중에 반응합니다. "네 판단이 역시 정확하더라, 믿고 맡길 수 있어"처럼 기준과 실력을 인정해 주세요.',
+    reconcileSignal:
+      '감정적 호소보다 깔끔한 인정과 해결책이 훨씬 잘 통합니다. "내가 이 부분은 실수했어, 다음부턴 이렇게 할게"라고 군더더기 없이 말하면 금세 표정이 풀립니다.',
+    sharedActivity: "취향이 분명한 편집숍·갤러리·깔끔한 다이닝 코스",
+  },
+  water: {
+    style: "속내를 한 번 걸러 말하고 분위기를 섬세하게 읽는 관찰형",
+    pace: "혼자 생각을 정리할 여백이 필요한 깊고 유연한 템포",
+    hurtTrigger: "즉답을 재촉하며 윽박지르거나 속마음을 함부로 재단할 때",
+    charmLine:
+      '수(水) 기운은 조용히 자기 마음을 알아봐 주는 깊은 공감에 무장해제됩니다. "네가 말 안 해도 신경 많이 쓴 거 다 알아"처럼 섬세하게 눈치챈 한마디를 건네보세요.',
+    reconcileSignal:
+      '몰아붙일수록 더 깊이 숨어버립니다. 바로 해명을 요구하기보다 따뜻한 음료 한 잔을 건네며 "기분 좀 풀리면 천천히 얘기하자, 난 네 편이야"라고 여백을 주세요.',
+    sharedActivity: "밤 산책·드라이브·조용한 재즈바나 찻집에서의 깊은 대화",
+  },
+};
+
+function getCompatDirection(
+  userEl: ElementKey,
+  partnerEl: ElementKey
+): CompatDirection {
+  if (userEl === partnerEl) return "same_element";
+  if (COMPAT_GENERATES[userEl] === partnerEl) return "user_generates_partner";
+  if (COMPAT_GENERATES[partnerEl] === userEl) return "partner_generates_user";
+  if (COMPAT_CONTROLS[userEl] === partnerEl) return "user_controls_partner";
+  return "partner_controls_user";
+}
+
 function buildDailyCompatItem(
   date: Date,
   userName: string,
   partnerName: string,
   relationLabel: string,
-  dominantEl: ElementKey,
+  userEl: ElementKey,
   partnerEl: ElementKey,
-  offsetSeed: number
+  offsetSeed: number,
+  pairKeyForScore?: string
 ) {
   const kst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
   const month = kst.getUTCMonth() + 1;
@@ -868,8 +993,11 @@ function buildDailyCompatItem(
   const weekday = weekdays[kst.getUTCDay()];
   const dateLabel = `${month}월 ${day}일 (${weekday})`;
 
+  const sortedEls = [userEl, partnerEl].sort().join("-");
+  const symmetricKey =
+    pairKeyForScore || [userName, partnerName].sort().join("|");
   const daySeed = hashSeed(
-    `${kst.getUTCFullYear()}-${month}-${day}|${userName}|${partnerName}|${relationLabel}|${dominantEl}-${partnerEl}|${offsetSeed}`
+    `${kst.getUTCFullYear()}-${month}-${day}|${symmetricKey}|${relationLabel}|${sortedEls}|${offsetSeed}`
   );
   const score = 62 + (daySeed % 37); // 62~98
 
@@ -896,32 +1024,42 @@ function buildDailyCompatItem(
   const isFamily = ["가족", "배우자", "아빠", "엄마", "형제", "자매", "자녀"].includes(
     relationLabel
   );
+  const direction = getCompatDirection(userEl, partnerEl);
+  const partnerElKo = `${ELEMENT_META[partnerEl].nameKo}(${ELEMENT_META[partnerEl].hanja})`;
 
   let tip: string;
   if (score >= 86) {
     tip = isWorkOrBiz
-      ? `${partnerName}님과 의견이 찰떡같이 맞아요. 오늘 제안이나 공동 작업을 밀어붙이면 성과가 빠릅니다.`
+      ? `${partnerName}님과 호흡이 찰떡같이 맞아요. 오늘 제안이나 공동 작업을 먼저 밀어붙이면 성과가 빠릅니다.`
       : isFriend
-      ? `오래 못 봤더라도 가볍게 연락해 보세요. 수다 한 번으로 웃음이 터지는 날입니다.`
+      ? `가볍게 먼저 연락해 보세요. ${partnerElKo} 기운의 ${partnerName}님과 수다 한 번으로 웃음이 터지는 날입니다.`
       : isFamily
-      ? `집안일이나 약속을 함께 처리하면 분위기가 한층 부드러워지는 날이에요.`
-      : `${partnerName}님과의 설렘 지수가 높아요. 먼저 짧은 안부나 데이트 제안을 건네보세요!`;
+      ? direction === "user_generates_partner"
+        ? `내가 먼저 건넨 작은 배려가 ${partnerName}님의 기분을 확 띄워주는 날이에요. 함께 움직이는 약속이 잘 맞습니다.`
+        : `${partnerName}님의 응원·배려가 크게 들어오는 날이에요. 고마움을 말로 바로 표현하면 집안 공기가 한층 따뜻해집니다.`
+      : direction === "user_generates_partner"
+      ? `${userName}님이 먼저 제안하면 ${partnerName}님이 반갑게 따라오는 날이에요. 짧은 칭찬이나 데이트 제안을 먼저 건네보세요!`
+      : `${partnerName}님 쪽에서 먼저 다가오기 좋은 날이에요. 상대의 작은 표현을 크게 반겨주면 설렘 지수가 급상승합니다!`;
   } else if (score >= 73) {
     tip = isWorkOrBiz
       ? `핵심 용건만 깔끔하게 공유하면 불필요한 오해 없이 매끄럽게 흘러갑니다.`
       : isFriend
       ? `가벼운 커피나 점심 한 끼가 서로의 기분을 환기시켜 줍니다.`
       : isFamily
-      ? `작은 칭찬이나 고맙다는 한마디가 하루 분위기를 따뜻하게 바꿉니다.`
-      : `길고 무거운 이야기보다 가벼운 일상 공유·이모티콘 한 개가 마음을 열어줍니다.`;
+      ? `${partnerElKo} 기운의 ${partnerName}님에게 작은 칭찬이나 고맙다는 한마디를 먼저 건네면 하루 분위기가 부드러워집니다.`
+      : direction === "user_controls_partner"
+      ? `조언이나 평가보다 가벼운 공감 한마디가 ${partnerName}님의 마음을 훨씬 빨리 열어주는 날입니다.`
+      : `길고 무거운 이야기보다 가벼운 일상 공유와 ${partnerName}님 취향에 맞는 작은 센스가 통하는 날입니다.`;
   } else {
     tip = isWorkOrBiz
       ? `오늘은 결론을 재촉하기보다 메신저·문서로 차분히 정리해 두는 편이 안전합니다.`
       : isFriend
       ? `서로 컨디션이 다를 수 있으니 농담도 한 번 더 생각하고 건네는 게 좋아요.`
       : isFamily
-      ? `사소한 잔소리나 충고는 하루만 아껴두고, 각자 쉬는 시간을 존중해 주세요.`
-      : `감정이 앞서기 쉬운 날이에요. 서운한 점이 있어도 바로 따지기보다 한 박자 쉬어가세요.`;
+      ? `사소한 잔소리나 충고는 하루만 아껴두고, ${partnerName}님의 페이스를 존중해 주세요.`
+      : direction === "partner_controls_user"
+      ? `${partnerName}님의 말투가 유독 예민하게 들릴 수 있는 날이에요. 바로 속상해하기보다 한 박자 쉬고 의도를 물어보세요.`
+      : `감정 템포가 살짝 엇갈리기 쉬운 날이에요. 서운한 점이 있어도 바로 따지기보다 1시간 뒤에 부드럽게 말해보세요.`;
   }
 
   return {
@@ -937,10 +1075,11 @@ export function buildCompatibilityReport(
   userBirth: string,
   partnerName: string,
   partnerBirth: string,
-  dominantEl: ElementKey,
+  userDayMasterEl: ElementKey,
   partnerRelation = "연인",
   targetDate = new Date(),
-  partnerBirthHour = "unknown"
+  partnerBirthHour = "unknown",
+  userDayBranchHanja?: string
 ): CompatibilityReport {
   const partnerCleanName = partnerName.trim() || "상대방";
   const relationLabel = partnerRelation.trim() || "연인";
@@ -955,26 +1094,47 @@ export function buildCompatibilityReport(
     menu: "compatibility",
   };
   const partnerCalc = calculatePillars(partnerInput);
-  const hourSeedPart =
-    normalizedPartnerHour !== "unknown" ? `-${normalizedPartnerHour}` : "";
-  const seed = hashSeed(
-    `${userBirth}-${partnerBirth}-${userName}-${partnerCleanName}-${relationLabel}${hourSeedPart}`
+  const partnerDayMasterEl = getDayMasterElement(
+    partnerCalc.dayMasterHanja,
+    partnerCalc.dominantElement
   );
 
-  const pairKey = `${dominantEl}-${partnerCalc.dominantElement}`;
-  const synergyMap: Record<string, number> = {
-    "wood-fire": 92, "fire-wood": 91,
-    "fire-earth": 89, "earth-fire": 88,
-    "earth-metal": 90, "metal-earth": 89,
-    "metal-water": 93, "water-metal": 92,
-    "water-wood": 94, "wood-water": 93,
-  };
-  const baseScore =
-    synergyMap[pairKey] ?? (dominantEl === partnerCalc.dominantElement ? 82 : 73);
-  const score = Math.min(98, Math.max(58, baseScore + (seed % 7) - 3));
+  // 두 사람의 궁합 점수는 A→B와 B→A가 일관되도록 대칭 시드 + 오행 상생/상극 + 일지 합충 기반으로 산출
+  const sortedBirthPair = [
+    userBirth || "1996-05-14",
+    partnerBirth || "1995-08-20",
+  ]
+    .sort()
+    .join("|");
+  const symmetricSeed = hashSeed(`${sortedBirthPair}|${relationLabel}`);
 
-  const userElKo = `${ELEMENT_META[dominantEl].nameKo}(${ELEMENT_META[dominantEl].hanja})`;
-  const partnerElKo = `${ELEMENT_META[partnerCalc.dominantElement].nameKo}(${ELEMENT_META[partnerCalc.dominantElement].hanja})`;
+  const direction = getCompatDirection(userDayMasterEl, partnerDayMasterEl);
+  const pairBranch =
+    userDayBranchHanja && partnerCalc.dayBranchHanja
+      ? `${userDayBranchHanja}${partnerCalc.dayBranchHanja}`
+      : "";
+  const isBranchHarmony = pairBranch ? COMPAT_BRANCH_HARMONY.has(pairBranch) : false;
+  const isBranchSamhap = pairBranch ? COMPAT_BRANCH_SAMHAP.has(pairBranch) : false;
+  const isBranchClash = pairBranch ? CLASH_PAIRS.has(pairBranch) : false;
+  const isBranchWonjin = pairBranch ? COMPAT_BRANCH_WONJIN.has(pairBranch) : false;
+
+  const isGeneratingPair =
+    direction === "user_generates_partner" ||
+    direction === "partner_generates_user";
+  let baseScore = isGeneratingPair
+    ? 88
+    : direction === "same_element"
+    ? 81
+    : 74;
+  if (isBranchHarmony) baseScore += 6;
+  else if (isBranchSamhap) baseScore += 4;
+  if (isBranchClash) baseScore -= 6;
+  else if (isBranchWonjin) baseScore -= 4;
+
+  const score = Math.min(98, Math.max(58, baseScore + (symmetricSeed % 7) - 3));
+
+  const userElKo = `${ELEMENT_META[userDayMasterEl].nameKo}(${ELEMENT_META[userDayMasterEl].hanja})`;
+  const partnerElKo = `${ELEMENT_META[partnerDayMasterEl].nameKo}(${ELEMENT_META[partnerDayMasterEl].hanja})`;
   const partnerWeakKo = ELEMENT_META[partnerCalc.weakestElement].nameKo;
   const partnerNatureLabel: Record<ElementKey, string> = {
     wood: "성장형 나무 사주",
@@ -983,7 +1143,10 @@ export function buildCompatibilityReport(
     metal: "단단한 보석 사주",
     water: "지혜로운 물결 사주",
   };
-  const partnerSummary = `${partnerWeakKo}기운 채우면 매력 터지는 ${partnerNatureLabel[partnerCalc.dominantElement]}`;
+  const partnerSummary = `${partnerWeakKo}기운 채우면 매력 터지는 ${partnerNatureLabel[partnerDayMasterEl]}`;
+
+  const userProfile = COMPAT_ELEMENT_PROFILE[userDayMasterEl];
+  const partnerProfile = COMPAT_ELEMENT_PROFILE[partnerDayMasterEl];
 
   const isWorkOrBiz = relationLabel === "직장·동료" || relationLabel === "비즈니스";
   const isFriend = relationLabel === "친구";
@@ -1022,90 +1185,229 @@ export function buildCompatibilityReport(
     ? "티격태격해도 결국 붙어 있는 자석 궁합"
     : "매력은 강하지만 룰을 안 정하면 부딪히는 관계";
 
-  const headline = isWorkOrBiz
-    ? score >= 88
-      ? `${userName}님이 방향을 잡고 ${partnerCleanName}님이 실행력을 더하는 환상 콤비`
-      : `${userName}님의 직진 추진력과 ${partnerCleanName}님의 신중함이 균형을 맞추는 관계`
-    : score >= 88
-    ? `${userName}님이 주도권을 쥐고 ${partnerCleanName}님이 자연스럽게 스며드는 상생 케미`
-    : `${userName}님의 솔직한 에너지가 ${partnerCleanName}님의 마음을 흔드는 긴장감 있는 인연`;
+  const branchNote = isBranchHarmony
+    ? " 속궁합·생활 리듬을 뜻하는 일지가 육합으로 묶여 있어 곁에 있을수록 묘하게 마음이 놓입니다."
+    : isBranchSamhap
+    ? " 일지가 삼합 흐름을 이뤄 함께 목표를 세우고 움직일수록 사이가 단단해집니다."
+    : isBranchClash
+    ? " 다만 일지가 충(沖) 구조라 생활 습관이나 감정 표현 타이밍에서 갑자기 불꽃이 튈 수 있습니다."
+    : isBranchWonjin
+    ? " 다만 일지에 원진 기운이 스쳐 사소한 말투나 표정을 예민하게 넘겨짚기 쉽습니다."
+    : "";
 
-  const dynamicRole = `${userName}님은 ${userElKo} 기운이 강해 상황을 먼저 읽고 판을 짜는 쪽이고, ${partnerCleanName}님은 ${partnerElKo} 기운이 중심이라 반응 속도와 리듬이 다릅니다. 한쪽이 조급해질수록 다른 한쪽은 신중해지는 패턴이 반복되기 쉽습니다.`;
+  const sangsaengPairLabel = `${ELEMENT_META[userDayMasterEl].nameKo}생${ELEMENT_META[partnerDayMasterEl].nameKo}`;
+  const reverseSangsaengLabel = `${ELEMENT_META[partnerDayMasterEl].nameKo}생${ELEMENT_META[userDayMasterEl].nameKo}`;
 
-  const conflictPoint = isWorkOrBiz
-    ? "보고·공유 타이밍이 어긋나면 '왜 미리 말 안 했지?' 하는 오해가 생기기 쉽습니다. 구두 약속보다 짧은 텍스트 정리가 갈등을 막아줍니다."
-    : score >= 85
-    ? "둘 다 자존심이 은근히 세서 사소한 서운함을 '괜찮아'로 넘기다 한 달 뒤에 몰아서 터뜨리는 게 최대 지뢰밭입니다."
-    : "연락 템포와 시간·돈을 쓰는 우선순위가 다릅니다. 말투가 조금만 날카로워져도 상대방은 '날 무시하나?'로 오해할 수 있어요.";
+  // 방향성(내가 생함 / 상대가 나를 생함 / 내가 극함 / 상대가 나를 극함 / 비견)에 따라 완전히 다른 시점·해설 생성
+  let headline: string;
+  let dynamicRole: string;
+  let conflictPoint: string;
+  let solutionTip: string;
 
-  const solutionTip = isWorkOrBiz
-    ? "중요한 결정 전에는 '결론 → 이유 1줄' 순서로 먼저 공유해 보세요. 일 처리 속도가 2배 빨라집니다."
-    : "감정이 올라온 밤 11시 이후에는 절대 카톡으로 긴 싸움을 하지 마세요. 주 1회 15분만 솔직하게 마음을 1문장으로 정리하면 궁합 점수가 15점 이상 올라갑니다.";
+  if (direction === "user_generates_partner") {
+    headline = isWorkOrBiz
+      ? `${userName}님(${userElKo})이 판을 열어주고 ${partnerCleanName}님(${partnerElKo})이 결과로 터뜨리는 상생 콤비`
+      : `${userName}님(${userElKo})이 에너지를 건네며 ${partnerCleanName}님(${partnerElKo})을 빛나게 하는 ${sangsaengPairLabel} 상생 인연`;
+    dynamicRole = `${userName}님은 ${userElKo} 기운의 '${userProfile.style}'이고, ${partnerCleanName}님은 ${partnerElKo} 기운의 '${partnerProfile.style}'입니다. 오행상 ${userName}님이 ${partnerCleanName}님을 자연스럽게 생(生)해 주는 구도라, ${userName}님이 챙기고 받쳐줄수록 ${partnerCleanName}님의 매력과 활력이 크게 살아납니다.${branchNote}`;
+    conflictPoint = isWorkOrBiz
+      ? `${userName}님이 뒤에서 너무 많은 실무를 떠안다 보면 '나는 이렇게 챙기는데 왜 몰라주지?'라는 피로가 쌓이기 쉽습니다.`
+      : `${userName}님이 먼저 양보하고 챙기는 비율이 자연스럽게 높아지다 보니, ${partnerCleanName}님이 그 마음을 당연하게 여기거나 반응이 무뎌질 때 혼자 속으로 지치기 쉽습니다. 특히 ${partnerCleanName}님은 '${partnerProfile.hurtTrigger}'에 민감하니 서운함이 폭발하기 전에 신호를 보내야 합니다.`;
+    solutionTip = isWorkOrBiz
+      ? `기여한 역할과 기대치를 초반에 짧게 공유하고, ${partnerCleanName}님에게도 명확한 오너십을 넘겨 균형을 맞추세요.`
+      : `혼자 참으며 다 해주는 대신 "${userName}도 이런 부분이 고마워·이건 같이 해줘"라고 원하는 바를 가볍게 말로 꺼내세요. ${partnerCleanName}님은 의외로 요청받았을 때 더 기쁘게 움직이는 타입입니다.`;
+  } else if (direction === "partner_generates_user") {
+    headline = isWorkOrBiz
+      ? `${partnerCleanName}님(${partnerElKo})의 든든한 서포트 위에서 ${userName}님(${userElKo})이 성과를 끌어올리는 구조`
+      : `${partnerCleanName}님(${partnerElKo})의 지지가 ${userName}님(${userElKo})을 가장 빛나게 만드는 ${reverseSangsaengLabel} 상생 케미`;
+    dynamicRole = `${userName}님은 ${userElKo} 기운의 '${userProfile.style}'이고, ${partnerCleanName}님은 ${partnerElKo} 기운의 '${partnerProfile.style}'입니다. 오행상 ${partnerCleanName}님이 ${userName}님을 생(生)해 주는 구도라, ${partnerCleanName}님의 묵묵한 지지와 배려가 ${userName}님의 자신감과 페이스를 살려주는 든든한 원동력이 됩니다.${branchNote}`;
+    conflictPoint = isWorkOrBiz
+      ? `${userName}님의 속도가 빨라질수록 뒤를 받쳐주는 ${partnerCleanName}님의 피로도를 놓치기 쉽습니다. 감사 표현이 빠지면 협업 텐션이 급격히 식을 수 있어요.`
+      : `${partnerCleanName}님이 은근히 참고 맞춰주는 면이 있다 보니, ${userName}님이 무심코 던진 한마디나 빠른 템포에 상대가 속으로 상처받고 입을 닫을 수 있습니다. 특히 ${partnerCleanName}님은 '${partnerProfile.hurtTrigger}'를 겪으면 마음이 한 번에 굳어집니다.`;
+    solutionTip = isWorkOrBiz
+      ? `중간중간 "${partnerCleanName}님 덕분에 이 부분이 매끄러웠어요"처럼 구체적인 인정을 먼저 건네면 팀워크가 배로 단단해집니다.`
+      : `${partnerCleanName}님의 배려를 당연한 일상으로 넘기지 말고, 작은 수고에도 바로 고마움을 표현해 주세요. ${userName}님이 한 박자 숨을 고르고 상대의 리듬을 물어봐 주는 순간 관계 만족도가 확 올라갑니다.`;
+  } else if (direction === "user_controls_partner") {
+    headline = isWorkOrBiz
+      ? `${userName}님(${userElKo})이 기준을 세우고 ${partnerCleanName}님(${partnerElKo})이 디테일을 다듬는 긴장감 있는 조합`
+      : `${userName}님(${userElKo})이 주도권을 쥐고 ${partnerCleanName}님(${partnerElKo})을 이끌기 쉬운 강렬한 끌림`;
+    dynamicRole = `${userName}님은 ${userElKo} 기운의 '${userProfile.style}'이고, ${partnerCleanName}님은 ${partnerElKo} 기운의 '${partnerProfile.style}'입니다. 오행상 ${userName}님이 기준을 정하고 방향을 리드하기 쉬운 구도라, 결정이 빠르고 추진력이 생기는 반면 ${partnerCleanName}님 입장에선 은근한 압박감을 느낄 수 있습니다.${branchNote}`;
+    conflictPoint = isWorkOrBiz
+      ? `${userName}님의 피드백이 직설적으로 꽂히면 ${partnerCleanName}님이 위축되거나 방어적으로 돌아서 소통이 막히기 쉽습니다.`
+      : `${userName}님은 '잘되라고 하는 말'인데, ${partnerCleanName}님에겐 지적이나 통제로 들려 마음이 닫히기 쉽습니다. 특히 ${partnerCleanName}님은 '${partnerProfile.hurtTrigger}' 상황에서 거리감을 확 두는 경향이 있습니다.`;
+    solutionTip = isWorkOrBiz
+      ? `결론을 바로 지시하기보다 "${partnerCleanName}님 생각은 어때요?"라고 선택지를 먼저 열어두면 실행력이 2배 올라갑니다.`
+      : `고쳐주고 싶은 점이 보여도 바로 짚기보다 먼저 장점 1가지를 인정한 뒤 부드럽게 제안하세요. ${userName}님이 여유를 보일수록 ${partnerCleanName}님이 스스로 마음을 엽니다.`;
+  } else if (direction === "partner_controls_user") {
+    headline = isWorkOrBiz
+      ? `${partnerCleanName}님(${partnerElKo})의 기준이 ${userName}님(${userElKo})의 완성도를 끌어올리는 자극형 파트너십`
+      : `${partnerCleanName}님(${partnerElKo})의 카리스마에 끌리면서도 눈치를 보기 쉬운 밀당 케미`;
+    dynamicRole = `${userName}님은 ${userElKo} 기운의 '${userProfile.style}'이고, ${partnerCleanName}님은 ${partnerElKo} 기운의 '${partnerProfile.style}'입니다. 오행상 ${partnerCleanName}님의 기준과 표현이 ${userName}님에게 강하게 영향을 미치는 구도라, 처음엔 든든하고 멋져 보이지만 시간이 갈수록 ${userName}님이 상대 리듬에 맞추느라 긴장하기 쉽습니다.${branchNote}`;
+    conflictPoint = isWorkOrBiz
+      ? `${partnerCleanName}님의 기준에 맞추느라 내 의견을 숨기다 보면 뒤늦게 스트레스가 터지거나 주도권을 잃기 쉽습니다.`
+      : `${partnerCleanName}님의 말투가 조금만 단호해져도 ${userName}님이 '내가 잘못했나?' 하고 위축되거나, 반대로 쌓였던 서운함이 한 번에 폭발할 수 있습니다. '${userProfile.hurtTrigger}' 상황이 반복되지 않도록 경계를 부드럽게 세워야 합니다.`;
+    solutionTip = isWorkOrBiz
+      ? `상대 기준에 무조건 맞추기보다 내 근거를 2줄로 깔끔히 정리해 먼저 제시하면 오히려 깊은 신뢰를 얻습니다.`
+      : `눈치 보며 참다가 터뜨리지 말고, 작은 불편함일 때 차분한 톤으로 "나는 이렇게 해주면 더 편해"라고 기준을 알려주세요. ${partnerCleanName}님은 자기 생각을 또렷하게 말할 때 오히려 더 존중합니다.`;
+  } else {
+    headline = isWorkOrBiz
+      ? `같은 ${userElKo} 기운끼리 척하면 척 통하지만, 결정권 정리가 필수인 쌍둥이 콤비`
+      : `같은 ${userElKo} 기운으로 누구보다 빠르게 통하는 닮은꼴 자석 궁합`;
+    dynamicRole = `${userName}님과 ${partnerCleanName}님 모두 ${userElKo} 기운의 '${userProfile.style}'을 지녔습니다. 가치관과 감정 결이 비슷해 설명을 길게 하지 않아도 금방 통하는 동질감이 큰 장점인 반면, 두 사람 다 '${userProfile.pace}'를 고수해 한 번 엇갈리면 서로 물러서지 않으려는 특성이 있습니다.${branchNote}`;
+    conflictPoint = isWorkOrBiz
+      ? `두 사람 다 잘하는 영역과 고집 포인트가 겹쳐 '누가 최종 결정할 것인가'에서 은근한 신경전이 붙기 쉽습니다.`
+      : `너무 닮았기 때문에 '나처럼 해주겠지' 하는 기대가 크고, 사소한 자존심 대결이 길어지기 쉽습니다. 둘 다 '${userProfile.hurtTrigger}'에 약해 한쪽이 차가워지면 똑같이 벽을 세우는 패턴을 조심해야 합니다.`;
+    solutionTip = isWorkOrBiz
+      ? `업무 영역을 반으로 깔끔히 나누고, 서로의 영역에는 중간 개입 대신 결과만 응원하는 룰을 세우세요.`
+      : `누가 먼저 굽히느냐 싸움으로 가지 않도록 '서운하면 24시간 안에 먼저 웃으며 풀기' 같은 둘만의 유쾌한 화해 룰을 미리 정해두면 평생 든든한 내 편이 됩니다.`;
+  }
 
   const actionMissions = isWorkOrBiz
     ? [
         {
-          title: "1. 미팅 전 3줄 요약 먼저 보내기",
-          reason: `${userElKo}와 ${partnerElKo} 기운은 정보 해석 속도가 달라 즉흥 회의에서 엇갈리기 쉽습니다.`,
-          action: "대화 전 핵심 안건 3줄만 메신저로 먼저 공유하고 만나면 신뢰도가 급상승합니다.",
+          title: `1. ${partnerCleanName}님(${partnerElKo}) 페이스로 핵심 3줄 공유하기`,
+          reason: `${userElKo}의 '${userProfile.pace}'와 ${partnerElKo}의 '${partnerProfile.pace}' 차이를 줄여 오해를 막아줍니다.`,
+          action: "구두 설명보다 핵심 안건 3줄을 먼저 메신저로 보내고, 상대 의견을 먼저 물어보세요.",
         },
         {
-          title: "2. 역할 경계선 딱 한 번만 정하기",
-          reason: "둘 다 책임감이 강해 애매한 영역에서 에너지가 겹칠 수 있습니다.",
-          action: "누가 결정하고 누가 마감할지 1가지만 분명히 나누면 완벽한 팀워크가 됩니다.",
+          title: "2. 역할 경계선 딱 한 번만 명확히 정하기",
+          reason:
+            direction === "same_element"
+              ? "같은 오행끼리 책임 영역이 겹치면 불필요한 기싸움이 생기기 쉽습니다."
+              : "누가 기획하고 누가 마감할지 분명할수록 두 사람의 오행 시너지가 극대화됩니다.",
+          action: "이번 프로젝트에서 각자 최종 책임질 영역 1가지만 깔끔하게 나눠보세요.",
         },
         {
-          title: "3. 고생한 날 커피·간식 먼저 챙기기",
-          reason: "딱딱한 업무 피로를 풀어주는 작은 보상이 두 사람의 오행 순환을 살립니다.",
-          action: "이번 주 프로젝트가 끝나면 가벼운 커피 한 잔을 먼저 건네보세요.",
+          title: `3. ${partnerElKo} 상대가 반기는 포인트로 피드백 건네기`,
+          reason: `일적인 신뢰는 성과뿐 아니라 '${partnerProfile.hurtTrigger}'를 피해 주는 작은 배려에서 갈립니다.`,
+          action: `고생한 날 커피 한 잔과 함께 "${partnerCleanName}님 덕분에 핵심이 정리됐다"고 구체적으로 짚어주세요.`,
         },
       ]
     : isFriend
     ? [
         {
-          title: "1. 먼저 가벼운 짤·맛집 링크 던지기",
-          reason: `${userElKo}와 ${partnerElKo} 조합은 거창한 약속보다 가벼운 일상 공유에서 텐션이 확 살아납니다.`,
-          action: "오늘 생각난 음식이나 재미있는 짤 1개만 톡으로 보내보세요.",
+          title: `1. ${partnerCleanName}님 취향 저격 일상 링크 먼저 던지기`,
+          reason: `${userElKo}와 ${partnerElKo} 조합은 거창한 약속보다 서로의 리듬에 맞춘 가벼운 소통에서 텐션이 살아납니다.`,
+          action: `오늘 생각난 맛집이나 웃긴 짤 1개와 함께 ${partnerCleanName}님 안부를 가볍게 물어보세요.`,
         },
         {
-          title: "2. 밤 산책·카페 수다 타임 갖기",
-          reason: "답답한 실내보다 트인 공간이나 따뜻한 음료가 두 사람 기운의 막힘을 풀어줍니다.",
-          action: "다음 만남은 30분 걷기 + 카페 코스로 잡아보세요.",
+          title: `2. 함께 즐기는 '${partnerProfile.sharedActivity}' 잡기`,
+          reason: `${partnerElKo} 기운의 ${partnerCleanName}님이 가장 편안하게 마음을 여는 환경에서 우정이 깊어집니다.`,
+          action: `다음 약속은 억지 술자리보다 ${partnerProfile.sharedActivity} 코스로 제안해 보세요.`,
         },
         {
-          title: "3. 조언보다 '그랬구나' 리액션 먼저",
-          reason: "서로 생각이 뚜렷해 해결책을 바로 말하면 괜히 서운해질 수 있어요.",
-          action: "상대가 고민을 털어놓을 땐 판단 대신 공감 한 마디를 먼저 건네보세요.",
+          title: "3. 조언보다 '그랬구나' 공감 리액션 먼저",
+          reason: `${partnerCleanName}님은 '${partnerProfile.hurtTrigger}'에 민감해 해결책을 바로 던지면 서운해질 수 있어요.`,
+          action: "고민을 털어놓을 땐 3분만 먼저 편들어 준 뒤, 필요할 때만 의견을 보태보세요.",
+        },
+      ]
+    : direction === "user_generates_partner"
+    ? [
+        {
+          title: `1. ${partnerCleanName}님(${partnerElKo})에게 즉각적 공감 + 내 부탁 1가지 전하기`,
+          reason: `내가 상대를 생(生)해 주는 구도라 챙기기만 하다 혼자 지치기 쉽습니다. 주고받는 균형을 맞추는 게 핵심이에요.`,
+          action: isSome
+            ? `상대의 이야기에 크게 호응해 준 뒤, "다음엔 ${partnerCleanName}님이 고른 곳으로 가보자"며 가볍게 공을 넘겨보세요.`
+            : `오늘 ${partnerCleanName}님이 잘해준 점 1가지를 칭찬하고, "${userName}도 이건 도와주면 좋겠어"라고 가볍게 부탁해 보세요.`,
+        },
+        {
+          title: `2. ${partnerElKo} 상대를 웃게 하는 '${partnerProfile.sharedActivity}'`,
+          reason: `${partnerCleanName}님의 ${partnerElKo} 기운이 기분 좋게 순환할 때 ${userName}님(${userElKo})에게 돌아오는 애정 표현도 배가 됩니다.`,
+          action: `이번 주엔 ${partnerProfile.sharedActivity}으로 두 사람만의 리프레시 시간을 잡아보세요.`,
+        },
+        {
+          title: "3. 혼자 삭히지 말고 10% 서운할 때 부드럽게 말하기",
+          reason: `${userElKo} 기운의 ${userName}님이 참다가 한 번에 터뜨리면 ${partnerCleanName}님은 갑작스럽게 느껴 당황할 수 있어요.`,
+          action: `"별일 아닌데 아까 이 말에 조금 서운했어"처럼 가벼운 톤으로 그날 바로 풀어보세요.`,
+        },
+      ]
+    : direction === "partner_generates_user"
+    ? [
+        {
+          title: `1. ${partnerCleanName}님(${partnerElKo})의 묵묵한 배려 1가지 콕 집어 칭찬하기`,
+          reason: `상대가 나를 생(生)해 주는 구도에서는 '고맙다'는 인정 한마디가 ${partnerCleanName}님을 계속 움직이게 하는 최고의 연료입니다.`,
+          action: isSome
+            ? `"${partnerCleanName}님이 신경 써준 거 다 티 나더라, 진짜 고마워"라고 오늘 안에 톡을 보내보세요.`
+            : `당연하게 넘겼던 ${partnerCleanName}님의 작은 수고 1가지를 오늘 저녁 꼭 짚어서 고맙다고 말해보세요.`,
+        },
+        {
+          title: `2. ${partnerCleanName}님(${partnerElKo}) 템포에 맞춘 '${partnerProfile.sharedActivity}'`,
+          reason: `${userName}님의 속도가 빨라질수록 상대가 은근히 지칠 수 있어, 상대가 편한 리듬으로 쉬어가는 시간이 필요합니다.`,
+          action: `이번 주엔 재촉 없는 ${partnerProfile.sharedActivity}을 ${userName}님이 먼저 제안해 보세요.`,
+        },
+        {
+          title: `3. '${partnerProfile.hurtTrigger}' 피하는 쿠션 화법 쓰기`,
+          reason: `${partnerCleanName}님은 서운해도 바로 티 내지 않고 안으로 삭이다 마음이 굳는 편이라 말투의 온도가 중요합니다.`,
+          action: `불만이나 요청을 말할 때 앞에 "네가 애써주는 거 알지만~" 한 마디를 붙여 부드럽게 전달해 보세요.`,
+        },
+      ]
+    : direction === "user_controls_partner"
+    ? [
+        {
+          title: `1. 하루 한 번 ${partnerCleanName}님(${partnerElKo})의 선택에 무조건 찬성하기`,
+          reason: `내가 주도권을 쥐기 쉬운 구도라, 의식적으로 결정권을 넘겨줄 때 ${partnerCleanName}님의 애정과 자존감이 확 살아납니다.`,
+          action: "오늘 메뉴나 주말 일정은 수정·평가 없이 상대가 고른 대로 기분 좋게 따라가 보세요.",
+        },
+        {
+          title: `2. 지적 대신 '${partnerProfile.sharedActivity}'로 분위기 풀기`,
+          reason: `정면으로 마주 앉아 따지면 ${partnerElKo} 상대가 압박감을 느끼기 쉬워, 편안한 분위기에서 대화하는 게 훨씬 효과적입니다.`,
+          action: `하고 싶은 이야기가 있다면 ${partnerProfile.sharedActivity}을 즐기며 부드럽게 꺼내보세요.`,
+        },
+        {
+          title: "3. '왜 그렇게 했어?' 대신 '어떻게 하고 싶어?'로 질문 바꾸기",
+          reason: `${partnerCleanName}님은 '${partnerProfile.hurtTrigger}'를 겪으면 방어적으로 입을 닫기 쉽습니다.`,
+          action: "평가처럼 들리는 말투를 멈추고 상대의 생각부터 물어봐 주는 연습을 해보세요.",
+        },
+      ]
+    : direction === "partner_controls_user"
+    ? [
+        {
+          title: `1. 눈치 보지 말고 ${userName}님(${userElKo})의 취향 1가지 먼저 말하기`,
+          reason: `상대 기준에 맞추다 보면 관계의 즐거움이 줄어듭니다. 내 생각을 또렷이 말할수록 ${partnerCleanName}님이 더 존중해요.`,
+          action: `"나는 오늘 이게 먹고 싶어 / 이렇게 쉬고 싶어"처럼 내 취향을 당당하고 밝게 먼저 제안해 보세요.`,
+        },
+        {
+          title: `2. 둘 다 편해지는 '${partnerProfile.sharedActivity}' 함께하기`,
+          reason: `긴장감을 풀고 같은 편이라는 감각을 되살릴 때 ${partnerElKo} 상대의 날카로움도 따뜻한 보호본능으로 바뀝니다.`,
+          action: `이번 주엔 ${partnerProfile.sharedActivity}으로 부담 없는 데이트를 잡아보세요.`,
+        },
+        {
+          title: "3. 단호한 말투에 위축되지 말고 '의도 확인 질문' 던지기",
+          reason: `${partnerCleanName}님의 표현이 직설적이어도 악의가 없는 경우가 많아, 혼자 넘겨짚으면 억울함만 쌓입니다.`,
+          action: `기분이 상할 땐 속으로 삼키지 말고 "지금 화난 거야, 아니면 그냥 피곤한 거야?"라고 담백하게 물어보세요.`,
         },
       ]
     : [
         {
-          title: "1. 밤 11시 전에 짧은 안부·칭찬 보내기",
-          reason: `${userElKo} 기운의 ${userName}님과 ${partnerElKo} 기운의 ${partnerCleanName}님은 밤 시간대 감정 온도가 가장 크게 엇갈립니다.`,
-          action: isSome
-            ? "자기 전 가벼운 질문 하나('오늘 뭐가 제일 재밌었어?')를 보내 자연스럽게 대화를 이어가세요."
-            : "오늘 고마웠던 사소한 순간 1가지를 구체적으로 콕 집어 칭찬해 주세요.",
+          title: `1. 같은 ${userElKo} 기운끼리 '먼저 웃으며 풀기' 암호 정하기`,
+          reason: `성향이 닮아 한 번 자존심이 붙으면 둘 다 먼저 연락하지 않으려 버티기 쉽습니다.`,
+          action: `오늘 편한 분위기에서 "우리 삐지면 이모티콘 하나로 먼저 휴전하자"고 귀여운 룰을 정해보세요.`,
         },
         {
-          title: "2. 나란히 걷는 데이트·산책 코스 잡기",
-          reason: "마주 보고 앉아 긴장하는 것보다 나란히 걸을 때 두 사람의 오행이 가장 자연스럽게 섞입니다.",
-          action: "이번 주엔 조용한 공원 산책이나 전시회·디저트 투어처럼 움직이는 약속을 잡아보세요.",
+          title: `2. 서로의 취향이 통하는 '${partnerProfile.sharedActivity}'`,
+          reason: `같은 ${userElKo} 오행은 취향과 에너지 충전 방식이 비슷해 함께 즐기는 시간이 최고의 시너지를 냅니다.`,
+          action: `이번 주엔 둘 다 좋아할 ${partnerProfile.sharedActivity}으로 기분 전환을 해보세요.`,
         },
         {
-          title: "3. 서운함은 '너 때문' 대신 '내 기분'으로 말하기",
-          reason: "둘 다 자존심이 있어 지적처럼 들리는 순간 마음이  닫히기 쉽습니다.",
-          action: '"왜 연락 안 해?" 대신 "네 목소리 들으니까 갑자기 보고 싶더라"로 바꿔 말해보세요.',
+          title: "3. '나도 그랬어' 경쟁 대신 상대 이야기 끝까지 듣기",
+          reason: `비슷한 기질이라 공감하려다 내 이야기로 넘어가기 쉬워, 가끔은 온전히 들어주는 시간이 필요합니다.`,
+          action: "오늘 대화에서는 상대가 말하는 동안 2분만 내 반론이나 경험담을 아끼고 끝까지 들어주세요.",
         },
       ];
+
+  const cheatKeys = {
+    charmLine: partnerProfile.charmLine,
+    reconcileSignal: partnerProfile.reconcileSignal,
+  };
 
   const todayCompat = buildDailyCompatItem(
     targetDate,
     userName,
     partnerCleanName,
     relationLabel,
-    dominantEl,
-    partnerCalc.dominantElement,
-    1
+    userDayMasterEl,
+    partnerDayMasterEl,
+    1,
+    sortedBirthPair
   );
   const tomorrowDate = new Date(targetDate.getTime() + 24 * 60 * 60 * 1000);
   const tomorrowCompat = buildDailyCompatItem(
@@ -1113,9 +1415,10 @@ export function buildCompatibilityReport(
     userName,
     partnerCleanName,
     relationLabel,
-    dominantEl,
-    partnerCalc.dominantElement,
-    2
+    userDayMasterEl,
+    partnerDayMasterEl,
+    2,
+    sortedBirthPair
   );
 
   return {
@@ -1134,6 +1437,7 @@ export function buildCompatibilityReport(
     conflictPoint,
     solutionTip,
     actionMissions,
+    cheatKeys,
     todayCompat,
     tomorrowCompat,
   };
@@ -1281,6 +1585,10 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
 
   const talismanBase = TALISMAN_MAP[calc.weakestElement];
 
+  const userDayMasterEl = getDayMasterElement(
+    calc.dayMasterHanja,
+    calc.dominantElement
+  );
   const compatibility =
     input.menu === "compatibility" || (input.partnerBirthDate && input.partnerName)
       ? buildCompatibilityReport(
@@ -1288,10 +1596,11 @@ export function generateSajuReport(input: SajuInput, targetDate?: Date): SajuRep
           input.birthDate,
           input.partnerName || "그 사람",
           input.partnerBirthDate || "1995-08-20",
-          calc.dominantElement,
+          userDayMasterEl,
           input.partnerRelation || "연인",
           targetDate,
-          input.partnerBirthHour || "unknown"
+          input.partnerBirthHour || "unknown",
+          calc.dayBranchHanja
         )
       : undefined;
 
