@@ -41,4 +41,19 @@ describe("Task 4 UI integration: Home 4-tab review board, 5-star marquee, and du
     expect(myPageSrc).toContain("쿠폰 등록하기");
     expect(myPageSrc).toContain('setView("coupon")');
   });
+
+  it("never leaks real active coupon codes (such as DALTO2027) in user-facing UI placeholders or copy", () => {
+    const publicUiFiles = [
+      "src/components/CouponRedeemPanel.tsx",
+      "src/components/WalletChargeModal.tsx",
+      "src/components/MyPageDrawer.tsx",
+      "src/components/ReviewBoardSection.tsx",
+      "src/components/HomeReviewMarquee.tsx",
+      "src/app/page.tsx",
+    ];
+    for (const f of publicUiFiles) {
+      const src = readRepoFile(f);
+      expect(src, `${f} must not leak DALTO2027`).not.toMatch(/dalto2027/i);
+    }
+  });
 });

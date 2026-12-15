@@ -187,7 +187,7 @@ export function CouponRedeemPanel({
                   void handleRedeem();
                 }
               }}
-              placeholder="쿠폰 코드 입력 (예: dalto2027)"
+              placeholder="선물받은 쿠폰 코드를 입력해 주세요"
               maxLength={32}
               autoCapitalize="characters"
               autoCorrect="off"
