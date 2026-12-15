@@ -2,3 +2,8 @@ scripts/
 supabase/.temp/
 exports/
 daltosaju-*.jpg
+marketing/
+docs/
+tests/
+.superpowers/
+.impeccable/

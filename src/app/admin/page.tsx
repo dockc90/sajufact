@@ -3137,6 +3137,7 @@ export default function AdminPage() {
                       {item.images && item.images.length > 0 && (
                         <div className="mt-3 flex flex-wrap gap-2">
                           {item.images.map((src, idx) => (
+                            // eslint-disable-next-line @next/next/no-img-element -- base64 data URL attachment preview
                             <img
                               key={idx}
                               src={src}

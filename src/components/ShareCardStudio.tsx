@@ -1431,6 +1431,7 @@ export function ShareCardStudio({
             </div>
 
             <div className="flex justify-center bg-[#1b1334]/5 rounded-2xl p-2 border border-white">
+              {/* eslint-disable-next-line @next/next/no-img-element -- canvas data URL for iOS native long-press save */}
               <img
                 src={savePreview.dataUrl}
                 alt="저장용 달토 카드"

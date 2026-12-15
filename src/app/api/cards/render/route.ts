@@ -8,6 +8,7 @@ import {
   resolveDaltoCardApiPayload,
 } from "@/lib/dalto-card-api-specs";
 import { renderDaltoCardJpeg } from "@/lib/dalto-card-server-renderer";
+import { checkRateLimit, getClientIpFromRequest } from "@/lib/rate-limit";
 
 export const maxDuration = 60;
 
@@ -16,6 +17,21 @@ const VALID_RATIOS = new Set(["4:5", "9:16"]);
 
 export async function GET(req: NextRequest) {
   await connection();
+
+  const ip = getClientIpFromRequest(req);
+  const rateCheck = checkRateLimit(`cards_render_ip:${ip}`, {
+    max: 90,
+    windowMs: 60 * 1000,
+  });
+  if (!rateCheck.allowed) {
+    return NextResponse.json(
+      { error: "카드 이미지 생성 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rateCheck.retryAfterSeconds) },
+      }
+    );
+  }
 
   const sp = req.nextUrl.searchParams;
   const rawKind = sp.get("kind");

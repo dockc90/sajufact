@@ -16,14 +16,24 @@ export async function GET(req: NextRequest) {
 
   if (scope === "featured") {
     const limitParam = Number(req.nextUrl.searchParams.get("limit") || 24);
+    const hasRefreshBust = Boolean(req.nextUrl.searchParams.get("r"));
     const { items, schemaReady } = await listFeaturedReviews(
       Number.isFinite(limitParam) ? limitParam : 24
     );
-    return NextResponse.json({
-      ok: true,
-      reviews: items,
-      schemaReady,
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        reviews: items,
+        schemaReady,
+      },
+      {
+        headers: {
+          "Cache-Control": hasRefreshBust
+            ? "private, no-store"
+            : "public, max-age=60, s-maxage=120, stale-while-revalidate=600",
+        },
+      }
+    );
   }
 
   if (scope === "mine") {
@@ -43,12 +53,19 @@ export async function GET(req: NextRequest) {
     const { items, rewardClaimed, schemaReady } = await listReviewsByWallet(
       row.wallet_id
     );
-    const res = NextResponse.json({
-      ok: true,
-      reviews: items,
-      rewardClaimed,
-      schemaReady,
-    });
+    const res = NextResponse.json(
+      {
+        ok: true,
+        reviews: items,
+        rewardClaimed,
+        schemaReady,
+      },
+      {
+        headers: {
+          "Cache-Control": "private, no-store",
+        },
+      }
+    );
     return maybeRefreshPhoneCookie(res, req, phoneSession);
   }
 

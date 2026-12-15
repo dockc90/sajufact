@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- Satori (next/og ImageResponse) requires native <img> tags */
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { ReactElement } from "react";
@@ -5,7 +6,6 @@ import { ImageResponse } from "next/og";
 import sharp from "sharp";
 import { formatShortLuckyColor } from "./card-frames";
 import {
-  ELEMENT_BADGE_STYLES,
   STEM_BG_VARIANT_META,
   type StemBgVariant,
 } from "./elementVisuals";
@@ -23,6 +23,9 @@ const GOOGLE_FONTS_TTF_UA =
 const rawArtworkCache = new Map<string, Buffer>();
 const fontBufferCache = new Map<string, ArrayBuffer>();
 const fontInflightCache = new Map<string, Promise<ArrayBuffer | null>>();
+const maskPngCache = new Map<string, Buffer>();
+const backdropUriCache = new Map<string, string>();
+const backdropInflightCache = new Map<string, Promise<string>>();
 
 type SupportedGoogleFont =
   | "Jua"
@@ -163,6 +166,34 @@ async function loadGoogleFontSubset(
   return task;
 }
 
+async function getFeatherMaskPng(slotW: number, slotH: number): Promise<Buffer> {
+  const key = `${slotW}x${slotH}`;
+  const cached = maskPngCache.get(key);
+  if (cached) return cached;
+
+  const maskSvg = Buffer.from(
+    `<svg width="${slotW}" height="${slotH}" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="white" stop-opacity="1"/>
+          <stop offset="74%" stop-color="white" stop-opacity="1"/>
+          <stop offset="82%" stop-color="white" stop-opacity="0.82"/>
+          <stop offset="91%" stop-color="white" stop-opacity="0.34"/>
+          <stop offset="100%" stop-color="white" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#g)"/>
+    </svg>`
+  );
+  const maskPng = await sharp(maskSvg)
+    .resize(slotW, slotH)
+    .ensureAlpha()
+    .png({ compressionLevel: 0 })
+    .toBuffer();
+  setLru(maskPngCache, key, maskPng, 8);
+  return maskPng;
+}
+
 /**
  * Exact server-side port of drawImageCoverAnchored(..., anchorY = 0.42).
  */
@@ -195,7 +226,7 @@ async function extractAnchoredArtworkBuffer(
     .extract({ left, top, width: extractW, height: extractH })
     .resize(slotW, slotH, { fit: "fill" })
     .ensureAlpha()
-    .png()
+    .png({ compressionLevel: 0 })
     .toBuffer();
 }
 
@@ -210,51 +241,69 @@ async function prepareFullBleedCardBackdropUri(
   height: number,
   slotW: number,
   slotH: number,
-  opts?: { brightness?: number }
+  opts?: { brightness?: number; artworkKey?: string }
 ): Promise<string> {
-  const smallW = Math.round(width / 4);
-  const smallH = Math.round(height / 4);
+  const brightness = opts?.brightness ?? 0.9;
+  const cacheKey = opts?.artworkKey
+    ? `${opts.artworkKey}:${width}x${height}:${slotW}x${slotH}:${brightness}`
+    : null;
 
-  const [blurredBg, heroPng] = await Promise.all([
-    sharp(rawBuf)
-      .resize(smallW, smallH, { fit: "cover", position: "bottom" })
-      .blur(18)
-      .modulate({
-        saturation: 1.12,
-        brightness: opts?.brightness ?? 0.9,
-      })
-      .resize(width, height, { fit: "fill" })
-      .png()
-      .toBuffer(),
-    extractAnchoredArtworkBuffer(rawBuf, slotW, slotH, 0.44),
-  ]);
+  if (cacheKey) {
+    const hit = backdropUriCache.get(cacheKey);
+    if (hit) {
+      setLru(backdropUriCache, cacheKey, hit, 32);
+      return hit;
+    }
+    const inflight = backdropInflightCache.get(cacheKey);
+    if (inflight) return inflight;
+  }
 
-  const maskSvg = Buffer.from(
-    `<svg width="${slotW}" height="${slotH}" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="white" stop-opacity="1"/>
-          <stop offset="74%" stop-color="white" stop-opacity="1"/>
-          <stop offset="82%" stop-color="white" stop-opacity="0.82"/>
-          <stop offset="91%" stop-color="white" stop-opacity="0.34"/>
-          <stop offset="100%" stop-color="white" stop-opacity="0"/>
-        </linearGradient>
-      </defs>
-      <rect width="100%" height="100%" fill="url(#g)"/>
-    </svg>`
-  );
-  const maskPng = await sharp(maskSvg).resize(slotW, slotH).ensureAlpha().png().toBuffer();
-  const maskedHero = await sharp(heroPng)
-    .composite([{ input: maskPng, blend: "dest-in" }])
-    .png()
-    .toBuffer();
+  const buildTask = (async (): Promise<string> => {
+    const smallW = Math.round(width / 4);
+    const smallH = Math.round(height / 4);
 
-  const mergedJpg = await sharp(blurredBg)
-    .composite([{ input: maskedHero, left: 0, top: 0 }])
-    .jpeg({ quality: 92, mozjpeg: true })
-    .toBuffer();
+    const [blurredBg, heroPng, maskPng] = await Promise.all([
+      sharp(rawBuf)
+        .resize(smallW, smallH, { fit: "cover", position: "bottom" })
+        .blur(18)
+        .modulate({
+          saturation: 1.12,
+          brightness,
+        })
+        .resize(width, height, { fit: "fill" })
+        .png({ compressionLevel: 0 })
+        .toBuffer(),
+      extractAnchoredArtworkBuffer(rawBuf, slotW, slotH, 0.44),
+      getFeatherMaskPng(slotW, slotH),
+    ]);
 
-  return `data:image/jpeg;base64,${mergedJpg.toString("base64")}`;
+    const maskedHero = await sharp(heroPng)
+      .composite([{ input: maskPng, blend: "dest-in" }])
+      .png({ compressionLevel: 0 })
+      .toBuffer();
+
+    const mergedJpg = await sharp(blurredBg)
+      .composite([{ input: maskedHero, left: 0, top: 0 }])
+      .jpeg({ quality: 93, mozjpeg: false })
+      .toBuffer();
+
+    const dataUri = `data:image/jpeg;base64,${mergedJpg.toString("base64")}`;
+    if (cacheKey) {
+      setLru(backdropUriCache, cacheKey, dataUri, 32);
+    }
+    return dataUri;
+  })();
+
+  if (cacheKey) {
+    backdropInflightCache.set(cacheKey, buildTask);
+    try {
+      return await buildTask;
+    } finally {
+      backdropInflightCache.delete(cacheKey);
+    }
+  }
+
+  return buildTask;
 }
 
 function measureTextUnits(str: string): number {
@@ -2597,8 +2646,22 @@ export async function renderDaltoCardJpeg(
               { name: "GowunBatang", family: "Gowun+Batang", weight: 700 },
             ];
 
-  const [rawArt, ...loadedBuffers] = await Promise.all([
-    rawArtPromise,
+  const bgUriPromise = rawArtPromise.then((rawArt) =>
+    prepareFullBleedCardBackdropUri(
+      rawArt,
+      payload.width,
+      payload.height,
+      payload.artworkSlot.w,
+      payload.artworkSlot.h,
+      {
+        brightness: concept === "B" ? 0.84 : 0.9,
+        artworkKey: payload.artworkPath,
+      }
+    )
+  );
+
+  const [bgUri, ...loadedBuffers] = await Promise.all([
+    bgUriPromise,
     ...fontRequests.map((req) => loadGoogleFontSubset(req.family, req.weight, allChars)),
   ]);
 
@@ -2614,15 +2677,6 @@ export async function renderDaltoCardJpeg(
       fonts.push({ name: req.name, data: ab, weight: req.weight, style: "normal" });
     }
   });
-
-  const bgUri = await prepareFullBleedCardBackdropUri(
-    rawArt,
-    payload.width,
-    payload.height,
-    payload.artworkSlot.w,
-    payload.artworkSlot.h,
-    { brightness: concept === "B" ? 0.84 : 0.9 }
-  );
 
   let element: ReactElement;
   if (payload.kind === "today_card") {

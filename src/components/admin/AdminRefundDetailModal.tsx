@@ -186,6 +186,22 @@ export function AdminRefundDetailModal({
   // 이미지 확대 라이트박스 (z-[60])
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!inquiryId) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (lightboxImage) {
+        setLightboxImage(null);
+        return;
+      }
+      onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [inquiryId, lightboxImage, onClose]);
+
   const fetchDetailData = useCallback(
     async (targetId: string) => {
       const res = await fetch(
@@ -1153,6 +1169,7 @@ export function AdminRefundDetailModal({
                                                 }
                                                 className="group relative h-20 w-20 sm:h-24 sm:w-24 overflow-hidden rounded-xl border border-violet-200 bg-white shadow-2xs transition hover:scale-[1.03] hover:border-violet-400"
                                               >
+                                                {/* eslint-disable-next-line @next/next/no-img-element -- base64 data URL attachment preview */}
                                                 <img
                                                   src={src}
                                                   alt={`환불 첨부 스크린샷 ${idx + 1}`}
@@ -2224,6 +2241,7 @@ export function AdminRefundDetailModal({
           >
             <X className="w-5 h-5" />
           </button>
+          {/* eslint-disable-next-line @next/next/no-img-element -- base64 data URL lightbox preview */}
           <img
             src={lightboxImage}
             alt="첨부 스크린샷 원본"

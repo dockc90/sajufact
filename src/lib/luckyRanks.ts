@@ -369,6 +369,7 @@ export function getLuckyRankImage(
   variant: LuckyRankVariant = 1,
   _gender?: string
 ): string {
+  void _gender;
   const suffix = variant > 1 ? `-${variant}` : "";
   return `/images/ranks/${rank.id}${suffix}.webp`;
 }

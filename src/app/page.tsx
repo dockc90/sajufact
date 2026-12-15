@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -660,140 +660,149 @@ export default function HomePage() {
       ? dailyDraw
       : null;
 
-  const isPlaceholderClientProfile = (
-    p?: { name?: string; birthDate?: string } | null
-  ): boolean => {
-    const name = (p?.name || "").trim();
-    const birth = (p?.birthDate || "").trim();
-    if (
-      !name ||
-      name === "달토회원" ||
-      name === "회원" ||
-      name === "고객" ||
-      name === "익명" ||
-      name === "사용자" ||
-      name === "달토" ||
-      name === "이름 미입력"
-    ) {
-      return true;
-    }
-    return !/^\d{4}-\d{2}-\d{2}$/.test(birth);
-  };
+  const isPlaceholderClientProfile = useCallback(
+    (p?: { name?: string; birthDate?: string } | null): boolean => {
+      const name = (p?.name || "").trim();
+      const birth = (p?.birthDate || "").trim();
+      if (
+        !name ||
+        name === "달토회원" ||
+        name === "회원" ||
+        name === "고객" ||
+        name === "익명" ||
+        name === "사용자" ||
+        name === "달토" ||
+        name === "이름 미입력"
+      ) {
+        return true;
+      }
+      return !/^\d{4}-\d{2}-\d{2}$/.test(birth);
+    },
+    []
+  );
 
-  const syncPhoneWalletProfile = (
-    prof: WalletProfile,
-    walletIdOverride?: string
-  ) => {
-    if (isPlaceholderClientProfile(prof)) return;
-    const effectiveWalletId = walletIdOverride || walletRef.current.walletId;
-    const isAuthed =
-      Boolean(authPhoneRef.current) ||
-      Boolean(loadWalletSession()) ||
-      isPhoneBackedWalletId(effectiveWalletId);
-    if (!isAuthed) return;
+  const syncPhoneWalletProfile = useCallback(
+    (prof: WalletProfile, walletIdOverride?: string) => {
+      if (isPlaceholderClientProfile(prof)) return;
+      const effectiveWalletId = walletIdOverride || walletRef.current.walletId;
+      const isAuthed =
+        Boolean(authPhoneRef.current) ||
+        Boolean(loadWalletSession()) ||
+        isPhoneBackedWalletId(effectiveWalletId);
+      if (!isAuthed) return;
 
-    const syncKey = `${effectiveWalletId}|${prof.name.trim()}|${prof.birthDate}|${prof.gender}|${prof.calendarType}|${prof.birthHour}`;
-    if (lastSyncedServerProfileKeyRef.current === syncKey) return;
-    lastSyncedServerProfileKeyRef.current = syncKey;
+      const syncKey = `${effectiveWalletId}|${prof.name.trim()}|${prof.birthDate}|${prof.gender}|${prof.calendarType}|${prof.birthHour}`;
+      if (lastSyncedServerProfileKeyRef.current === syncKey) return;
+      lastSyncedServerProfileKeyRef.current = syncKey;
 
-    void fetch("/api/wallet/me", {
-      method: "PATCH",
-      headers: buildWalletAuthHeaders({ "Content-Type": "application/json" }),
-      credentials: "include",
-      body: JSON.stringify({ profile: prof }),
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          lastSyncedServerProfileKeyRef.current = "";
-          return;
-        }
-        const data = (await res.json().catch(() => ({}))) as {
-          ok?: boolean;
-          wallet?: SanitizedWallet;
-        };
-        if (data.ok && data.wallet) {
-          serverProfileIsPlaceholderRef.current = isPlaceholderClientProfile(
-            data.wallet.profile
-          );
-        }
+      void fetch("/api/wallet/me", {
+        method: "PATCH",
+        headers: buildWalletAuthHeaders({ "Content-Type": "application/json" }),
+        credentials: "include",
+        body: JSON.stringify({ profile: prof }),
       })
-      .catch(() => {
-        lastSyncedServerProfileKeyRef.current = "";
-      });
-  };
+        .then(async (res) => {
+          if (!res.ok) {
+            lastSyncedServerProfileKeyRef.current = "";
+            return;
+          }
+          const data = (await res.json().catch(() => ({}))) as {
+            ok?: boolean;
+            wallet?: SanitizedWallet;
+          };
+          if (data.ok && data.wallet) {
+            serverProfileIsPlaceholderRef.current = isPlaceholderClientProfile(
+              data.wallet.profile
+            );
+          }
+        })
+        .catch(() => {
+          lastSyncedServerProfileKeyRef.current = "";
+        });
+    },
+    [isPlaceholderClientProfile]
+  );
 
-  const applyServerWallet = (serverWallet: SanitizedWallet): WalletState => {
-    const prev = walletRef.current;
-    const isSameWallet = prev.walletId === serverWallet.walletId;
-    const serverIsPlaceholder = isPlaceholderClientProfile(serverWallet.profile);
-    serverProfileIsPlaceholderRef.current = serverIsPlaceholder;
+  const applyServerWallet = useCallback(
+    (serverWallet: SanitizedWallet): WalletState => {
+      const prev = walletRef.current;
+      const isSameWallet = prev.walletId === serverWallet.walletId;
+      const serverIsPlaceholder = isPlaceholderClientProfile(
+        serverWallet.profile
+      );
+      serverProfileIsPlaceholderRef.current = serverIsPlaceholder;
 
-    const resolvedProfile: WalletProfile = !serverIsPlaceholder
-      ? isPlaceholderClientProfile(prev.profile) || !isSameWallet
-        ? serverWallet.profile
-        : prev.profile
-      : prev.profile;
+      const resolvedProfile: WalletProfile = !serverIsPlaceholder
+        ? isPlaceholderClientProfile(prev.profile) || !isSameWallet
+          ? serverWallet.profile
+          : prev.profile
+        : prev.profile;
 
-    const next: WalletState = {
-      ...prev,
-      walletId: serverWallet.walletId,
-      profile: resolvedProfile,
-      coins: serverWallet.coins,
-      freeChatTickets: serverWallet.freeChatTickets,
-      chatFollowUpCredits: serverWallet.chatFollowUpCredits,
-      lastFreeResetKey: serverWallet.lastFreeResetKey,
-      // 다른 계정(또는 비로그인 캐시)에서 전환 시 이전 계정의 해금 기록이 섞이지 않도록 서버 원장 기준으로 교체
-      unlockedReportIds: isSameWallet
-        ? Array.from(
-            new Set([...prev.unlockedReportIds, ...serverWallet.unlockedReportIds])
-          )
-        : [...serverWallet.unlockedReportIds],
-      paywallVersion: PAYWALL_SCHEMA_VERSION,
-    };
-    walletRef.current = next;
-    setWallet(next);
-    try {
-      localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore storage quota
-    }
-
-    // 서버 지갑이 임시 기본값("달토회원" / 1996-05-14)이면 로컬에 저장된 실제 본인 프로필로 자동 동기화
-    if (serverIsPlaceholder && typeof window !== "undefined") {
-      let candidate: WalletProfile | null = null;
+      const next: WalletState = {
+        ...prev,
+        walletId: serverWallet.walletId,
+        profile: resolvedProfile,
+        coins: serverWallet.coins,
+        freeChatTickets: serverWallet.freeChatTickets,
+        chatFollowUpCredits: serverWallet.chatFollowUpCredits,
+        lastFreeResetKey: serverWallet.lastFreeResetKey,
+        // 다른 계정(또는 비로그인 캐시)에서 전환 시 이전 계정의 해금 기록이 섞이지 않도록 서버 원장 기준으로 교체
+        unlockedReportIds: isSameWallet
+          ? Array.from(
+              new Set([
+                ...prev.unlockedReportIds,
+                ...serverWallet.unlockedReportIds,
+              ])
+            )
+          : [...serverWallet.unlockedReportIds],
+        paywallVersion: PAYWALL_SCHEMA_VERSION,
+      };
+      walletRef.current = next;
+      setWallet(next);
       try {
-        const rawProfiles = localStorage.getItem(PROFILES_STORAGE_KEY);
-        if (rawProfiles) {
-          const parsed = JSON.parse(rawProfiles) as SavedSajuProfile[];
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            const preferred =
-              parsed.find((p) => p.relation === "본인") ?? parsed[0];
-            if (preferred && !isPlaceholderClientProfile(preferred)) {
-              candidate = {
-                name: preferred.name,
-                gender: preferred.gender,
-                birthDate: preferred.birthDate,
-                calendarType: preferred.calendarType,
-                birthHour: preferred.birthHour,
-              };
+        localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage quota
+      }
+
+      // 서버 지갑이 임시 기본값("달토회원" / 1996-05-14)이면 로컬에 저장된 실제 본인 프로필로 자동 동기화
+      if (serverIsPlaceholder && typeof window !== "undefined") {
+        let candidate: WalletProfile | null = null;
+        try {
+          const rawProfiles = localStorage.getItem(PROFILES_STORAGE_KEY);
+          if (rawProfiles) {
+            const parsed = JSON.parse(rawProfiles) as SavedSajuProfile[];
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              const preferred =
+                parsed.find((p) => p.relation === "본인") ?? parsed[0];
+              if (preferred && !isPlaceholderClientProfile(preferred)) {
+                candidate = {
+                  name: preferred.name,
+                  gender: preferred.gender,
+                  birthDate: preferred.birthDate,
+                  calendarType: preferred.calendarType,
+                  birthHour: preferred.birthHour,
+                };
+              }
             }
           }
+        } catch {
+          // ignore storage parse error
         }
-      } catch {
-        // ignore storage parse error
+        if (!candidate && !isPlaceholderClientProfile(prev.profile)) {
+          candidate = prev.profile;
+        }
+        if (candidate) {
+          syncPhoneWalletProfile(candidate, serverWallet.walletId);
+        }
       }
-      if (!candidate && !isPlaceholderClientProfile(prev.profile)) {
-        candidate = prev.profile;
-      }
-      if (candidate) {
-        syncPhoneWalletProfile(candidate, serverWallet.walletId);
-      }
-    }
 
-    return next;
-  };
+      return next;
+    },
+    [isPlaceholderClientProfile, syncPhoneWalletProfile]
+  );
 
-  const clearUnauthenticatedWalletCoins = () => {
+  const clearUnauthenticatedWalletCoins = useCallback(() => {
     authPhoneRef.current = "";
     setAuthenticatedPhoneMasked("");
     const cur = walletRef.current;
@@ -812,7 +821,7 @@ export default function HomePage() {
     } catch {
       // ignore storage quota
     }
-  };
+  }, []);
 
   const syncServerWalletSpend = async (payload: {
     action:
@@ -1065,7 +1074,7 @@ export default function HomePage() {
       window.removeEventListener("storage", handleStorage);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, []);
+  }, [applyServerWallet, clearUnauthenticatedWalletCoins]);
 
   useEffect(() => {
     let active = true;
@@ -1322,7 +1331,7 @@ export default function HomePage() {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, applyServerWallet, clearUnauthenticatedWalletCoins]);
 
   const activateSavedProfile = (prof: SavedSajuProfile) => {
     setActiveProfileId(prof.id);

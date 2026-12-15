@@ -114,7 +114,14 @@ export function ArchiveModal({
       setLocalItems(loadLocalArchive());
       setActionNotice(null);
     });
-  }, [open]);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, onClose]);
 
   useEffect(() => {
     return () => {
@@ -230,12 +237,17 @@ export function ArchiveModal({
     <AnimatePresence>
       {open && (
         <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-label="내 사주 보관함"
+          onClick={onClose}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-sm sm:items-center sm:p-4"
         >
           <motion.div
+            onClick={(e) => e.stopPropagation()}
             initial={{ y: 36, opacity: 0, scale: 0.98 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 24, opacity: 0, scale: 0.98 }}
@@ -259,6 +271,7 @@ export function ArchiveModal({
               <button
                 type="button"
                 onClick={onClose}
+                aria-label="보관함 닫기"
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200"
               >
                 <X className="h-4 w-4" />

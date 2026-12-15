@@ -30,12 +30,23 @@ import { buildNatureStory, buildTodayCardStory } from "@/lib/nature-story";
 import type { PaymentPlan, SajuReport } from "@/lib/saju-types";
 import { preventKoreanWidow } from "@/lib/text-balance";
 import { upsertLocalArchive } from "@/lib/client-storage";
-import { ShareCardStudio } from "./ShareCardStudio";
 import { FiveElementRadarSvg, TalismanSealSvg } from "./OrientalArtSvg";
 import { InteractiveReflectionCut } from "./InteractiveReflectionCut";
 import { buildOrderAuthHeaders } from "@/lib/order-client";
 import { withParticle } from "@/lib/korean";
 import { LEGAL_NOTICES } from "@/lib/legal";
+
+const ShareCardStudio = dynamic(
+  () => import("./ShareCardStudio").then((m) => m.ShareCardStudio),
+  {
+    loading: () => (
+      <div
+        aria-hidden="true"
+        className="glass-card min-h-[420px] rounded-[28px] border border-[#e9dff2] animate-pulse"
+      />
+    ),
+  }
+);
 
 const MonthlyWaveChart = dynamic(
   () => import("./MonthlyWaveChart").then((m) => m.MonthlyWaveChart),

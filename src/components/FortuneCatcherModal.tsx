@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Sparkles, X } from "lucide-react";
 import { generateDailyCatcherDraw } from "@/lib/saju-engine";
@@ -28,9 +28,16 @@ export function FortuneCatcherModal({
   const [stage, setStage] = useState<"ready" | "loading" | "result">("ready");
   const [progress, setProgress] = useState(0);
   const [draw, setDraw] = useState<DailyCatcherDraw | null>(null);
+  const drawTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      if (drawTimerRef.current) {
+        clearInterval(drawTimerRef.current);
+        drawTimerRef.current = null;
+      }
+      return;
+    }
     queueMicrotask(() => {
       if (initialDraw) {
         setDraw(initialDraw);
@@ -42,12 +49,27 @@ export function FortuneCatcherModal({
         setProgress(0);
       }
     });
-  }, [open, initialDraw]);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      if (drawTimerRef.current) {
+        clearInterval(drawTimerRef.current);
+        drawTimerRef.current = null;
+      }
+    };
+  }, [open, initialDraw, onClose]);
 
   if (!open || !profile) return null;
 
   const startDraw = () => {
     if (stage === "loading") return;
+    if (drawTimerRef.current) {
+      clearInterval(drawTimerRef.current);
+      drawTimerRef.current = null;
+    }
     setStage("loading");
     setProgress(8);
 
@@ -55,12 +77,15 @@ export function FortuneCatcherModal({
     const startAt = Date.now();
     const duration = 1450;
 
-    const timer = setInterval(() => {
+    drawTimerRef.current = setInterval(() => {
       const elapsed = Date.now() - startAt;
       const pct = Math.min(100, Math.round((elapsed / duration) * 100));
       setProgress(pct);
       if (pct >= 100) {
-        clearInterval(timer);
+        if (drawTimerRef.current) {
+          clearInterval(drawTimerRef.current);
+          drawTimerRef.current = null;
+        }
         setDraw(nextDraw);
         setStage("result");
         onDrawComplete(nextDraw);

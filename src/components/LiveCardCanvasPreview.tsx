@@ -22,11 +22,10 @@ export interface LiveCardCanvasPreviewProps {
   fallback: ReactNode;
 }
 
-function resolveClockOverlayStyle(
-  _kind: "today" | "saju",
-  _luckyFrame: LuckyFrameId,
-  _sajuFrame: SajuFrameId
-): { topClass: string; tone: "light" | "dark" } {
+function resolveClockOverlayStyle(): {
+  topClass: string;
+  tone: "light" | "dark";
+} {
   // All 8 frames now render full-bleed edge-to-edge artwork from y = 0 with a soft top scrim
   return { topClass: "top-[44px]", tone: "light" };
 }
@@ -62,7 +61,7 @@ export function LiveCardCanvasPreview({
     ? "w-full max-w-[300px] aspect-[9/16]"
     : "w-full max-w-[340px] aspect-[4/5]";
 
-  const clockStyle = resolveClockOverlayStyle(kind, luckyFrame, sajuFrame);
+  const clockStyle = resolveClockOverlayStyle();
 
   useEffect(() => {
     let cancelled = false;

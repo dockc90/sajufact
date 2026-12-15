@@ -211,6 +211,7 @@ function FullBleedHeroArtLayer({
         src={versionedSrc}
         alt=""
         fill
+        loading="eager"
         aria-hidden="true"
         sizes="(max-width: 640px) 46vw, 260px"
         quality={80}

@@ -210,6 +210,7 @@ function ScreenshotUploader({
             key={`${idx}-${src.slice(0, 24)}`}
             className="relative w-20 h-20 rounded-2xl overflow-hidden border border-violet-200 bg-white shadow-2xs shrink-0"
           >
+            {/* eslint-disable-next-line @next/next/no-img-element -- base64 data URL attachment preview */}
             <img
               src={src}
               alt={`첨부 스크린샷 ${idx + 1}`}
@@ -310,6 +311,22 @@ export function SupportCenterModal({
   const [refundReason, setRefundReason] = useState("");
   const [refundImages, setRefundImages] = useState<string[]>([]);
   const [todayDatePrefix, setTodayDatePrefix] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (reviewRewardPopupOpen) {
+        setReviewRewardPopupOpen(false);
+        return;
+      }
+      onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, reviewRewardPopupOpen, onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -1775,6 +1792,7 @@ export function SupportCenterModal({
                 {selectedDetail.images && selectedDetail.images.length > 0 && (
                   <div className="flex items-center gap-2 flex-wrap pt-1">
                     {selectedDetail.images.map((img, i) => (
+                      // eslint-disable-next-line @next/next/no-img-element -- base64 data URL attachment preview
                       <img
                         key={i}
                         src={img}

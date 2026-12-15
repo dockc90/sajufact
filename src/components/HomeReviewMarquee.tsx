@@ -22,9 +22,14 @@ export function HomeReviewMarquee({
     let active = true;
     void (async () => {
       try {
-        const res = await fetch("/api/reviews?scope=featured&limit=24", {
-          cache: "no-store",
-        });
+        const url =
+          refreshKey > 0
+            ? `/api/reviews?scope=featured&limit=24&r=${refreshKey}`
+            : "/api/reviews?scope=featured&limit=24";
+        const res = await fetch(
+          url,
+          refreshKey > 0 ? { cache: "no-store" } : undefined
+        );
         if (!res.ok) return;
         const data = (await res.json()) as {
           ok?: boolean;
@@ -48,24 +53,25 @@ export function HomeReviewMarquee({
   // Repeat base items so each half-track has at least 6 cards for seamless -50% infinite sliding
   const marqueeLoopItems = useMemo(() => {
     if (reviews.length === 0) return [];
-    const halfTrack: Array<{ item: PublicFeaturedReview; key: string }> = [];
+    const halfTrack: Array<{
+      item: PublicFeaturedReview;
+      key: string;
+      isClone: boolean;
+    }> = [];
     const minCardsPerHalf = 6;
     const repeats = Math.max(1, Math.ceil(minCardsPerHalf / reviews.length));
     for (let r = 0; r < repeats; r += 1) {
       for (const item of reviews) {
-        halfTrack.push({ item, key: `h1-${r}-${item.id}` });
+        halfTrack.push({ item, key: `h1-${r}-${item.id}`, isClone: false });
       }
     }
     const cloneHalf = halfTrack.map((entry, idx) => ({
       item: entry.item,
       key: `h2-${idx}-${entry.item.id}`,
+      isClone: true,
     }));
     return [...halfTrack, ...cloneHalf];
   }, [reviews]);
-
-  if (!loaded && reviews.length === 0) {
-    return null;
-  }
 
   return (
     <section
@@ -115,7 +121,11 @@ export function HomeReviewMarquee({
         </button>
       </div>
 
-      {reviews.length === 0 ? (
+      {!loaded && reviews.length === 0 ? (
+        <div className="px-5" aria-busy="true" aria-live="polite">
+          <div className="h-[118px] rounded-2xl bg-gradient-to-r from-[#fdf7f2] via-[#f8f1fb] to-[#fff4e8] border border-[#e9dff2] animate-pulse" />
+        </div>
+      ) : reviews.length === 0 ? (
         <div className="px-5">
           <div className="rounded-2xl bg-gradient-to-r from-[#fdf7f2] via-[#f8f1fb] to-[#fff4e8] border border-[#e9dff2] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-2.5 min-w-0">
@@ -152,10 +162,23 @@ export function HomeReviewMarquee({
           />
 
           <div className="animate-marquee dalto-review-marquee gap-3 px-3 py-1">
-            {marqueeLoopItems.map(({ item, key }) => (
+            {marqueeLoopItems.map(({ item, key, isClone }) => (
               <article
                 key={key}
+                aria-hidden={isClone || undefined}
+                tabIndex={isClone ? -1 : 0}
+                role={isClone ? undefined : "button"}
                 onClick={onWriteReview}
+                onKeyDown={
+                  isClone
+                    ? undefined
+                    : (e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onWriteReview();
+                        }
+                      }
+                }
                 className="w-[265px] sm:w-[295px] shrink-0 rounded-2xl bg-white/95 border border-[#e9dff2] shadow-[0_8px_22px_-10px_rgba(78,58,143,0.14)] p-4 flex flex-col justify-between gap-2.5 cursor-pointer hover:border-[#6d42c7]/40 transition"
               >
                 <div className="space-y-2">
