@@ -24,9 +24,22 @@ describe("Task 4 UI integration: Home 4-tab review board, 5-star marquee, and du
     }
   });
 
-  it("keeps top home navigation as 3 tabs (no 'reviews' top tab) and renders HomeReviewMarquee + bottom ReviewBoardSection on HomePage", () => {
+  it("keeps top home navigation as 3 tabs with '정밀 사주' as default home tab and '행운 / 사주 카드뽑기' label, plus HomeReviewMarquee + bottom ReviewBoardSection", () => {
     const pageSrc = readRepoFile("src/app/page.tsx");
     expect(pageSrc).not.toContain('{ id: "reviews"');
+    expect(pageSrc).toContain(
+      'useState<"today" | "reports" | "faq">("reports")'
+    );
+    expect(pageSrc).toContain('{ id: "reports", label: "정밀 사주" }');
+    expect(pageSrc).toContain(
+      '{ id: "today", label: "행운 / 사주 카드뽑기" }'
+    );
+    expect(pageSrc).not.toContain('{ id: "today", label: "오늘의 달토" }');
+    expect(
+      pageSrc.indexOf('{ id: "reports", label: "정밀 사주" }')
+    ).toBeLessThan(
+      pageSrc.indexOf('{ id: "today", label: "행운 / 사주 카드뽑기" }')
+    );
     expect(pageSrc).toContain("HomeReviewMarquee");
     expect(pageSrc).toContain("ReviewBoardSection");
   });

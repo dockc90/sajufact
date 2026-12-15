@@ -369,7 +369,7 @@ export default function HomePage() {
   const lastSyncedServerProfileKeyRef = useRef<string>("");
   const serverProfileIsPlaceholderRef = useRef<boolean>(false);
   const [countdownLabel, setCountdownLabel] = useState("");
-  const [homeTab, setHomeTab] = useState<"today" | "reports" | "faq">("today");
+  const [homeTab, setHomeTab] = useState<"today" | "reports" | "faq">("reports");
   const [homeReviewBoardOpen, setHomeReviewBoardOpen] = useState(false);
   const [reviewMarqueeVersion, setReviewMarqueeVersion] = useState(0);
   const bottomReviewSectionRef = useRef<HTMLDivElement | null>(null);
@@ -1910,7 +1910,7 @@ export default function HomePage() {
 
   const handleGoHome = () => {
     setPhase("home");
-    setHomeTab("today");
+    setHomeTab("reports");
     setProfileModalOpen(false);
     setProfileInitialForm(false);
     setCatcherModalOpen(false);
@@ -2138,6 +2138,7 @@ export default function HomePage() {
           }}
           onResetHome={() => {
             setPhase("home");
+            setHomeTab("reports");
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
         />
@@ -2154,12 +2155,12 @@ export default function HomePage() {
             <div
               role="tablist"
               aria-label="홈 화면 탭"
-              className="grid grid-cols-3 gap-1 p-1.5 rounded-2xl bg-white/92 backdrop-blur-xl border border-violet-100/95 shadow-[0_6px_20px_rgba(42,29,79,0.08)]"
+              className="grid grid-cols-[0.8fr_1.45fr_1fr] sm:grid-cols-3 gap-1 p-1.5 rounded-2xl bg-white/92 backdrop-blur-xl border border-violet-100/95 shadow-[0_6px_20px_rgba(42,29,79,0.08)]"
             >
               {(
                 [
-                  { id: "today", label: "오늘의 달토" },
                   { id: "reports", label: "정밀 사주" },
+                  { id: "today", label: "행운 / 사주 카드뽑기" },
                   { id: "faq", label: "자주 묻는 질문" },
                 ] as const
               ).map((tab) => {
@@ -2171,7 +2172,7 @@ export default function HomePage() {
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => selectHomeTab(tab.id)}
-                    className={`relative min-h-[42px] flex items-center justify-center gap-1.5 py-2.5 px-2.5 rounded-xl text-xs sm:text-[13px] font-extrabold transition whitespace-nowrap ${
+                    className={`relative min-h-[42px] flex items-center justify-center gap-1 sm:gap-1.5 py-2.5 px-1.5 sm:px-2.5 rounded-xl text-[11px] min-[390px]:text-xs sm:text-[13px] font-extrabold transition whitespace-nowrap ${
                       isActive
                         ? "bg-gradient-to-r from-[#291c4d] to-[#4e3a8f] text-white shadow-sm"
                         : "text-[#4c435e] hover:bg-violet-50/80 hover:text-[#261e3c]"
@@ -2365,9 +2366,9 @@ export default function HomePage() {
 
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-2.5 md:gap-3">
               <div className="space-y-0.5 text-left">
-                <h2 className="font-serif text-lg sm:text-xl font-black text-[#261e3c]">
+                <h1 className="font-serif text-lg sm:text-xl font-black text-[#261e3c]">
                   달토 정밀 사주 리포트
-                </h2>
+                </h1>
                 <p className="text-xs text-slate-500 leading-snug">
                   내 사주 카드 #1 무료 저장 · 모든 리포트 30% 무료 미리보기
                 </p>
@@ -2771,8 +2772,12 @@ export default function HomePage() {
           >
             <button
               type="button"
-              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              className="min-h-[44px] flex flex-col items-center justify-center gap-1 text-[#291c4d]"
+              onClick={() => selectHomeTab("reports")}
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-1 ${
+                homeTab === "reports"
+                  ? "text-[#291c4d]"
+                  : "text-[#4c435e] hover:text-[#291c4d]"
+              }`}
             >
               <Home className="w-5 h-5" aria-hidden="true" />
               <span className="text-[11.5px] font-extrabold leading-none">홈</span>
