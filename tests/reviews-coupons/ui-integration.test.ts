@@ -45,6 +45,11 @@ describe("Task 4 UI integration: Home 4-tab review board, 5-star marquee, and du
     expect(faqIdx).toBeGreaterThan(reportsIdx);
     expect(pageSrc).toContain("HomeReviewMarquee");
     expect(pageSrc).toContain("ReviewBoardSection");
+    expect(pageSrc).not.toContain("HomeMicroDemoSection");
+    expect(pageSrc).not.toContain("달토 데일리 서비스 바로가기");
+    expect(pageSrc).not.toContain("정밀 사주 8종 보기");
+    expect(pageSrc).not.toContain("home-guide-heading");
+    expect(pageSrc).not.toContain("home-pricing-heading");
   });
 
   it("exposes both coupon input tab and review board view in MyPageDrawer, plus coupon tab in WalletChargeModal", () => {

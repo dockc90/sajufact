@@ -17,15 +17,12 @@ import {
   MessageCircle,
   Plus,
   Sparkles,
-  Sun,
   Ticket,
-  TrendingUp,
   UserRound,
   X,
 } from "lucide-react";
 import { withAssetVersion } from "@/lib/asset-version";
 import {
-  CARROT_PACKAGES,
   recommendCarrotPackId,
   type CarrotPackId,
 } from "@/lib/carrot-packages";
@@ -38,10 +35,8 @@ import {
 import {
   BIRTH_HOUR_OPTIONS,
   getKst23ResetCycleKey,
-  getNext23KstCountdown,
 } from "@/lib/saju-constants";
 import { BUSINESS_INFO } from "@/lib/legal";
-import { HomeMicroDemoSection } from "@/components/HomeMicroDemoSection";
 import { HomeReviewMarquee } from "@/components/HomeReviewMarquee";
 import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -368,7 +363,6 @@ export default function HomePage() {
   const walletRef = useRef<WalletState>(wallet);
   const lastSyncedServerProfileKeyRef = useRef<string>("");
   const serverProfileIsPlaceholderRef = useRef<boolean>(false);
-  const [countdownLabel, setCountdownLabel] = useState("");
   const [homeTab, setHomeTab] = useState<"today" | "reports" | "faq">("reports");
   const [homeReviewBoardOpen, setHomeReviewBoardOpen] = useState(false);
   const [reviewMarqueeVersion, setReviewMarqueeVersion] = useState(0);
@@ -988,7 +982,6 @@ export default function HomePage() {
 
     const syncCountdownAndRecharge = () => {
       if (!active) return;
-      setCountdownLabel(getNext23KstCountdown());
       const cycleKey = getKst23ResetCycleKey();
       // 23시 무료 수다권 리셋 전 localStorage 최신값을 먼저 병합해 구 탭이 최신 당근 잔액을 덮어쓰지 않도록 보호
       const cur = mergeFromStorageIfPresent();
@@ -2249,104 +2242,6 @@ export default function HomePage() {
               </button>
             </div>
           </section>
-
-          {/* ② 매일 데일리 허브 (균형 잡힌 3열 그리드 · 오펀 셀 제거 · WCAG AA 대비 준수) */}
-          <section
-            aria-label="달토 데일리 서비스 바로가기"
-            className="grid grid-cols-1 sm:grid-cols-3 gap-3"
-          >
-            <button
-              type="button"
-              onClick={() => void runAnalysis("today")}
-              className="text-left glass-card rounded-2xl p-4 hover:border-[#6d42c7]/40 hover:shadow-md transition flex sm:flex-col items-center sm:items-start justify-between gap-3"
-            >
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex items-center gap-2">
-                  <Sun className="w-4 h-4 text-[#c2410c] shrink-0" aria-hidden="true" />
-                  <span className="rounded-full bg-[#ecfdf5] text-[#047857] px-2.5 py-0.5 text-[11px] font-extrabold">
-                    카드 #1 무료
-                  </span>
-                </div>
-                <p className="text-sm font-black text-[#261e3c]">
-                  오늘 일진 · 행운카드
-                </p>
-                <p className="text-xs text-[#4c435e] leading-relaxed break-keep">
-                  오늘 기운과 시간대별 흐름, 신분 토끼 카드
-                </p>
-              </div>
-              <ArrowRight className="w-4 h-4 text-[#c2410c] shrink-0 sm:self-end" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                void runAnalysis("newyear2027", undefined, { initialTab: "flow" })
-              }
-              className="text-left glass-card rounded-2xl p-4 hover:border-[#6d42c7]/40 hover:shadow-md transition flex sm:flex-col items-center sm:items-start justify-between gap-3"
-            >
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-[#4e3a8f] shrink-0" aria-hidden="true" />
-                  <span className="rounded-full bg-[#f3edf8] text-[#4e3a8f] px-2.5 py-0.5 text-[11px] font-extrabold">
-                    그래프 무료
-                  </span>
-                </div>
-                <p className="text-sm font-black text-[#261e3c]">
-                  2027 12개월 흐름
-                </p>
-                <p className="text-xs text-[#4c435e] leading-relaxed break-keep">
-                  월별 상승·주의 파동 그래프와 상세 풀이
-                </p>
-              </div>
-              <ArrowRight className="w-4 h-4 text-[#4e3a8f] shrink-0 sm:self-end" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleOpenChat()}
-              className="text-left glass-card rounded-2xl p-4 hover:border-[#b54872]/40 hover:shadow-md transition flex sm:flex-col items-center sm:items-start justify-between gap-3"
-            >
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <MessageCircle className="w-4 h-4 text-[#9f2d5e] shrink-0" aria-hidden="true" />
-                  <span className="rounded-full bg-[#fdf2f7] text-[#9f2d5e] px-2.5 py-0.5 text-[11px] font-extrabold">
-                    무료 수다권 {wallet.freeChatTickets}/1
-                  </span>
-                </div>
-                <p className="text-sm font-black text-[#261e3c]">
-                  달토 1:1 상담실
-                </p>
-                <p className="text-xs text-[#4c435e] leading-relaxed break-keep">
-                  {countdownLabel ? (
-                    <span className="text-[#be123c] font-bold">{countdownLabel}</span>
-                  ) : (
-                    "매일 밤 11시 무료 수다권 1장(3회) 충전"
-                  )}
-                </p>
-              </div>
-              <ArrowRight className="w-4 h-4 text-[#9f2d5e] shrink-0 sm:self-end" aria-hidden="true" />
-            </button>
-          </section>
-
-              {/* 정밀 사주 탭 연결 미니 브리지 배너 */}
-              <button
-                type="button"
-                onClick={() => selectHomeTab("reports")}
-                className="w-full text-left glass-card rounded-2xl p-4 sm:p-5 hover:border-[#6d42c7]/40 hover:shadow-md transition flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-              >
-                <div className="space-y-1 min-w-0">
-                  <p className="font-serif text-sm sm:text-base font-black text-[#261e3c] break-keep text-balance">
-                    {preventKoreanWidow("평생 사주 · 연애 · 재물 · 궁합까지 더 깊이 볼까요?")}
-                  </p>
-                  <p className="text-xs text-[#4c435e] break-keep">
-                    정밀 사주 8종 모두 앞부분 30%를 무료로 먼저 읽어볼 수 있어요
-                  </p>
-                </div>
-                <span className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#291c4d] text-white px-4 py-2.5 text-xs sm:text-[13px] font-extrabold shrink-0">
-                  정밀 사주 8종 보기
-                  <ArrowRight className="w-4 h-4" />
-                </span>
-              </button>
             </>
           )}
 
@@ -2450,152 +2345,6 @@ export default function HomePage() {
                   </div>
                 </button>
               ))}
-            </div>
-          </section>
-            </>
-          )}
-
-          {homeTab === "today" && (
-            <>
-              {/* ④ 달토사주 이용 흐름 (중첩 카드·배지 슬롭 제거한 정돈된 에디토리얼 3단계) */}
-          <section
-            aria-labelledby="home-guide-heading"
-            className="glass-card rounded-[28px] p-5 sm:p-6 space-y-5 text-left"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-              <div className="space-y-1">
-                <h2
-                  id="home-guide-heading"
-                  className="font-serif text-lg sm:text-xl font-black text-[#261e3c] break-keep text-balance"
-                >
-                  {preventKoreanWidow("생년월일만 넣으면, 내 사주가 한눈에 보여요")}
-                </h2>
-                <p className="text-[13px] sm:text-sm text-[#4c435e] leading-relaxed break-keep">
-                  어려운 한자 용어 대신 자연 물상 비유와 소장용 카드로 쉽게 풀어드려요.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => void runAnalysis("lifetime")}
-                className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white px-4 py-2 text-xs sm:text-[13px] font-extrabold shadow-xs transition shrink-0"
-              >
-                무료로 내 사주 시작하기
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            <ol className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5 pt-4 border-t border-[#e9dff2]">
-              {[
-                {
-                  num: "01",
-                  title: "생년월일 10초 입력",
-                  desc: "이름과 생일만 넣으면 출생 지역 태양시까지 자동 보정해 4기둥을 계산해요. 태어난 시간은 몰라도 괜찮아요.",
-                },
-                {
-                  num: "02",
-                  title: "자연 물상 & 30% 무료 확인",
-                  desc: "큰 소나무·보석·봄비 같은 내 자연 캐릭터와 부족한 오행을 채워주는 행운 컬러·숫자를 바로 확인하세요.",
-                },
-                {
-                  num: "03",
-                  title: "달토 카드 저장 & 1:1 질문",
-                  desc: "9:16 잠금화면용 사주·행운카드를 무료 저장하고, 매일 밤 11시 충전되는 수다권으로 달토에게 바로 물어보세요.",
-                },
-              ].map((step) => (
-                <li key={step.num} className="space-y-1.5">
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-serif text-sm font-black text-[#6d42c7] tabular-nums">
-                      {step.num}
-                    </span>
-                    <h3 className="text-sm font-black text-[#261e3c] break-keep">
-                      {preventKoreanWidow(step.title)}
-                    </h3>
-                  </div>
-                  <p className="text-[13px] text-[#4c435e] leading-[1.65] break-keep">
-                    {step.desc}
-                  </p>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          {/* ⑤ 1초 달토 맛보기 인터랙티브 체험 */}
-          <HomeMicroDemoSection
-            onRunMenu={(menu) => void runAnalysis(menu)}
-            onOpenChat={(context) => handleOpenChat(context)}
-          />
-
-          {/* ⑥ 투명한 당근 요금 안내 (사람 + 검색/AI 에이전트 모두 바로 읽을 수 있는 패키지 요약) */}
-          <section
-            aria-labelledby="home-pricing-heading"
-            className="glass-card rounded-[28px] p-5 sm:p-6 space-y-4 text-left"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-              <div className="space-y-1">
-                <h2
-                  id="home-pricing-heading"
-                  className="font-serif text-lg sm:text-xl font-black text-[#261e3c] break-keep"
-                >
-                  투명한 당근 요금 안내
-                </h2>
-                <p className="text-[13px] text-[#4c435e] leading-relaxed break-keep">
-                  정밀 사주 1편 = 🥕 1당근(990원) · 수다 9회 교환 가능 · 미사용 당근 7일 이내 100% 환불
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => openChargeWithPack()}
-                className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#fff4e8] hover:bg-orange-100/80 border border-orange-200/80 text-[#c2410c] px-3.5 py-2 text-xs font-extrabold transition shrink-0"
-              >
-                당근 충전소 열기
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-6 sm:grid-cols-5 gap-2">
-              {CARROT_PACKAGES.map((pkg) => {
-                const isHighlight = pkg.id === "pack_10";
-                const isBonus = pkg.bonusCoins > 0;
-                return (
-                  <button
-                    key={pkg.id}
-                    type="button"
-                    onClick={() => openChargeWithPack(pkg.id)}
-                    className={`rounded-2xl p-3 text-left border transition flex flex-col justify-between gap-1.5 ${
-                      isBonus ? "col-span-3 sm:col-span-1" : "col-span-2 sm:col-span-1"
-                    } ${
-                      isHighlight
-                        ? "border-[#6d42c7] bg-[#f8f1fb]"
-                        : "border-[#e9dff2] bg-[#fffcf9] hover:border-[#6d42c7]/45"
-                    }`}
-                  >
-                    <div className="space-y-0.5">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-black text-[#261e3c] whitespace-nowrap">
-                          {pkg.baseCoins}당근
-                          {pkg.bonusCoins > 0 && (
-                            <span className="text-[#c2410c]"> +{pkg.bonusCoins}</span>
-                          )}
-                        </span>
-                        {isHighlight && (
-                          <span className="rounded-full bg-[#4e3a8f] text-white px-2 py-0.5 text-[11px] font-black shrink-0">
-                            추천
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-[#4c435e]">{pkg.name}</p>
-                    </div>
-                    <div className="pt-1 border-t border-[#e9dff2]/80">
-                      <p className="text-sm font-black text-[#4e3a8f] tabular-nums">
-                        {pkg.priceText}
-                      </p>
-                      <p className="text-xs font-semibold text-slate-500 tabular-nums">
-                        개당 {pkg.unitPrice.toLocaleString("ko-KR")}원
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
             </div>
           </section>
             </>
