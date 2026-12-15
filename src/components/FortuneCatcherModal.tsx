@@ -97,31 +97,32 @@ export function FortuneCatcherModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 moonlight-atelier-bg text-white flex flex-col items-center justify-center px-5 py-8 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#1b1334]/60 backdrop-blur-sm flex justify-center"
     >
-      {/* 장식용 파스텔 별들 */}
-      <span className="fixed top-12 left-8 text-2xl opacity-75 pointer-events-none select-none">
-        ⭐
-      </span>
-      <span className="fixed top-20 right-14 text-xl opacity-70 pointer-events-none select-none">
-        🌟
-      </span>
-      <span className="fixed bottom-24 left-10 text-2xl opacity-65 pointer-events-none select-none">
-        ✨
-      </span>
-      <span className="fixed bottom-16 right-8 text-2xl opacity-75 pointer-events-none select-none">
-        🥕
-      </span>
+      <div className="relative w-full max-w-[430px] h-full moonlight-atelier-bg text-white flex flex-col items-center justify-center px-5 py-8 overflow-y-auto shadow-2xl">
+        {/* 장식용 파스텔 별들 */}
+        <span className="absolute top-12 left-8 text-2xl opacity-75 pointer-events-none select-none">
+          ⭐
+        </span>
+        <span className="absolute top-20 right-14 text-xl opacity-70 pointer-events-none select-none">
+          🌟
+        </span>
+        <span className="absolute bottom-24 left-10 text-2xl opacity-65 pointer-events-none select-none">
+          ✨
+        </span>
+        <span className="absolute bottom-16 right-8 text-2xl opacity-75 pointer-events-none select-none">
+          🥕
+        </span>
 
-      {/* 우상단 닫기 버튼 */}
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="닫기"
-        className="fixed top-4 right-4 z-20 w-10 h-10 rounded-full bg-white/15 backdrop-blur-md border border-white/25 shadow-md flex items-center justify-center text-white hover:bg-white/25 transition"
-      >
-        <X className="w-5 h-5" />
-      </button>
+        {/* 우상단 닫기 버튼 */}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="닫기"
+          className="absolute top-4 right-4 z-20 w-10 h-10 rounded-full bg-white/15 backdrop-blur-md border border-white/25 shadow-md flex items-center justify-center text-white hover:bg-white/25 transition"
+        >
+          <X className="w-5 h-5" />
+        </button>
 
       <div className="w-full max-w-sm flex flex-col items-center text-center space-y-5 relative z-10">
         {stage === "ready" && (
@@ -250,6 +251,7 @@ export function FortuneCatcherModal({
             </div>
           </>
         )}
+      </div>
       </div>
     </div>
   );

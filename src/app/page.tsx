@@ -1930,8 +1930,8 @@ export default function HomePage() {
         element={phase === "result" && report ? report.dominantElement : "default"}
       />
 
-      {/* 상단 고정 GNB — 모바일은 3핵심 컨트롤(로고·지갑·메뉴)로 44px 터치 타깃 확보, 데스크톱은 전체 표시 */}
-      <header className="fixed top-0 inset-x-0 z-40 w-full overflow-x-clip backdrop-blur-xl bg-[#fffcf9]/90 border-b border-[#e9dff2] shadow-[0_2px_12px_rgba(42,29,79,0.05)]">
+      {/* 상단 고정 GNB — PC·모바일 공통 430px 앱 셸 폭 정렬, 3핵심 컨트롤(로고·지갑·메뉴)로 44px 터치 타깃 확보 */}
+      <header className="fixed top-0 left-1/2 -translate-x-1/2 z-40 w-full max-w-[430px] overflow-x-clip backdrop-blur-xl bg-[#fffcf9]/90 border-b border-[#e9dff2] shadow-[0_2px_12px_rgba(42,29,79,0.05)]">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-15 flex items-center justify-between gap-2">
           <button
             type="button"
@@ -2765,10 +2765,10 @@ export default function HomePage() {
           {/* 결제 심사용 사업자 정보 & 약관 푸터 (단일 진실 원천 /terms · /privacy 직결) */}
           <SiteFooter onOpenSupport={() => setSupportOpen(true)} />
 
-          {/* 모바일 전용 풀폭 라벨 하단 네비게이션 (56px 안전영역 · 11.5px 이상 가독 라벨) */}
+          {/* PC·모바일 공통 풀폭 라벨 하단 네비게이션 (430px 앱 셸 폭 정렬 · 56px 안전영역 · 11.5px 이상 가독 라벨) */}
           <nav
             aria-label="모바일 하단 메뉴"
-            className="fixed bottom-0 inset-x-0 z-30 bg-[#fffcf9]/95 backdrop-blur-xl border-t border-[#e9dff2] shadow-[0_-6px_24px_rgba(42,29,79,0.08)] grid grid-cols-5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden"
+            className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-[#fffcf9]/95 backdrop-blur-xl border-t border-[#e9dff2] shadow-[0_-6px_24px_rgba(42,29,79,0.08)] grid grid-cols-5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
           >
             <button
               type="button"
@@ -2841,7 +2841,7 @@ export default function HomePage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-modal-pop w-full max-w-md rounded-3xl bg-gradient-to-b from-[#fdf7f2] via-[#fdf2f7] to-[#fff9f3] border border-[#e9dff2] p-5 shadow-[0_24px_60px_rgba(42,29,79,0.22)] space-y-4 text-left"
+            className="animate-modal-pop w-full max-w-[398px] rounded-3xl bg-gradient-to-b from-[#fdf7f2] via-[#fdf2f7] to-[#fff9f3] border border-[#e9dff2] p-5 shadow-[0_24px_60px_rgba(42,29,79,0.22)] space-y-4 text-left"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1">

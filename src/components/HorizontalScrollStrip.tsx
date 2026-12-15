@@ -114,7 +114,7 @@ export function HorizontalScrollStrip({
           type="button"
           onClick={() => scrollByStep(-1)}
           aria-label="왼쪽으로 스크롤"
-          className="hidden sm:flex absolute left-0.5 top-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200/90 text-[#4c3787] shadow-sm items-center justify-center transition"
+          className="hidden [@media(hover:hover)_and_(pointer:fine)]:flex absolute left-0.5 top-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200/90 text-[#4c3787] shadow-sm items-center justify-center transition"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
@@ -184,7 +184,7 @@ export function HorizontalScrollStrip({
           type="button"
           onClick={() => scrollByStep(1)}
           aria-label="오른쪽으로 스크롤"
-          className="hidden sm:flex absolute right-0.5 top-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200/90 text-[#4c3787] shadow-sm items-center justify-center transition"
+          className="hidden [@media(hover:hover)_and_(pointer:fine)]:flex absolute right-0.5 top-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-full bg-white/95 hover:bg-violet-50 border border-violet-200/90 text-[#4c3787] shadow-sm items-center justify-center transition"
         >
           <ChevronRight className="w-4 h-4" />
         </button>

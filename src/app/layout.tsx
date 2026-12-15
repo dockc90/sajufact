@@ -169,7 +169,7 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: structuredData }}
         />
-        <main className="min-h-screen w-full flex flex-col relative overflow-x-clip">
+        <main className="dalto-app-shell min-h-screen w-full flex flex-col relative overflow-x-clip">
           {children}
         </main>
         <ContentProtection />

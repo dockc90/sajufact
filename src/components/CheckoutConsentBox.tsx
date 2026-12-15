@@ -248,7 +248,7 @@ export function CheckoutConsentBox({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl border border-violet-100 space-y-3 text-left"
+            className="w-full max-w-[398px] rounded-3xl bg-white p-5 shadow-2xl border border-violet-100 space-y-3 text-left"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1 flex-wrap">

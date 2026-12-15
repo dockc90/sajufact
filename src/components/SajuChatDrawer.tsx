@@ -750,7 +750,7 @@ export function SajuChatDrawer({
         initial={{ opacity: 0, y: 36 }}
         animate={{ opacity: 1, y: 0 }}
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-[540px] h-[92vh] sm:h-[85vh] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] flex flex-col overflow-hidden shadow-2xl border border-white"
+        className="relative w-full max-w-[430px] h-[92vh] sm:h-[85vh] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] flex flex-col overflow-hidden shadow-2xl border border-white"
       >
         {/* 상단 헤더 */}
         <div className="bg-white/95 border-b border-violet-100 px-4 py-3 flex items-center justify-between gap-2 shrink-0">

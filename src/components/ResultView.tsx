@@ -328,7 +328,7 @@ export function ResultView({
         <div
           role="status"
           aria-live="polite"
-          className="animate-toast-slide fixed top-16 inset-x-4 max-w-md mx-auto z-50 rounded-2xl moonlight-atelier-bg text-white text-xs sm:text-sm font-bold px-4 py-3 shadow-xl border border-violet-300/25 flex items-center gap-2"
+          className="animate-toast-slide fixed top-16 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[398px] z-50 rounded-2xl moonlight-atelier-bg text-white text-xs sm:text-sm font-bold px-4 py-3 shadow-xl border border-violet-300/25 flex items-center gap-2"
         >
           <Check className="w-4 h-4 text-emerald-300 shrink-0" />
           <span>{toastMsg}</span>

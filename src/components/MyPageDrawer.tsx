@@ -340,14 +340,15 @@ export function MyPageDrawer({
       role="dialog"
       aria-modal="true"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex justify-end bg-violet-950/35 backdrop-blur-sm"
+      className="fixed inset-0 z-50 bg-violet-950/35 backdrop-blur-sm"
     >
-      <motion.div
-        initial={{ x: 340, opacity: 0.9 }}
-        animate={{ x: 0, opacity: 1 }}
-        onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-[390px] h-full bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] shadow-2xl border-l border-[#e9dff2] flex flex-col overflow-hidden"
-      >
+      <div className="w-full max-w-[430px] mx-auto h-full flex justify-end overflow-hidden">
+        <motion.div
+          initial={{ x: 340, opacity: 0.9 }}
+          animate={{ x: 0, opacity: 1 }}
+          onClick={(e) => e.stopPropagation()}
+          className="relative w-full max-w-[390px] h-full bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] shadow-2xl border-l border-[#e9dff2] flex flex-col overflow-hidden"
+        >
         {/* 상단 파스텔 문라이트 헤더 */}
         <div className="bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-4 py-3.5 flex items-center justify-between text-white shrink-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -1000,7 +1001,8 @@ export function MyPageDrawer({
             </div>
           </div>
         )}
-      </motion.div>
+        </motion.div>
+      </div>
     </div>
   );
 }

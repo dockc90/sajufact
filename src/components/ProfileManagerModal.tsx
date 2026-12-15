@@ -321,7 +321,7 @@ export function ProfileManagerModal({
         initial={{ opacity: 0, y: 28, scale: 0.99 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[460px] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] shadow-[0_24px_60px_rgba(42,29,79,0.22)] border border-[#e9dff2] max-h-[92dvh] flex flex-col overflow-hidden relative"
+        className="w-full max-w-[430px] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] shadow-[0_24px_60px_rgba(42,29,79,0.22)] border border-[#e9dff2] max-h-[92dvh] flex flex-col overflow-hidden relative"
       >
         {/* 상단 바 */}
         <div className="shrink-0 z-10 bg-[#fffcf9]/90 backdrop-blur-md border-b border-[#e9dff2] px-5 py-3 flex items-center justify-between gap-2">

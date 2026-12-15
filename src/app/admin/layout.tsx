@@ -10,5 +10,9 @@ export default function AdminLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return children;
+  return (
+    <div data-desktop-layout="true" className="min-h-screen w-full">
+      {children}
+    </div>
+  );
 }

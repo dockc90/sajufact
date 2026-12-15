@@ -408,7 +408,7 @@ export function WalletChargeModal({
         initial={{ opacity: 0, y: 28, scale: 0.99 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[470px] rounded-t-[32px] sm:rounded-[32px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] shadow-[0_24px_60px_rgba(42,29,79,0.28)] border border-white/90 max-h-[92dvh] flex flex-col overflow-hidden"
+        className="w-full max-w-[430px] rounded-t-[32px] sm:rounded-[32px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] shadow-[0_24px_60px_rgba(42,29,79,0.28)] border border-white/90 max-h-[92dvh] flex flex-col overflow-hidden"
       >
         {/* 고정 헤더 + 충전/쿠폰 탭 스위처 */}
         <div className="shrink-0 px-5 pt-5 pb-3.5 space-y-3 border-b border-[#e9dff2]/80 bg-[#fffcf9]/85 backdrop-blur-md">

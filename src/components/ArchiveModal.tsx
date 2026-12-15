@@ -252,7 +252,7 @@ export function ArchiveModal({
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 24, opacity: 0, scale: 0.98 }}
             transition={{ type: "spring", stiffness: 260, damping: 24 }}
-            className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-t-[2rem] border border-white/60 bg-white/95 p-5 shadow-2xl sm:rounded-[2rem] sm:p-6"
+            className="flex max-h-[88vh] w-full max-w-[430px] flex-col overflow-hidden rounded-t-[2rem] border border-white/60 bg-white/95 p-5 shadow-2xl sm:rounded-[2rem] sm:p-6"
           >
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">

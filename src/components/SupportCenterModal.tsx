@@ -765,7 +765,7 @@ export function SupportCenterModal({
       <motion.div
         initial={{ opacity: 0, y: 28, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="w-full max-w-[480px] h-[92vh] sm:h-[85vh] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] shadow-[0_24px_60px_rgba(42,29,79,0.22)] border border-[#e9dff2] flex flex-col overflow-hidden"
+        className="w-full max-w-[430px] h-[92vh] sm:h-[85vh] rounded-t-[30px] sm:rounded-[30px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] shadow-[0_24px_60px_rgba(42,29,79,0.22)] border border-[#e9dff2] flex flex-col overflow-hidden"
       >
         {/* 상단 헤더 */}
         <div className="bg-[#fffcf9]/90 border-b border-[#e9dff2] px-4 py-3.5 flex items-center justify-between gap-2 shrink-0">
