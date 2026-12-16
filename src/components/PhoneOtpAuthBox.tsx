@@ -4,9 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
   ClipboardPaste,
   Clock,
+  Copy,
   ExternalLink,
   Info,
   KeyRound,
@@ -16,12 +18,13 @@ import {
   Smartphone,
 } from "lucide-react";
 import {
-  buildKakaoExternalBrowserUrl,
+  buildExternalBrowserUrl,
   clearPendingOtpState,
+  detectInAppBrowser,
   extractSixDigitOtp,
-  isKakaoTalkInAppBrowser,
   loadPendingOtpState,
   savePendingOtpState,
+  type InAppBrowserInfo,
 } from "@/lib/in-app-browser";
 import {
   formatKoreanPhoneInput,
@@ -87,7 +90,8 @@ export function PhoneOtpAuthBox({
   const [adId, setAdId] = useState("");
   const [adPw, setAdPw] = useState("");
   const [adLoading, setAdLoading] = useState(false);
-  const [inKakaoBrowser, setInKakaoBrowser] = useState(false);
+  const [inAppInfo, setInAppInfo] = useState<InAppBrowserInfo | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
   const adRevealTapCountRef = useRef(0);
   const adRevealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const otpInputRef = useRef<HTMLInputElement | null>(null);
@@ -184,7 +188,7 @@ export function PhoneOtpAuthBox({
         setPhone(formatKoreanPhoneInput(draft.phone));
       }
       if (typeof window !== "undefined") {
-        setInKakaoBrowser(isKakaoTalkInAppBrowser());
+        setInAppInfo(detectInAppBrowser());
         const params = new URLSearchParams(window.location.search);
         if (params.get("ad_login") === "1") {
           setCanShowAdLogin(true);
@@ -509,11 +513,22 @@ export function PhoneOtpAuthBox({
     }
   };
 
-  const handleOpenExternalFromKakao = () => {
-    if (typeof window === "undefined") return;
-    const externalUrl = buildKakaoExternalBrowserUrl(window.location.href);
+  const handleOpenExternalBrowser = () => {
+    if (typeof window === "undefined" || !inAppInfo) return;
+    const externalUrl = buildExternalBrowserUrl(window.location.href, inAppInfo);
     if (externalUrl) {
       window.location.href = externalUrl;
+    }
+  };
+
+  const handleCopyCurrentUrl = async () => {
+    if (typeof window === "undefined") return;
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      // ignore
     }
   };
 
@@ -570,19 +585,43 @@ export function PhoneOtpAuthBox({
         </div>
       )}
 
-      {inKakaoBrowser && (
+      {inAppInfo && (
         <div className="rounded-xl bg-amber-50/90 border border-amber-200/90 px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-amber-900 break-keep">
           <span className="font-semibold leading-snug">
-            카톡 화면에서 인증번호를 보면 페이지가 닫힐 수 있어요.
+            {inAppInfo.kind === "kakaotalk"
+              ? "카톡 화면에서 인증번호를 보면 페이지가 닫힐 수 있어요."
+              : inAppInfo.canAutoRedirect
+                ? `${inAppInfo.label} 화면에서는 로그인 유지가 끊길 수 있어요.`
+                : `${inAppInfo.label}에서는 우측 상단 ··· → Safari로 열면 로그인 유지가 더 안정적이에요.`}
           </span>
-          <button
-            type="button"
-            onClick={handleOpenExternalFromKakao}
-            className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#4e3a8f] text-white px-2.5 py-1 text-[10.5px] font-black hover:brightness-110 transition whitespace-nowrap"
-          >
-            <ExternalLink className="w-3 h-3" />
-            <span>외부 브라우저</span>
-          </button>
+          {inAppInfo.canAutoRedirect ? (
+            <button
+              type="button"
+              onClick={handleOpenExternalBrowser}
+              className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#4e3a8f] text-white px-2.5 py-1 text-[10.5px] font-black hover:brightness-110 transition whitespace-nowrap"
+            >
+              <ExternalLink className="w-3 h-3" />
+              <span>외부 브라우저</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void handleCopyCurrentUrl()}
+              className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#4e3a8f] text-white px-2.5 py-1 text-[10.5px] font-black hover:brightness-110 transition whitespace-nowrap"
+            >
+              {linkCopied ? (
+                <>
+                  <Check className="w-3 h-3" />
+                  <span>복사됨</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3 h-3" />
+                  <span>주소 복사</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
       )}
 

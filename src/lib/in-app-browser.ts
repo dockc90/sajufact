@@ -1,8 +1,28 @@
 /**
- * 카카오톡 인앱 브라우저 감지 및 외부 브라우저 전환 / 6자리 인증번호 추출 유틸리티
+ * 카카오톡 및 SNS(인스타그램·스레드·DM·유튜브·라인·네이버·틱톡) 인앱 브라우저 감지,
+ * 외부 브라우저 전환 URL 생성 및 6자리 인증번호(OTP) 보조 유틸리티
  */
 
 const PENDING_OTP_STORAGE_KEY = "dalto_pending_otp_v1";
+
+export type InAppBrowserKind =
+  | "kakaotalk"
+  | "instagram"
+  | "threads"
+  | "facebook"
+  | "line"
+  | "naver"
+  | "tiktok"
+  | "youtube";
+
+export type MobilePlatform = "android" | "ios" | "other";
+
+export interface InAppBrowserInfo {
+  kind: InAppBrowserKind;
+  label: string;
+  platform: MobilePlatform;
+  canAutoRedirect: boolean;
+}
 
 export interface PendingOtpState {
   phone: string;
@@ -12,17 +32,101 @@ export interface PendingOtpState {
   cooldownUntilMs: number;
 }
 
+function detectMobilePlatform(ua: string): MobilePlatform {
+  if (/Android/i.test(ua)) return "android";
+  if (/iPhone|iPad|iPod/i.test(ua)) return "ios";
+  return "other";
+}
+
 /**
- * User-Agent가 카카오톡 인앱 브라우저인지 판별합니다.
+ * User-Agent에서 카카오톡 및 주요 SNS 인앱 브라우저 여부를 판별합니다.
  */
-export function isKakaoTalkInAppBrowser(userAgent?: string | null): boolean {
+export function detectInAppBrowser(
+  userAgent?: string | null
+): InAppBrowserInfo | null {
   const ua =
     typeof userAgent === "string"
       ? userAgent
       : typeof navigator !== "undefined"
         ? navigator.userAgent
         : "";
-  return /KAKAOTALK/i.test(ua);
+  if (!ua) return null;
+
+  const platform = detectMobilePlatform(ua);
+
+  if (/KAKAOTALK/i.test(ua)) {
+    return {
+      kind: "kakaotalk",
+      label: "카카오톡",
+      platform,
+      canAutoRedirect: true,
+    };
+  }
+  if (/Barcelona/i.test(ua)) {
+    return {
+      kind: "threads",
+      label: "스레드",
+      platform,
+      canAutoRedirect: platform === "android",
+    };
+  }
+  if (/Instagram/i.test(ua)) {
+    return {
+      kind: "instagram",
+      label: "인스타그램",
+      platform,
+      canAutoRedirect: platform === "android",
+    };
+  }
+  if (/FBAN|FBAV|FB_IAB|Messenger/i.test(ua)) {
+    return {
+      kind: "facebook",
+      label: "페이스북·DM",
+      platform,
+      canAutoRedirect: platform === "android",
+    };
+  }
+  if (/Line\//i.test(ua)) {
+    return {
+      kind: "line",
+      label: "라인",
+      platform,
+      canAutoRedirect: true,
+    };
+  }
+  if (/NAVER\(/i.test(ua) || /\bNAVER\b/i.test(ua)) {
+    return {
+      kind: "naver",
+      label: "네이버 앱",
+      platform,
+      canAutoRedirect: platform === "android",
+    };
+  }
+  if (/BytedanceWebview|musical_ly|TikTok|trill/i.test(ua)) {
+    return {
+      kind: "tiktok",
+      label: "틱톡",
+      platform,
+      canAutoRedirect: platform === "android",
+    };
+  }
+  if (/YouTube/i.test(ua)) {
+    return {
+      kind: "youtube",
+      label: "유튜브",
+      platform,
+      canAutoRedirect: platform === "android",
+    };
+  }
+
+  return null;
+}
+
+/**
+ * User-Agent가 카카오톡 인앱 브라우저인지 판별합니다.
+ */
+export function isKakaoTalkInAppBrowser(userAgent?: string | null): boolean {
+  return detectInAppBrowser(userAgent)?.kind === "kakaotalk";
 }
 
 /**
@@ -33,6 +137,51 @@ export function buildKakaoExternalBrowserUrl(targetUrl: string): string | null {
   const trimmed = targetUrl.trim();
   if (!/^https?:\/\//i.test(trimmed)) return null;
   return `kakaotalk://web/openExternal?url=${encodeURIComponent(trimmed)}`;
+}
+
+/**
+ * 인앱 브라우저 종류·OS에 맞는 외부 브라우저 전환 URL을 생성합니다.
+ * - 카카오톡 (Android/iOS): kakaotalk://web/openExternal?url=...
+ * - 라인 (Android/iOS): ?openExternalBrowser=1
+ * - 인스타·스레드·DM·유튜브·네이버·틱톡 (Android): intent://...#Intent;scheme=https;package=com.android.chrome;...
+ * - 인스타·스레드·DM·유튜브 등 (iOS): OS 정책상 자동 강제 전환 불가 -> null 반환 (안내 배너 표시)
+ */
+export function buildExternalBrowserUrl(
+  targetUrl: string,
+  info: InAppBrowserInfo
+): string | null {
+  const trimmed = targetUrl.trim();
+  if (!/^https?:\/\//i.test(trimmed)) return null;
+
+  if (info.kind === "kakaotalk") {
+    return buildKakaoExternalBrowserUrl(trimmed);
+  }
+
+  if (info.kind === "line") {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.searchParams.get("openExternalBrowser") === "1") {
+        return null;
+      }
+      parsed.searchParams.set("openExternalBrowser", "1");
+      return parsed.toString();
+    } catch {
+      return null;
+    }
+  }
+
+  if (info.platform === "android") {
+    try {
+      const parsed = new URL(trimmed);
+      const scheme = parsed.protocol.replace(":", "");
+      const hostAndPath = trimmed.replace(/^https?:\/\//i, "");
+      return `intent://${hostAndPath}#Intent;scheme=${scheme};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(trimmed)};end`;
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
 }
 
 /**
