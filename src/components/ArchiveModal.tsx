@@ -13,6 +13,7 @@ import { ELEMENT_THEMES, MENU_ITEMS } from "@/lib/saju-constants";
 import type { PaymentPlan, SajuReport } from "@/lib/saju-types";
 import type { SanitizedWallet } from "@/lib/wallet-db";
 import { OrderLookupPanel } from "@/components/OrderLookupPanel";
+import { EasyDatePicker } from "@/components/EasyDatePicker";
 
 import {
   clearDeviceArchive,
@@ -363,18 +364,17 @@ export function ArchiveModal({
                         {opt.label}
                       </button>
                     ))}
-                    <input
-                      type="date"
+                    <EasyDatePicker
                       value={customDate}
-                      onChange={(e) => {
-                        const val = e.target.value;
+                      onChange={(val) => {
                         setCustomDate(val);
                         setSelectedDateFilter(val ? "custom" : "all");
                       }}
-                      aria-label="특정 날짜 선택"
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold outline-none transition ${
+                      ariaLabel="특정 날짜 선택"
+                      placeholder="날짜 지정"
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
                         selectedDateFilter === "custom" && customDate
-                          ? "border-slate-900 bg-slate-900 text-white [color-scheme:dark]"
+                          ? "border-slate-900 bg-slate-900 text-white"
                           : "border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200"
                       }`}
                     />

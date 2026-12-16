@@ -1863,10 +1863,22 @@ export function ResultView({
                                 className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold"
                               />
                               <input
-                                type="date"
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={10}
+                                placeholder="생년월일 8자리 (1995-08-20)"
                                 value={extraPartnerBirth}
-                                onChange={(e) => setExtraPartnerBirth(e.target.value)}
-                                className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold"
+                                onChange={(e) => {
+                                  const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                                  const formatted =
+                                    digits.length <= 4
+                                      ? digits
+                                      : digits.length <= 6
+                                        ? `${digits.slice(0, 4)}-${digits.slice(4)}`
+                                        : `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+                                  setExtraPartnerBirth(formatted);
+                                }}
+                                className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold tabular-nums"
                               />
                             </div>
                             <select
