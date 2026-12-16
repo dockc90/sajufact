@@ -14,7 +14,6 @@ import {
   Home,
   Mail,
   Menu,
-  MessageCircle,
   Plus,
   Sparkles,
   Ticket,
@@ -219,7 +218,7 @@ const HOME_FAQ_ITEMS = [
   },
   {
     q: "무료로 볼 수 있는 건 무엇인가요?",
-    a: "오늘의 일진(오늘 운세 총평·오행 흐름)과 오늘의 행운카드 #1 · 내 사주 카드 #1(9:16·4:5 사진 저장)을 완전 무료로 이용할 수 있어요! 나머지 #2~#12 스페셜·히든 달토끼 카드는 당근 1개로 중복 없이 다시 뽑아 소장할 수 있으며, 모든 정밀 사주 리포트 앞부분 30% 미리보기와 매일 밤 11시 무료 수다권 1장(수다 3회)도 제공됩니다.",
+    a: "오늘의 일진(오늘 운세 총평·오행 흐름)과 오늘의 행운카드 #1(9:16·4:5 사진 저장)을 완전 무료로 이용할 수 있어요! 내 사주 카드 #1은 990원 정밀사주(당근 1개) 결제 시 자동 해금되며, 나머지 #2~#12 스페셜·히든 달토끼 카드는 당근 1개로 중복 없이 다시 뽑아 소장할 수 있습니다. 모든 정밀 사주 리포트 앞부분 30% 미리보기와 매일 밤 11시 무료 수다권 1장(수다 3회)도 제공됩니다.",
   },
   {
     q: "달토 1:1 상담실 수다권과 당근 차감은 어떻게 되나요?",
@@ -2371,7 +2370,7 @@ export default function HomePage() {
               </h1>
               <p className="text-[13px] sm:text-sm text-violet-100/95 leading-relaxed break-keep text-balance">
                 {preventKoreanWidow(
-                  "생년월일만 입력하면 오늘 일진·행운카드와 내 오행 사주 카드를 무료로 받아볼 수 있어요. 990원 정밀 사주와 2027 신년운세까지 한 번에 확인하세요."
+                  "생년월일만 입력하면 오늘 일진·행운카드를 무료로 받아보고, 내 오행 사주 카드 미리보기와 990원 정밀 사주·2027 신년운세까지 한 번에 확인하세요."
                 )}
               </p>
             </div>
@@ -2413,7 +2412,7 @@ export default function HomePage() {
                 onClick={() => void runAnalysis("lifetime", activeProfile ?? undefined)}
                 className="min-h-[46px] py-3 px-2 sm:px-4 rounded-2xl bg-[#fffcf9] text-[#261e3c] hover:bg-[#fff4e8] text-[11.5px] min-[400px]:text-xs sm:text-sm font-black shadow-md transition whitespace-nowrap"
               >
-                내 사주 카드 무료 만들기
+                내 사주 카드 미리보기
               </button>
             </div>
           </section>
@@ -2716,16 +2715,11 @@ export default function HomePage() {
             </button>
             <button
               type="button"
-              onClick={() => handleOpenChat()}
-              className="min-h-[44px] relative flex flex-col items-center justify-center gap-1 text-[#4c435e] hover:text-[#9f2d5e]"
+              onClick={() => void runAnalysis("compatibility")}
+              className="min-h-[44px] flex flex-col items-center justify-center gap-1 text-[#4c435e] hover:text-[#9f2d5e]"
             >
-              <MessageCircle className="w-5 h-5" aria-hidden="true" />
-              {wallet.freeChatTickets > 0 && (
-                <span className="absolute top-0.5 right-3 min-w-[16px] h-4 px-1 rounded-full bg-[#be123c] text-white text-[10px] font-black flex items-center justify-center">
-                  {wallet.freeChatTickets}
-                </span>
-              )}
-              <span className="text-[11.5px] font-bold leading-none">달토 톡</span>
+              <HeartHandshake className="w-5 h-5" aria-hidden="true" />
+              <span className="text-[11.5px] font-bold leading-none">궁합</span>
             </button>
             <button
               type="button"

@@ -530,20 +530,22 @@ describe("Wallet Profile Auto-Sync & Gemini-4-Hydrogen Primary Routing", () => {
       expect(enhanced.model).toBe("gemini-3.5-flash-lite");
     });
 
-    it("calls gemini-4-hydrogen first for free ticket chat (chatTier: free)", async () => {
-      const calledModels: string[] = [];
+    it("calls gemini-3.5-flash-lite first for free ticket chat (chatTier: free) and gemini-4-hydrogen first for paid chat (chatTier: paid)", async () => {
+      const freeCalledModels: string[] = [];
+      const paidCalledModels: string[] = [];
+      let currentBucket = freeCalledModels;
 
       vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
         const urlStr = String(url);
         const match = urlStr.match(/\/models\/([^/:]+):generateContent/);
         if (match) {
-          calledModels.push(match[1]);
+          currentBucket.push(match[1]);
           return makeGeminiChatSuccessResponse();
         }
         return jsonResponse([]);
       });
 
-      const res = await generateSajuChatReply({
+      const freeRes = await generateSajuChatReply({
         personaId: "fact",
         message: "올해 하반기 이직 운이 어떤가요?",
         chatTier: "free",
@@ -557,8 +559,26 @@ describe("Wallet Profile Auto-Sync & Gemini-4-Hydrogen Primary Routing", () => {
         history: [],
       });
 
-      expect(calledModels[0]).toBe("gemini-4-hydrogen");
-      expect(res.engine).toBe("gemini-4-hydrogen");
+      expect(freeCalledModels[0]).toBe("gemini-3.5-flash-lite");
+      expect(freeRes.engine).toBe("gemini-3.5-flash-lite");
+
+      currentBucket = paidCalledModels;
+      const paidRes = await generateSajuChatReply({
+        personaId: "fact",
+        message: "올해 하반기 이직 운이 어떤가요?",
+        chatTier: "paid",
+        profile: {
+          name: "민수",
+          gender: "male",
+          birthDate: "1990-10-06",
+          calendarType: "solar",
+          birthHour: "10",
+        },
+        history: [],
+      });
+
+      expect(paidCalledModels[0]).toBe("gemini-4-hydrogen");
+      expect(paidRes.engine).toBe("gemini-4-hydrogen");
     });
   });
 

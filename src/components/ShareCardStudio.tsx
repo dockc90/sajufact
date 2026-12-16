@@ -1182,7 +1182,7 @@ export function ShareCardStudio({
             <div className="absolute inset-0 bg-gradient-to-b from-violet-950/25 via-violet-950/35 to-[#fff8fc]/90 flex flex-col items-center justify-center p-4 text-center">
               <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-[10.5px] font-extrabold text-violet-700 mb-1.5 shadow">
                 <Lock className="w-3 h-3" />
-                나의 사주 카드 잠금됨
+                미리보기 · 저장 잠금
               </span>
               <p className="font-serif text-sm font-black text-white drop-shadow break-keep text-balance">
                 {stemVisual.emoji} {stemVisual.themeLabel}({stemVisual.stemLabelKo})
@@ -1191,8 +1191,8 @@ export function ShareCardStudio({
           </div>
           <div className="p-3.5 bg-white/90 backdrop-blur-sm border-t border-white text-center space-y-2.5">
             <p className="text-xs text-slate-600 font-semibold break-keep text-balance">
-              ✨ 나의 10천간 오행 12종 달토 사주 카드{" "}
-              <span className="whitespace-nowrap">({ratio} 사진 저장)</span>
+              ✨ 990원 정밀사주 결제 시 자동 해금 · 나의 10천간 오행 달토 사주 카드{" "}
+              <span className="whitespace-nowrap">({ratio} 고화질 저장)</span>
             </p>
             <button
               type="button"
@@ -1203,8 +1203,8 @@ export function ShareCardStudio({
               className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white text-xs font-extrabold hover:brightness-105 transition shadow"
             >
               {walletCoins >= coinCost
-                ? `🥕 당근 ${coinCost}개로 바로 열기 (보유 ${walletCoins}개)`
-                : "🥕 당근 충전하고 달토 사주 카드 저장하기"}
+                ? `🥕 당근 ${coinCost}개로 정밀사주·사주카드 열기 (보유 ${walletCoins}개)`
+                : "🥕 당근 충전하고 달토 사주 카드 열기"}
             </button>
           </div>
         </div>

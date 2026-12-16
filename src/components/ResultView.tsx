@@ -499,15 +499,14 @@ export function ResultView({
             </div>
           )}
 
-          {(activeTab === "card" ||
-            (activeTab === "deep" && report.input.menu === "lifetime")) && (
+          {activeTab === "card" && (
             <div>
               <ShareCardStudio
                 mode="saju"
                 report={report}
                 liveToday={liveToday}
                 isTodayCardLocked={false}
-                isSajuCardLocked={false}
+                isSajuCardLocked={!paidPlan}
                 walletCoins={walletCoins}
                 coinCost={coinCost}
                 syncVersion={collectionSyncKey}
@@ -1907,7 +1906,7 @@ export function ResultView({
                       <p className="text-xs sm:text-sm font-black text-slate-900 break-keep text-balance">
                         {preventKoreanWidow(
                           report.input.menu === "lifetime"
-                            ? "뒤에 이어지는 전체 핵심 사주 풀이까지 바로 보시겠어요?"
+                            ? "전체 핵심 사주 풀이와 고화질 내 사주 카드 저장까지 한 번에 열까요?"
                             : "뒤에 이어지는 나머지 70% 전체 정밀 풀이를 바로 보시겠어요?"
                         )}
                       </p>
@@ -1925,6 +1924,31 @@ export function ResultView({
                 )}
               </div>
             </div>
+              )}
+
+              {/* 990원 정밀사주: 사주풀이 내용 최하단에 내 사주 카드 배치 (미결제 시 블러 미리보기·저장 잠금, 결제 시 자동 해금) */}
+              {report.input.menu === "lifetime" && (
+                <div>
+                  <ShareCardStudio
+                    mode="saju"
+                    report={report}
+                    liveToday={liveToday}
+                    isTodayCardLocked={false}
+                    isSajuCardLocked={!paidPlan}
+                    walletCoins={walletCoins}
+                    coinCost={coinCost}
+                    syncVersion={collectionSyncKey}
+                    onCollectionChange={() => setCollectionSyncKey((v) => v + 1)}
+                    onUnlockTodayCard={handleUnlockTodayCard}
+                    onUnlockSajuCard={handleUnlockByCoins}
+                    onRedrawCard={onRedrawCard}
+                    onOpenChargeModal={
+                      onOpenChargeModal
+                        ? () => onOpenChargeModal(1, "스페셜 달토 카드 뽑기")
+                        : undefined
+                    }
+                  />
+                </div>
               )}
             </div>
           )}
