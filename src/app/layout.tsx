@@ -11,6 +11,7 @@ import {
 import { Analytics } from "@vercel/analytics/next";
 import { ContentProtection } from "@/components/ContentProtection";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
+import { KakaoInAppRedirect } from "@/components/KakaoInAppRedirect";
 import { UtmTracker } from "@/components/UtmTracker";
 import { BUSINESS_INFO } from "@/lib/legal";
 import { SITE_ORIGIN, buildHomeJsonLd } from "@/lib/site";
@@ -169,6 +170,7 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: structuredData }}
         />
+        <KakaoInAppRedirect />
         <main className="dalto-app-shell min-h-screen w-full flex flex-col relative overflow-x-clip">
           {children}
         </main>

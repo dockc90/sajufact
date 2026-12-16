@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
   CheckCircle2,
+  ClipboardPaste,
   Clock,
+  ExternalLink,
   Info,
   KeyRound,
   MessageSquareText,
@@ -13,6 +15,14 @@ import {
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
+import {
+  buildKakaoExternalBrowserUrl,
+  clearPendingOtpState,
+  extractSixDigitOtp,
+  isKakaoTalkInAppBrowser,
+  loadPendingOtpState,
+  savePendingOtpState,
+} from "@/lib/in-app-browser";
 import {
   formatKoreanPhoneInput,
   isValidKoreanPhone,
@@ -77,8 +87,11 @@ export function PhoneOtpAuthBox({
   const [adId, setAdId] = useState("");
   const [adPw, setAdPw] = useState("");
   const [adLoading, setAdLoading] = useState(false);
+  const [inKakaoBrowser, setInKakaoBrowser] = useState(false);
   const adRevealTapCountRef = useRef(0);
   const adRevealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const otpInputRef = useRef<HTMLInputElement | null>(null);
+  const lastAutoSubmittedCodeRef = useRef<string | null>(null);
 
   const handleGuidanceSecretTap = () => {
     if (canShowAdLogin) return;
@@ -171,9 +184,33 @@ export function PhoneOtpAuthBox({
         setPhone(formatKoreanPhoneInput(draft.phone));
       }
       if (typeof window !== "undefined") {
+        setInKakaoBrowser(isKakaoTalkInAppBrowser());
         const params = new URLSearchParams(window.location.search);
         if (params.get("ad_login") === "1") {
           setCanShowAdLogin(true);
+        }
+      }
+      // 3분 이내에 발송해 둔 OTP 상태가 있으면 새로고침·재진입 시 6자리 입력창 자동 복구
+      const pending = loadPendingOtpState();
+      if (pending) {
+        const now = Date.now();
+        const nextExp = Math.max(0, Math.ceil((pending.expiresAtMs - now) / 1000));
+        const nextCool =
+          pending.cooldownUntilMs > now
+            ? Math.ceil((pending.cooldownUntilMs - now) / 1000)
+            : 0;
+        if (nextExp > 0) {
+          setPhone(formatKoreanPhoneInput(pending.phone));
+          setOtpConsentAgreed(true);
+          setChannelLabel(pending.channelLabel);
+          setCodeSent(true);
+          setExpiresLeft(nextExp);
+          setCooldownLeft(nextCool);
+          setExpiresAtMs(pending.expiresAtMs);
+          setCooldownUntilMs(nextCool > 0 ? pending.cooldownUntilMs : 0);
+          setInfoMsg(
+            "이전에 요청한 인증번호 입력 화면을 복구했어요. 받으신 6자리 숫자를 입력해 주세요."
+          );
         }
       }
     });
@@ -194,6 +231,9 @@ export function PhoneOtpAuthBox({
         cooldownUntilMs > now ? Math.ceil((cooldownUntilMs - now) / 1000) : 0;
       setExpiresLeft(nextExp);
       setCooldownLeft(nextCool);
+      if (nextExp === 0) {
+        clearPendingOtpState();
+      }
       if (nextExp === 0 && nextCool === 0) {
         setExpiresAtMs(0);
         setCooldownUntilMs(0);
@@ -270,13 +310,26 @@ export function PhoneOtpAuthBox({
       setChannelLabel(chText);
       setCodeSent(true);
       setCode("");
+      lastAutoSubmittedCodeRef.current = null;
       setExpiresLeft(expSec);
       setCooldownLeft(coolSec);
       setExpiresAtMs(now + expSec * 1000);
       setCooldownUntilMs(now + coolSec * 1000);
+      savePendingOtpState({
+        phone,
+        phoneMasked: data.phoneMasked || undefined,
+        channelLabel: chText,
+        expiresAtMs: now + expSec * 1000,
+        cooldownUntilMs: now + coolSec * 1000,
+      });
       setInfoMsg(
-        `${data.phoneMasked || phone}로 6자리 인증번호를 ${chText} 발송했습니다. 키보드 위 자동완성으로 바로 입력할 수 있어요.`
+        data.channel === "alimtalk"
+          ? `${data.phoneMasked || phone}로 6자리 인증번호를 카카오 알림톡 발송했습니다. 번호를 복사해 오면 '붙여넣기'로 바로 인증돼요.`
+          : `${data.phoneMasked || phone}로 6자리 인증번호를 ${chText} 발송했습니다. 키보드 위 자동완성으로 바로 입력할 수 있어요.`
       );
+      queueMicrotask(() => {
+        otpInputRef.current?.focus();
+      });
     } catch {
       setErrorMsg("네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
@@ -284,81 +337,183 @@ export function PhoneOtpAuthBox({
     }
   };
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
+  const verifyOtpCode = useCallback(
+    async (targetCode: string) => {
+      setErrorMsg(null);
 
-    if (!isValidKoreanPhone(phone)) {
-      setErrorMsg("휴대폰 번호를 정확히 입력해 주세요.");
-      return;
-    }
-    if (!/^\d{6}$/.test(code)) {
-      setErrorMsg("수신하신 숫자 6자리 인증번호를 입력해 주세요.");
-      return;
-    }
-
-    setVerifying(true);
-    try {
-      const res = await fetch("/api/auth/otp/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ phone, code, profile, utm: getStoredUtm() }),
-      });
-
-      const data = (await res.json()) as {
-        ok?: boolean;
-        error?: string;
-        phoneMasked?: string;
-        wallet?: SanitizedWallet | null;
-        walletToken?: string | null;
-        orders?: Array<SanitizedOrder & { accessToken: string }>;
-      };
-
-      if (!res.ok || !data.ok) {
-        setErrorMsg(data.error || "인증번호가 일치하지 않습니다.");
+      if (!isValidKoreanPhone(phone)) {
+        setErrorMsg("휴대폰 번호를 정확히 입력해 주세요.");
+        return;
+      }
+      if (!/^\d{6}$/.test(targetCode)) {
+        setErrorMsg("수신하신 숫자 6자리 인증번호를 입력해 주세요.");
         return;
       }
 
-      if (data.wallet && data.walletToken) {
-        saveWalletSession({
-          walletId: data.wallet.walletId,
-          walletToken: data.walletToken,
-          phoneMasked: data.wallet.phoneMasked,
+      setVerifying(true);
+      try {
+        const res = await fetch("/api/auth/otp/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            phone,
+            code: targetCode,
+            profile,
+            utm: getStoredUtm(),
+          }),
         });
-      }
 
-      const orders = data.orders || [];
-      for (const item of orders) {
-        if (item.accessToken) {
-          saveOrderAccessToken(item.orderCode, item.accessToken);
+        const data = (await res.json()) as {
+          ok?: boolean;
+          error?: string;
+          phoneMasked?: string;
+          wallet?: SanitizedWallet | null;
+          walletToken?: string | null;
+          orders?: Array<SanitizedOrder & { accessToken: string }>;
+        };
+
+        if (!res.ok || !data.ok) {
+          setErrorMsg(data.error || "인증번호가 일치하지 않습니다.");
+          return;
         }
-        upsertRecentOrderBookmark({
-          orderCode: item.orderCode,
-          userName: item.userName,
-          birthDate: item.birthDate,
-          menu: item.menu,
-          dominantElement: item.dominantElement,
-          oneLineFact: item.report?.oneLineFact,
-          paidPlan: item.paidPlan,
-          hasPin: item.hasPin,
-          phoneMasked: item.phoneMasked,
-          createdAt: item.createdAt,
-          visitedAt: new Date().toISOString(),
-        });
-      }
 
-      setCode("");
-      onVerified({
-        phoneMasked: data.phoneMasked || "",
-        wallet: data.wallet ?? null,
-        walletToken: data.walletToken ?? null,
-        orders,
+        clearPendingOtpState();
+
+        if (data.wallet && data.walletToken) {
+          saveWalletSession({
+            walletId: data.wallet.walletId,
+            walletToken: data.walletToken,
+            phoneMasked: data.wallet.phoneMasked,
+          });
+        }
+
+        const orders = data.orders || [];
+        for (const item of orders) {
+          if (item.accessToken) {
+            saveOrderAccessToken(item.orderCode, item.accessToken);
+          }
+          upsertRecentOrderBookmark({
+            orderCode: item.orderCode,
+            userName: item.userName,
+            birthDate: item.birthDate,
+            menu: item.menu,
+            dominantElement: item.dominantElement,
+            oneLineFact: item.report?.oneLineFact,
+            paidPlan: item.paidPlan,
+            hasPin: item.hasPin,
+            phoneMasked: item.phoneMasked,
+            createdAt: item.createdAt,
+            visitedAt: new Date().toISOString(),
+          });
+        }
+
+        setCode("");
+        onVerified({
+          phoneMasked: data.phoneMasked || "",
+          wallet: data.wallet ?? null,
+          walletToken: data.walletToken ?? null,
+          orders,
+        });
+      } catch {
+        setErrorMsg("네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+      } finally {
+        setVerifying(false);
+      }
+    },
+    [onVerified, phone, profile]
+  );
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await verifyOtpCode(code);
+  };
+
+  // WebOTP API (Android Chrome / Samsung Internet SMS 자동 수신·입력)
+  useEffect(() => {
+    if (!codeSent || expiresAtMs <= Date.now()) return;
+    if (
+      typeof window === "undefined" ||
+      !("OTPCredential" in window) ||
+      !navigator.credentials?.get
+    ) {
+      return;
+    }
+
+    const abortController = new AbortController();
+    const getCredentials = navigator.credentials.get.bind(
+      navigator.credentials
+    ) as (options: {
+      otp: { transport: string[] };
+      signal: AbortSignal;
+    }) => Promise<{ code?: string } | null>;
+
+    getCredentials({
+      otp: { transport: ["sms"] },
+      signal: abortController.signal,
+    })
+      .then((cred) => {
+        const extracted = extractSixDigitOtp(cred?.code || "");
+        if (extracted.length === 6) {
+          setCode(extracted);
+          setErrorMsg(null);
+        }
+      })
+      .catch(() => {
+        // 사용자 취소·미지원·Abort 시 조용히 무시
       });
+
+    return () => {
+      abortController.abort();
+    };
+  }, [codeSent, expiresAtMs]);
+
+  // 6자리 숫자 완성 시 자동 인증 제출 (중복·실패 무한루프 방지)
+  useEffect(() => {
+    if (
+      !codeSent ||
+      verifying ||
+      expiresLeft <= 0 ||
+      code.length !== 6 ||
+      !isValidKoreanPhone(phone)
+    ) {
+      return;
+    }
+    if (lastAutoSubmittedCodeRef.current === code) {
+      return;
+    }
+    lastAutoSubmittedCodeRef.current = code;
+    void verifyOtpCode(code);
+  }, [code, codeSent, expiresLeft, phone, verifyOtpCode, verifying]);
+
+  const handlePasteFromClipboard = async () => {
+    setErrorMsg(null);
+    if (typeof navigator === "undefined" || !navigator.clipboard?.readText) {
+      otpInputRef.current?.focus();
+      setErrorMsg("입력창을 길게 눌러 인증번호를 붙여넣어 주세요.");
+      return;
+    }
+    try {
+      const text = await navigator.clipboard.readText();
+      const extracted = extractSixDigitOtp(text);
+      if (extracted.length === 6) {
+        lastAutoSubmittedCodeRef.current = null;
+        setCode(extracted);
+      } else {
+        otpInputRef.current?.focus();
+        setErrorMsg("복사된 내용에서 6자리 숫자를 찾지 못했어요. 직접 입력해 주세요.");
+      }
     } catch {
-      setErrorMsg("네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
-    } finally {
-      setVerifying(false);
+      otpInputRef.current?.focus();
+      setErrorMsg("클립보드 접근이 거부되었어요. 입력창을 길게 눌러 붙여넣어 주세요.");
+    }
+  };
+
+  const handleOpenExternalFromKakao = () => {
+    if (typeof window === "undefined") return;
+    const externalUrl = buildKakaoExternalBrowserUrl(window.location.href);
+    if (externalUrl) {
+      window.location.href = externalUrl;
     }
   };
 
@@ -412,6 +567,22 @@ export function PhoneOtpAuthBox({
             </strong>
             되어 다시 인증하지 않고 바로 이용하실 수 있어요.
           </p>
+        </div>
+      )}
+
+      {inKakaoBrowser && (
+        <div className="rounded-xl bg-amber-50/90 border border-amber-200/90 px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-amber-900 break-keep">
+          <span className="font-semibold leading-snug">
+            카톡 화면에서 인증번호를 보면 페이지가 닫힐 수 있어요.
+          </span>
+          <button
+            type="button"
+            onClick={handleOpenExternalFromKakao}
+            className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#4e3a8f] text-white px-2.5 py-1 text-[10.5px] font-black hover:brightness-110 transition whitespace-nowrap"
+          >
+            <ExternalLink className="w-3 h-3" />
+            <span>외부 브라우저</span>
+          </button>
         </div>
       )}
 
@@ -496,14 +667,29 @@ export function PhoneOtpAuthBox({
               <div className="relative flex-1 min-w-0">
                 <MessageSquareText className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-rose-400" />
                 <input
+                  ref={otpInputRef}
                   type="text"
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   maxLength={6}
                   value={code}
                   onChange={(e) => {
-                    setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                    const nextCode = extractSixDigitOtp(e.target.value);
+                    if (nextCode !== code) {
+                      lastAutoSubmittedCodeRef.current = null;
+                    }
+                    setCode(nextCode);
                     setErrorMsg(null);
+                  }}
+                  onPaste={(e) => {
+                    const pasted = e.clipboardData?.getData("text") || "";
+                    const extracted = extractSixDigitOtp(pasted);
+                    if (extracted) {
+                      e.preventDefault();
+                      lastAutoSubmittedCodeRef.current = null;
+                      setCode(extracted);
+                      setErrorMsg(null);
+                    }
                   }}
                   placeholder="인증번호 6자리"
                   className="w-full min-w-0 pl-8 pr-14 py-2.5 rounded-xl bg-white border border-violet-200 text-xs sm:text-sm font-black tracking-[0.2em] text-slate-900 placeholder:tracking-normal placeholder:font-semibold placeholder:text-slate-400 focus:outline-none focus:border-[#5c489b]"
@@ -523,17 +709,29 @@ export function PhoneOtpAuthBox({
                 {verifying ? "확인 중..." : submitLabel}
               </button>
             </div>
-            <p
-              className={`text-[10.5px] break-keep ${
-                expiresLeft === 0
-                  ? "text-rose-600 font-bold"
-                  : "text-slate-500"
-              }`}
-            >
-              {expiresLeft === 0
-                ? "인증번호 유효시간이 만료되었어요. 위 '재발송' 버튼을 눌러 새 인증번호를 받아주세요."
-                : `${channelLabel}로 전송된 6자리 숫자를 입력해 주세요. (유효시간 3분 · 하루 최대 5회)`}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p
+                className={`text-[10.5px] break-keep ${
+                  expiresLeft === 0
+                    ? "text-rose-600 font-bold"
+                    : "text-slate-500"
+                }`}
+              >
+                {expiresLeft === 0
+                  ? "인증번호 유효시간이 만료되었어요. 위 '재발송' 버튼을 눌러 새 인증번호를 받아주세요."
+                  : `${channelLabel}로 전송된 6자리 숫자를 입력하면 자동으로 인증됩니다. (유효시간 3분)`}
+              </p>
+              {expiresLeft > 0 && code.length < 6 && (
+                <button
+                  type="button"
+                  onClick={() => void handlePasteFromClipboard()}
+                  className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50/80 hover:bg-violet-100 px-2 py-1 text-[10.5px] font-extrabold text-[#4c3787] transition whitespace-nowrap"
+                >
+                  <ClipboardPaste className="w-3 h-3" />
+                  <span>붙여넣기</span>
+                </button>
+              )}
+            </div>
           </div>
         )}
       </form>

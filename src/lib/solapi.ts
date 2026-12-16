@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { BUSINESS_INFO } from "@/lib/legal";
 import { normalizePhoneDigits } from "@/lib/order-security";
 
 export interface SolapiConfigStatus {
@@ -90,7 +91,8 @@ export async function sendOtpViaSolapi(
     };
   }
 
-  const smsText = `[달토사주] 본인확인 인증번호 [${code}]를 입력해 주세요. (3분 이내 유효)`;
+  // WebOTP API 표준 포맷(@도메인 #코드) 포함 + EUC-KR 90바이트(SMS 단문) 이내 유지
+  const smsText = `[달토사주] 인증번호 [${code}] (3분 유효)\n@${BUSINESS_INFO.domain} #${code}`;
 
   const messagePayload: Record<string, unknown> = {
     to: normalizePhoneDigits(phoneDigits),
