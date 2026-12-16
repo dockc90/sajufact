@@ -65,13 +65,13 @@ describe("First-Payment Conversion Improvements (Pack Selection, Deep Links & Fu
       ).toBe("pack_30");
     });
 
-    it("defaults generic modal open to pack_1 for new 0-coin visitors and pack_10 for repeat buyers", () => {
+    it("defaults generic modal open to pack_1 for new 0-coin visitors and pack_3 for repeat users", () => {
       expect(
         recommendCarrotPackId({ currentCoins: 0, hasPurchaseHistory: false })
       ).toBe("pack_1");
       expect(
         recommendCarrotPackId({ currentCoins: 0, hasPurchaseHistory: true })
-      ).toBe("pack_10");
+      ).toBe("pack_3");
     });
   });
 
