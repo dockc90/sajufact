@@ -69,6 +69,7 @@ interface ResultViewProps {
   initialReport: SajuReport;
   initialPaidPlan?: PaymentPlan | null;
   initialTodayCardUnlocked?: boolean;
+  initialSajuCardUnlocked?: boolean;
   initialTab?: MainTab;
   initialPhone?: string;
   existingOrderCode?: string | null;
@@ -117,6 +118,7 @@ export function ResultView({
   initialReport,
   initialPaidPlan = null,
   initialTodayCardUnlocked: _initialTodayCardUnlocked = false,
+  initialSajuCardUnlocked = false,
   initialTab,
   initialPhone = "",
   existingOrderCode = null,
@@ -196,6 +198,7 @@ export function ResultView({
       report.taekilReport?.avoidDatesNote === LOCKED_PREVIEW_NOTICE
   );
   const isAwaitingAiUnlock = Boolean(paidPlan && hasRedactedContent);
+  const isSajuCardLocked = !paidPlan && !initialSajuCardUnlocked;
   void _initialTodayCardUnlocked;
   const [keeperPhone] = useState<string>(initialPhone);
   const [collectionSyncKey, setCollectionSyncKey] = useState(0);
@@ -519,7 +522,7 @@ export function ResultView({
                 report={report}
                 liveToday={liveToday}
                 isTodayCardLocked={false}
-                isSajuCardLocked={!paidPlan}
+                isSajuCardLocked={isSajuCardLocked}
                 walletCoins={walletCoins}
                 coinCost={coinCost}
                 syncVersion={collectionSyncKey}
@@ -1938,7 +1941,7 @@ export function ResultView({
                     report={report}
                     liveToday={liveToday}
                     isTodayCardLocked={false}
-                    isSajuCardLocked={!paidPlan}
+                    isSajuCardLocked={isSajuCardLocked}
                     walletCoins={walletCoins}
                     coinCost={coinCost}
                     syncVersion={collectionSyncKey}

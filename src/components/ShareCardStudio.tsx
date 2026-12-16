@@ -401,6 +401,9 @@ export function ShareCardStudio({
   const [collectedTodayVariants, setCollectedTodayVariants] = useState<
     LuckyRankVariant[]
   >([1]);
+  // 기존에 사주카드 스페셜/히든 일러스트(#2~#12)를 당근으로 결제해 보유한 고객은 잠금 제외
+  const effectiveSajuCardLocked =
+    isSajuCardLocked && collectedSajuVariants.length <= 1;
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -799,10 +802,12 @@ export function ShareCardStudio({
               <Camera className="w-3 h-3" />
               {effectiveKind === "today" ? "오늘의 행운카드" : "나의 사주 카드"}
             </span>
-            {((effectiveKind === "saju" && !isSajuCardLocked) ||
+            {((effectiveKind === "saju" && !effectiveSajuCardLocked) ||
               (effectiveKind === "today" && !isTodayCardLocked)) && (
               <span className="inline-flex items-center rounded-full bg-[#ecfdf5] text-[#047857] border border-emerald-200 px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap">
-                #1 기본 무료 · 12종 컬렉션
+                {effectiveKind === "today"
+                  ? "#1 기본 무료 · 12종 컬렉션"
+                  : "해금 완료 · 12종 컬렉션"}
               </span>
             )}
           </div>
@@ -863,7 +868,7 @@ export function ShareCardStudio({
             }`}
           >
             <span>✨ 사주 카드</span>
-            {isSajuCardLocked && <Lock className="w-3 h-3 opacity-80" />}
+            {effectiveSajuCardLocked && <Lock className="w-3 h-3 opacity-80" />}
           </button>
         </div>
       )}
@@ -900,7 +905,7 @@ export function ShareCardStudio({
 
         {ratio === "9:16" &&
           ((effectiveKind === "today" && !isTodayCardLocked) ||
-            (effectiveKind === "saju" && !isSajuCardLocked)) && (
+            (effectiveKind === "saju" && !effectiveSajuCardLocked)) && (
             <div className="flex justify-end">
               <button
                 type="button"
@@ -1156,7 +1161,7 @@ export function ShareCardStudio({
           />
         </>
         )
-      ) : isSajuCardLocked ? (
+      ) : effectiveSajuCardLocked ? (
         <div
           role="button"
           tabIndex={0}

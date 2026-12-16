@@ -2031,6 +2031,19 @@ export default function HomePage() {
         }
         return;
       }
+      if (kind === "saju") {
+        updateWallet((prev) =>
+          prev.unlockedReportIds.includes("saju_card_unlocked")
+            ? prev
+            : {
+                ...prev,
+                unlockedReportIds: [
+                  ...prev.unlockedReportIds,
+                  "saju_card_unlocked",
+                ],
+              }
+        );
+      }
       appendPaymentHistory({
         id: `pay-${Date.now()}`,
         kind: "redraw",
@@ -2230,6 +2243,13 @@ export default function HomePage() {
           initialTodayCardUnlocked={wallet.unlockedReportIds.includes(
             `today_card_${getTodayKstDateKey()}_${report.id}`
           )}
+          initialSajuCardUnlocked={
+            Boolean(paidPlan) ||
+            wallet.unlockedReportIds.some(
+              (id) => Boolean(id) && !id.startsWith("today_card_")
+            ) ||
+            loadLocalArchive().some((item) => Boolean(item.paidPlan))
+          }
           initialTab={resultInitialTab}
           onGoDeepTab={() => {
             setPhase("home");
