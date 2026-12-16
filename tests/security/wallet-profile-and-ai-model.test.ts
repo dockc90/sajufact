@@ -465,7 +465,7 @@ describe("Wallet Profile Auto-Sync & Gemini-4-Hydrogen Primary Routing", () => {
     });
   });
 
-  describe("Primary AI model is gemini-4-hydrogen for lifetime, today, and free chat", () => {
+  describe("2-Tier AI routing: gemini-4-hydrogen for paid menus/chat, gemini-3.5-flash-lite for free today/chat", () => {
     it("calls gemini-4-hydrogen first for 990원 lifetime menu (falling back to lite only on failure)", async () => {
       const calledModels: string[] = [];
 
@@ -496,7 +496,7 @@ describe("Wallet Profile Auto-Sync & Gemini-4-Hydrogen Primary Routing", () => {
       expect(enhanced.model).toBe("gemini-4-hydrogen");
     });
 
-    it("calls gemini-4-hydrogen first for today menu and falls back to lite if standard fails", async () => {
+    it("calls gemini-3.5-flash-lite first for free today menu and falls back to gemini-4-hydrogen if lite fails", async () => {
       const calledModels: string[] = [];
 
       vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
@@ -504,7 +504,7 @@ describe("Wallet Profile Auto-Sync & Gemini-4-Hydrogen Primary Routing", () => {
         const match = urlStr.match(/\/models\/([^/:]+):generateContent/);
         if (match) {
           calledModels.push(match[1]);
-          if (match[1] === "gemini-4-hydrogen") {
+          if (match[1] === "gemini-3.5-flash-lite") {
             return jsonResponse({ error: { message: "overloaded" } }, 503);
           }
           return makeGeminiReportSuccessResponse();
@@ -524,10 +524,10 @@ describe("Wallet Profile Auto-Sync & Gemini-4-Hydrogen Primary Routing", () => {
       const base = generateSajuReport(input);
       const enhanced = await enhanceSajuReportWithAi(input, base);
 
-      expect(calledModels[0]).toBe("gemini-4-hydrogen");
-      expect(calledModels).toContain("gemini-3.5-flash-lite");
+      expect(calledModels[0]).toBe("gemini-3.5-flash-lite");
+      expect(calledModels).toContain("gemini-4-hydrogen");
       expect(enhanced.enhanced).toBe(true);
-      expect(enhanced.model).toBe("gemini-3.5-flash-lite");
+      expect(enhanced.model).toBe("gemini-4-hydrogen");
     });
 
     it("calls gemini-3.5-flash-lite first for free ticket chat (chatTier: free) and gemini-4-hydrogen first for paid chat (chatTier: paid)", async () => {

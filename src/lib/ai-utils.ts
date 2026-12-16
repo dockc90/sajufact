@@ -16,8 +16,8 @@ export interface GeminiModelTierConfig {
 
 /**
  * 역할별 Gemini 모델 환경변수 표준 해석
- * - GEMINI_MODEL_STANDARD: 전 리포트(990원 사주·오늘의 일진·프리미엄) 및 무료/유료 상담 주력 (기본: GEMINI_MODEL 또는 gemini-4-hydrogen)
- * - GEMINI_MODEL_LITE: 주력 모델 지연/장애 시 경량 자동 폴백 (기본: gemini-3.5-flash-lite)
+ * - GEMINI_MODEL_STANDARD: 유료 리포트(990원 사주·궁합·프리미엄) 및 유료 상담 주력 (기본: GEMINI_MODEL 또는 gemini-4-hydrogen)
+ * - GEMINI_MODEL_LITE: 무료 기능(오늘의 일진·무료 수다권) 주력 및 주력 모델 지연/장애 시 경량 자동 폴백 (기본: gemini-3.5-flash-lite)
  * - GEMINI_MODEL_PREMIUM: 고단가 심층 추론용 (기본: gemini-4-neon)
  */
 export function getGeminiModelConfig(): GeminiModelTierConfig {
