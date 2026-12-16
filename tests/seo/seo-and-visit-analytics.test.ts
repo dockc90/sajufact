@@ -30,19 +30,14 @@ describe("SEO Hub, Sitemap, 2027 Lucky Days & Visit Analytics", () => {
     process.env = { ...prevEnv };
   });
 
-  it("publishes all 19 canonical SEO, stem, and legal URLs in sitemap.ts without duplicates", () => {
+  it("publishes canonical homepage and legal URLs in sitemap.ts without duplicates", () => {
     const entries = sitemap();
     const urls = entries.map((e) => e.url);
-    expect(urls.length).toBe(19);
-    expect(new Set(urls).size).toBe(19);
-    expect(urls.some((u) => u.endsWith("/newyear-2027"))).toBe(true);
-    expect(urls.some((u) => u.endsWith("/today-rank"))).toBe(true);
-    expect(urls.some((u) => u.endsWith("/saju-types"))).toBe(true);
-    expect(urls.some((u) => u.endsWith("/saju-types/gapmok"))).toBe(true);
-    expect(urls.some((u) => u.endsWith("/saju-types/gyesu"))).toBe(true);
-    expect(urls.some((u) => u.endsWith("/compatibility"))).toBe(true);
-    expect(urls.some((u) => u.endsWith("/lucky-days-2027"))).toBe(true);
-    expect(urls.some((u) => u.endsWith("/guide"))).toBe(true);
+    expect(urls.length).toBe(3);
+    expect(new Set(urls).size).toBe(3);
+    expect(urls.some((u) => u.endsWith("/terms"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/privacy"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/guide"))).toBe(false);
   });
 
   it("covers all 10 Heavenly Stems with valid on-disk artwork and compliant copy", () => {

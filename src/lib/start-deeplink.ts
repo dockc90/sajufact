@@ -31,7 +31,6 @@ export const START_MENU_ALIASES: Readonly<Record<string, MenuCategory>> = {
 
 export type ResolvedStartDeepLink =
   | { kind: "mypage" }
-  | { kind: "catcher" }
   | { kind: "chat" }
   | { kind: "tab"; homeTab: "today" | "reports" | "faq" }
   | {
@@ -52,7 +51,6 @@ export function resolveStartDeepLink(
   if (!key) return null;
 
   if (key === "mypage") return { kind: "mypage" };
-  if (key === "catcher") return { kind: "catcher" };
   if (key === "chat") return { kind: "chat" };
 
   if (key === "reports" || key === "catalog" || key === "paid") {

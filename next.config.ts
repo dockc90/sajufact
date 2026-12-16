@@ -6,6 +6,18 @@ const nextConfig: NextConfig = {
   compress: true,
   cacheComponents: true,
   partialPrefetching: true,
+  async redirects() {
+    return [
+      { source: "/guide", destination: "/", permanent: true },
+      { source: "/guide/:path*", destination: "/", permanent: true },
+      { source: "/newyear-2027", destination: "/", permanent: true },
+      { source: "/today-rank", destination: "/", permanent: true },
+      { source: "/compatibility", destination: "/", permanent: true },
+      { source: "/lucky-days-2027", destination: "/", permanent: true },
+      { source: "/saju-types", destination: "/", permanent: true },
+      { source: "/saju-types/:path*", destination: "/", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

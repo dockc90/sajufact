@@ -54,7 +54,6 @@ import { SiteFooter } from "@/components/SiteFooter";
 import type {
   CalendarType,
   ChatPersonaId,
-  DailyCatcherDraw,
   MenuCategory,
   PaymentPlan,
   SajuInput,
@@ -152,14 +151,6 @@ const AnalyzingView = dynamic(
   () => import("@/components/AnalyzingView").then((m) => m.AnalyzingView),
   { ssr: false }
 );
-
-const FortuneCatcherModal = dynamic(
-  () =>
-    import("@/components/FortuneCatcherModal").then(
-      (m) => m.FortuneCatcherModal
-    ),
-  { ssr: false }
-);
 const ResultView = dynamic(
   () => import("@/components/ResultView").then((m) => m.ResultView),
   { ssr: false }
@@ -193,7 +184,6 @@ type ScreenPhase = "home" | "analyzing" | "result";
 const PAYWALL_SCHEMA_VERSION = 2;
 const PROFILES_STORAGE_KEY = "sajufact_saved_profiles_v1";
 const ACTIVE_PROFILE_STORAGE_KEY = "sajufact_active_profile_id_v1";
-const DAILY_DRAW_STORAGE_KEY = "sajufact_daily_draw_v1";
 
 const HOME_FAQ_ITEMS = [
   {
@@ -266,7 +256,6 @@ function getTodayKstDateKey(): string {
 
 type PendingAction =
   | { type: "menu"; menu: MenuCategory }
-  | { type: "catcher" }
   | { type: "chat"; context?: string; personaId?: ChatPersonaId }
   | null;
 
@@ -495,8 +484,6 @@ export default function HomePage() {
   } | null>(null);
   const [isRestoringUrl, setIsRestoringUrl] = useState(false);
   const [profileInitialForm, setProfileInitialForm] = useState(false);
-  const [catcherModalOpen, setCatcherModalOpen] = useState(false);
-  const [dailyDraw, setDailyDraw] = useState<DailyCatcherDraw | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(null);
   const [supportOpen, setSupportOpen] = useState(false);
   const [supportInitialView, setSupportInitialView] =
@@ -513,7 +500,6 @@ export default function HomePage() {
     (menuOpen ? 1 : 0) +
     (chargeOpen ? 1 : 0) +
     (archiveOpen ? 1 : 0) +
-    (catcherModalOpen ? 1 : 0) +
     (profileModalOpen ? 1 : 0) +
     (chatOpen ? 1 : 0) +
     (compatSheetOpen ? 1 : 0);
@@ -531,7 +517,6 @@ export default function HomePage() {
     menuOpen,
     chargeOpen,
     archiveOpen,
-    catcherModalOpen,
     profileModalOpen,
     chatOpen,
     compatSheetOpen,
@@ -544,7 +529,6 @@ export default function HomePage() {
       menuOpen,
       chargeOpen,
       archiveOpen,
-      catcherModalOpen,
       profileModalOpen,
       chatOpen,
       compatSheetOpen,
@@ -570,8 +554,6 @@ export default function HomePage() {
         setChargeOpen(false);
       } else if (cur.archiveOpen) {
         setArchiveOpen(false);
-      } else if (cur.catcherModalOpen) {
-        setCatcherModalOpen(false);
       } else if (cur.profileModalOpen) {
         setProfileModalOpen(false);
         setProfileInitialForm(false);
@@ -676,11 +658,6 @@ export default function HomePage() {
         undefined,
         previewStemVariant
       ).bgImage;
-
-  const currentProfileDraw =
-    dailyDraw && activeProfile && dailyDraw.profileId === activeProfile.id
-      ? dailyDraw
-      : null;
 
   const isPlaceholderClientProfile = useCallback(
     (p?: { name?: string; birthDate?: string } | null): boolean => {
@@ -1026,16 +1003,6 @@ export default function HomePage() {
           lastFreeResetKey: cycleKey,
         }));
       }
-      const todayKey = getTodayKstDateKey();
-      setDailyDraw((prev) => {
-        if (prev && prev.dateKey !== todayKey) {
-          try {
-            localStorage.removeItem(DAILY_DRAW_STORAGE_KEY);
-          } catch {}
-          return null;
-        }
-        return prev;
-      });
     };
 
     const handleStorage = (e: StorageEvent) => {
@@ -1266,18 +1233,6 @@ export default function HomePage() {
           setActiveProfileId(localProfs[0].id);
           resolvedInitialProfile = localProfs[0];
         }
-
-        const kst = new Date(Date.now() + 9 * 3600000);
-        const todayKey = `${kst.getUTCFullYear()}-${String(
-          kst.getUTCMonth() + 1
-        ).padStart(2, "0")}-${String(kst.getUTCDate()).padStart(2, "0")}`;
-        const rawDaily = localStorage.getItem(DAILY_DRAW_STORAGE_KEY);
-        if (rawDaily) {
-          const parsedDaily = JSON.parse(rawDaily) as DailyCatcherDraw;
-          if (parsedDaily?.dateKey === todayKey) {
-            setDailyDraw(parsedDaily);
-          }
-        }
       } catch {
         // ignore invalid saved profiles
       }
@@ -1344,14 +1299,6 @@ export default function HomePage() {
         const resolvedStart = resolveStartDeepLink(startParam);
         if (resolvedStart?.kind === "mypage") {
           setMenuOpen(true);
-        } else if (resolvedStart?.kind === "catcher") {
-          if (resolvedInitialProfile) {
-            setCatcherModalOpen(true);
-          } else {
-            setPendingAction({ type: "catcher" });
-            setProfileInitialForm(true);
-            setProfileModalOpen(true);
-          }
         } else if (resolvedStart?.kind === "chat") {
           setChatInitialPersonaId(startPersona);
           if (resolvedInitialProfile) {
@@ -1686,8 +1633,6 @@ export default function HomePage() {
     if (!action) return;
     if (action.type === "menu") {
       void runAnalysis(action.menu, prof);
-    } else if (action.type === "catcher") {
-      setCatcherModalOpen(true);
     } else if (action.type === "chat") {
       handleOpenChat(action.context, prof, action.personaId);
     }
@@ -1849,7 +1794,6 @@ export default function HomePage() {
         WALLET_STORAGE_KEY,
         PROFILES_STORAGE_KEY,
         ACTIVE_PROFILE_STORAGE_KEY,
-        DAILY_DRAW_STORAGE_KEY,
         "sajufact_reports_v1",
         "sajufact_support_inquiries_v1",
         PAYMENT_HISTORY_STORAGE_KEY,
@@ -1867,7 +1811,6 @@ export default function HomePage() {
     setWallet(freshWallet);
     setSavedProfiles([]);
     setActiveProfileId(null);
-    setDailyDraw(null);
     setReport(null);
     setPaidPlan(null);
     setKeeperPhone("");
@@ -2077,7 +2020,6 @@ export default function HomePage() {
     setHomeTab("reports");
     setProfileModalOpen(false);
     setProfileInitialForm(false);
-    setCatcherModalOpen(false);
     setArchiveOpen(false);
     setChargeOpen(false);
     setChatOpen(false);
@@ -2229,6 +2171,7 @@ export default function HomePage() {
               ? partnerName.trim() || inviterBanner?.name || "상대방"
               : undefined
           }
+          menu={analyzingMenu ?? undefined}
           fastMode={
             analyzingMenu === "today" || analyzingMenu === "compatibility"
           }
@@ -3068,9 +3011,7 @@ export default function HomePage() {
         activeProfileId={activeProfile?.id ?? null}
         initialOpenForm={profileInitialForm}
         pendingActionLabel={
-          pendingAction?.type === "catcher"
-            ? "🌕 오늘 내 조선 신분 · 달빛 행운 뽑기"
-            : pendingAction?.type === "menu"
+          pendingAction?.type === "menu"
             ? pendingAction.menu === "today"
               ? "☀️ 오늘 일진 · 조선 신분 행운카드 #1 무료 보기"
               : `${
@@ -3157,27 +3098,6 @@ export default function HomePage() {
         }}
         onOpenArchive={() => setArchiveOpen(true)}
       />
-
-      {catcherModalOpen && (
-        <FortuneCatcherModal
-          open={catcherModalOpen}
-          profile={activeProfile}
-          initialDraw={currentProfileDraw}
-          onClose={() => setCatcherModalOpen(false)}
-          onDrawComplete={(draw) => {
-            setDailyDraw(draw);
-            try {
-              localStorage.setItem(DAILY_DRAW_STORAGE_KEY, JSON.stringify(draw));
-            } catch {}
-          }}
-          onViewMore={() => {
-            setCatcherModalOpen(false);
-            if (activeProfile) {
-              void runAnalysis("today", activeProfile);
-            }
-          }}
-        />
-      )}
 
       <ArchiveModal
         open={archiveOpen}

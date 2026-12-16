@@ -43,7 +43,6 @@ describe("PC Mobile-Parity Shell (430px centered mobile frame, desktop preserved
   it("keeps all primary user drawers and bottom-sheet modals aligned within the 430px mobile shell", () => {
     const shellModalFiles = [
       "src/components/MyPageDrawer.tsx",
-      "src/components/FortuneCatcherModal.tsx",
       "src/components/ArchiveModal.tsx",
       "src/components/ProfileManagerModal.tsx",
       "src/components/SajuChatDrawer.tsx",

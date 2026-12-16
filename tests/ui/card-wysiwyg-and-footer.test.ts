@@ -77,7 +77,6 @@ describe("card WYSIWYG preview parity & clean brand footer", () => {
     const filesToCheck = [
       ...cardSourceFiles,
       "src/components/HeroPreviewCards.tsx",
-      "src/components/FortuneCatcherDevice.tsx",
     ];
     for (const rel of filesToCheck) {
       const content = readFileSync(path.join(process.cwd(), rel), "utf8");
