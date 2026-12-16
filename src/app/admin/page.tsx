@@ -39,6 +39,7 @@ import {
 } from "@/lib/admin-tab-badges";
 import { formatPhoneNumber } from "@/lib/order-security";
 import {
+  SNS_EVENT_REWARD_COINS,
   extractPhoneDigitsForSnsReward,
   extractSnsRewardPaidRecord,
   isSnsEventInquiryPaid,
@@ -1203,12 +1204,12 @@ export default function AdminPage() {
     let phoneOverride: string | undefined;
     if (detectedPhone && isValidKoreanMobileDigits(detectedPhone)) {
       const ok = window.confirm(
-        `${formatPhoneNumber(detectedPhone)} 지갑에 인스타 스토리 인증 무상 당근 1개를 지급할까요?\n(계정당 1회 한정 · 환불 제외 프로모션 당근)`
+        `${formatPhoneNumber(detectedPhone)} 지갑에 인스타 스토리 인증 무상 당근 ${SNS_EVENT_REWARD_COINS}개를 지급할까요?\n(계정당 1회 한정 · 환불 제외 프로모션 당근)`
       );
       if (!ok) return;
     } else {
       const entered = window.prompt(
-        "게시글에서 휴대폰 번호를 찾지 못했습니다.\n당근 1개를 지급할 고객 휴대폰 번호를 입력해 주세요 (예: 010-1234-5678):"
+        `게시글에서 휴대폰 번호를 찾지 못했습니다.\n당근 ${SNS_EVENT_REWARD_COINS}개를 지급할 고객 휴대폰 번호를 입력해 주세요 (예: 010-1234-5678):`
       );
       if (!entered || !entered.trim()) return;
       phoneOverride = entered.trim();
@@ -1255,7 +1256,7 @@ export default function AdminPage() {
               : row
           )
         );
-        showToast(data.message || "당근 1개가 지급되었습니다 🥕");
+        showToast(data.message || `당근 ${SNS_EVENT_REWARD_COINS}개가 지급되었습니다 🥕`);
       } else {
         showToast(data.error || "당근 지급에 실패했습니다.");
       }
@@ -3377,7 +3378,7 @@ export default function AdminPage() {
                                   return (
                                     <>
                                       <span className="rounded-xl border border-orange-200 bg-[#fff4e8] px-3 py-1.5 text-xs font-extrabold text-[#c2410c]">
-                                        🥕 당근 1개 지급 완료
+                                        🥕 당근 {paidRecord?.coins ?? SNS_EVENT_REWARD_COINS}개 지급 완료
                                         {paidRecord?.phoneDigits
                                           ? ` (${formatPhoneNumber(paidRecord.phoneDigits)})`
                                           : ""}
@@ -3409,7 +3410,7 @@ export default function AdminPage() {
                                   >
                                     {rewardingSnsId === item.id
                                       ? "지급 중..."
-                                      : "🥕 당근 1개 지급"}
+                                      : `🥕 당근 ${SNS_EVENT_REWARD_COINS}개 지급`}
                                   </button>
                                 );
                               })()}

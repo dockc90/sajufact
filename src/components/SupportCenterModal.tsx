@@ -24,6 +24,7 @@ import { formatPhoneNumber, normalizePhoneDigits } from "@/lib/order-security";
 import { MENU_ITEMS } from "@/lib/saju-constants";
 import {
   SNS_EVENT_DISPLAY_URL,
+  SNS_EVENT_REWARD_COINS,
   SNS_EVENT_SITE_URL,
   isValidKoreanMobileDigits,
 } from "@/lib/sns-event";
@@ -823,7 +824,9 @@ export function SupportCenterModal({
       setSnsImages([]);
       setInquiryTab("sns_event");
       setView("hub");
-      showToast("인스타 스토리 인증이 접수되었어요! 확인 후 당근 1개를 지급해 드릴게요 🥕");
+      showToast(
+        `인스타 스토리 인증이 접수되었어요! 확인 후 당근 ${SNS_EVENT_REWARD_COINS}개를 지급해 드릴게요 🥕`
+      );
     } catch {
       setSnsError("네트워크 연결이 불안정해요. 잠시 후 다시 시도해 주세요.");
     } finally {
@@ -997,8 +1000,8 @@ export function SupportCenterModal({
                     id: "sns_event" as const,
                     icon: Gift,
                     iconCls: "text-[#c2410c]",
-                    title: "인스타 스토리 인증 (🥕 1개 무료)",
-                    sub: "결과 화면 + daltosaju.com 링크 올리고 당근 1개 받기 (1인 1회)",
+                    title: `인스타 스토리 인증 (🥕 ${SNS_EVENT_REWARD_COINS}개 무료)`,
+                    sub: `결과 화면 + daltosaju.com 링크 올리고 당근 ${SNS_EVENT_REWARD_COINS}개 받기 (1인 1회)`,
                   },
                   {
                     id: "error" as const,
@@ -1368,7 +1371,7 @@ export function SupportCenterModal({
                   🥕 계정(휴대폰 번호)당 1회 한정
                 </span>
                 <p className="font-serif text-sm sm:text-[15px] font-black text-white break-keep text-balance">
-                  인스타 스토리 인증하면 당근 1개 무료 지급!
+                  인스타 스토리 인증하면 당근 {SNS_EVENT_REWARD_COINS}개 무료 지급!
                 </p>
                 <p className="text-[11.5px] font-medium text-violet-100/90 break-keep text-balance">
                   사주·궁합 결과 화면과 <strong className="text-[#f7d78c]">{SNS_EVENT_DISPLAY_URL}</strong> 링크 스티커를 함께 올려주세요.
@@ -1488,7 +1491,7 @@ export function SupportCenterModal({
                 >
                   {snsSubmitting
                     ? "인증 접수 중..."
-                    : "인스타 스토리 인증하고 당근 1개 신청하기"}
+                    : `인스타 스토리 인증하고 당근 ${SNS_EVENT_REWARD_COINS}개 신청하기`}
                 </button>
 
                 <p className="text-[10.5px] text-center text-[#6a5f7d] leading-relaxed break-keep">

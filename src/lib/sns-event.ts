@@ -1,10 +1,9 @@
 import { formatPhoneNumber, normalizePhoneDigits } from "@/lib/order-security";
 
-export const SNS_EVENT_REWARD_COINS = 1;
+export const SNS_EVENT_REWARD_COINS = 2;
 export const SNS_EVENT_SITE_URL = "https://daltosaju.com";
 export const SNS_EVENT_DISPLAY_URL = "daltosaju.com";
-export const SNS_EVENT_BANNER_TEXT =
-  "🥕 인스타 스토리 인증하면 당근 1개 무료 지급!";
+export const SNS_EVENT_BANNER_TEXT = `🥕 인스타 스토리 인증하면 당근 ${SNS_EVENT_REWARD_COINS}개 무료 지급!`;
 export const SNS_EVENT_BANNER_CTA = "참여하기 →";
 export const SNS_EVENT_PAID_STATUS = "지급 완료";
 export const SNS_EVENT_TYPE_LABEL = "sns_event:v1";

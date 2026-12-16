@@ -8,6 +8,7 @@ import {
   appendSnsRewardPaidLabel,
   buildSnsRewardAutoReply,
   extractPhoneDigitsForSnsReward,
+  extractSnsRewardPaidRecord,
   extractValidKoreanMobileDigits,
   isSnsEventInquiryPaid,
   isSnsEventInquiryRow,
@@ -106,7 +107,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           ok: false,
-          error: "SNS 인증 또는 피드백 게시글에서만 당근 1개 지급이 가능합니다.",
+          error: `SNS 인증 또는 피드백 게시글에서만 당근 ${SNS_EVENT_REWARD_COINS}개 지급이 가능합니다.`,
         },
         { status: 400 }
       );
@@ -175,16 +176,19 @@ export async function POST(req: NextRequest) {
     });
 
     if (alreadyPaidRow) {
+      const paidCoins =
+        extractSnsRewardPaidRecord(alreadyPaidRow.selected_report_labels)
+          ?.coins ?? SNS_EVENT_REWARD_COINS;
       return NextResponse.json(
         {
           ok: false,
-          error: `${formatPhoneNumber(phoneDigits)} 번호는 이미 인스타 스토리 인증 당근 1개를 지급받은 계정입니다. (계정당 1회 한정)`,
+          error: `${formatPhoneNumber(phoneDigits)} 번호는 이미 인스타 스토리 인증 당근 ${paidCoins}개를 지급받은 계정입니다. (계정당 1회 한정)`,
         },
         { status: 409 }
       );
     }
 
-    // 4) 지갑 조회 또는 신규 생성 후 무상 프로모션 당근 1개 지급
+    // 4) 지갑 조회 또는 신규 생성 후 무상 프로모션 당근 지급 (SNS_EVENT_REWARD_COINS)
     let wallet = await findWalletByPhoneDigits(phoneDigits);
     let walletCreated = false;
     if (!wallet) {

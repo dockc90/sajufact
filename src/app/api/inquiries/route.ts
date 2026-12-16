@@ -24,6 +24,7 @@ import {
   stripRefundStepLabels,
 } from "@/lib/refund-steps";
 import {
+  SNS_EVENT_REWARD_COINS,
   SNS_EVENT_TYPE_LABEL,
   encodeSnsPhoneLabel,
   extractPhoneDigitsForSnsReward,
@@ -892,11 +893,13 @@ export async function POST(req: NextRequest) {
           if (rowPhone !== snsPhoneDigits) continue;
 
           if (isSnsEventInquiryPaid(row)) {
+            const paidCoins =
+              extractSnsRewardPaidRecord(row.selected_report_labels)?.coins ??
+              SNS_EVENT_REWARD_COINS;
             return NextResponse.json(
               {
                 ok: false,
-                error:
-                  "해당 휴대폰 번호는 이미 인스타 스토리 인증 당근 1개를 지급받으셨어요. (계정당 1회 한정)",
+                error: `해당 휴대폰 번호는 이미 인스타 스토리 인증 당근 ${paidCoins}개를 지급받으셨어요. (계정당 1회 한정)`,
               },
               { status: 409 }
             );
