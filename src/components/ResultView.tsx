@@ -9,6 +9,7 @@ import {
   CalendarCheck,
   CalendarPlus,
   Check,
+  ChevronRight,
   Clock,
   Coins,
   Compass,
@@ -18,6 +19,7 @@ import {
   ShieldAlert,
   Sparkles,
   Sun,
+  UserPlus,
 } from "lucide-react";
 import {
   BIRTH_HOUR_OPTIONS,
@@ -459,6 +461,17 @@ export function ResultView({
           <ArrowLeft className="w-3.5 h-3.5" />
           홈으로
         </button>
+        {report.input.menu === "compatibility" && onOpenNewCompat && (
+          <button
+            type="button"
+            onClick={onOpenNewCompat}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-110 active:scale-[0.98] text-white text-xs sm:text-[13px] font-extrabold ring-2 ring-white/85 shadow-[0_8px_20px_rgba(109,66,199,0.32)] transition whitespace-nowrap"
+          >
+            <UserPlus className="w-3.5 h-3.5 shrink-0" />
+            <span>다른 상대 궁합 보기</span>
+            <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-90" />
+          </button>
+        )}
       </div>
 
       {/* 토스트 알림 */}
@@ -553,15 +566,6 @@ export function ResultView({
                   </span>
                 )}
               </div>
-              {report.input.menu === "compatibility" && onOpenNewCompat && (
-                <button
-                  type="button"
-                  onClick={onOpenNewCompat}
-                  className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#9f2d5e] to-[#b54872] hover:brightness-105 text-white px-3 py-1 text-[11px] font-extrabold shadow-xs transition whitespace-nowrap"
-                >
-                  💕 다른 상대 궁합 보기
-                </button>
-              )}
             </div>
 
             <div className="text-left space-y-2">
@@ -2659,23 +2663,36 @@ export function ResultView({
         <p className="text-[11px] font-medium text-slate-500 text-center px-4 break-keep text-balance">
           990원 기본사주 · 2027 신년운세 · 연애·궁합 · 10년 대운 · 재물·직업·시험운
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            if (onGoDeepTab) {
-              onGoDeepTab();
-            } else {
-              onResetHome();
-            }
-            if (typeof window !== "undefined") {
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }
-          }}
-          className="glass-card group inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold text-[#5c489b] hover:text-[#3d2c70] hover:bg-white/90 transition-all shadow-sm hover:shadow active:scale-[0.98]"
-        >
-          <RotateCcw className="w-3.5 h-3.5 text-[#8b5cf6] transition-transform duration-300 group-hover:-rotate-45" />
-          <span>정밀 사주 8종 보기</span>
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          {report.input.menu === "compatibility" && onOpenNewCompat && (
+            <button
+              type="button"
+              onClick={onOpenNewCompat}
+              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-110 active:scale-[0.98] px-5 py-2.5 text-xs font-extrabold text-white ring-2 ring-white/85 shadow-[0_8px_20px_rgba(109,66,199,0.28)] transition whitespace-nowrap"
+            >
+              <UserPlus className="w-3.5 h-3.5 shrink-0" />
+              <span>다른 상대 궁합 보기</span>
+              <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-90" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (onGoDeepTab) {
+                onGoDeepTab();
+              } else {
+                onResetHome();
+              }
+              if (typeof window !== "undefined") {
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            }}
+            className="glass-card group inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold text-[#5c489b] hover:text-[#3d2c70] hover:bg-white/90 transition-all shadow-sm hover:shadow active:scale-[0.98]"
+          >
+            <RotateCcw className="w-3.5 h-3.5 text-[#8b5cf6] transition-transform duration-300 group-hover:-rotate-45" />
+            <span>정밀 사주 8종 보기</span>
+          </button>
+        </div>
       </div>
     </div>
   );
