@@ -71,6 +71,7 @@ interface ResultViewProps {
   initialTodayCardUnlocked?: boolean;
   initialSajuCardUnlocked?: boolean;
   initialTab?: MainTab;
+  initialScrollToSajuCard?: boolean;
   initialPhone?: string;
   existingOrderCode?: string | null;
   isInvitedFriendMode?: boolean;
@@ -120,6 +121,7 @@ export function ResultView({
   initialTodayCardUnlocked: _initialTodayCardUnlocked = false,
   initialSajuCardUnlocked = false,
   initialTab,
+  initialScrollToSajuCard = false,
   initialPhone = "",
   existingOrderCode = null,
   isInvitedFriendMode = false,
@@ -204,6 +206,8 @@ export function ResultView({
   const [collectionSyncKey, setCollectionSyncKey] = useState(0);
   const unlockingGuardRef = useRef(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sajuCardSectionRef = useRef<HTMLDivElement | null>(null);
+  const didAutoScrollToSajuCardRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -254,6 +258,30 @@ export function ResultView({
   const selectResultView = (mainTab: MainTab, subTab: DeepSubTab = primarySubTab) => {
     setTabOverride({ reportKey: reportTabKey, mainTab, subTab });
   };
+
+  useEffect(() => {
+    if (
+      !initialScrollToSajuCard ||
+      didAutoScrollToSajuCardRef.current ||
+      report.input.menu !== "lifetime" ||
+      activeTab !== "deep"
+    ) {
+      return;
+    }
+    let rafId = 0;
+    const timer = setTimeout(() => {
+      rafId = requestAnimationFrame(() => {
+        const el = sajuCardSectionRef.current;
+        if (!el) return;
+        didAutoScrollToSajuCardRef.current = true;
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }, 120);
+    return () => {
+      clearTimeout(timer);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [initialScrollToSajuCard, report.input.menu, activeTab]);
   const [selectedMonth, setSelectedMonth] = useState<number>(4);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -1947,7 +1975,7 @@ export function ResultView({
 
               {/* 990원 정밀사주: 사주풀이 내용 최하단에 내 사주 카드 배치 (미결제 시 블러 미리보기·저장 잠금, 결제 시 자동 해금) */}
               {report.input.menu === "lifetime" && (
-                <div>
+                <div ref={sajuCardSectionRef} className="scroll-mt-20">
                   <ShareCardStudio
                     mode="saju"
                     report={report}

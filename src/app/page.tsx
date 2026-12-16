@@ -255,7 +255,7 @@ function getTodayKstDateKey(): string {
 }
 
 type PendingAction =
-  | { type: "menu"; menu: MenuCategory }
+  | { type: "menu"; menu: MenuCategory; scrollToSajuCard?: boolean }
   | { type: "chat"; context?: string; personaId?: ChatPersonaId }
   | null;
 
@@ -421,6 +421,7 @@ export default function HomePage() {
   const [resultInitialTab, setResultInitialTab] = useState<
     "deep" | "today" | "core" | "card" | "flow" | undefined
   >(undefined);
+  const [resultScrollToSajuCard, setResultScrollToSajuCard] = useState(false);
   const [keeperPhone, setKeeperPhone] = useState<string>("");
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [chargeOpen, setChargeOpen] = useState(false);
@@ -1400,11 +1401,16 @@ export default function HomePage() {
       autoUnlockWithCoins?: boolean;
       previewOnly?: boolean;
       initialTab?: "deep" | "today" | "core" | "card" | "flow";
+      scrollToSajuCard?: boolean;
     }
   ) => {
     const targetProf = overrideProfile ?? activeProfile;
     if (!targetProf || !targetProf.name.trim()) {
-      setPendingAction({ type: "menu", menu });
+      setPendingAction({
+        type: "menu",
+        menu,
+        scrollToSajuCard: options?.scrollToSajuCard,
+      });
       setProfileInitialForm(true);
       setProfileModalOpen(true);
       return;
@@ -1595,9 +1601,12 @@ export default function HomePage() {
     setReport(computedReport);
     setPaidPlan(restoredPlan);
     setResultInitialTab(options?.initialTab);
+    setResultScrollToSajuCard(Boolean(options?.scrollToSajuCard));
     setCompatSheetOpen(false);
     setPhase("result");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (!options?.scrollToSajuCard) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   const handleOpenChat = (
@@ -1632,7 +1641,11 @@ export default function HomePage() {
     setPendingAction(null);
     if (!action) return;
     if (action.type === "menu") {
-      void runAnalysis(action.menu, prof);
+      void runAnalysis(
+        action.menu,
+        prof,
+        action.scrollToSajuCard ? { scrollToSajuCard: true } : undefined
+      );
     } else if (action.type === "chat") {
       handleOpenChat(action.context, prof, action.personaId);
     }
@@ -2194,9 +2207,11 @@ export default function HomePage() {
             loadLocalArchive().some((item) => Boolean(item.paidPlan))
           }
           initialTab={resultInitialTab}
+          initialScrollToSajuCard={resultScrollToSajuCard}
           onGoDeepTab={() => {
             setPhase("home");
             setReport(null);
+            setResultScrollToSajuCard(false);
             setHomeTab("reports");
           }}
           initialPhone={keeperPhone}
@@ -2253,6 +2268,7 @@ export default function HomePage() {
           }}
           onResetHome={() => {
             setPhase("home");
+            setResultScrollToSajuCard(false);
             setHomeTab("reports");
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
@@ -2357,7 +2373,11 @@ export default function HomePage() {
                 imageSrc={previewStemImage}
                 variant={previewStemVariant}
                 variantMeta={previewStemVariantMeta}
-                onClick={() => void runAnalysis("lifetime", activeProfile ?? undefined)}
+                onClick={() =>
+                  void runAnalysis("lifetime", activeProfile ?? undefined, {
+                    scrollToSajuCard: true,
+                  })
+                }
               />
             </div>
 
@@ -2372,7 +2392,11 @@ export default function HomePage() {
               </button>
               <button
                 type="button"
-                onClick={() => void runAnalysis("lifetime", activeProfile ?? undefined)}
+                onClick={() =>
+                  void runAnalysis("lifetime", activeProfile ?? undefined, {
+                    scrollToSajuCard: true,
+                  })
+                }
                 className="min-h-[46px] py-3 px-2 sm:px-4 rounded-2xl bg-[#fffcf9] text-[#261e3c] hover:bg-[#fff4e8] text-[11.5px] min-[400px]:text-xs sm:text-sm font-black shadow-md transition whitespace-nowrap"
               >
                 내 사주 카드 미리보기
@@ -3014,10 +3038,12 @@ export default function HomePage() {
           pendingAction?.type === "menu"
             ? pendingAction.menu === "today"
               ? "☀️ 오늘 일진 · 조선 신분 행운카드 #1 무료 보기"
-              : `${
-                  SAJU_CATALOG_ITEMS.find((c) => c.id === pendingAction.menu)
-                    ?.title ?? "오늘의 운세"
-                } 보기`
+              : pendingAction.scrollToSajuCard
+                ? "✨ 내 사주 카드 미리보기"
+                : `${
+                    SAJU_CATALOG_ITEMS.find((c) => c.id === pendingAction.menu)
+                      ?.title ?? "오늘의 운세"
+                  } 보기`
             : pendingAction?.type === "chat"
             ? "💬 달토 1:1 상담실 (무료 수다권 3회) 입장하기"
             : undefined
@@ -3126,6 +3152,7 @@ export default function HomePage() {
           setReport(selectedReport);
           setPaidPlan(isFullUnlocked ? "allinone" : null);
           setResultInitialTab(isTodayCardOnly ? "today" : undefined);
+          setResultScrollToSajuCard(false);
           setKeeperPhone(selectedPhone ?? "");
           setPhase("result");
           window.scrollTo({ top: 0, behavior: "smooth" });
