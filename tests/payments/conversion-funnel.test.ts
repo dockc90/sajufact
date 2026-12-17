@@ -125,15 +125,15 @@ describe("First-Payment Conversion Improvements (Pack Selection, Deep Links & Fu
       });
     });
 
-    it("maps short SNS profile slugs (/th, /ig, /yt, /990) to clean UTM + lifetime preview URLs", () => {
+    it("maps short SNS profile slugs (/th, /ig, /yt) to clean UTM home (reports tab) URLs and keeps /990 on lifetime preview", () => {
       expect(resolveShortBioRedirect("th")).toBe(
-        "/?start=lifetime&utm_source=threads&utm_medium=bio&utm_campaign=profile_990"
+        "/?utm_source=threads&utm_medium=bio&utm_campaign=profile_990"
       );
       expect(resolveShortBioRedirect("ig")).toBe(
-        "/?start=lifetime&utm_source=ig&utm_medium=bio&utm_campaign=profile_990"
+        "/?utm_source=ig&utm_medium=bio&utm_campaign=profile_990"
       );
       expect(resolveShortBioRedirect("yt")).toBe(
-        "/?start=lifetime&utm_source=youtube&utm_medium=bio&utm_campaign=profile_990"
+        "/?utm_source=youtube&utm_medium=bio&utm_campaign=profile_990"
       );
       expect(resolveShortBioRedirect("990")).toBe("/?start=lifetime");
       expect(resolveShortBioRedirect("unknown")).toBeNull();
@@ -141,17 +141,17 @@ describe("First-Payment Conversion Improvements (Pack Selection, Deep Links & Fu
       const thRes = getTh(new NextRequest("https://daltosaju.com/th"));
       expect(thRes.status).toBe(307);
       expect(thRes.headers.get("location")).toBe(
-        "https://daltosaju.com/?start=lifetime&utm_source=threads&utm_medium=bio&utm_campaign=profile_990"
+        "https://daltosaju.com/?utm_source=threads&utm_medium=bio&utm_campaign=profile_990"
       );
 
       const igRes = getIg(new NextRequest("https://daltosaju.com/ig"));
       expect(igRes.headers.get("location")).toBe(
-        "https://daltosaju.com/?start=lifetime&utm_source=ig&utm_medium=bio&utm_campaign=profile_990"
+        "https://daltosaju.com/?utm_source=ig&utm_medium=bio&utm_campaign=profile_990"
       );
 
       const ytRes = getYt(new NextRequest("https://daltosaju.com/yt"));
       expect(ytRes.headers.get("location")).toBe(
-        "https://daltosaju.com/?start=lifetime&utm_source=youtube&utm_medium=bio&utm_campaign=profile_990"
+        "https://daltosaju.com/?utm_source=youtube&utm_medium=bio&utm_campaign=profile_990"
       );
 
       const r990 = get990(new NextRequest("https://daltosaju.com/990"));

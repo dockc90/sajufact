@@ -73,15 +73,16 @@ export function resolveStartDeepLink(
 }
 
 const SHORT_BIO_REDIRECTS: Readonly<Record<string, string>> = {
-  th: "/?start=lifetime&utm_source=threads&utm_medium=bio&utm_campaign=profile_990",
-  ig: "/?start=lifetime&utm_source=ig&utm_medium=bio&utm_campaign=profile_990",
-  yt: "/?start=lifetime&utm_source=youtube&utm_medium=bio&utm_campaign=profile_990",
+  th: "/?utm_source=threads&utm_medium=bio&utm_campaign=profile_990",
+  ig: "/?utm_source=ig&utm_medium=bio&utm_campaign=profile_990",
+  yt: "/?utm_source=youtube&utm_medium=bio&utm_campaign=profile_990",
   "990": "/?start=lifetime",
 };
 
 /**
- * SNS 프로필 상단 링크용 짧은 슬러그(/th, /ig, /yt, /990)를
- * UTM 추적 + 990원 정밀 사주 30% 무료 미리보기 직행 URL로 매핑합니다.
+ * SNS 프로필 상단 링크용 짧은 슬러그(/th, /ig, /yt)는
+ * 이탈 방지를 위해 입력 모달 자동 오픈 없이 홈 화면(정밀 사주 탭) + UTM 추적 URL로 연결하고,
+ * /990 슬러그는 990원 정밀 사주 미리보기 직행 URL로 매핑합니다.
  */
 export function resolveShortBioRedirect(slug?: string | null): string | null {
   const clean = (slug || "").trim().toLowerCase();

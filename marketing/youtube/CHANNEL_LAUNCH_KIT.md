@@ -57,9 +57,9 @@ dawn-corp@naver.com
 | *(선택 · 추후 추가)* | 인스타그램 / 스레드 공식 계정 | 운영 중인 SNS 계정 URL |
 
 > **프로필 단축 링크 지원 완료**:
-> - 유튜브 프로필: `https://daltosaju.com/yt` (클릭 즉시 990원 정밀 사주 미리보기 직행 + `utm_source=youtube&utm_medium=bio` 자동 기록)
-> - 스레드 프로필: `https://daltosaju.com/th` (`utm_source=threads&utm_medium=bio` 자동 기록)
-> - 인스타그램 프로필: `https://daltosaju.com/ig` (`utm_source=ig&utm_medium=bio` 자동 기록)
+> - 유튜브 프로필: `https://daltosaju.com/yt` (클릭 시 홈 화면 정밀 사주 카탈로그 이동 + `utm_source=youtube&utm_medium=bio` 자동 기록)
+> - 스레드 프로필: `https://daltosaju.com/th` (홈 화면 정밀 사주 카탈로그 이동 + `utm_source=threads&utm_medium=bio` 자동 기록)
+> - 인스타그램 프로필: `https://daltosaju.com/ig` (홈 화면 정밀 사주 카탈로그 이동 + `utm_source=ig&utm_medium=bio` 자동 기록)
 > - 공통 990원 직행: `https://daltosaju.com/990`
 
 ---
