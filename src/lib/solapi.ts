@@ -109,8 +109,8 @@ export async function sendOtpViaSolapi(
     };
   }
 
-  // 링크·미리보기 없이 깔끔한 SMS 단문(EUC-KR 90바이트 이내) 유지 — 알림창 복사 및 iOS/Android one-time-code 자동완성 지원
-  const smsText = `[달토사주] 인증번호는 [${code}]입니다. (3분 유효)`;
+  // 링크·대괄호 없이 깔끔한 SMS 단문(EUC-KR 90바이트 이내) 유지 — 갤럭시 알림창 복사 및 iOS/Android one-time-code 자동완성 최적화
+  const smsText = `[달토사주] 인증번호 ${code} 입니다. (3분 유효)`;
 
   const messagePayload: Record<string, unknown> = {
     to: normalizePhoneDigits(phoneDigits),
