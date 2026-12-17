@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Check,
+  ChevronLeft,
   ChevronRight,
   Copy,
   Gift,
@@ -18,6 +19,7 @@ import {
   Star,
   Trash2,
   X,
+  ZoomIn,
 } from "lucide-react";
 import { BUSINESS_INFO } from "@/lib/legal";
 import { formatPhoneNumber, normalizePhoneDigits } from "@/lib/order-security";
@@ -80,6 +82,27 @@ export interface SupportInquiryRecord {
 }
 
 const SUPPORT_STORAGE_KEY = "sajufact_support_inquiries_v1";
+
+const SNS_EVENT_EXAMPLES = [
+  {
+    src: "/images/sns-event/example-1-compatibility.jpg",
+    shortLabel: "궁합 결과",
+    title: "궁합 결과 스토리 예시",
+    alt: "궁합 결과 화면과 daltosaju.com 링크 스티커가 포함된 인스타 스토리 인증 예시",
+  },
+  {
+    src: "/images/sns-event/example-2-character-card.jpg",
+    shortLabel: "일주 카드",
+    title: "일주 캐릭터 카드 스토리 예시",
+    alt: "달토사주 일주 캐릭터 카드와 daltosaju.com 링크 스티커가 포함된 인스타 스토리 인증 예시",
+  },
+  {
+    src: "/images/sns-event/example-3-saju-report.jpg",
+    shortLabel: "사주 리포트",
+    title: "사주 리포트 스토리 예시",
+    alt: "990원 사주 결과 화면과 daltosaju.com 링크 스티커가 포함된 인스타 스토리 인증 예시",
+  },
+] as const;
 
 const TYPE_META: Record<
   SupportInquiryType,
@@ -340,6 +363,7 @@ export function SupportCenterModal({
   const [snsImages, setSnsImages] = useState<string[]>([]);
   const [snsSubmitting, setSnsSubmitting] = useState(false);
   const [snsError, setSnsError] = useState<string | null>(null);
+  const [snsPreviewIndex, setSnsPreviewIndex] = useState<number | null>(null);
 
   // 리뷰 남기기 상태
   const [rating, setRating] = useState(5);
@@ -363,6 +387,30 @@ export function SupportCenterModal({
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (snsPreviewIndex !== null) {
+        if (e.key === "Escape") {
+          setSnsPreviewIndex(null);
+          return;
+        }
+        if (e.key === "ArrowLeft") {
+          setSnsPreviewIndex(
+            (prev) =>
+              prev === null
+                ? null
+                : (prev - 1 + SNS_EVENT_EXAMPLES.length) %
+                  SNS_EVENT_EXAMPLES.length
+          );
+          return;
+        }
+        if (e.key === "ArrowRight") {
+          setSnsPreviewIndex(
+            (prev) =>
+              prev === null ? null : (prev + 1) % SNS_EVENT_EXAMPLES.length
+          );
+          return;
+        }
+        return;
+      }
       if (e.key !== "Escape") return;
       if (reviewRewardPopupOpen) {
         setReviewRewardPopupOpen(false);
@@ -374,7 +422,7 @@ export function SupportCenterModal({
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open, reviewRewardPopupOpen, onClose]);
+  }, [open, reviewRewardPopupOpen, snsPreviewIndex, onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -389,6 +437,7 @@ export function SupportCenterModal({
       setView(initialView);
       setInquiryTab(initialView === "sns_event" ? "sns_event" : "error");
       setReviewRewardPopupOpen(false);
+      setSnsPreviewIndex(null);
       setSnsError(null);
       const seedPhone = (defaultPhone || loadOrderDraft().phone || "").trim();
       if (seedPhone) {
@@ -1415,6 +1464,50 @@ export function SupportCenterModal({
                   </button>
                 </div>
 
+                {/* 인스타 스토리 인증 예시 3종 (한 줄 축소 썸네일 + 터치/클릭 확대) */}
+                <div className="glass-card rounded-2xl p-3.5 space-y-2.5 border border-violet-200/70">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-black text-[#261e3c]">
+                      📸 인증 스토리 예시
+                    </p>
+                    <span className="text-[10.5px] font-semibold text-[#6a5f7d]">
+                      터치하면 크게 볼 수 있어요
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {SNS_EVENT_EXAMPLES.map((example, idx) => (
+                      <button
+                        key={example.src}
+                        type="button"
+                        onClick={() => setSnsPreviewIndex(idx)}
+                        aria-label={`${example.title} 크게 보기`}
+                        className="group relative overflow-hidden rounded-xl border border-violet-200/80 bg-[#f8f1fb] shadow-2xs transition hover:border-violet-400 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-violet-400"
+                      >
+                        <div className="aspect-[2/3] w-full overflow-hidden">
+                          <img
+                            src={example.src}
+                            alt={example.alt}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-full w-full object-cover object-top transition duration-200 group-hover:scale-105"
+                          />
+                        </div>
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-1.5 right-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs"
+                        >
+                          <ZoomIn className="h-3 w-3" />
+                        </span>
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-1.5 pt-4 pb-1.5 text-center">
+                          <span className="block truncate text-[10px] font-bold text-white">
+                            예시 {idx + 1} · {example.shortLabel}
+                          </span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 {/* 휴대폰 번호 입력 (필수) */}
                 <div className="space-y-1.5">
                   <label
@@ -2242,6 +2335,99 @@ export function SupportCenterModal({
             >
               확인
             </button>
+          </div>
+        </div>
+      )}
+
+      {snsPreviewIndex !== null && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={SNS_EVENT_EXAMPLES[snsPreviewIndex].title}
+          className="fixed inset-0 z-[75] flex flex-col items-center justify-center bg-black/85 backdrop-blur-xs p-4"
+          onClick={() => setSnsPreviewIndex(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex w-full max-w-[420px] flex-col items-center gap-3"
+          >
+            <div className="flex w-full items-center justify-between gap-2 px-1 text-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="inline-flex shrink-0 items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-extrabold text-[#f7d78c]">
+                  {snsPreviewIndex + 1} / {SNS_EVENT_EXAMPLES.length}
+                </span>
+                <p className="truncate text-xs sm:text-sm font-bold text-white">
+                  {SNS_EVENT_EXAMPLES[snsPreviewIndex].title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSnsPreviewIndex(null)}
+                aria-label="예시 이미지 닫기"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="relative flex w-full items-center justify-center">
+              <button
+                type="button"
+                onClick={() =>
+                  setSnsPreviewIndex(
+                    (prev) =>
+                      prev === null
+                        ? null
+                        : (prev - 1 + SNS_EVENT_EXAMPLES.length) %
+                          SNS_EVENT_EXAMPLES.length
+                  )
+                }
+                aria-label="이전 예시 보기"
+                className="absolute left-1 sm:-left-11 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white border border-white/20 transition hover:bg-black/75"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+
+              <img
+                src={SNS_EVENT_EXAMPLES[snsPreviewIndex].src}
+                alt={SNS_EVENT_EXAMPLES[snsPreviewIndex].alt}
+                className="max-h-[75vh] w-auto max-w-full rounded-2xl border border-white/15 object-contain shadow-2xl"
+              />
+
+              <button
+                type="button"
+                onClick={() =>
+                  setSnsPreviewIndex(
+                    (prev) =>
+                      prev === null
+                        ? null
+                        : (prev + 1) % SNS_EVENT_EXAMPLES.length
+                  )
+                }
+                aria-label="다음 예시 보기"
+                className="absolute right-1 sm:-right-11 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white border border-white/20 transition hover:bg-black/75"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {SNS_EVENT_EXAMPLES.map((example, idx) => (
+                <button
+                  key={example.src}
+                  type="button"
+                  onClick={() => setSnsPreviewIndex(idx)}
+                  aria-label={`${example.title} 선택`}
+                  className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                    idx === snsPreviewIndex
+                      ? "bg-white text-[#261e3c] shadow-sm"
+                      : "bg-white/15 text-white/85 hover:bg-white/25"
+                  }`}
+                >
+                  예시 {idx + 1} · {example.shortLabel}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}
