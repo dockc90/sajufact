@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
           ok: false,
           notConfigured: true,
           error:
-            "카카오 알림톡 인증 설정이 준비 중입니다. 설정 완료 후 바로 휴대폰 6자리 인증을 이용하실 수 있습니다.",
+            "휴대폰 문자 인증 설정이 준비 중입니다. 설정 완료 후 바로 휴대폰 6자리 인증을 이용하실 수 있습니다.",
         },
         { status: 503 }
       );

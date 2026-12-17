@@ -1,11 +1,23 @@
 import crypto from "crypto";
-import { BUSINESS_INFO } from "@/lib/legal";
+import { fetch as undiciFetch, ProxyAgent } from "undici";
 import { normalizePhoneDigits } from "@/lib/order-security";
+
+let cachedProxyUrl = "";
+let cachedProxyAgent: ProxyAgent | null = null;
+
+function getHttpProxyAgent(proxyUrl: string): ProxyAgent {
+  if (!cachedProxyAgent || cachedProxyUrl !== proxyUrl) {
+    cachedProxyUrl = proxyUrl;
+    cachedProxyAgent = new ProxyAgent(proxyUrl);
+  }
+  return cachedProxyAgent;
+}
 
 export interface SolapiConfigStatus {
   apiKeyConfigured: boolean;
   smsConfigured: boolean;
   alimtalkConfigured: boolean;
+  proxyConfigured: boolean;
   ready: boolean;
   mode: "alimtalk_and_sms" | "alimtalk_only" | "sms_only" | "unconfigured";
 }
@@ -16,16 +28,22 @@ export function getSolapiConfigStatus(): SolapiConfigStatus {
   const sender = normalizePhoneDigits(process.env.SOLAPI_SENDER_PHONE);
   const pfId = process.env.SOLAPI_PFID?.trim();
   const templateId = process.env.SOLAPI_OTP_TEMPLATE_ID?.trim();
+  const proxyUrl =
+    process.env.FIXIE_URL?.trim() ||
+    process.env.SOLAPI_HTTP_PROXY_URL?.trim() ||
+    process.env.SOLAPI_PROXY_URL?.trim();
 
   const apiKeyConfigured = Boolean(apiKey && apiSecret);
   const smsConfigured = Boolean(apiKeyConfigured && sender.length >= 8);
   const alimtalkConfigured = Boolean(apiKeyConfigured && pfId && templateId);
+  const proxyConfigured = Boolean(proxyUrl);
   const ready = alimtalkConfigured || smsConfigured;
 
   return {
     apiKeyConfigured,
     smsConfigured,
     alimtalkConfigured,
+    proxyConfigured,
     ready,
     mode:
       alimtalkConfigured && smsConfigured
@@ -87,12 +105,12 @@ export async function sendOtpViaSolapi(
       ok: false,
       channel: "none",
       error:
-        "카카오 알림톡 인증 설정이 아직 완료되지 않았습니다. 잠시 후 다시 시도해 주세요.",
+        "휴대폰 문자 인증 설정이 아직 완료되지 않았습니다. 잠시 후 다시 시도해 주세요.",
     };
   }
 
-  // WebOTP API 표준 포맷(@도메인 #코드) 포함 + EUC-KR 90바이트(SMS 단문) 이내 유지
-  const smsText = `[달토사주] 인증번호 [${code}] (3분 유효)\n@${BUSINESS_INFO.domain} #${code}`;
+  // 링크·미리보기 없이 깔끔한 SMS 단문(EUC-KR 90바이트 이내) 유지 — 알림창 복사 및 iOS/Android one-time-code 자동완성 지원
+  const smsText = `[달토사주] 인증번호는 [${code}]입니다. (3분 유효)`;
 
   const messagePayload: Record<string, unknown> = {
     to: normalizePhoneDigits(phoneDigits),
@@ -117,22 +135,41 @@ export async function sendOtpViaSolapi(
     messagePayload.text = smsText;
   }
 
+  const httpProxyUrl =
+    process.env.FIXIE_URL?.trim() || process.env.SOLAPI_HTTP_PROXY_URL?.trim() || "";
+  const reverseProxyBase = process.env.SOLAPI_PROXY_URL?.trim().replace(/\/+$/, "") || "";
+  const proxySecret = process.env.SOLAPI_PROXY_SECRET?.trim() || "";
+  const apiBase = httpProxyUrl
+    ? "https://api.solapi.com"
+    : reverseProxyBase || "https://api.solapi.com";
+  const headers: Record<string, string> = {
+    Authorization: createSolapiAuthHeader(apiKey, apiSecret),
+    "Content-Type": "application/json; charset=utf-8",
+  };
+  if (!httpProxyUrl && reverseProxyBase && proxySecret) {
+    headers["X-Proxy-Secret"] = proxySecret;
+  }
+
   const controller = new AbortController();
   const tid = setTimeout(() => controller.abort(), 10000);
   try {
-    const res = await fetch(
-      "https://api.solapi.com/messages/v4/send-many/detail",
-      {
-        method: "POST",
-        headers: {
-          Authorization: createSolapiAuthHeader(apiKey, apiSecret),
-          "Content-Type": "application/json; charset=utf-8",
-        },
-        body: JSON.stringify({ messages: [messagePayload] }),
-        signal: controller.signal,
-        cache: "no-store",
-      }
-    );
+    const endpoint = `${apiBase}/messages/v4/send-many/detail`;
+    const body = JSON.stringify({ messages: [messagePayload] });
+    const res = httpProxyUrl
+      ? await undiciFetch(endpoint, {
+          method: "POST",
+          headers,
+          body,
+          signal: controller.signal,
+          dispatcher: getHttpProxyAgent(httpProxyUrl),
+        })
+      : await fetch(endpoint, {
+          method: "POST",
+          headers,
+          body,
+          signal: controller.signal,
+          cache: "no-store",
+        });
 
     if (!res.ok) {
       const errBody = await res.text().catch(() => "");
