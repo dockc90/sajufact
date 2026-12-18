@@ -234,7 +234,7 @@ export function loadPendingOtpState(nowMs = Date.now()): PendingOtpState | null 
       channelLabel:
         typeof parsed.channelLabel === "string" && parsed.channelLabel
           ? parsed.channelLabel
-          : "카카오 알림톡/문자",
+          : "문자(SMS)",
       expiresAtMs: parsed.expiresAtMs,
       cooldownUntilMs:
         typeof parsed.cooldownUntilMs === "number" ? parsed.cooldownUntilMs : 0,

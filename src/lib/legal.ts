@@ -54,7 +54,7 @@ export const LEGAL_NOTICES = {
 export const DOMESTIC_DELEGATION_PROVIDERS = [
   {
     company: "주식회사 솔라피 (Solapi)",
-    task: "휴대폰 6자리 본인확인 인증번호(SMS · 카카오 알림톡) 발송 대행",
+    task: "휴대폰 6자리 본인확인 인증번호(SMS) 발송 대행",
     items: "휴대폰 번호",
     retention: "위탁 계약 종료 시 또는 관련 법령상 보존기간 경과 시까지",
   },

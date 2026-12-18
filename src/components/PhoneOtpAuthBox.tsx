@@ -7,15 +7,14 @@ import {
   Check,
   CheckCircle2,
   ClipboardPaste,
-  Clock,
   Copy,
   ExternalLink,
   Info,
   KeyRound,
   MessageSquareText,
-  RefreshCw,
   ShieldCheck,
   Smartphone,
+  Sparkles,
 } from "lucide-react";
 import {
   buildExternalBrowserUrl,
@@ -92,6 +91,7 @@ export function PhoneOtpAuthBox({
   const [adLoading, setAdLoading] = useState(false);
   const [inAppInfo, setInAppInfo] = useState<InAppBrowserInfo | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [focusTrigger, setFocusTrigger] = useState(0);
   const adRevealTapCountRef = useRef(0);
   const adRevealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const otpInputRef = useRef<HTMLInputElement | null>(null);
@@ -290,7 +290,7 @@ export function PhoneOtpAuthBox({
         ok?: boolean;
         error?: string;
         phoneMasked?: string;
-        channel?: "alimtalk" | "sms" | "test_mock" | "none";
+        channel?: "sms" | "test_mock" | "none";
         expiresInSeconds?: number;
         cooldownSeconds?: number;
         retryAfterSeconds?: number;
@@ -306,8 +306,7 @@ export function PhoneOtpAuthBox({
         return;
       }
 
-      const chText =
-        data.channel === "alimtalk" ? "카카오 알림톡/문자" : "문자(SMS)";
+      const chText = "문자(SMS)";
       const expSec = data.expiresInSeconds ?? 180;
       const coolSec = data.cooldownSeconds ?? 60;
       const now = Date.now();
@@ -327,13 +326,9 @@ export function PhoneOtpAuthBox({
         cooldownUntilMs: now + coolSec * 1000,
       });
       setInfoMsg(
-        data.channel === "alimtalk"
-          ? `${data.phoneMasked || phone}로 6자리 인증번호를 카카오 알림톡 발송했습니다. 번호를 복사해 오면 '붙여넣기'로 바로 인증돼요.`
-          : `${data.phoneMasked || phone}로 6자리 인증번호를 ${chText} 발송했습니다. 키보드 위 자동완성으로 바로 입력할 수 있어요.`
+        `${data.phoneMasked || phone} 번호로 6자리 인증번호를 발송했어요. (3분 이내 입력)`
       );
-      queueMicrotask(() => {
-        otpInputRef.current?.focus();
-      });
+      setFocusTrigger((n) => n + 1);
     } catch {
       setErrorMsg("네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
@@ -432,6 +427,21 @@ export function PhoneOtpAuthBox({
     e.preventDefault();
     await verifyOtpCode(code);
   };
+
+  // 인증번호 입력칸이 마운트된 뒤 안전하게 자동 포커스 (모바일 키보드 & 원탭 OTP 자동완성 유도)
+  useEffect(() => {
+    if (!codeSent || focusTrigger === 0) return;
+    const raf = requestAnimationFrame(() => {
+      otpInputRef.current?.focus({ preventScroll: false });
+    });
+    const tid = setTimeout(() => {
+      otpInputRef.current?.focus({ preventScroll: false });
+    }, 120);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(tid);
+    };
+  }, [codeSent, focusTrigger]);
 
   // WebOTP API (Android Chrome / Samsung Internet SMS 자동 수신·입력)
   useEffect(() => {
@@ -535,7 +545,7 @@ export function PhoneOtpAuthBox({
   const formatTimer = (sec: number) => {
     const m = Math.floor(sec / 60);
     const s = sec % 60;
-    return `${m}:${String(s).padStart(2, "0")}`;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   };
 
   return (
@@ -649,20 +659,19 @@ export function PhoneOtpAuthBox({
               !otpConsentAgreed
             }
             onClick={() => void handleSendOtp()}
-            className="shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl border border-violet-300 bg-violet-50 hover:bg-violet-100 disabled:opacity-50 text-xs font-black text-[#4c3787] transition flex items-center gap-1"
+            className={`shrink-0 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-xs font-black transition flex items-center gap-1 ${
+              codeSent
+                ? "bg-[#261e3c] text-[#f7d78c] hover:bg-[#352954] disabled:opacity-75"
+                : "border border-violet-300 bg-violet-50 hover:bg-violet-100 disabled:opacity-50 text-[#4c3787]"
+            }`}
           >
-            {sending ? (
-              "발송 중..."
-            ) : cooldownLeft > 0 ? (
-              <>
-                <RefreshCw className="w-3 h-3" />
-                {cooldownLeft}초
-              </>
-            ) : codeSent ? (
-              "재발송"
-            ) : (
-              "인증번호 받기"
-            )}
+            {sending
+              ? "발송 중..."
+              : cooldownLeft > 0
+                ? `재전송 (${cooldownLeft}초)`
+                : codeSent
+                  ? "재전송"
+                  : "인증번호 받기"}
           </button>
         </div>
 
@@ -699,47 +708,57 @@ export function PhoneOtpAuthBox({
           </span>
         </label>
 
-        {/* 2행: 6자리 인증번호 입력 (iOS/Android 원탭 자동완성 one-time-code) + 인증 완료 */}
+        {/* 2행: 인증번호 발송 후 나타나는 6자리 입력 강조 카드 (iOS/Android 원탭 자동완성 one-time-code) */}
         {codeSent && (
-          <div className="space-y-1.5">
+          <div className="rounded-2xl bg-gradient-to-b from-[#fffaf0] to-[#fff4e8] border-2 border-[#e5c998]/90 p-3 shadow-sm space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11.5px] sm:text-xs font-black text-[#261e3c] flex items-center gap-1.5">
+                <MessageSquareText className="w-3.5 h-3.5 text-[#b54872] shrink-0" />
+                <span>{channelLabel}로 6자리 인증번호를 보냈어요</span>
+              </p>
+              <span
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-black tabular-nums ${
+                  expiresLeft > 0
+                    ? "bg-[#261e3c] text-[#f7d78c]"
+                    : "bg-rose-600 text-white"
+                }`}
+              >
+                {expiresLeft > 0 ? formatTimer(expiresLeft) : "만료"}
+              </span>
+            </div>
+
             <div className="flex items-center gap-2 w-full">
-              <div className="relative flex-1 min-w-0">
-                <MessageSquareText className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-rose-400" />
-                <input
-                  ref={otpInputRef}
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  value={code}
-                  onChange={(e) => {
-                    const nextCode = extractSixDigitOtp(e.target.value);
-                    if (nextCode !== code) {
-                      lastAutoSubmittedCodeRef.current = null;
-                    }
-                    setCode(nextCode);
+              <input
+                ref={otpInputRef}
+                name="one-time-code"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="one-time-code"
+                enterKeyHint="done"
+                maxLength={6}
+                value={code}
+                onChange={(e) => {
+                  const nextCode = extractSixDigitOtp(e.target.value);
+                  if (nextCode !== code) {
+                    lastAutoSubmittedCodeRef.current = null;
+                  }
+                  setCode(nextCode);
+                  setErrorMsg(null);
+                }}
+                onPaste={(e) => {
+                  const pasted = e.clipboardData?.getData("text") || "";
+                  const extracted = extractSixDigitOtp(pasted);
+                  if (extracted) {
+                    e.preventDefault();
+                    lastAutoSubmittedCodeRef.current = null;
+                    setCode(extracted);
                     setErrorMsg(null);
-                  }}
-                  onPaste={(e) => {
-                    const pasted = e.clipboardData?.getData("text") || "";
-                    const extracted = extractSixDigitOtp(pasted);
-                    if (extracted) {
-                      e.preventDefault();
-                      lastAutoSubmittedCodeRef.current = null;
-                      setCode(extracted);
-                      setErrorMsg(null);
-                    }
-                  }}
-                  placeholder="인증번호 6자리"
-                  className="w-full min-w-0 pl-8 pr-14 py-2.5 rounded-xl bg-white border border-violet-200 text-xs sm:text-sm font-black tracking-[0.2em] text-slate-900 placeholder:tracking-normal placeholder:font-semibold placeholder:text-slate-400 focus:outline-none focus:border-[#5c489b]"
-                />
-                {expiresLeft > 0 && (
-                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5 text-[10.5px] font-extrabold text-rose-500">
-                    <Clock className="w-3 h-3" />
-                    {formatTimer(expiresLeft)}
-                  </span>
-                )}
-              </div>
+                  }
+                }}
+                placeholder="인증번호 6자리 입력"
+                className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-white border-2 border-[#261e3c]/80 text-sm sm:text-base font-black tracking-[0.22em] text-[#261e3c] placeholder:tracking-normal placeholder:font-semibold placeholder:text-slate-400 focus:outline-none focus:border-[#5c489b] focus:ring-2 focus:ring-[#f7d78c]/70"
+              />
               <button
                 type="submit"
                 disabled={verifying || code.length < 6 || expiresLeft === 0}
@@ -748,23 +767,29 @@ export function PhoneOtpAuthBox({
                 {verifying ? "확인 중..." : submitLabel}
               </button>
             </div>
+
             <div className="flex items-center justify-between gap-2">
               <p
-                className={`text-[10.5px] break-keep ${
+                className={`text-[10.5px] leading-snug break-keep flex items-start gap-1 ${
                   expiresLeft === 0
-                    ? "text-rose-600 font-bold"
-                    : "text-slate-500"
+                    ? "text-rose-700 font-bold"
+                    : "text-[#5b4c6f] font-semibold"
                 }`}
               >
-                {expiresLeft === 0
-                  ? "인증번호 유효시간이 만료되었어요. 위 '재발송' 버튼을 눌러 새 인증번호를 받아주세요."
-                  : `${channelLabel}로 전송된 6자리 숫자를 입력하면 자동으로 인증됩니다. (유효시간 3분)`}
+                {expiresLeft > 0 && (
+                  <Sparkles className="w-3 h-3 shrink-0 mt-0.5 text-[#c2410c]" />
+                )}
+                <span>
+                  {expiresLeft === 0
+                    ? "인증번호 유효시간이 만료되었어요. 위 '재전송' 버튼을 눌러 새 인증번호를 받아주세요."
+                    : "문자 알림창의 6자리 숫자를 입력하면 자동으로 인증됩니다."}
+                </span>
               </p>
               {expiresLeft > 0 && code.length < 6 && (
                 <button
                   type="button"
                   onClick={() => void handlePasteFromClipboard()}
-                  className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50/80 hover:bg-violet-100 px-2 py-1 text-[10.5px] font-extrabold text-[#4c3787] transition whitespace-nowrap"
+                  className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-white/90 hover:bg-violet-50 px-2 py-1 text-[10.5px] font-extrabold text-[#4c3787] transition whitespace-nowrap"
                 >
                   <ClipboardPaste className="w-3 h-3" />
                   <span>붙여넣기</span>
@@ -776,8 +801,8 @@ export function PhoneOtpAuthBox({
       </form>
 
       {infoMsg && !errorMsg && (
-        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px] font-bold text-emerald-800 flex items-start gap-1.5 break-keep">
-          <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-600" />
+        <div className="rounded-xl bg-[#f4f0ff] border border-[#ddd2f7] px-3 py-2 text-[11px] font-bold text-[#3f2c7a] flex items-start gap-1.5 break-keep">
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#5c489b]" />
           <span>{infoMsg}</span>
         </div>
       )}

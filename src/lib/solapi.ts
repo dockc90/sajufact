@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { fetch as undiciFetch, ProxyAgent } from "undici";
+import { BUSINESS_INFO } from "@/lib/legal";
 import { normalizePhoneDigits } from "@/lib/order-security";
 
 let cachedProxyUrl = "";
@@ -19,15 +20,13 @@ export interface SolapiConfigStatus {
   alimtalkConfigured: boolean;
   proxyConfigured: boolean;
   ready: boolean;
-  mode: "alimtalk_and_sms" | "alimtalk_only" | "sms_only" | "unconfigured";
+  mode: "sms_only" | "unconfigured";
 }
 
 export function getSolapiConfigStatus(): SolapiConfigStatus {
   const apiKey = process.env.SOLAPI_API_KEY?.trim();
   const apiSecret = process.env.SOLAPI_API_SECRET?.trim();
   const sender = normalizePhoneDigits(process.env.SOLAPI_SENDER_PHONE);
-  const pfId = process.env.SOLAPI_PFID?.trim();
-  const templateId = process.env.SOLAPI_OTP_TEMPLATE_ID?.trim();
   const proxyUrl =
     process.env.FIXIE_URL?.trim() ||
     process.env.SOLAPI_HTTP_PROXY_URL?.trim() ||
@@ -35,24 +34,15 @@ export function getSolapiConfigStatus(): SolapiConfigStatus {
 
   const apiKeyConfigured = Boolean(apiKey && apiSecret);
   const smsConfigured = Boolean(apiKeyConfigured && sender.length >= 8);
-  const alimtalkConfigured = Boolean(apiKeyConfigured && pfId && templateId);
   const proxyConfigured = Boolean(proxyUrl);
-  const ready = alimtalkConfigured || smsConfigured;
 
   return {
     apiKeyConfigured,
     smsConfigured,
-    alimtalkConfigured,
+    alimtalkConfigured: false,
     proxyConfigured,
-    ready,
-    mode:
-      alimtalkConfigured && smsConfigured
-        ? "alimtalk_and_sms"
-        : alimtalkConfigured
-          ? "alimtalk_only"
-          : smsConfigured
-            ? "sms_only"
-            : "unconfigured",
+    ready: smsConfigured,
+    mode: smsConfigured ? "sms_only" : "unconfigured",
   };
 }
 
@@ -68,16 +58,21 @@ function createSolapiAuthHeader(apiKey: string, apiSecret: string): string {
 
 export interface SendOtpMessageResult {
   ok: boolean;
-  channel: "alimtalk" | "sms" | "test_mock" | "none";
+  channel: "sms" | "test_mock" | "none";
   error?: string;
 }
 
+export function buildOtpSmsText(
+  code: string,
+  domain: string = BUSINESS_INFO.domain
+): string {
+  // 90바이트(EUC-KR) 이내 SMS 단문 유지 + 갤럭시/iOS 키보드 원탭 자동완성 및 WebOTP(@domain #code) 최적화
+  return `[달토사주] 인증번호 ${code} (3분 유효)\n@${domain} #${code}`;
+}
+
 /**
- * 솔라피(Solapi) REST API v4로 6자리 인증번호 발송:
- * - SOLAPI_PFID + SOLAPI_OTP_TEMPLATE_ID가 있으면 카카오 알림톡으로 발송
- *   - SOLAPI_SENDER_PHONE이 없으면(또는 SOLAPI_DISABLE_SMS="true") 알림톡 단독 발송(disableSms: true, from/text 생략 → 고정 IP 불필요)
- *   - SOLAPI_SENDER_PHONE이 함께 설정되어 있으면 SMS 자동 대체 발송(disableSms: false)
- * - 알림톡 미설정이고 SOLAPI_SENDER_PHONE만 있으면 SMS 단문 발송
+ * 솔라피(Solapi) REST API v4로 6자리 인증번호 SMS 단문 전용 발송
+ * (카카오 알림톡은 완전 비활성화하여 모바일 키보드 원탭 자동완성 및 WebOTP만 사용)
  */
 export async function sendOtpViaSolapi(
   phoneDigits: string,
@@ -94,13 +89,9 @@ export async function sendOtpViaSolapi(
   const apiKey = process.env.SOLAPI_API_KEY?.trim() || "";
   const apiSecret = process.env.SOLAPI_API_SECRET?.trim() || "";
   const sender = normalizePhoneDigits(process.env.SOLAPI_SENDER_PHONE);
-  const pfId = process.env.SOLAPI_PFID?.trim() || "";
-  const templateId = process.env.SOLAPI_OTP_TEMPLATE_ID?.trim() || "";
-
-  const useAlimtalk = Boolean(pfId && templateId);
   const hasSender = sender.length >= 8;
 
-  if (!apiKey || !apiSecret || (!useAlimtalk && !hasSender)) {
+  if (!apiKey || !apiSecret || !hasSender) {
     return {
       ok: false,
       channel: "none",
@@ -109,31 +100,11 @@ export async function sendOtpViaSolapi(
     };
   }
 
-  // 링크·대괄호 없이 깔끔한 SMS 단문(EUC-KR 90바이트 이내) 유지 — 갤럭시 알림창 복사 및 iOS/Android one-time-code 자동완성 최적화
-  const smsText = `[달토사주] 인증번호 ${code} 입니다. (3분 유효)`;
-
-  const messagePayload: Record<string, unknown> = {
+  const messagePayload = {
     to: normalizePhoneDigits(phoneDigits),
+    from: sender,
+    text: buildOtpSmsText(code),
   };
-
-  if (useAlimtalk) {
-    const disableSms = !hasSender || process.env.SOLAPI_DISABLE_SMS === "true";
-    if (!disableSms && hasSender) {
-      messagePayload.from = sender;
-    }
-    messagePayload.kakaoOptions = {
-      pfId,
-      templateId,
-      variables: {
-        "#{인증번호}": code,
-        "#{code}": code,
-      },
-      disableSms,
-    };
-  } else {
-    messagePayload.from = sender;
-    messagePayload.text = smsText;
-  }
 
   const httpProxyUrl =
     process.env.FIXIE_URL?.trim() || process.env.SOLAPI_HTTP_PROXY_URL?.trim() || "";
@@ -176,10 +147,8 @@ export async function sendOtpViaSolapi(
       console.error("[Solapi] Send failed:", res.status, errBody.slice(0, 300));
       return {
         ok: false,
-        channel: useAlimtalk ? "alimtalk" : "sms",
-        error: useAlimtalk
-          ? "인증번호 알림톡 발송에 실패했습니다. 잠시 후 다시 시도해 주세요."
-          : "인증번호 문자 발송에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+        channel: "sms",
+        error: "인증번호 문자 발송에 실패했습니다. 잠시 후 다시 시도해 주세요.",
       };
     }
 
@@ -197,22 +166,20 @@ export async function sendOtpViaSolapi(
       );
       return {
         ok: false,
-        channel: useAlimtalk ? "alimtalk" : "sms",
-        error: useAlimtalk
-          ? "인증번호 알림톡 발송이 거부되었습니다. 휴대폰 번호를 확인해 주세요."
-          : "인증번호 문자 발송이 거부되었습니다. 휴대폰 번호를 확인해 주세요.",
+        channel: "sms",
+        error: "인증번호 문자 발송이 거부되었습니다. 휴대폰 번호를 확인해 주세요.",
       };
     }
 
     return {
       ok: true,
-      channel: useAlimtalk ? "alimtalk" : "sms",
+      channel: "sms",
     };
   } catch (err) {
     console.error("[Solapi] Network error:", err);
     return {
       ok: false,
-      channel: useAlimtalk ? "alimtalk" : "sms",
+      channel: "sms",
       error: "인증번호 발송 서버 연결에 실패했습니다. 잠시 후 다시 시도해 주세요.",
     };
   } finally {
