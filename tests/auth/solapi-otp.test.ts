@@ -35,10 +35,10 @@ describe("Solapi SMS-only OTP delivery (Alimtalk disabled)", () => {
     vi.restoreAllMocks();
   });
 
-  it("formats OTP SMS with WebOTP suffix within 90 EUC-KR bytes", () => {
-    const text = buildOtpSmsText("408625", "daltosaju.com");
-    expect(text).toContain("408625");
-    expect(text.endsWith("\n@daltosaju.com #408625")).toBe(true);
+  it("formats clean SMS OTP without WebOTP @domain suffix within 90 EUC-KR bytes", () => {
+    const text = buildOtpSmsText("408625");
+    expect(text).toBe("[달토사주] 인증번호 408625 입니다. (3분 유효)");
+    expect(text).not.toContain("@daltosaju.com");
     expect(estimateEucKrBytes(text)).toBeLessThanOrEqual(90);
     expect(extractSixDigitOtp(text)).toBe("408625");
   });
@@ -63,7 +63,9 @@ describe("Solapi SMS-only OTP delivery (Alimtalk disabled)", () => {
     };
     expect(body.messages[0]?.from).toBe("07045198604");
     expect(body.messages[0]?.kakaoOptions).toBeUndefined();
-    expect(String(body.messages[0]?.text)).toContain("@daltosaju.com #408625");
+    expect(String(body.messages[0]?.text)).toBe(
+      "[달토사주] 인증번호 408625 입니다. (3분 유효)"
+    );
   });
 
   it("reports unconfigured when sender phone is missing even if Alimtalk env vars exist", async () => {

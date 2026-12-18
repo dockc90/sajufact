@@ -1,6 +1,5 @@
 import crypto from "crypto";
 import { fetch as undiciFetch, ProxyAgent } from "undici";
-import { BUSINESS_INFO } from "@/lib/legal";
 import { normalizePhoneDigits } from "@/lib/order-security";
 
 let cachedProxyUrl = "";
@@ -62,12 +61,9 @@ export interface SendOtpMessageResult {
   error?: string;
 }
 
-export function buildOtpSmsText(
-  code: string,
-  domain: string = BUSINESS_INFO.domain
-): string {
-  // 90바이트(EUC-KR) 이내 SMS 단문 유지 + 갤럭시/iOS 키보드 원탭 자동완성 및 WebOTP(@domain #code) 최적화
-  return `[달토사주] 인증번호 ${code} (3분 유효)\n@${domain} #${code}`;
+export function buildOtpSmsText(code: string): string {
+  // 90바이트(EUC-KR) 이내 SMS 단문 유지 — 갤럭시/iOS 키보드 one-time-code 원탭 자동완성 최적화 (Chrome WebOTP 권한 팝업 미유발)
+  return `[달토사주] 인증번호 ${code} 입니다. (3분 유효)`;
 }
 
 /**

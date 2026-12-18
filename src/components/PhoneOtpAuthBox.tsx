@@ -6,7 +6,6 @@ import {
   AlertCircle,
   Check,
   CheckCircle2,
-  ClipboardPaste,
   Copy,
   ExternalLink,
   Info,
@@ -443,45 +442,6 @@ export function PhoneOtpAuthBox({
     };
   }, [codeSent, focusTrigger]);
 
-  // WebOTP API (Android Chrome / Samsung Internet SMS 자동 수신·입력)
-  useEffect(() => {
-    if (!codeSent || expiresAtMs <= Date.now()) return;
-    if (
-      typeof window === "undefined" ||
-      !("OTPCredential" in window) ||
-      !navigator.credentials?.get
-    ) {
-      return;
-    }
-
-    const abortController = new AbortController();
-    const getCredentials = navigator.credentials.get.bind(
-      navigator.credentials
-    ) as (options: {
-      otp: { transport: string[] };
-      signal: AbortSignal;
-    }) => Promise<{ code?: string } | null>;
-
-    getCredentials({
-      otp: { transport: ["sms"] },
-      signal: abortController.signal,
-    })
-      .then((cred) => {
-        const extracted = extractSixDigitOtp(cred?.code || "");
-        if (extracted.length === 6) {
-          setCode(extracted);
-          setErrorMsg(null);
-        }
-      })
-      .catch(() => {
-        // 사용자 취소·미지원·Abort 시 조용히 무시
-      });
-
-    return () => {
-      abortController.abort();
-    };
-  }, [codeSent, expiresAtMs]);
-
   // 6자리 숫자 완성 시 자동 인증 제출 (중복·실패 무한루프 방지)
   useEffect(() => {
     if (
@@ -499,29 +459,6 @@ export function PhoneOtpAuthBox({
     lastAutoSubmittedCodeRef.current = code;
     void verifyOtpCode(code);
   }, [code, codeSent, expiresLeft, phone, verifyOtpCode, verifying]);
-
-  const handlePasteFromClipboard = async () => {
-    setErrorMsg(null);
-    if (typeof navigator === "undefined" || !navigator.clipboard?.readText) {
-      otpInputRef.current?.focus();
-      setErrorMsg("입력창을 길게 눌러 인증번호를 붙여넣어 주세요.");
-      return;
-    }
-    try {
-      const text = await navigator.clipboard.readText();
-      const extracted = extractSixDigitOtp(text);
-      if (extracted.length === 6) {
-        lastAutoSubmittedCodeRef.current = null;
-        setCode(extracted);
-      } else {
-        otpInputRef.current?.focus();
-        setErrorMsg("복사된 내용에서 6자리 숫자를 찾지 못했어요. 직접 입력해 주세요.");
-      }
-    } catch {
-      otpInputRef.current?.focus();
-      setErrorMsg("클립보드 접근이 거부되었어요. 입력창을 길게 눌러 붙여넣어 주세요.");
-    }
-  };
 
   const handleOpenExternalBrowser = () => {
     if (typeof window === "undefined" || !inAppInfo) return;
@@ -768,34 +705,22 @@ export function PhoneOtpAuthBox({
               </button>
             </div>
 
-            <div className="flex items-center justify-between gap-2">
-              <p
-                className={`text-[10.5px] leading-snug break-keep flex items-start gap-1 ${
-                  expiresLeft === 0
-                    ? "text-rose-700 font-bold"
-                    : "text-[#5b4c6f] font-semibold"
-                }`}
-              >
-                {expiresLeft > 0 && (
-                  <Sparkles className="w-3 h-3 shrink-0 mt-0.5 text-[#c2410c]" />
-                )}
-                <span>
-                  {expiresLeft === 0
-                    ? "인증번호 유효시간이 만료되었어요. 위 '재전송' 버튼을 눌러 새 인증번호를 받아주세요."
-                    : "문자 알림창의 6자리 숫자를 입력하면 자동으로 인증됩니다."}
-                </span>
-              </p>
-              {expiresLeft > 0 && code.length < 6 && (
-                <button
-                  type="button"
-                  onClick={() => void handlePasteFromClipboard()}
-                  className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-white/90 hover:bg-violet-50 px-2 py-1 text-[10.5px] font-extrabold text-[#4c3787] transition whitespace-nowrap"
-                >
-                  <ClipboardPaste className="w-3 h-3" />
-                  <span>붙여넣기</span>
-                </button>
+            <p
+              className={`text-[10.5px] leading-snug break-keep flex items-start gap-1 ${
+                expiresLeft === 0
+                  ? "text-rose-700 font-bold"
+                  : "text-[#5b4c6f] font-semibold"
+              }`}
+            >
+              {expiresLeft > 0 && (
+                <Sparkles className="w-3 h-3 shrink-0 mt-0.5 text-[#c2410c]" />
               )}
-            </div>
+              <span>
+                {expiresLeft === 0
+                  ? "인증번호 유효시간이 만료되었어요. 위 '재전송' 버튼을 눌러 새 인증번호를 받아주세요."
+                  : "문자 알림창의 6자리 숫자를 입력하면 자동으로 인증됩니다."}
+              </span>
+            </p>
           </div>
         )}
       </form>
