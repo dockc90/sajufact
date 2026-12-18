@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Calendar, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 const WEEKDAYS_KO = ["일", "월", "화", "수", "목", "금", "토"] as const;
 
@@ -55,6 +56,7 @@ export function EasyDatePicker({
   clearable = true,
 }: EasyDatePickerProps) {
   const [open, setOpen] = useState(false);
+  useBodyScrollLock(open);
   const today = useMemo(() => getKstTodayParts(), []);
 
   const initial = useMemo(() => {

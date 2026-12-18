@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import type { AdminRefundDetailPayload } from "@/app/api/admin/refunds/[id]/route";
 import { BUSINESS_INFO } from "@/lib/legal";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   computeRefundChecklistState,
   REFUND_STEPS,
@@ -149,6 +150,7 @@ export function AdminRefundDetailModal({
   onUpdated,
 }: AdminRefundDetailModalProps) {
   const [loading, setLoading] = useState(false);
+  useBodyScrollLock(Boolean(inquiryId));
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [detail, setDetail] = useState<AdminRefundDetailPayload | null>(null);
 
@@ -931,7 +933,7 @@ export function AdminRefundDetailModal({
         </div>
 
         {/* 본문 스크롤 */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5 space-y-3">
           {(loading || isInitialLoading) && !detail ? (
             <div className="glass-card rounded-3xl p-12 text-center text-xs text-slate-500 flex flex-col items-center gap-2">
               <Loader2 className="h-6 w-6 animate-spin text-violet-600" />

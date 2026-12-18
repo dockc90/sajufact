@@ -28,6 +28,7 @@ import type {
   WalletProfile,
 } from "@/lib/saju-types";
 import { buildOrderAuthHeaders } from "@/lib/order-client";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { buildWalletAuthHeaders } from "@/lib/wallet-client";
 import type { SanitizedWallet } from "@/lib/wallet-db";
 import { withParticle } from "@/lib/korean";
@@ -429,6 +430,8 @@ export function SajuChatDrawer({
     personaId: ChatPersonaId;
     msg: ChatMessage;
   } | null>(null);
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
@@ -991,7 +994,7 @@ export function SajuChatDrawer({
 
         {/* STEP 1: 수다 상담사 모델 선택 */}
         {step === "select-model" && (
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 text-left">
+          <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4 text-left">
             {activeReport && (
               <div className="rounded-2xl bg-gradient-to-r from-violet-50 to-rose-50 border border-violet-200 px-3.5 py-2.5 text-[11.5px] font-bold text-[#3b2870] break-keep">
                 📎 <span className="font-black">{REPORT_MENU_LABEL[activeReport.input.menu] ?? "정밀사주"}</span> 결과가 상담실 DB에 연동되었어요. 상담사를 고르면 바로 맞춤 질문으로 이어집니다!
@@ -1117,7 +1120,7 @@ export function SajuChatDrawer({
 
         {/* STEP 2: 한 화면에 1문항씩 진행되는 상담 질문 위자드 */}
         {step === "select-topic" && (
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col justify-between gap-4 text-left">
+          <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 flex flex-col justify-between gap-4 text-left">
             <div className="space-y-4">
               {/* 선택 상담사 요약 바 */}
               <div className="rounded-2xl bg-white/95 border border-violet-100 p-3 flex items-center justify-between gap-2 shadow-2xs">
@@ -1479,7 +1482,7 @@ export function SajuChatDrawer({
               </div>
             )}
             {/* 메시지 리스트 */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
+            <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3.5">
               {messages.map((msg) => {
                 const isUser = msg.role === "user";
                 return (

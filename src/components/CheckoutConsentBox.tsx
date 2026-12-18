@@ -3,6 +3,7 @@
 import { useState, type RefObject } from "react";
 import Link from "next/link";
 import { AlertCircle, Check, ExternalLink, ShieldCheck, X } from "lucide-react";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   BUSINESS_INFO,
   DOMESTIC_DELEGATION_PROVIDERS,
@@ -55,6 +56,7 @@ export function CheckoutConsentBox({
   toggleAllButtonRef,
 }: CheckoutConsentBoxProps) {
   const [modalTab, setModalTab] = useState<LegalModalTab | null>(null);
+  useBodyScrollLock(Boolean(modalTab));
   const allChecked = isCheckoutConsentComplete(value);
   const showHighlight = highlighted && !allChecked;
 
@@ -284,7 +286,7 @@ export function CheckoutConsentBox({
               </button>
             </div>
 
-            <div className="text-[11.5px] text-slate-600 leading-relaxed space-y-2.5 max-h-72 overflow-y-auto pr-1 break-keep">
+            <div className="text-[11.5px] text-slate-600 leading-relaxed space-y-2.5 max-h-72 overflow-y-auto overscroll-contain pr-1 break-keep">
               {modalTab === "terms" && (
                 <>
                   <p>

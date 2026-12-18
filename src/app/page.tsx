@@ -43,6 +43,7 @@ import {
   applyCatalogMenuOrder,
 } from "@/lib/saju-catalog";
 import { BUSINESS_INFO } from "@/lib/legal";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   SNS_EVENT_BANNER_CTA,
   SNS_EVENT_BANNER_TEXT,
@@ -277,6 +278,7 @@ export default function HomePage() {
 
   // 궁합 스캔 상대방 정보
   const [compatSheetOpen, setCompatSheetOpen] = useState(false);
+  useBodyScrollLock(compatSheetOpen);
   const [analyzingMenu, setAnalyzingMenu] = useState<MenuCategory | null>(null);
   const [partnerName, setPartnerName] = useState("");
   const [partnerBirthDate, setPartnerBirthDate] = useState("");
@@ -2049,8 +2051,8 @@ export default function HomePage() {
         element={phase === "result" && report ? report.dominantElement : "default"}
       />
 
-      {/* 상단 고정 GNB — PC·모바일 공통 430px 앱 셸 폭 정렬, 3핵심 컨트롤(로고·지갑·메뉴)로 44px 터치 타깃 확보 */}
-      <header className="fixed top-0 left-1/2 -translate-x-1/2 z-40 w-full max-w-[430px] overflow-x-clip backdrop-blur-xl bg-[#fffcf9]/90 border-b border-[#e9dff2] shadow-[0_2px_12px_rgba(42,29,79,0.05)]">
+      {/* 상단 고정 GNB — PC·모바일 공통 430px 앱 셸 폭 정렬, 1단(로고·지갑·메뉴) + 2단(현재 선택 프로필 바) */}
+      <header className="fixed top-0 left-1/2 -translate-x-1/2 z-40 w-full max-w-[430px] overflow-x-clip backdrop-blur-xl bg-[#fffcf9]/92 border-b border-[#e9dff2] shadow-[0_2px_12px_rgba(42,29,79,0.06)]">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-15 flex items-center justify-between gap-2">
           <button
             type="button"
@@ -2107,33 +2109,6 @@ export default function HomePage() {
             </div>
             <button
               type="button"
-              onClick={() => {
-                setPendingAction(null);
-                setProfileInitialForm(!activeProfile);
-                setProfileModalOpen(true);
-              }}
-              className={
-                activeProfile
-                  ? "hidden sm:inline-flex min-h-[38px] items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-violet-50 border border-[#e9dff2] text-[#4e3a8f] text-xs font-extrabold transition min-w-0 max-w-[160px]"
-                  : "hidden sm:inline-flex min-h-[38px] items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] hover:brightness-105 text-white text-xs font-black transition whitespace-nowrap shrink-0"
-              }
-            >
-              {activeProfile ? (
-                <>
-                  <UserRound className="w-3.5 h-3.5 text-[#6d42c7] shrink-0" />
-                  <span className="truncate">
-                    {activeProfile.name}({activeProfile.relation})
-                  </span>
-                </>
-              ) : (
-                <>
-                  <UserRound className="w-3.5 h-3.5 shrink-0" />
-                  <span>사주 입력</span>
-                </>
-              )}
-            </button>
-            <button
-              type="button"
               onClick={() => setArchiveOpen(true)}
               aria-label="내 결과 다시 보기"
               title="내 사주 결과 다시 보기"
@@ -2162,8 +2137,74 @@ export default function HomePage() {
             </button>
           </div>
         </div>
+
+        {/* 최상단 현재 선택 프로필 표시 바 (클릭 시 프로필 전환·추가 모달 오픈) */}
+        <div className="px-3 pb-2 pt-1 border-t border-[#efe6f7]/80">
+          <button
+            type="button"
+            onClick={() => {
+              setPendingAction(null);
+              setProfileInitialForm(!activeProfile);
+              setProfileModalOpen(true);
+            }}
+            aria-label={
+              activeProfile
+                ? `현재 선택된 프로필: ${activeProfile.name}. 클릭해서 프로필 변경`
+                : "선택된 사주 프로필이 없습니다. 클릭해서 사주 프로필 등록"
+            }
+            className="w-full min-h-[38px] rounded-xl bg-gradient-to-r from-[#f8f1fb] via-[#fffcf9] to-[#fff4e8] hover:brightness-[0.985] active:scale-[0.995] border border-[#e2d4f0] px-2.5 py-1.5 flex items-center justify-between gap-2 shadow-[0_2px_8px_rgba(42,29,79,0.04)] transition text-left"
+          >
+            {activeProfile ? (
+              <>
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="w-6 h-6 rounded-full bg-gradient-to-br from-[#4e3a8f] via-[#6d42c7] to-[#b54872] text-white flex items-center justify-center shrink-0 shadow-[0_2px_6px_rgba(109,66,199,0.22)]">
+                    <UserRound className="w-3.5 h-3.5" aria-hidden="true" />
+                  </span>
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-[12.5px] font-black text-[#261e3c] truncate">
+                      {activeProfile.name}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#efe7fa] border border-[#dcd0f2] text-[10px] font-extrabold text-[#4e3a8f] shrink-0 leading-none">
+                      {activeProfile.relation === "직접 입력" &&
+                      activeProfile.customRelation?.trim()
+                        ? activeProfile.customRelation.trim()
+                        : activeProfile.relation}
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#6a5f7d] truncate tabular-nums">
+                      {activeProfile.calendarType === "lunar" ? "음" : "양"}{" "}
+                      {activeProfile.birthDate.replace(/-/g, ".")} ·{" "}
+                      {activeProfile.gender === "female" ? "여" : "남"}
+                    </span>
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-white/95 border border-[#e2d4f0] px-2 py-1 text-[10.5px] font-extrabold text-[#4e3a8f] shrink-0 whitespace-nowrap">
+                  <span>
+                    {savedProfiles.length > 1
+                      ? `전환 (${savedProfiles.length})`
+                      : "변경"}
+                  </span>
+                  <ChevronDown className="w-3 h-3" aria-hidden="true" />
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="w-6 h-6 rounded-full bg-[#efe7fa] border border-[#dcd0f2] text-[#4e3a8f] flex items-center justify-center shrink-0">
+                    <UserRound className="w-3.5 h-3.5" aria-hidden="true" />
+                  </span>
+                  <span className="text-[12px] font-extrabold text-[#4c435e] truncate">
+                    선택된 프로필이 없어요 · 사주를 등록해 주세요
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-r from-[#4e3a8f] via-[#6d42c7] to-[#b54872] px-2.5 py-1 text-[10.5px] font-black text-white shrink-0 whitespace-nowrap shadow-2xs">
+                  <span>프로필 등록</span>
+                </span>
+              </>
+            )}
+          </button>
+        </div>
       </header>
-      <div className="h-14 sm:h-15 shrink-0" aria-hidden="true" />
+      <div className="h-[106px] sm:h-[110px] shrink-0" aria-hidden="true" />
 
       {isRestoringUrl && phase === "home" && (
         <div className="max-w-md mx-auto mt-16 px-4">

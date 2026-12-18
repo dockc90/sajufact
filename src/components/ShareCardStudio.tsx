@@ -7,6 +7,7 @@ import { withAssetVersion } from "@/lib/asset-version";
 import { LuckyCardPreview, SajuCardPreview } from "@/components/CardFramePreviews";
 import { LiveCardCanvasPreview } from "@/components/LiveCardCanvasPreview";
 import { HorizontalScrollStrip } from "@/components/HorizontalScrollStrip";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   LUCKY_FRAME_OPTIONS,
   SAJU_FRAME_OPTIONS,
@@ -363,6 +364,8 @@ export function ShareCardStudio({
   const [savedToast, setSavedToast] = useState<string | null>(null);
   const [savePreview, setSavePreview] = useState<SavePreviewState | null>(null);
   const [shareHint, setShareHint] = useState<string | null>(null);
+
+  useBodyScrollLock(Boolean(savePreview));
 
   const effectiveKind: CardKind =
     mode === "today" ? "today" : mode === "saju" ? "saju" : cardKind;
@@ -1409,7 +1412,7 @@ export function ShareCardStudio({
           aria-modal="true"
           className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-[#1b1334]/65 backdrop-blur-sm p-0 sm:p-4"
         >
-          <div className="w-full max-w-[430px] rounded-t-[32px] sm:rounded-[32px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] border border-white/90 shadow-[0_24px_60px_rgba(42,29,79,0.3)] p-5 space-y-3.5 max-h-[92vh] overflow-y-auto text-left">
+          <div className="w-full max-w-[430px] rounded-t-[32px] sm:rounded-[32px] bg-gradient-to-b from-[#fdf7f2] via-[#f8f1fb] to-[#fff9f3] border border-white/90 shadow-[0_24px_60px_rgba(42,29,79,0.3)] p-5 space-y-3.5 max-h-[92vh] overflow-y-auto overscroll-contain text-left">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <h4 className="font-serif text-base font-black text-[#261e3c]">

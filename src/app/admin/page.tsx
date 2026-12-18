@@ -38,6 +38,7 @@ import {
   type AdminTabSeenState,
 } from "@/lib/admin-tab-badges";
 import { formatPhoneNumber } from "@/lib/order-security";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   SNS_EVENT_REWARD_COINS,
   extractPhoneDigitsForSnsReward,
@@ -559,6 +560,7 @@ export default function AdminPage() {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [rewardingSnsId, setRewardingSnsId] = useState<string | null>(null);
   const [previewImageSrc, setPreviewImageSrc] = useState<string | null>(null);
+  useBodyScrollLock(Boolean(resetTargetOrder || previewImageSrc));
   const [savingRefundStepKey, setSavingRefundStepKey] = useState<string | null>(
     null
   );

@@ -24,6 +24,7 @@ import type { SanitizedWallet } from "@/lib/wallet-db";
 import { buildWalletAuthHeaders } from "@/lib/wallet-client";
 import type { ServerChargeHistoryItem } from "@/app/api/wallet/charges/route";
 import { OrderLookupPanel } from "@/components/OrderLookupPanel";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 import {
   PAYMENT_HISTORY_STORAGE_KEY,
@@ -162,6 +163,8 @@ export function MyPageDrawer({
     },
     []
   );
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
@@ -378,7 +381,7 @@ export function MyPageDrawer({
         )}
 
         {/* 본문 */}
-        <div className="flex-1 overflow-y-auto bg-[#fdfaff]">
+        <div className="flex-1 overflow-y-auto overscroll-contain bg-[#fdfaff]">
           {view === "main" && (
             <div className="divide-y divide-violet-100/80">
               {/* 1) 휴대폰 6자리 문자 인증 로그인 · 지갑/결과지 복구 */}

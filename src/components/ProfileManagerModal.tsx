@@ -19,6 +19,7 @@ import {
 } from "@/lib/saju-engine";
 import { ELEMENT_BADGE_STYLES } from "@/lib/elementVisuals";
 import { WheelTimePicker, formatKoreanTimeLabel } from "./WheelTimePicker";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import type {
   CalendarType,
   ElementKey,
@@ -165,6 +166,8 @@ export function ProfileManagerModal({
   const [birthCity, setBirthCity] = useState("서울");
   const [guardianConsent, setGuardianConsent] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;

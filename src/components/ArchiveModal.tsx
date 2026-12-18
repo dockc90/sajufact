@@ -14,6 +14,7 @@ import type { PaymentPlan, SajuReport } from "@/lib/saju-types";
 import type { SanitizedWallet } from "@/lib/wallet-db";
 import { OrderLookupPanel } from "@/components/OrderLookupPanel";
 import { EasyDatePicker } from "@/components/EasyDatePicker";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 import {
   clearDeviceArchive,
@@ -102,6 +103,8 @@ export function ArchiveModal({
   const [archiveScope, setArchiveScope] = useState<"saved" | "all">("saved");
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) {
@@ -285,7 +288,7 @@ export function ArchiveModal({
               </div>
             )}
 
-            <div className="flex-1 space-y-5 overflow-y-auto pr-1">
+            <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain pr-1">
               {/* 보안 주문 조회 (휴대폰 문자 인증 / 주문번호) */}
               <OrderLookupPanel
                 onNavigateStart={() => onBeforeRouteNavigate?.()}

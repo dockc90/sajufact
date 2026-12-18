@@ -19,6 +19,7 @@ import {
   type CarrotPackId,
 } from "@/lib/carrot-packages";
 import { trackFunnelEvent } from "@/lib/funnel-client";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   PhoneOtpAuthBox,
   type OtpVerifiedPayload,
@@ -140,16 +141,15 @@ export function WalletChargeModal({
     initialTabRef.current = initialTab;
   }, [initialTab]);
 
+  useBodyScrollLock(open);
+
   useEffect(() => {
     if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onCloseRef.current();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);

@@ -22,6 +22,7 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { BUSINESS_INFO } from "@/lib/legal";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { formatPhoneNumber, normalizePhoneDigits } from "@/lib/order-security";
 import { MENU_ITEMS } from "@/lib/saju-constants";
 import {
@@ -383,6 +384,8 @@ export function SupportCenterModal({
   const [refundReason, setRefundReason] = useState("");
   const [refundImages, setRefundImages] = useState<string[]>([]);
   const [todayDatePrefix, setTodayDatePrefix] = useState("");
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;
@@ -1034,7 +1037,7 @@ export function SupportCenterModal({
         )}
 
         {/* 본문 스크롤 */}
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto overscroll-contain">
           {view === "hub" && (
             <div className="divide-y divide-violet-100/80">
               <div className="bg-gradient-to-r from-[#fff3d6] via-[#ffe9df] to-[#fce7f3] px-4 py-4 text-center border-b border-amber-200/70">

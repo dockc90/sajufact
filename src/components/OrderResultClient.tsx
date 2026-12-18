@@ -40,6 +40,7 @@ import type { ChatMessage, MenuCategory, SajuReport } from "@/lib/saju-types";
 import type { SanitizedOrder } from "@/lib/order-db";
 import { buildWalletAuthHeaders } from "@/lib/wallet-client";
 import { withParticle } from "@/lib/korean";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   buildOrderAuthHeaders,
   removeOrderAccessToken,
@@ -132,6 +133,8 @@ export function OrderResultClient({ orderCode }: OrderResultClientProps) {
     coinCost: number;
   } | null>(null);
   const [crossSellError, setCrossSellError] = useState<string | null>(null);
+
+  useBodyScrollLock(Boolean(pendingCrossSell));
 
   const loadOrder = useCallback(async () => {
     setStatus("loading");
