@@ -20,7 +20,7 @@ describe("Solapi SMS-only OTP delivery (Alimtalk disabled)", () => {
   beforeEach(() => {
     process.env.SOLAPI_API_KEY = "test-key";
     process.env.SOLAPI_API_SECRET = "test-secret";
-    process.env.SOLAPI_SENDER_PHONE = "07045198604";
+    process.env.SOLAPI_SENDER_PHONE = "01059694365";
     process.env.SOLAPI_PFID = "KA01PF_TEST";
     process.env.SOLAPI_OTP_TEMPLATE_ID = "KA01TP_TEST";
     process.env.SOLAPI_PREFER_ALIMTALK = "true";
@@ -61,7 +61,7 @@ describe("Solapi SMS-only OTP delivery (Alimtalk disabled)", () => {
     const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as {
       messages: Array<Record<string, unknown>>;
     };
-    expect(body.messages[0]?.from).toBe("07045198604");
+    expect(body.messages[0]?.from).toBe("01059694365");
     expect(body.messages[0]?.kakaoOptions).toBeUndefined();
     expect(String(body.messages[0]?.text)).toBe(
       "[달토사주] 인증번호 408625 입니다. (3분 유효)"

@@ -26,7 +26,7 @@ export const BUSINESS_INFO = {
   ecommerceRegNo: "제 2022-진접오남-0246 호",
   address:
     "경기도 남양주시 진접읍 해밀예당1로 50-47, 506호 에이59(리첸타워)",
-  phone: "070-4519-8604",
+  phone: "010-5969-4365",
   email: "dawn-corp@naver.com",
   emailHref: "mailto:dawn-corp@naver.com",
   emailInquiryHref: `mailto:dawn-corp@naver.com?subject=${encodeURIComponent(
