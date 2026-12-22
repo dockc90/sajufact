@@ -905,8 +905,8 @@ export async function enhanceSajuReportWithAi(
   const geminiModels = getGeminiModelConfig();
   const isPremiumMenu = String(input.menu) !== "today";
 
-  // 유료 리포트(990원 사주·프리미엄 등)는 gemini-4-hydrogen 주력 → gemini-3.5-flash-lite → DeepSeek 폴백,
-  // 무료 오늘의 일진(today)은 gemini-3.5-flash-lite(LOW) 주력(원가 절감) → gemini-4-hydrogen → DeepSeek 폴백
+  // 유료 리포트(990원 사주·프리미엄 등)는 gemini-helium(low) 주력 → gemini-3.5-flash-lite → DeepSeek 폴백,
+  // 무료 오늘의 일진(today)은 gemini-3.5-flash-lite(LOW) 주력(원가 절감) → gemini-helium(low) → DeepSeek 폴백
   type ModelCandidate = { provider: "deepseek" | "gemini"; model: string };
   const rawCandidates: ModelCandidate[] = [
     ...(geminiApiKey

@@ -141,7 +141,7 @@ function makePlaceholderWalletRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-describe("Wallet Profile Auto-Sync & Gemini-4-Hydrogen Primary Routing", () => {
+describe("Wallet Profile Auto-Sync & Gemini-Helium Primary Routing", () => {
   const prevEnv = { ...process.env };
 
   beforeEach(() => {
@@ -149,7 +149,7 @@ describe("Wallet Profile Auto-Sync & Gemini-4-Hydrogen Primary Routing", () => {
     process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-key";
     process.env.ORDER_TOKEN_SECRET = "test-order-secret-32-chars-minimum";
     process.env.GEMINI_API_KEY = "AIzaTestFakeKeyForUnitTest123456";
-    process.env.GEMINI_MODEL_STANDARD = "gemini-4-hydrogen";
+    process.env.GEMINI_MODEL_STANDARD = "gemini-helium";
     process.env.GEMINI_MODEL_LITE = "gemini-3.5-flash-lite";
     process.env.GROBLE_PAY_URL_PACK_1 = "https://groble.im/products/test-pack-1";
   });
@@ -465,15 +465,22 @@ describe("Wallet Profile Auto-Sync & Gemini-4-Hydrogen Primary Routing", () => {
     });
   });
 
-  describe("2-Tier AI routing: gemini-4-hydrogen for paid menus/chat, gemini-3.5-flash-lite for free today/chat", () => {
-    it("calls gemini-4-hydrogen first for 990원 lifetime menu (falling back to lite only on failure)", async () => {
+  describe("2-Tier AI routing: gemini-helium (low) for paid menus/chat, gemini-3.5-flash-lite for free today/chat", () => {
+    it("calls gemini-helium with thinkingLevel low first for 990원 lifetime menu (falling back to lite only on failure)", async () => {
       const calledModels: string[] = [];
+      const calledThinkingLevels: Array<string | undefined> = [];
 
-      vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
         const urlStr = String(url);
         const match = urlStr.match(/\/models\/([^/:]+):generateContent/);
         if (match) {
           calledModels.push(match[1]);
+          const parsedBody = JSON.parse(String(init?.body || "{}")) as {
+            generationConfig?: { thinkingConfig?: { thinkingLevel?: string } };
+          };
+          calledThinkingLevels.push(
+            parsedBody.generationConfig?.thinkingConfig?.thinkingLevel
+          );
           return makeGeminiReportSuccessResponse();
         }
         return jsonResponse([]);
@@ -491,12 +498,13 @@ describe("Wallet Profile Auto-Sync & Gemini-4-Hydrogen Primary Routing", () => {
       const base = generateSajuReport(input);
       const enhanced = await enhanceSajuReportWithAi(input, base);
 
-      expect(calledModels[0]).toBe("gemini-4-hydrogen");
+      expect(calledModels[0]).toBe("gemini-helium");
+      expect(calledThinkingLevels[0]).toBe("low");
       expect(enhanced.enhanced).toBe(true);
-      expect(enhanced.model).toBe("gemini-4-hydrogen");
+      expect(enhanced.model).toBe("gemini-helium");
     });
 
-    it("calls gemini-3.5-flash-lite first for free today menu and falls back to gemini-4-hydrogen if lite fails", async () => {
+    it("calls gemini-3.5-flash-lite first for free today menu and falls back to gemini-helium if lite fails", async () => {
       const calledModels: string[] = [];
 
       vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
@@ -525,12 +533,12 @@ describe("Wallet Profile Auto-Sync & Gemini-4-Hydrogen Primary Routing", () => {
       const enhanced = await enhanceSajuReportWithAi(input, base);
 
       expect(calledModels[0]).toBe("gemini-3.5-flash-lite");
-      expect(calledModels).toContain("gemini-4-hydrogen");
+      expect(calledModels).toContain("gemini-helium");
       expect(enhanced.enhanced).toBe(true);
-      expect(enhanced.model).toBe("gemini-4-hydrogen");
+      expect(enhanced.model).toBe("gemini-helium");
     });
 
-    it("calls gemini-3.5-flash-lite first for free ticket chat (chatTier: free) and gemini-4-hydrogen first for paid chat (chatTier: paid)", async () => {
+    it("calls gemini-3.5-flash-lite first for free ticket chat (chatTier: free) and gemini-helium first for paid chat (chatTier: paid)", async () => {
       const freeCalledModels: string[] = [];
       const paidCalledModels: string[] = [];
       let currentBucket = freeCalledModels;
@@ -577,8 +585,8 @@ describe("Wallet Profile Auto-Sync & Gemini-4-Hydrogen Primary Routing", () => {
         history: [],
       });
 
-      expect(paidCalledModels[0]).toBe("gemini-4-hydrogen");
-      expect(paidRes.engine).toBe("gemini-4-hydrogen");
+      expect(paidCalledModels[0]).toBe("gemini-helium");
+      expect(paidRes.engine).toBe("gemini-helium");
     });
   });
 
@@ -644,7 +652,7 @@ describe("Wallet Profile Auto-Sync & Gemini-4-Hydrogen Primary Routing", () => {
         report?: { compatibility?: { headline?: string; cheatKeys?: { charmLine?: string } } };
       };
       expect(data.ok).toBe(true);
-      expect(calledModels[0]).toBe("gemini-4-hydrogen");
+      expect(calledModels[0]).toBe("gemini-helium");
       expect(data.report?.compatibility?.headline).toContain("[UNLOCK_REPORT]");
       expect(data.report?.compatibility?.cheatKeys?.charmLine).toContain("[UNLOCK_REPORT]");
     });
@@ -707,7 +715,7 @@ describe("Wallet Profile Auto-Sync & Gemini-4-Hydrogen Primary Routing", () => {
         compatibility?: { headline?: string; cheatKeys?: { reconcileSignal?: string } };
       };
       expect(data.ok).toBe(true);
-      expect(calledModels[0]).toBe("gemini-4-hydrogen");
+      expect(calledModels[0]).toBe("gemini-helium");
       expect(data.compatibility?.headline).toContain("[UNLOCK_COMPAT]");
       expect(data.compatibility?.cheatKeys?.reconcileSignal).toContain("[UNLOCK_COMPAT]");
     });

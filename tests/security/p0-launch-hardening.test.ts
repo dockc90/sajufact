@@ -119,7 +119,7 @@ describe("P0 Launch Security & Product Hardening", () => {
         },
         enhanced: true,
         provider: "gemini",
-        model: "gemini-4-hydrogen",
+        model: "gemini-helium",
         attempts: 1,
         estimatedCostKrw: 12,
       })
@@ -129,7 +129,7 @@ describe("P0 Launch Security & Product Hardening", () => {
     mockGenerateSajuChatReply.mockResolvedValue({
       reply: "달토 AI 상담 답변입니다.",
       suggestions: ["다음 질문 1", "다음 질문 2"],
-      engine: "gemini-4-hydrogen",
+      engine: "gemini-helium",
       personaId: "fact",
       dayIlju: "갑자",
     });

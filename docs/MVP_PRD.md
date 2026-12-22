@@ -150,7 +150,7 @@
 1. **1단계 (만세력 0원 계산):** 서버/로컬에서 정확한 4기둥(또는 삼주)·오행 비율·십성·대운·세운·오늘 일진 산출. (`today` 메뉴는 Gemini 대기 없이 즉시 응답)
 2. **2단계 (AI 스토리텔링 고도화):**
    - `/api/analyze` & `/api/saju/chat`: `gemini-3.5-flash-lite` → `gemini-3.8-flash` → `gemini-3.1-flash-lite` 순차 폴백 (JSON Structured Output, 5초 타임아웃 폴백 및 메모리 캐시 `REPORT_CACHE`)
-   - `/api/saju/analyze`: `process.env.GEMINI_MODEL || "gemini-4-hydrogen"` → `gemini-3.8-flash` → `gemini-3.5-flash-lite`
+   - `/api/saju/analyze`: `process.env.GEMINI_MODEL || "gemini-helium"` → `gemini-3.8-flash` → `gemini-3.5-flash-lite`
 
 ### 6.3 API 엔드포인트
 - `POST /api/analyze`: 메인 사주 리포트 생성, 캐시 조회, Supabase `saju_reports` 저장

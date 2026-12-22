@@ -16,7 +16,7 @@ export interface GeminiModelTierConfig {
 
 /**
  * 역할별 Gemini 모델 환경변수 표준 해석
- * - GEMINI_MODEL_STANDARD: 유료 리포트(990원 사주·궁합·프리미엄) 및 유료 상담 주력 (기본: GEMINI_MODEL 또는 gemini-4-hydrogen)
+ * - GEMINI_MODEL_STANDARD: 유료 리포트(990원 사주·궁합·프리미엄) 및 유료 상담 주력 (기본: GEMINI_MODEL 또는 gemini-helium)
  * - GEMINI_MODEL_LITE: 무료 기능(오늘의 일진·무료 수다권) 주력 및 주력 모델 지연/장애 시 경량 자동 폴백 (기본: gemini-3.5-flash-lite)
  * - GEMINI_MODEL_PREMIUM: 고단가 심층 추론용 (기본: gemini-4-neon)
  */
@@ -26,7 +26,7 @@ export function getGeminiModelConfig(): GeminiModelTierConfig {
   const standard =
     process.env.GEMINI_MODEL_STANDARD?.trim() ||
     process.env.GEMINI_MODEL?.trim() ||
-    "gemini-4-hydrogen";
+    "gemini-helium";
   const premium =
     process.env.GEMINI_MODEL_PREMIUM?.trim() || "gemini-4-neon";
   return { lite, standard, premium };
@@ -119,7 +119,7 @@ export function calcGeminiCostUsd(
     inputRatePerM = 3.0;
     outputRatePerM = 15.0;
     cacheReadRatePerM = 0.15;
-  } else if (m.includes("hydrogen")) {
+  } else if (m.includes("helium") || m.includes("hydrogen")) {
     inputRatePerM = 1.5;
     outputRatePerM = 7.5;
     cacheReadRatePerM = 0.075;
@@ -152,6 +152,12 @@ function resolveGeminiThinkingConfig(
   explicitLevel?: GeminiThinkingLevel
 ): { thinkingLevel: string } | undefined {
   const lowerModel = model.toLowerCase();
+
+  // Gemini Helium: minimal/low/medium/high/xhigh 지원 (기본값 low)
+  if (lowerModel.includes("helium")) {
+    const level = explicitLevel ? explicitLevel.toLowerCase() : "low";
+    return { thinkingLevel: level };
+  }
 
   // Gemini 4 계열 (hydrogen, neon, carbon, argon): low/medium/high/xhigh만 지원 (MINIMAL·thinkingBudget 불가)
   if (

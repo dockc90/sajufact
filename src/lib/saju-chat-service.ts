@@ -43,7 +43,7 @@ export interface SajuChatInput {
   personaId?: ChatPersonaId;
   topicCategory?: string;
   topicDetail?: string;
-  /** 상담 티어 구분: "free"(무료 수다권: gemini-3.5-flash-lite 주력) / "paid"(당근·주문 연동: gemini-4-hydrogen 주력) */
+  /** 상담 티어 구분: "free"(무료 수다권: gemini-3.5-flash-lite 주력) / "paid"(당근·주문 연동: gemini-helium(low) 주력) */
   chatTier?: "free" | "paid";
   /** 멀티모델 합산 시간 예산 (기본 48s, maxDuration=60s 대비 DB·로깅 여유 12s 확보) */
   totalBudgetMs?: number;
@@ -588,7 +588,7 @@ ${persona.systemPromptStyle}
   if (apiKey) {
     const geminiModels = getGeminiModelConfig();
     const isFreeTier = body.chatTier === "free";
-    // 무료 수다권은 gemini-3.5-flash-lite 주력(원가 절감), 유료 상담은 gemini-4-hydrogen 주력 + 상호 자동 폴백
+    // 무료 수다권은 gemini-3.5-flash-lite 주력(원가 절감), 유료 상담은 gemini-helium(low) 주력 + 상호 자동 폴백
     const candidateModels = Array.from(
       new Set(
         isFreeTier
