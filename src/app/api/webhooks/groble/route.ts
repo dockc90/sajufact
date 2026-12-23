@@ -56,7 +56,16 @@ const DEFAULT_FORWARD_WEBHOOK_URL =
   "https://oneulbam-saju.com/api/payments/groble/webhook";
 const DEFAULT_SIMYA_WEBHOOK_URL =
   "https://simyarx.kr/api/webhooks/groble";
+const DEFAULT_BONSAJU_WEBHOOK_URL =
+  "https://bonsaju.vercel.app/api/webhooks/groble";
 const SIMYA_GROBLE_CONTENT_IDS = new Set(["aUVWpJ", "qf5XSP", "VYPBLk"]);
+const BONSAJU_GROBLE_CONTENT_IDS = new Set([
+  "ZrxBhC",
+  "dpKZsY",
+  "HRrfMr",
+  "cj6Fev",
+  "WsTfvT",
+]);
 const DALTO_GROBLE_CONTENT_IDS = new Set([
   "hrYVft",
   "uzwedR",
@@ -94,6 +103,41 @@ function getSimyaWebhookUrl(): string | null {
   if (!/^https?:\/\//i.test(target)) return null;
   if (/daltosaju\.com/i.test(target)) return null;
   return target;
+}
+
+function getBonSajuWebhookUrl(): string | null {
+  const configured = process.env.GROBLE_BONSAJU_WEBHOOK_URL?.trim();
+  if (configured && /^(off|none|false|disabled)$/i.test(configured)) {
+    return null;
+  }
+  const target = configured || DEFAULT_BONSAJU_WEBHOOK_URL;
+  if (!/^https?:\/\//i.test(target)) return null;
+  if (/daltosaju\.com/i.test(target)) return null;
+  return target;
+}
+
+function detectBonSajuWebhookEvent(
+  rawJson: Record<string, unknown>,
+  sellerReference: string
+): boolean {
+  if (sellerReference.startsWith("BS")) {
+    return true;
+  }
+  const dataObj =
+    (rawJson.data as Record<string, unknown> | undefined)?.object ??
+    rawJson.data ??
+    rawJson.object ??
+    rawJson;
+  const contentObj = (dataObj as Record<string, unknown> | undefined)?.content as
+    | Record<string, unknown>
+    | undefined;
+  const contentId = typeof contentObj?.id === "string" ? contentObj.id.trim() : "";
+  if (contentId && BONSAJU_GROBLE_CONTENT_IDS.has(contentId)) {
+    return true;
+  }
+  const contentTitle =
+    typeof contentObj?.title === "string" ? contentObj.title.trim() : "";
+  return contentTitle.includes("본사주");
 }
 
 function detectSimyaWebhookEvent(
@@ -503,16 +547,19 @@ export async function POST(req: NextRequest) {
 
     const isAlreadyForwarded = req.headers.get("x-dalto-forwarded") === "1";
     const isSimyaEvent = detectSimyaWebhookEvent(rawJson, evt.sellerReference);
+    const isBonSajuEvent = detectBonSajuWebhookEvent(rawJson, evt.sellerReference);
     const forwardUrl = isAlreadyForwarded
       ? null
-      : isSimyaEvent
-        ? getSimyaWebhookUrl()
-        : getForwardWebhookUrl();
+      : isBonSajuEvent
+        ? getBonSajuWebhookUrl()
+        : isSimyaEvent
+          ? getSimyaWebhookUrl()
+          : getForwardWebhookUrl();
 
     const hasExplicitRef = Boolean(evt.sellerReference);
     const isDaltoRef = evt.sellerReference.startsWith("chg_");
     const isExplicitForeignRef =
-      (hasExplicitRef && !isDaltoRef) || isSimyaEvent;
+      (hasExplicitRef && !isDaltoRef) || isSimyaEvent || isBonSajuEvent;
     const isDaltoUnreferencedCompletion =
       evt.eventType === "payment.completed" &&
       !hasExplicitRef &&
