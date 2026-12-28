@@ -133,6 +133,22 @@ function isValidPartnerBirthDate(
   return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
 }
 
+function normalizePrefillBirthQuery(raw: string | null): string | null {
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, "");
+  let iso = "";
+  if (digits.length === 8) {
+    iso = `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+  } else if (digits.length === 6) {
+    const yy = Number(digits.slice(0, 2));
+    const yyyy = yy <= 26 ? 2000 + yy : 1900 + yy;
+    iso = `${yyyy}-${digits.slice(2, 4)}-${digits.slice(4, 6)}`;
+  } else {
+    return null;
+  }
+  return isValidPartnerBirthDate(iso, "solar") ? iso : null;
+}
+
 const ArchiveModal = dynamic(
   () => import("@/components/ArchiveModal").then((m) => m.ArchiveModal),
   { ssr: false }
@@ -1240,9 +1256,13 @@ export default function HomePage() {
         // ignore invalid saved profiles
       }
 
-      // 3) UTM 7일 추적 캡처 + URL 딥링크(?inviter= / ?saved= / ?support=1 / ?start= / ?persona=) 처리
+      // 3) UTM 7일 추적 캡처 + URL 딥링크(?b1= / ?b2= / ?inviter= / ?saved= / ?support=1 / ?start= / ?persona=) 처리
       captureUtmFromCurrentUrl();
       const params = new URLSearchParams(window.location.search);
+      const prefillB1 = normalizePrefillBirthQuery(
+        params.get("b1") || params.get("birth")
+      );
+      const prefillB2 = normalizePrefillBirthQuery(params.get("b2"));
       const inviter = params.get("inviter");
       const inviterBirth = params.get("inviterBirth");
       const savedId = params.get("saved");
@@ -1250,7 +1270,7 @@ export default function HomePage() {
       const startParam = (
         params.get("start") ||
         params.get("menu") ||
-        ""
+        (prefillB1 ? (prefillB2 ? "compat" : "newyear2027") : "")
       )
         .trim()
         .toLowerCase();
@@ -1258,6 +1278,56 @@ export default function HomePage() {
       const startPersona = VALID_START_PERSONAS.has(personaRaw as ChatPersonaId)
         ? (personaRaw as ChatPersonaId)
         : undefined;
+
+      // DM 컨시어지 ?b1=YYYYMMDD(&b2=YYYYMMDD) 자동 프리필 프로필 생성/활성화 (입력 이탈 0%)
+      if (prefillB1) {
+        let currentStoredProfs: SavedSajuProfile[] = [];
+        try {
+          const rawStored = localStorage.getItem(PROFILES_STORAGE_KEY);
+          if (rawStored) {
+            const parsed = JSON.parse(rawStored) as SavedSajuProfile[];
+            if (Array.isArray(parsed)) currentStoredProfs = parsed;
+          }
+        } catch {}
+        const existingMatch = currentStoredProfs.find(
+          (p) => p.birthDate === prefillB1 && p.calendarType === "solar"
+        );
+        const dmProfile: SavedSajuProfile = existingMatch ?? {
+          id: createProfileId(),
+          name: resolvedInitialProfile?.name?.trim() || "나",
+          gender: resolvedInitialProfile?.gender || "female",
+          birthDate: prefillB1,
+          calendarType: "solar",
+          birthHour: resolvedInitialProfile?.birthHour || "unknown",
+          relation: "본인",
+        };
+        resolvedInitialProfile = dmProfile;
+        setSavedProfiles((prev) => {
+          const exists = prev.some((p) => p.id === dmProfile.id);
+          const next = exists ? prev : [dmProfile, ...prev];
+          try {
+            localStorage.setItem(PROFILES_STORAGE_KEY, JSON.stringify(next));
+            localStorage.setItem(ACTIVE_PROFILE_STORAGE_KEY, dmProfile.id);
+          } catch {}
+          return next;
+        });
+        setActiveProfileId(dmProfile.id);
+        updateWallet((prev) => ({
+          ...prev,
+          profile: {
+            name: dmProfile.name,
+            gender: dmProfile.gender,
+            birthDate: dmProfile.birthDate,
+            calendarType: dmProfile.calendarType,
+            birthHour: dmProfile.birthHour,
+          },
+        }));
+        if (prefillB2) {
+          setPartnerName((prev) => prev.trim() || "그 사람");
+          setPartnerBirthDate(prefillB2);
+          setPartnerCalendarType("solar");
+        }
+      }
 
       if (inviter && inviterBirth) {
         setInviterBanner({ name: inviter, birth: inviterBirth });
